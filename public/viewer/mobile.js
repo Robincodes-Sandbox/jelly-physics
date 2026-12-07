@@ -24,6 +24,10 @@ let sizeVal = null;
 let strSlider = null;
 let strVal = null;
 let strRow = null;
+let tempSliderEl = null;
+let tempVal = null;
+let tempRow = null;
+let tuneSizeBadge = null;
 let dirWrap = null;
 let dirVal = null;
 let dialLine = null;
@@ -55,10 +59,10 @@ body.simple.phone #readout { display: none; }
 }
 #mob-bar > * { pointer-events: auto; }
 
-/* Circular materials button showing the active material's pixel tile. */
+/* Square, slightly wider materials button with pixel tile and "material" label at the bottom. */
 #mob-mat {
-  width: 46px; height: 46px; flex: none;
-  border-radius: 50%;
+  width: 58px; height: 44px; flex: none;
+  border-radius: 0;
   padding: 0;
   border: 2px solid var(--ink);
   box-shadow: 2px 2px 0 #000;
@@ -67,6 +71,18 @@ body.simple.phone #readout { display: none; }
   background-size: 100% 100%;
   image-rendering: pixelated;
   position: relative;
+  display: flex; align-items: flex-end; justify-content: center;
+  overflow: hidden;
+}
+#mob-mat .mat-lbl {
+  width: 100%;
+  padding: 1px 0;
+  background: #0d0f14e0;
+  color: var(--ink);
+  font-size: 8.5px; line-height: 11px;
+  text-transform: uppercase; letter-spacing: .04em;
+  text-align: center;
+  pointer-events: none;
 }
 #mob-mat:active { transform: translate(1px, 1px); }
 
@@ -95,14 +111,26 @@ body.simple.phone #readout { display: none; }
 #mob-fall { --c: #7be382; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
-  flex: 0 0 auto; width: 48px; height: 44px;
-  padding: 2px 3px;
+  flex: 0 0 auto; width: 64px; height: 44px;
+  padding: 2px 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: #151821e6;
+  background: #151821eb;
+  border-color: color-mix(in srgb, var(--hose) 65%, var(--line));
 }
-#mob-tune-btn .m-lbl { font-size: 9.5px; line-height: 11px; text-transform: uppercase; color: var(--dim); }
-#mob-tune-btn[aria-expanded=true] { border-color: var(--hose); background: color-mix(in srgb, var(--hose) 22%, #151821); }
+#mob-tune-btn .tune-top { display: flex; align-items: center; gap: 3px; }
+#mob-tune-btn .tune-px { font-size: 9.5px; line-height: 11px; color: var(--ink); font-variant-numeric: tabular-nums; }
+#mob-tune-btn .m-lbl {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 9px; line-height: 11px; text-transform: uppercase; letter-spacing: .02em; color: var(--hose);
+  white-space: nowrap;
+}
+#mob-tune-btn .caret {
+  display: inline-block; width: 6px; height: 3px; background: currentColor;
+  clip-path: polygon(0 0,6px 0,3px 3px);
+}
+#mob-tune-btn[aria-expanded=true] { border-color: var(--hose); background: color-mix(in srgb, var(--hose) 24%, #151821); box-shadow: 2px 2px 0 var(--hose); }
 #mob-tune-btn[aria-expanded=true] .m-lbl { color: #fff; }
+#mob-tune-btn[aria-expanded=true] .caret { transform: scaleY(-1); }
 
 /* Utility header row floating right under #mob-bar in portrait, or beside it in landscape. */
 body.simple.phone header {
@@ -135,28 +163,28 @@ body.simple.phone #info {
 }
 
 @media (orientation: landscape) {
-  #mob-bar { right: auto; width: 356px; }
+  #mob-bar { right: auto; width: 382px; }
   body.simple.phone header {
     top: calc(env(safe-area-inset-top) + 12px);
-    left: 370px; right: 8px;
+    left: 396px; right: 8px;
     justify-content: flex-end;
     flex-wrap: nowrap;
   }
   body.simple.phone #info { top: calc(env(safe-area-inset-top) + 52px); }
 }
 
-/* Brush size, strength & direction popover panel. */
+/* Brush size, strength, temperature & direction popover panel. */
 #mob-tune {
   position: fixed;
   top: calc(env(safe-area-inset-top) + 58px);
   right: 8px;
   z-index: 22;
-  width: min(272px, calc(100vw - 16px));
+  width: min(304px, calc(100vw - 16px));
 }
 #mob-tune[hidden] { display: none; }
-#mob-tune .tune-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-#mob-tune .tune-lbl { width: 56px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
-#mob-tune .tune-val { width: 42px; text-align: right; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#mob-tune .tune-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+#mob-tune .tune-lbl { width: 54px; flex: none; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+#mob-tune .tune-val { width: 76px; flex: none; text-align: right; font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mob-tune .tune-off { opacity: .4; }
 #mob-tune .dial-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 #mob-tune .dial-head { width: 100%; display: flex; justify-content: space-between; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
@@ -193,7 +221,11 @@ body.simple.phone #info {
   matBtn = document.createElement('button');
   matBtn.id = 'mob-mat';
   matBtn.type = 'button';
-  matBtn.setAttribute('aria-label', 'materials');
+  matBtn.setAttribute('aria-label', 'material');
+  const matLbl = document.createElement('span');
+  matLbl.className = 'mat-lbl';
+  matLbl.textContent = 'material';
+  matBtn.append(matLbl);
   matBtn.onclick = () => { closeTune(); openMaterialsModal(); };
   bar.append(matBtn);
 
@@ -223,14 +255,19 @@ body.simple.phone #info {
   tuneBtn = document.createElement('button');
   tuneBtn.id = 'mob-tune-btn';
   tuneBtn.type = 'button';
-  tuneBtn.dataset.icon = 'dial';
-  tuneBtn.dataset.px = '20';
   tuneBtn.setAttribute('aria-expanded', 'false');
-  tuneBtn.setAttribute('aria-label', 'size, strength and direction');
+  tuneBtn.setAttribute('aria-label', 'size, strength, temperature and direction');
+  const tTop = document.createElement('span');
+  tTop.className = 'tune-top';
+  tTop.append(icons.icon('dial', 18));
+  tuneSizeBadge = document.createElement('span');
+  tuneSizeBadge.className = 'tune-px';
+  tuneSizeBadge.textContent = '8px';
+  tTop.append(tuneSizeBadge);
   const tLbl = document.createElement('span');
   tLbl.className = 'm-lbl';
-  tLbl.textContent = 'brush';
-  tuneBtn.append(tLbl);
+  tLbl.innerHTML = 'size/aim<i class="caret"></i>';
+  tuneBtn.append(tTop, tLbl);
   tuneBtn.onclick = (e) => { e.stopPropagation(); toggleTune(); };
   bar.append(tuneBtn);
 
@@ -261,7 +298,7 @@ function buildTunePanel() {
   head.className = 'jp-m-head';
   const title = document.createElement('span');
   title.className = 'jp-m-title';
-  title.textContent = 'size · strength · direction';
+  title.textContent = 'size · strength · temp · aim';
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'jp-m-x';
@@ -305,6 +342,22 @@ function buildTunePanel() {
   slider(strSlider);
   strSlider.max = '23';
   strSlider.oninput = () => { api.setHoseLevel(Number(strSlider.value) / 23); syncTune(); };
+
+  // Spawn temperature slider (synced with desktop #temp-s, with phase marks)
+  tempRow = document.createElement('div');
+  tempRow.className = 'tune-row';
+  const tpLbl = document.createElement('span');
+  tpLbl.className = 'tune-lbl';
+  tpLbl.textContent = 'temp';
+  tempSliderEl = document.createElement('div');
+  tempSliderEl.id = 'mob-temp';
+  tempSliderEl.className = 'steps';
+  tempSliderEl.setAttribute('aria-label', 'spawn temperature');
+  tempVal = document.createElement('span');
+  tempVal.className = 'tune-val';
+  tempRow.append(tpLbl, tempSliderEl, tempVal);
+  slider(tempSliderEl);
+  tempSliderEl.oninput = () => { api.setTempIndex(Number(tempSliderEl.value)); syncTune(); };
 
   // Direction circular drag dial
   dirWrap = document.createElement('div');
@@ -354,7 +407,7 @@ function buildTunePanel() {
   });
 
   dirWrap.append(dHead, dialSvg);
-  body.append(sRow, strRow, dirWrap);
+  body.append(sRow, strRow, tempRow, dirWrap);
   tunePanel.append(head, body);
   document.body.append(tunePanel);
 }
@@ -385,6 +438,14 @@ function syncTune() {
   dirWrap.classList.toggle('tune-off', !onHose);
   strSlider.value = String(Math.round(st.level * 23));
   strVal.textContent = `${Math.round(st.level * 100)}%`;
+
+  const ts = api.tempState();
+  tempRow.classList.toggle('tune-off', !ts.on);
+  tempSliderEl.max = String(ts.max);
+  tempSliderEl.marks = ts.marks;
+  tempSliderEl.value = String(ts.index);
+  tempVal.textContent = ts.label;
+  tempVal.title = ts.label;
 
   const a = st.aim;
   const hx = DIAL_C + Math.sin(a) * DIAL_R;
@@ -457,6 +518,7 @@ export function sync() {
     matBtn.style.backgroundColor = st.colour || 'var(--panel)';
     matBtn.setAttribute('aria-label', st.materialName ? `materials: ${st.materialName}` : 'materials');
   }
+  if (tuneSizeBadge) tuneSizeBadge.textContent = `${st.px}px`;
   if (tunePanel && !tunePanel.hidden) syncTune();
 }
 

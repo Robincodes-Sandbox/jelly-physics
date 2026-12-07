@@ -191,8 +191,8 @@ function controlsContent(phoneMode) {
         <div class="intro-h">touch</div>
         <dl class="intro-grid">
           <dt>drag</dt><dd>pour, draw or erase</dd>
-          <dt>circle</dt><dd>pick any material</dd>
-          <dt>brush</dt><dd>size, strength and hose direction</dd>
+          <dt>material</dt><dd>top-left swatch picks any material</dd>
+          <dt>size/aim</dt><dd>top-right opens size, strength, temp &amp; direction</dd>
         </dl>
       </div>
       <div class="intro-sec">
@@ -286,8 +286,8 @@ export function mountIntro({ simpleOn, phoneOn }) {
   if (phoneOn) {
     body.innerHTML = `<dl class="intro-grid">
       <dt>drag</dt><dd>pour, draw or erase</dd>
-      <dt>circle</dt><dd>pick any material</dd>
-      <dt>brush</dt><dd>size, strength &amp; direction</dd>
+      <dt>material</dt><dd>top-left opens all materials</dd>
+      <dt>size/aim</dt><dd>top-right sets size, strength, temp &amp; aim</dd>
     </dl>`;
   } else {
     body.append(controlsContent(false));

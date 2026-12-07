@@ -394,6 +394,7 @@ function tempApply() {
   $('temp-s-v').title = s.say;
   // Off the bar's tools the spawns are the rows' own.
   pane?.view?.set_spawn_temperature(!$('temp-set').hidden && s.c !== null ? s.c : NaN);
+  mobile.sync();
 }
 function showTemp() {
   shapes.show(!simple.ON && mode === 'draw' && !!pane);
@@ -1406,6 +1407,20 @@ mobile.setup({
   },
   setHoseLevel: (share) => { hose.set(hose.aimRad(), share); dirty = true; },
   setHoseAim: (rad) => { hose.point(rad); dirty = true; },
+  tempState: () => ({
+    on: !$('temp-set').hidden && tempStops.length > 0,
+    index: Number($('temp-s').value) || 0,
+    max: Math.max(0, tempStops.length - 1),
+    marks: tempStops.flatMap((s, k) => (s.mark ? [k] : [])),
+    label: $('temp-s-v').textContent || 'default',
+  }),
+  setTempIndex: (i) => {
+    if (!tempStops.length) return;
+    const k = Math.max(0, Math.min(tempStops.length - 1, i));
+    $('temp-s').value = String(k);
+    tempKept = tempStops[k].c;
+    tempApply();
+  },
   brushState: () => {
     const s = $('brush');
     const h = pane?.h;

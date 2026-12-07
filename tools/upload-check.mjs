@@ -255,7 +255,7 @@ try {
         simple: document.body.classList.contains('simple'),
         quality: document.querySelector('#res .now')?.textContent,
         oldToolsHidden: getComputedStyle(document.getElementById('tools')).display === 'none',
-        matCircle: mr && Math.abs(mr.width - mr.height) < 1 && getComputedStyle(mat).borderRadius === '50%' && mat.style.getPropertyValue('--tile').startsWith('url('),
+        matSquare: mr && mr.width > mr.height && getComputedStyle(mat).borderRadius === '0px' && mat.querySelector('.mat-lbl')?.textContent === 'material' && mat.style.getPropertyValue('--tile').startsWith('url('),
         surfaceW: cv?.width,
         backdropSeries: globalThis.jpBackdrop?.series?.length ?? 0,
         tools,
@@ -263,7 +263,7 @@ try {
     });
     check('phone portrait: phone+simple on, defaults to low quality, old tools strip gone', mob.phone && mob.simple && mob.quality === 'low' && mob.oldToolsHidden, mob);
     check('phone portrait: surface capped at dpr=1 and backdrop animates', mob.surfaceW <= 1600 && mob.backdropSeries > 0, { surfaceW: mob.surfaceW, backdropSeries: mob.backdropSeries });
-    check('phone portrait: circular materials button', mob.matCircle);
+    check('phone portrait: square wider material button with "material" label', mob.matSquare);
     check('phone portrait: 4 tool buttons with icon + text labels', mob.tools.every((t) => t.svg && t.label) && mob.tools.map((t) => t.label).join(',') === 'hose,fixed,fall,erase', mob.tools);
 
     // Dismiss intro card, tap circle materials button -> large scrollable modal opens
@@ -293,11 +293,17 @@ try {
     check('phone: fixed mode materials modal offers solids only', fixedMats.join(',') === 'wood,steel,concrete', fixedMats);
     await page.tap('#mob-mat-modal .jp-m-x');
 
-    // Tap brush control -> panel opens with size, strength, and draggable circular direction dial
+    // Tap size/aim control -> panel opens with size, strength, temperature, and draggable circular direction dial
     await page.tap('#mob-drop');
     await page.tap('#mob-tune-btn');
     await page.waitForTimeout(100);
-    check('phone: tapping brush opens size/strength/direction panel', await page.evaluate(() => jpDebug.mobile().tuneOpen));
+    check('phone: tapping size/aim opens brush & hose panel', await page.evaluate(() => jpDebug.mobile().tuneOpen));
+    const tempBefore = await page.evaluate(() => document.querySelector('#mob-temp')?.nextElementSibling?.textContent);
+    const tempBox = await page.locator('#mob-temp').boundingBox();
+    await page.mouse.click(tempBox.x + tempBox.width * 0.85, tempBox.y + tempBox.height / 2);
+    await page.waitForTimeout(80);
+    const tempAfter = await page.evaluate(() => [document.querySelector('#mob-temp')?.nextElementSibling?.textContent, document.getElementById('temp-s-v')?.textContent]);
+    check('phone: temperature slider updates spawn temperature', tempAfter[0] !== tempBefore && tempAfter[0] === tempAfter[1], { before: tempBefore, after: tempAfter });
     const dialBox = await page.locator('#mob-dial').boundingBox();
     // Drag dial handle to the right (+90 deg)
     await page.mouse.move(dialBox.x + dialBox.width / 2, dialBox.y + dialBox.height * 0.85);
