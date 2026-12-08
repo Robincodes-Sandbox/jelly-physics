@@ -343,6 +343,10 @@ export function mountIntro({ simpleOn, phoneOn }) {
     dismiss();
     if (helpBtn) helpBtn.setAttribute('aria-pressed', 'true');
     const bodyEl = controlsContent(phoneOn);
+    const srcSec = document.createElement('div');
+    srcSec.className = 'intro-sec';
+    srcSec.innerHTML = `<div class="intro-h">source</div><dl class="intro-grid"><dt>github</dt><dd><a id="repo-link" href="https://github.com/Robincodes-Sandbox/jelly-physics" target="_blank" rel="noopener">Robincodes-Sandbox/jelly-physics</a> (MIT)</dd></dl>`;
+    bodyEl.append(srcSec);
     const toggle = document.createElement('label');
     toggle.className = 'jp-m-chk';
     toggle.style.marginTop = '10px';
