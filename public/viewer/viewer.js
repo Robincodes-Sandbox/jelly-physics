@@ -264,8 +264,9 @@ function palette(h, gpuPath) {
     const id = materialId(h, name);
     // A place whose material the engine lacks is left out; the rest keep their keys.
     if (!id) return;
-    // In simple mode, drawing in place (fixed) offers solid materials only.
+    // In simple mode, drawing in place (fixed) offers solid materials only, and the hose offers everything but them.
     if (simple.ON && mode === 'draw' && jp.jp_material_family(h, id) !== 0) return;
+    if (simple.ON && mode === 'drop' && jp.jp_material_family(h, id) === 0) return;
     // The tile is the material's own pixels; its name stays the button's text for the tools that pick by name.
     const b = document.createElement('button');
     const nm = document.createElement('span');
@@ -1459,6 +1460,7 @@ mobile.setup({
       if (!id || !offered(h, id, gpuPath)) continue;
       const solid = jp.jp_material_family(h, id) === 0;
       if (mode === 'draw' && !solid) continue;
+      if (mode === 'drop' && solid) continue;
       const [short, facts] = FACTS[name] ?? [name, desc];
       const colour = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
       items.push({ id, name, short, facts, colour, tileUrl: all.get(id)?.toDataURL() ?? '', solid });
