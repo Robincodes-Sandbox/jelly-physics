@@ -106,7 +106,7 @@ if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
-const picked = { drop: 0, draw: 0, fall: 0, erase: 0 };
+const picked = { drop: 0, draw: 0, fall: 0, spark: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
 // The weapons tool's gun, kept across restarts.
@@ -131,7 +131,7 @@ function materialName(h, id) {
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them;
 // creamed corn and coffee (#204) are Twin Peaks' and have no places in the game's palette.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam', 'gunpowder', 'nitroglycerin', 'c4', 'thermite'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -142,7 +142,12 @@ const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', '
 // get no places: they come from burning.
 const PLACES = [
   ['water', 'runny; oil floats on it'], ['sand', 'pours into heaps'], ['oil', 'light, floats on water'],
-  ['lava', '1150 C, crusts as it cools'], ['gravel', 'coarse, steep heaps'], ['soil', 'loose earth, low heaps'],
+  ['lava', '1150 C, crusts as it cools'],
+  ['gunpowder', 'burns as a fuse; explodes when confined; wet will not light'],
+  ['nitroglycerin', 'dense shock-sensitive liquid; explodes on impact or heat'],
+  ['c4', 'mouldable putty; ignores fire & drops; trigger with Spark'],
+  ['thermite', 'burns white-hot into molten slag; melts straight through steel'],
+  ['gravel', 'coarse, steep heaps'], ['soil', 'loose earth, low heaps'],
   ['snow', 'light grains, steep'], ['honey', 'thick, slow to spread'], ['tar', 'barely moves when cold'],
   ['brine', 'salt water, sinks in water'],
   ['crude', 'dark, thick, floats'], ['ice', 'cold grains, melts to water'], ['salt', 'dissolves in water'],
@@ -172,6 +177,10 @@ const FACTS = {
   flour: ['flour', '550 kg/m³ · cohesive powder'], 'molten glass': ['hot glass', '2350 kg/m³ · 1800 C, very slow'],
   glass: ['glass', '2500 kg/m³ · melts at 1700 C'], basalt: ['basalt', '2700 kg/m³ · heaps at 40°'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
+  gunpowder: ['gunpowder', '1000 kg/m³ · fuse / confined blast'],
+  nitroglycerin: ['nitro', '1600 kg/m³ · impact & heat HE'],
+  c4: ['C4', '1650 kg/m³ · Spark-triggered putty'],
+  thermite: ['thermite', '2200 kg/m³ · melts steel @ 2500 °C'],
 };
 // Twin Peaks (twinpeaks.js): its four places and starts replace the game's for the session.
 if (twin.ON) { PLACES.splice(0, PLACES.length, ...twin.PLACES); Object.assign(FACTS, twin.FACTS); Object.assign(STARTS, twin.STARTS); }
@@ -206,7 +215,7 @@ const places = () => {
 const slotOf = (name) => places().findIndex((p) => p?.[0] === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
-const KEYS = { drop: 'Q', draw: 'B', fall: 'V', erase: 'E', heat: 'H', gun: 'X' };
+const KEYS = { drop: 'Q', draw: 'B', fall: 'V', spark: 'F', erase: 'E', heat: 'H', gun: 'X' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
@@ -229,7 +238,7 @@ function palette(h, gpuPath) {
   box.replaceChildren();
   $('picked').textContent = '';
   if (simple.ON) $('mat-title').textContent = mode === 'draw' ? 'materials · solids' : 'materials';
-  if (mode === 'erase' && !simple.ON) return;
+  if ((mode === 'erase' || mode === 'spark') && !simple.ON) return;
   if (mode === 'heat') {
     for (const [sign, name, c] of HEAT) {
       const b = document.createElement('button');
@@ -295,10 +304,10 @@ function palette(h, gpuPath) {
       mobile.sync();
     };
     box.append(b);
-    if (mode !== 'erase' && material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
+    if (mode !== 'erase' && mode !== 'spark' && material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
   });
-  // Nothing kept for this tool: water for the hose/fall, the first solid for fixed draw. Erase picks none.
-  if (mode === 'erase') return;
+  // Nothing kept for this tool: water for the hose/fall, the first solid for fixed draw. Erase & Spark pick none.
+  if (mode === 'erase' || mode === 'spark') return;
   const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
   if (!box.querySelector('.on')) quietly([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits));
 }
@@ -831,7 +840,7 @@ function toolFor(m, id) {
   const solid = jp.jp_material_family(pane.h, id) === 0;
   if (simple.ON) {
     if (m === 'fall') return 'fall';
-    if (m === 'drop' || m === 'draw' || m === 'erase') return solid ? 'draw' : 'drop';
+    if (m === 'drop' || m === 'draw' || m === 'erase' || m === 'spark') return solid ? 'draw' : 'drop';
     return m;
   }
   if (m !== 'drop' && m !== 'draw') return m;
@@ -870,6 +879,8 @@ function setMode(m) {
   $('m-draw').classList.toggle('on', m === 'draw');
   $('m-fall').hidden = !simple.ON;
   $('m-fall').classList.toggle('on', m === 'fall');
+  $('m-spark').hidden = !pane?.view;
+  $('m-spark').classList.toggle('on', m === 'spark');
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
   $('m-heat').hidden = simple.ON || !HEAT_TOOL;
@@ -886,6 +897,7 @@ function setMode(m) {
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
 $('m-fall').onclick = () => setMode('fall');
+$('m-spark').onclick = () => setMode('spark');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
 $('m-gun').onclick = () => setMode('gun');
@@ -973,6 +985,7 @@ addEventListener('keydown', (e) => {
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'v' && simple.ON) setMode('fall');
+  if (k === 'f' && pane?.view) setMode('spark');
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL && !simple.ON) setMode('heat');
   if (k === 'x' && !simple.ON) setMode('gun');
@@ -994,7 +1007,7 @@ for (const [type, down] of [['keydown', true], ['keyup', false]]) {
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
 // The brush ring in the tool's colour, as in the stylesheet.
-const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], erase: [255, 127, 168], heat: [255, 138, 61] };
+const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], spark: [255, 184, 48], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
 function overlay() {
   if (!dirty || !over || !pane) return;
@@ -1031,7 +1044,7 @@ function tool(h) {
   if (!pointer.down || pointer.rect) return;
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
   if (mode === 'draw' || mode === 'fall' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
-  if (mode === 'heat') return;
+  if (mode === 'heat' || mode === 'spark') return;
   const r = brushPx();
   // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
   // where the sim drops what it spawns. At a world scale the tap runs sqrt(SCALE) times faster in metres, Froude's
@@ -1146,18 +1159,24 @@ function gpuFrame(real, gap) {
     const didEdit = pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay;
     if (didEdit) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark' && !p.replay) { p.view.spark(pointer.cx, pointer.cy, r); }
+    const expBusy = !p.replay && !!p.view.explosives_busy?.();
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
-    // mount is busy or something is still flying.
+    // mount is busy, something is still flying, or energetic/explosive materials are active.
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    } else if (p.guns && !p.replay && characters.busy()) p.view.sense();
+    } else if (p.guns && !p.replay && (characters.busy() || expBusy)) p.view.sense();
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
     } else if (!simple.ON || ticks > 0 || didEdit || gpuRun === 0 || p.needPresent()) {
       p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
+    }
+    if (p.guns && !p.replay && p.view.take_explosive_fx) {
+      const fx = p.view.take_explosive_fx();
+      if (fx.length) p.guns.ingestExplosives(fx);
     }
     if (!simple.ON || session.recording()) session.after(p.view, fps);
     if (!simple.ON) film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());

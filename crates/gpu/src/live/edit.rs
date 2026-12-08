@@ -111,6 +111,40 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// Surface pixels from top-left to world pixels, y up.
+    pub fn to_world_px(&self, x: f32, y: f32) -> (f32, f32) {
+        let (wx, wy) = self.to_world(x, y);
+        let s = self.matter.p.s;
+        (wx / s, wy / s)
+    }
+
+    /// Heat tool directly in world pixels (y up), radius in world pixels.
+    pub fn warm_world(&mut self, wx_px: f32, wy_px: f32, radius_px: f32, sign: f32) {
+        let s = self.matter.p.s;
+        let (wx, wy, r) = (wx_px * s, wy_px * s, radius_px.max(0.5) * s);
+        self.matter.heat.warm(wx, wy, r, sign);
+        self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
+    }
+
+    /// Fire pixels directly in world pixels (y up), radius in world pixels.
+    pub fn light_world(&mut self, wx_px: f32, wy_px: f32, radius_px: f32) {
+        let s = self.matter.p.s;
+        let (wx, wy, r) = (wx_px * s, wy_px * s, radius_px.max(0.5) * s);
+        self.matter.heat.light(wx, wy, r);
+        self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
+    }
+
+    /// Shock-compacts compactable grains in world pixels x0..x1, y0..y1 toward `frac` (0..=1) of their dense limit
+    /// and optionally raises their scorch level.
+    pub fn compact_shock(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, frac: f32, level: u8) -> bool {
+        if self.erase.len() >= ERASE_RECTS || !frac.is_finite() {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [frac.clamp(0.0, 1.0), 0.0, 4.0, f32::from(level)]));
+        true
+    }
+
     /// A laser ray's stop on loose matter for the next tick at (x, y) m in the world, along `u` (heat.rs `beam`,
     /// pixel-game-4#111): `heat_j` into the first cell holding matter, by its absorptance.
     pub fn beam(&mut self, x_m: f32, y_m: f32, u: [f32; 2], heat_j: f32) {
@@ -298,6 +332,35 @@ impl Live {
         self.matter.viscous |= self.matter.taken.is_viscous(m);
         self.matter.heat.on |= self.matter.heat.spawns_hot(m);
         self.placed.push(Part { x: [x * s, y * s], v: [vx, vy], m, d, ..Part::default() });
+        true
+    }
+
+    /// Like `place_moving`, spawning the particle at an explicit temperature `temp_c` (using `pour.wgsl`'s `SHAPE_MARK`).
+    pub fn place_moving_temp(&mut self, x: f32, y: f32, vx: f32, vy: f32, material: u16, temp_c: f32) -> bool {
+        let s = self.matter.p.s;
+        let Some((m, d)) = self.matter.taken.of(material) else { return false };
+        let (ox, oy) = self.matter.origin_px;
+        let g = &self.matter.ground;
+        let ph = (g.px.len() / g.w.max(1)) as i32;
+        let (bx, by) = (x.floor() as i32 - ox, y.floor() as i32 - oy);
+        if !(vx.is_finite() && vy.is_finite() && temp_c.is_finite()) || bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
+            return false;
+        }
+        let m = crate::taken::word(m, crate::taken::seed(self.spawned));
+        self.spawned += 1;
+        self.matter.grains |= self.matter.taken.is_grain(m);
+        self.matter.freezable |= self.matter.taken.freezes(m);
+        self.matter.viscous |= self.matter.taken.is_viscous(m);
+        self.matter.heat.on = true;
+        let (lo, hi) = self.spawn_range_c;
+        self.placed.push(Part {
+            x: [x * s, y * s],
+            v: [vx, vy],
+            cu: [temp_c.clamp(lo, hi), 3.0e38],
+            m,
+            d,
+            ..Part::default()
+        });
         true
     }
 }

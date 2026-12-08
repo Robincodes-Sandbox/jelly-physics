@@ -233,7 +233,7 @@ function controlsContent(phoneMode) {
       </div>
       <dl class="intro-grid">
         <dt>right-click</dt><dd>3-ring material wheel</dd>
-        <dt>Q B V E</dt><dd>hose, fixed, fall, erase</dd>
+        <dt>Q B V F E</dt><dd>hose, fixed, fall, spark, erase</dd>
         <dt>space / R</dt><dd>pause / restart</dd>
       </dl>
     </div>

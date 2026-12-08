@@ -113,6 +113,7 @@ body.simple.phone #readout { display: none; }
 #mob-drop { --c: var(--hose); }
 #mob-draw { --c: var(--draw); }
 #mob-fall { --c: #7be382; }
+#mob-spark { --c: #ffb830; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
   flex: 0 0 auto; width: 64px; height: 44px;
@@ -237,6 +238,7 @@ body.simple.phone #info {
     ['drop', 'hose', 'hose'],
     ['draw', 'fixed', 'fixed'],
     ['fall', 'fall', 'fall'],
+    ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
   ];
   for (const [m, ico, lbl] of defs) {
@@ -494,7 +496,7 @@ function openMaterialsModal() {
   for (const it of items) {
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = `mob-mat-row${it.id === currentId && mode !== 'erase' ? ' on' : ''}`;
+    row.className = `mob-mat-row${it.id === currentId && mode !== 'erase' && mode !== 'spark' ? ' on' : ''}`;
     row.dataset.material = it.name;
     const sw = document.createElement('span');
     sw.className = 'sw';

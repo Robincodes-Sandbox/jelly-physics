@@ -218,6 +218,7 @@ impl GpuView {
     /// Sizes the game's maps to the world, `w` by `h` pixels, and clears what is in flight; the draws run on.
     pub fn game_world(&mut self, w: i32, h: i32) {
         self.sensed = Sensed { w, h, loose: vec![0; (w.max(0) * h.max(0)) as usize], ..Sensed::default() };
+        self.explosives.resize(w, h);
         self.play.clear();
     }
 
@@ -238,8 +239,11 @@ impl GpuView {
                 }
             }
         }
-        if let Some((tick, parts, materials)) = self.live.take_particles() {
+        if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {
             let s = self.sim.settings.pixel_size_m;
+            if self.explosives.armed || states.is_some() {
+                self.explosives.ingest_readback(tick, s, &self.sim.table, &parts, &materials, states.as_deref());
+            }
             let g = &mut self.sensed;
             g.loose.fill(0);
             g.copy.clear();
@@ -252,7 +256,11 @@ impl GpuView {
                 }
             }
         }
-        self.live.request_particles(self.ticks);
+        if self.explosives.armed {
+            self.live.request_pore(self.ticks);
+        } else {
+            self.live.request_particles(self.ticks);
+        }
     }
 
     /// Per world pixel, rows from the bottom: 0 empty, 1 ground, 2 grains, 3 liquid.

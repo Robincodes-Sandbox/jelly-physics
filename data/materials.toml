@@ -902,3 +902,76 @@ conductivity_w_m_k = 0.025
 emissivity = 0.9
 temperature_c = 100.0
 source = "water vapour at 100 C and 1 atm: 0.598 kg/m3, c 2.01 kJ/kg K (steam tables, from memory, unchecked); a palette placeholder only, nothing of this row is ever matter; the pour writes steam mass and its sensible heat into the air grid (pixel-game-4#252)"
+
+# Energetic materials: gunpowder (deflagrant + confined blast), nitroglycerin (shock-sensitive dense liquid HE),
+# C4 (insensitive shapeable putty HE), and thermite (high-temp steel-melting incendiary).
+[[material]]
+name = "gunpowder"
+family = "granular"
+density_kg_m3 = 1000.0     # bulk granulated black powder (950 to 1050 kg/m3)
+friction_angle_deg = 32.0
+cohesion_pa = 80.0
+youngs_modulus_pa = 2.0e6
+poisson_ratio = 0.28
+permeability_m2 = 1.2e-11  # granular powder; absorbs water into pores, which suppresses ignition until dried
+pore = { porosity = 0.42, residual = 0.04, vg_alpha_per_m = 12.0, vg_n = 2.4, suction_m = 0.055 }
+colour_rgb = [54, 52, 56]
+colour_spread = 0.14
+specific_heat_j_kg_k = 900.0
+conductivity_w_m_k = 0.25
+emissivity = 0.92
+temperature_c = 20.0
+impact_pa = 4.0e6
+source = "black powder (75% KNO3, 15% charcoal, 10% sulfur): bulk density ~1000 kg/m3, repose ~32 deg, c ~900 J/kg K, k ~0.25 W/m K (handbook values, typical); porous granular bed so water wets it and blocks ignition; deflagration and confinement-to-blast transition simulated in webgpu explosives module"
+
+[[material]]
+name = "nitroglycerin"
+family = "liquid"
+density_kg_m3 = 1600.0     # dense oily liquid (1.59-1.60 g/cm3 at 20 C); sinks under water
+expansion_per_k = 7.0e-4
+viscosity_pa_s = 0.036     # 36 mPa s at 20 C (oily, heavier than water)
+colour_rgb = [232, 212, 140]
+deep_rgb = [174, 140, 58]
+absorption_per_m = 2.2
+colour_spread = 0.0
+specific_heat_j_kg_k = 1490.0
+conductivity_w_m_k = 0.18
+emissivity = 0.90
+temperature_c = 20.0
+source = "nitroglycerin at 20 C: density 1600 kg/m3, viscosity 36 mPa s, specific heat 1490 J/kg K, pale straw-yellow oily liquid (CRC / Explosives handbook values, typical); shock and thermal detonation simulated in webgpu explosives module"
+
+[[material]]
+name = "c4"
+family = "granular"
+density_kg_m3 = 1650.0     # Composition C-4 plastic explosive (1.60-1.66 g/cm3)
+friction_angle_deg = 46.0
+cohesion_pa = 22000.0      # stiff mouldable putty; sticks and holds shape without creeping
+youngs_modulus_pa = 2.5e6
+poisson_ratio = 0.35
+permeability_m2 = 1.0e-16  # hydrophobic plasticised binder; water cannot soak through
+colour_rgb = [184, 176, 146]
+colour_spread = 0.05
+specific_heat_j_kg_k = 1200.0
+conductivity_w_m_k = 0.26
+emissivity = 0.90
+temperature_c = 20.0
+impact_pa = 12.0e6
+source = "Composition C-4 (91% RDX + plasticiser): density ~1650 kg/m3, hydrophobic mouldable putty (off-white/tan), c ~1200 J/kg K, k ~0.26 W/m K (handbook values, typical); insensitive to impact and ordinary fire, detonated by Spark tool or sympathetic blast wave"
+
+[[material]]
+name = "thermite"
+family = "granular"
+density_kg_m3 = 2200.0     # iron(III) oxide + aluminium powder blend (bulk ~2.0-2.4 g/cm3)
+friction_angle_deg = 36.0
+cohesion_pa = 300.0
+youngs_modulus_pa = 3.0e6
+poisson_ratio = 0.28
+permeability_m2 = 2.0e-11
+colour_rgb = [132, 68, 56]
+colour_spread = 0.18
+specific_heat_j_kg_k = 720.0
+conductivity_w_m_k = 0.85
+emissivity = 0.85
+temperature_c = 20.0
+impact_pa = 8.0e6
+source = "iron-oxide / aluminium thermite mix (Fe2O3 + 2Al): bulk density ~2200 kg/m3, rust-red powder with metallic flecks, c ~720 J/kg K, k ~0.85 W/m K (typical); requires high ignition temperature (~1100 C, lava or Spark), burns non-explosively into superheated molten slag that melts through steel"

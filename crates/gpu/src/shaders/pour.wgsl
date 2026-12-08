@@ -168,6 +168,7 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
         var kicked = false;
         var pushed = false;
         var lv = 0u;
+        var compact_frac = 0.0;
         for (var i = 0u; i < ERASE_RECTS; i++) {
             if (i >= n) { break; }
             let e = kick(i);
@@ -181,11 +182,25 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
                 v += e.xy;
                 pushed = true;
             }
+            if (e.z == 4.0) {
+                compact_frac = max(compact_frac, clamp(e.x, 0.0, 1.0));
+            }
             lv = max(lv, u32(e.w));
         }
         if (kicked) {
             parts[k].cu = vec2<f32>(0.0);
             parts[k].cv = vec2<f32>(0.0);
+        }
+        // Shock compaction (ADR 0102 hook): compresses compactable non-bean grains toward their dense limit.
+        if (compact_frac > 0.0 && parts[k].b == 0u) {
+            let mat = mats[clamp(parts[k].m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
+            if (mat._f.w < 0.0) {
+                let target_ln_j = mat._f.w * compact_frac;
+                let cur_ln_j = bitcast<f32>(parts[k].r);
+                if (target_ln_j < cur_ln_j) {
+                    parts[k].r = bitcast<u32>(target_ln_j);
+                }
+            }
         }
         // Bounded so no blow, nor any sum of them, leaves it past IMPULSE_VMAX.
         let s = length(v);

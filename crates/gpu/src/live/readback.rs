@@ -84,7 +84,11 @@ impl Live {
         }
         g.queue.submit([enc.finish()]);
         let ready = rb.ready.clone();
-        let end = if states { size } else { TALLY_BYTES + PART_BYTES * u64::from(n) };
+        let end = if states {
+            TALLY_BYTES + PART_BYTES * cap + crate::heat::STATE_BYTES * u64::from(n)
+        } else {
+            TALLY_BYTES + PART_BYTES * u64::from(n)
+        };
         buf.slice(..end).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
         (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited, rb.states) = (true, label, n, rb.offered, 0, states);
         true
@@ -104,6 +108,16 @@ impl Live {
         let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
         let materials = parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>();
         Some((label, at, materials, parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect()))
+    }
+
+    /// As `take_particles`, plus each particle's `(enthalpy_h, wet_w)` when the copy was requested via `request_pore`.
+    #[allow(clippy::type_complexity, reason = "label, positions/velocities, material tags, and optional heat states")]
+    pub fn take_particles_with_state(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>, Option<Vec<(f32, u32)>>)> {
+        let (label, parts, states) = self.take_parts()?;
+        let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
+        let materials = parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>();
+        let st = states.map(|v| v.into_iter().map(|s| (s.h, s.w)).collect());
+        Some((label, at, materials, st))
     }
 
     /// The copy `request_pore` made, for the page's wetness read-out (pixel-game-4#153, #193): each pore grain's
@@ -132,7 +146,11 @@ impl Live {
             rb.waited += 1;
             return None;
         }
-        let end = if rb.states { TALLY_BYTES + (PART_BYTES + crate::heat::STATE_BYTES) * cap } else { TALLY_BYTES + PART_BYTES * u64::from(rb.copied) };
+        let end = if rb.states {
+            TALLY_BYTES + PART_BYTES * cap + crate::heat::STATE_BYTES * u64::from(rb.copied)
+        } else {
+            TALLY_BYTES + PART_BYTES * u64::from(rb.copied)
+        };
         let out = buf.slice(..end).get_mapped_range().ok().map(|range| {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);

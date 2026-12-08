@@ -47,7 +47,7 @@ export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0, px = 0.015) {
     setPixel(px);
-    Object.assign(this, { view, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, holder, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], waves: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false, shake: { amp: 0, t: 0 } });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -72,7 +72,72 @@ export class Guns {
   index(name) { return this.rows.findIndex((g) => g.name === canon(name)); }
   row(name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0; }
+  busy() { return !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.waves.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0 || this.shake.amp > 0.08; }
+
+  // Consumes flat 6-float records from `GpuView::take_explosive_fx()`:
+  // [kind, x_px, y_px, radius_px, intensity, variant]
+  // kind 1 = blast (variant 1 gunpowder, 2 nitro, 3 C4), 2 = spark tool, 3 = fuse spark, 4 = thermite shower, 5 = spall.
+  ingestExplosives(arr) {
+    if (!arr || !arr.length) return;
+    for (let k = 0; k + 5 < arr.length; k += 6) {
+      const kind = arr[k], x = arr[k + 1], y = arr[k + 2], r = arr[k + 3], inten = arr[k + 4], v = arr[k + 5];
+      if (kind === 1) {
+        // 1-frame white-hot HDR core flash + warm bloom.
+        const bloomR = Math.max(18, r * 1.9);
+        this.flashes.push({ x, y, t: 0.14, life: 0.14, r: bloomR, blast: true, variant: v });
+        // Crisp expanding shockwave ring.
+        this.waves.push({ x, y, r0: Math.max(4, r * 0.3), r1: Math.max(28, r * 3.2), t: 0.19, life: 0.19, variant: v });
+        // Off-solver ballistic incandescent sparks & embers (zero solver substep cost).
+        const count = Math.min(46, Math.round(16 + inten * 20));
+        for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
+          const a = Math.random() * 6.2832;
+          const spd = (140 + Math.random() * 290) * Math.max(0.65, Math.min(1.5, inten));
+          const life = 0.16 + Math.random() * 0.34;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, hot: true, grav: 320, variant: v });
+        }
+        // Subtle damped camera micro-shake scaled to W^(1/3).
+        this.shake.amp = Math.min(6.5, Math.max(this.shake.amp, 2.0 + inten * 2.6));
+        this.shake.t = 0.18;
+        this.stats.blasts = (this.stats.blasts ?? 0) + 1;
+      } else if (kind === 2) {
+        // Spark / Detonator tool burst.
+        this.flashes.push({ x, y, t: 0.06, life: 0.06, r: Math.max(7, r * 1.4), blast: true, variant: 4 });
+        for (let i = 0; i < 6 && this.sparks.length < SPARK_MAX; i++) {
+          const a = Math.random() * 6.2832;
+          const spd = 65 + Math.random() * 145;
+          const life = 0.09 + Math.random() * 0.14;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, hot: true, grav: 240, variant: 4 });
+        }
+      } else if (kind === 3) {
+        // Gunpowder open-air fuse crackle.
+        this.flashes.push({ x, y, t: 0.05, life: 0.05, r: 5.5, blast: true, variant: 1 });
+        for (let i = 0; i < 3 && this.sparks.length < SPARK_MAX; i++) {
+          const a = (Math.PI * 0.15) + Math.random() * (Math.PI * 0.7);
+          const spd = 55 + Math.random() * 120;
+          const life = 0.10 + Math.random() * 0.16;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, hot: true, grav: 260, variant: 1 });
+        }
+      } else if (kind === 4) {
+        // Thermite blinding white-gold shower.
+        this.flashes.push({ x, y, t: 0.09, life: 0.09, r: Math.max(8, r * 2.1), blast: true, variant: 5 });
+        const count = v > 0.5 ? 6 : 3;
+        for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
+          const a = (Math.PI * 0.1) + Math.random() * (Math.PI * 0.8);
+          const spd = 80 + Math.random() * 195;
+          const life = 0.14 + Math.random() * 0.28;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, hot: true, grav: 360, variant: 5 });
+        }
+      } else if (kind === 5) {
+        // Brittle glass / ice pressure spall glint.
+        for (let i = 0; i < 4 && this.sparks.length < SPARK_MAX; i++) {
+          const a = Math.random() * 6.2832;
+          const spd = 60 + Math.random() * 140;
+          const life = 0.14 + Math.random() * 0.2;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, shard: true, grav: 300 });
+        }
+      }
+    }
+  }
 
   // A mount's shot left world pixel (x, y) along `aim` (rad from +x): its flash and the muzzle's sparks, sized by the
   // row; `launched`, whether the engine put anything in flight.
@@ -192,15 +257,29 @@ export class Guns {
     const real = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const live = (a) => a.filter((e) => (e.t -= real) > 0);
-    // The muzzle's flecks: burning grains of powder, gone in a fifth of a second, and at once where they meet matter.
+    // The muzzle's & blast's flecks: burning grains/embers, arcing with gravity when set and stopping on solid ground.
     for (const e of this.sparks) if (e.vx !== undefined) {
       e.px = e.x; e.py = e.y;
+      if (e.grav) e.vy -= e.grav * real;
       e.x += e.vx * real; e.y += e.vy * real;
       e.vx *= 0.96; e.vy *= 0.96;
-      if (!this.field.open(e.x, e.y)) e.t = 0;
+      if (this.field.occ && !this.field.open(e.x, e.y)) e.t = 0;
     }
-    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.dust = live(this.dust);
-    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.dust.length || this.debris.busy() || this.hot.busy() || this.bubbles.length;
+    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.waves = live(this.waves); this.sparks = live(this.sparks); this.dust = live(this.dust);
+    // Damped camera micro-shake on the view container.
+    if (this.shake.amp > 0.08) {
+      this.shake.t = Math.max(0, this.shake.t - real);
+      this.shake.amp *= Math.exp(-real * 18);
+      if (this.holder) {
+        const sx = (Math.random() - 0.5) * 2 * this.shake.amp;
+        const sy = (Math.random() - 0.5) * 2 * this.shake.amp;
+        this.holder.style.transform = this.shake.amp > 0.12 ? `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)` : '';
+      }
+    } else if (this.holder?.style.transform) {
+      this.holder.style.transform = '';
+      this.shake.amp = 0;
+    }
+    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.waves.length || this.sparks.length || this.dust.length || this.debris.busy() || this.hot.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -227,10 +306,57 @@ export class Guns {
         g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.2832); g.fill();
         continue;
       }
+      if (f.blast) {
+        const k = Math.min(1, f.t / (f.life || 0.14));
+        const ease = k * k;
+        const rad = f.r * (1.15 - 0.35 * k);
+        const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, rad);
+        if (f.variant === 5) {
+          // Blinding white-cyan-gold thermite core.
+          grad.addColorStop(0, `rgba(255,255,255,${Math.min(1, k * 1.4)})`);
+          grad.addColorStop(0.35, `rgba(255,245,190,${0.85 * ease})`);
+          grad.addColorStop(1, 'rgba(255,170,50,0)');
+        } else if (f.variant === 3) {
+          // Crisp high-brisance C4 flash (white-blue-amber).
+          grad.addColorStop(0, `rgba(255,255,255,${Math.min(1, k * 1.6)})`);
+          grad.addColorStop(0.28, `rgba(255,235,175,${0.9 * ease})`);
+          grad.addColorStop(0.62, `rgba(255,140,45,${0.45 * ease})`);
+          grad.addColorStop(1, 'rgba(255,90,20,0)');
+        } else {
+          // Warm orange-gold nitro / gunpowder fireball flash.
+          grad.addColorStop(0, `rgba(255,252,230,${Math.min(1, k * 1.5)})`);
+          grad.addColorStop(0.35, `rgba(255,195,95,${0.85 * ease})`);
+          grad.addColorStop(0.7, `rgba(255,105,28,${0.4 * ease})`);
+          grad.addColorStop(1, 'rgba(220,60,10,0)');
+        }
+        g.fillStyle = grad;
+        g.fillRect(f.x - rad, f.y - rad, rad * 2, rad * 2);
+        // 1-2 frame pure white HDR hotspot on detonation.
+        if (k > 0.65 && f.variant <= 3) {
+          g.fillStyle = `rgba(255,255,255,${(k - 0.65) / 0.35})`;
+          g.beginPath(); g.arc(f.x, f.y, rad * 0.26, 0, 6.2832); g.fill();
+        }
+        continue;
+      }
       const a = Math.min(1, f.t * 14);
       const r = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
       r.addColorStop(0, `rgba(255,240,200,${a})`); r.addColorStop(1, 'rgba(255,140,40,0)');
       g.fillStyle = r; g.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+    }
+    // Expanding translucent shockwave rings (pressure wave front).
+    for (const w of this.waves) {
+      const p = 1 - Math.max(0, w.t / w.life);
+      const eased = 1 - (1 - p) * (1 - p);
+      const rad = w.r0 + (w.r1 - w.r0) * eased;
+      const alpha = (1 - p) * (1 - p);
+      g.strokeStyle = w.variant === 3
+        ? `rgba(220,240,255,${(0.65 * alpha).toFixed(3)})`
+        : `rgba(255,235,195,${(0.60 * alpha).toFixed(3)})`;
+      g.lineWidth = Math.max(0.8, 2.8 * (1 - p));
+      g.beginPath(); g.arc(w.x, w.y, rad, 0, 6.2832); g.stroke();
+      g.strokeStyle = `rgba(255,255,255,${(0.32 * alpha).toFixed(3)})`;
+      g.lineWidth = 0.8;
+      g.beginPath(); g.arc(w.x, w.y, Math.max(1, rad - 1.5), 0, 6.2832); g.stroke();
     }
     for (const t of this.tracers) {
       const dx = t.x1 - t.x0, dy = t.y1 - t.y0, len = Math.hypot(dx, dy) || 1;
@@ -273,8 +399,18 @@ export class Guns {
     for (const s of this.sparks) {
       if (s.hot) {
         const k = Math.min(1, s.t / s.life);
-        g.strokeStyle = `rgba(255,${Math.round(150 + 90 * k)},${Math.round(60 + 90 * k)},${Math.min(1, s.t * 10)})`; g.lineWidth = 0.7;
+        if (s.variant === 5) {
+          // Blinding white-gold thermite iron spark.
+          g.strokeStyle = `rgba(255,${Math.round(225 + 30 * k)},${Math.round(160 + 95 * k)},${Math.min(1, s.t * 10)})`; g.lineWidth = 1.1;
+        } else {
+          g.strokeStyle = `rgba(255,${Math.round(150 + 95 * k)},${Math.round(55 + 115 * k)},${Math.min(1, s.t * 10)})`; g.lineWidth = 0.85;
+        }
         g.beginPath(); g.moveTo(s.px, s.py); g.lineTo(s.x, s.y); g.stroke();
+        continue;
+      }
+      if (s.shard) {
+        g.fillStyle = `rgba(210,240,245,${Math.min(1, s.t * 8)})`;
+        g.fillRect(s.x - 0.6, s.y - 0.6, 1.3, 1.3);
         continue;
       }
       if (s.tiny) { g.fillStyle = `rgba(255,235,170,${Math.min(1, s.t * 12)})`; g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1); continue; }

@@ -45,6 +45,7 @@ impl GpuView {
     ) -> String {
         let id = MaterialId(material);
         let Some(row) = self.sim.table.get(id).cloned() else { return "{\"made\":\"nothing\",\"why\":\"no such row\"}".to_string() };
+        self.explosives.arm_if_energetic(material);
         let mask = Mask::from_bytes(x0, y0, w, h, mask);
         let temp = !(t_centre.is_nan() && t_edge.is_nan());
         let t = |v: f32, o: f32| if v.is_nan() { o } else { v };

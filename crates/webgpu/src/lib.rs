@@ -16,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod character;
+mod explosives;
 mod figure_world;
 mod game_loop;
 mod game_probe;
@@ -73,6 +74,8 @@ pub struct GpuView {
     cast: character::Cast,
     /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
     sprays: sprayer::Sprays,
+    /// Energetic/explosive materials (gunpowder, nitroglycerin, C4, thermite) and Spark tool.
+    explosives: explosives::Explosives,
 }
 
 #[wasm_bindgen]
@@ -372,6 +375,7 @@ impl GpuView {
         if k != 1.0 {
             play.at_scale(k).map_err(|e| JsError::new(&e))?;
         }
+        let explosives = explosives::Explosives::new(&sim.table);
         Ok(GpuView {
             live,
             adapter,
@@ -392,6 +396,7 @@ impl GpuView {
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
             sprays: Default::default(),
+            explosives,
         })
     }
 
@@ -404,7 +409,10 @@ impl GpuView {
                 self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
                 self.ground(x0, y0, x1, y1);
             }
-            Some(Family::Liquid | Family::Granular) => self.live.place(x0, y0, x1, y1, material),
+            Some(Family::Liquid | Family::Granular) => {
+                self.explosives.arm_if_energetic(material);
+                self.live.place(x0, y0, x1, y1, material);
+            }
             _ => {}
         }
     }
@@ -525,6 +533,13 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        if pour {
+            self.explosives.arm_if_energetic(material);
+        }
+        if !self.live.hold_matter && self.explosives.busy() {
+            let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+            self.explosives.step(&mut world, self.ticks, self.tick_s);
+        }
         self.detach_cut();
         self.step_characters();
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
@@ -549,6 +564,7 @@ impl GpuView {
     pub fn reset(&mut self) {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
+        self.explosives.clear_runtime();
         self.reset_at = self.ticks;
     }
 

@@ -178,6 +178,21 @@ const MAPS = {
     '.....WW.....',
     '............',
   ],
+  // Spark / detonator tool: bright starburst over a glowing core.
+  spark: [
+    '.....YY.....',
+    '.....YY.....',
+    '.Y...OO...Y.',
+    '..Y..YY..Y..',
+    '...OYYYYO...',
+    'YYOYYWWYYOYY',
+    'YYOYYWWYYOYY',
+    '...OYYYYO...',
+    '..Y..YY..Y..',
+    '.Y...OO...Y.',
+    '.....YY.....',
+    '.....YY.....',
+  ],
   // Nozzle/aim dial for mobile brush settings.
   dial: [
     '....WWWW....',
