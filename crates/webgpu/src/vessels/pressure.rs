@@ -2,10 +2,9 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use jp_materials::MaterialId;
 use jp_play::Matter;
 
-use super::{FX_VESSEL_BURST, Fill, Vessels, WallStrength, ground::Wall, hash01, wall_strength};
+use super::{FX_VESSEL_BURST, Fill, Vessels, WallStrength, ground::Wall, hash01};
 use crate::{explosives::FX_SPALL, strike::World};
 
 const MAX_PRESSURISED_CAVITIES: usize = 6;
@@ -24,8 +23,15 @@ impl Vessels {
         for p in self.occupied.drain(..) {
             self.occ[p] = 0;
         }
+        let ncav = self.ground.cavities.len();
         self.fill.clear();
-        self.fill.resize(self.ground.cavities.len(), Fill::default());
+        self.fill.resize(ncav, Fill::default());
+        if self.crowded_by_cavity.len() < ncav {
+            self.crowded_by_cavity.resize_with(ncav, Vec::new);
+        }
+        for bucket in &mut self.crowded_by_cavity[..ncav] {
+            bucket.clear();
+        }
         let w = self.w as usize;
         for part in copy.as_chunks::<5>().0 {
             let x = part[0].floor() as i32;
@@ -41,7 +47,10 @@ impl Vessels {
             }
             *n = n.saturating_add(1);
             let fill = &mut self.fill[id];
-            fill.crowded += usize::from(*n == 2);
+            if *n == 2 {
+                fill.crowded += 1;
+                self.crowded_by_cavity[id].push(p);
+            }
             fill.particles += 1;
             fill.grains += u64::from(self.grain.get(part[4] as usize).copied().unwrap_or(false));
         }
@@ -57,10 +66,16 @@ impl Vessels {
         }
 
         let w = self.w as usize;
-        let stride = (fill.crowded / 160).max(1);
+        let h = self.h as usize;
+        let crowded = &self.crowded_by_cavity[id];
+        let stride = (crowded.len() / 160).max(1);
         let mut core = 0.0f32;
-        for &p in self.occupied.iter().filter(|&&p| self.occ[p] >= 2 && self.ground.label(p) == Some(id)).step_by(stride) {
-            // Every cavity pixel has a one-pixel world margin, including the corner samples.
+        for &p in crowded.iter().step_by(stride) {
+            let x = p % w;
+            let y = p / w;
+            if x == 0 || y == 0 || x + 1 >= w || y + 1 >= h {
+                continue;
+            }
             let (mut sum, mut count) = (0u32, 0u32);
             for row in [p - w, p, p + w] {
                 for q in row - 1..=row + 1 {
@@ -83,9 +98,9 @@ impl Vessels {
     }
 
     /// Measures remaining intact wall thickness (in pixels) marching outward from `(gx, gy)` along `(nx, ny)`.
-    fn wall_thickness(&self, gx: i32, gy: i32, nx: f32, ny: f32) -> i32 {
+    fn wall_thickness(&self, gx: i32, gy: i32, nx: f32, ny: f32, max_steps: i32) -> i32 {
         let mut t_px = 1i32;
-        for step in 1..=14 {
+        for step in 1..=max_steps {
             let sx = gx + (nx * step as f32).round() as i32;
             let sy = gy + (ny * step as f32).round() as i32;
             if self.ground.material(sx, sy) == 0 {
@@ -105,7 +120,10 @@ impl Vessels {
         if self.w <= 0 || self.h <= 0 || dt <= 0.0 {
             return;
         }
-        let border = Self::border(world.sim);
+        let d = Self::density(world.sim);
+        let border = jp_scene::scenes::WALL * d;
+        let max_thick_steps = (14 * d).min(48);
+        let ref_thick = 3.0 * d as f32;
         let can_fill = self.needs_particles(world.sim, world.live.particles());
         let revision = world.sim.world.revision();
         let terrain_changed = self.last_ground_revision.replace(revision) != Some(revision);
@@ -159,10 +177,9 @@ impl Vessels {
 
             for &wall in &cav.walls {
                 let Wall { x: gx, y: gy, nx, ny, material: mat_id } = wall;
-                let t_px = self.wall_thickness(gx, gy, nx, ny);
-                let mat_name = world.sim.table.get(MaterialId(mat_id)).map_or("", |m| m.name.as_str());
-                let ws = wall_strength(mat_name);
-                let cap = (ws.burst_excess * (t_px as f32 / 3.0).powf(0.85)).max(0.07);
+                let t_px = self.wall_thickness(gx, gy, nx, ny, max_thick_steps);
+                let ws = self.strength_of(mat_id);
+                let cap = (ws.burst_excess * (t_px as f32 / ref_thick).powf(0.85)).max(0.07);
 
                 // Corner stress concentration: walls with 2+ solid orthogonal neighbors + concave inner corner.
                 let mut ground_n = 0u32;
@@ -227,7 +244,7 @@ impl Vessels {
                 self.damage.insert((gx, gy), next);
 
                 // March visible hairline crack pixels outward along `(nx, ny)` proportionally to `next`!
-                let t_px = self.wall_thickness(gx, gy, nx, ny);
+                let t_px = self.wall_thickness(gx, gy, nx, ny, max_thick_steps);
                 let reach = ((next * 1.15).clamp(0.0, 1.0) * t_px as f32).ceil() as i32;
                 let (tx, ty) = (-ny, nx);
                 for step in 0..=reach {
@@ -271,7 +288,7 @@ impl Vessels {
 
         // Gently relax very light elastic fatigue when pressure drops, while keeping permanent hairline cracks (>= 0.38).
         self.damage.retain(|&(x, y), dmg| {
-            if world.ground_material(x, y) == 0 {
+            if self.ground.material(x, y) == 0 {
                 return false;
             }
             if !stress_map.contains_key(&(x, y)) && *dmg < 0.38 {
@@ -308,11 +325,11 @@ impl Vessels {
             for fault in plan.faults {
                 let Wall { x: bx, y: by, nx, ny, material: mat_id } = fault.wall;
                 let brittle = fault.strength.brittle;
-                let half_w: i32 = if brittle { 2 } else { 1 };
+                let half_w: i32 = if brittle { (2 * d).min(4) } else { d.min(2) };
                 let (tx, ty) = (-ny, nx);
                 let mut any_broken = false;
 
-                for along in -1..=14 {
+                for along in -1..=max_thick_steps {
                     let jag = if along <= 0 { 0.0 } else { (hash01(bx + along * 13, by - along * 7) - 0.5) * 1.4 };
                     let px0 = bx as f32 + nx * along as f32 + tx * jag;
                     let py0 = by as f32 + ny * along as f32 + ty * jag;
@@ -379,9 +396,9 @@ impl Vessels {
             // Launch pressurized blowdown jets out through every freshly opened breach.
             for ((bx, by), norm) in &jet_sites {
                 let jet_v = (3.8 + plan.p_eff * 5.2).clamp(3.2, 9.5);
-                let back_x = (*bx as f32 - norm[0] * 5.0).round() as i32;
-                let back_y = (*by as f32 - norm[1] * 5.0).round() as i32;
-                let rad = 8;
+                let back_x = (*bx as f32 - norm[0] * (5.0 * d as f32)).round() as i32;
+                let back_y = (*by as f32 - norm[1] * (5.0 * d as f32)).round() as i32;
+                let rad = (8 * d).min(24);
                 let x0 = (back_x - rad).max(border);
                 let y0 = (back_y - rad).max(border);
                 let x1 = (back_x + rad + 1).min(w - border);

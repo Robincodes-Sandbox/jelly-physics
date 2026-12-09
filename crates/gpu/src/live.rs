@@ -439,6 +439,8 @@ impl Live {
         self.matter.p.np = self.initial_np;
         self.np = self.initial_np;
         self.rb.bound = self.initial_np;
+        self.placed.clear();
+        self.erase.clear();
         self.matter.vmax = 0.0;
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);

@@ -10,9 +10,9 @@ Fixed-ground pressure vessels, multi-directional radial cracking, and rigid-body
 
 ### State
 
-- `C` stamps a fixed ring, box or cup in the selected solid. Thin, standard and thick walls are 3, 5 and 8 px.
-- Terrain edits rebuild the sealed cavity map. Only sealed cavities with loose matter request particle readbacks for pressure. The pressure view (`P`) still shows wall strain and hairline cracks.
-- Detached wall pieces become rigid shards. Follow-up blasts limit the impulse they hand to moving bodies so a light shard stays below the viewer's runaway threshold. A quick Spark tap registers even between frames.
+- `C` stamps a fixed ring, box or cup in the selected solid. Thin, standard and thick walls scale with display density (3, 5 and 8 play px) so vessels crack and detach consistently across Low, Medium, High and Ultra.
+- Terrain edits rebuild only the tight interior bounding box of sealed cavities via inverse rim flood (`vessels/ground.rs`). Only sealed cavities with loose matter request particle readbacks for pressure, and `P` renders wall strain through a precomputed colour table.
+- Detached wall pieces become rigid shards (and tiny splinters of debris-free solids such as steel clear cleanly without floating). Follow-up blasts limit the impulse handed to moving bodies (`0.55 * MAX_FACE_SPEED_M_S`), nitro erases drifted liquid droplets cleanly instead of chaining into blast storms, gunpowder sealed inside a vessel detonates as a confined charge, and `Live::reset` clears queued particle edits. A quick Spark tap registers even between frames.
 
 ### Try
 

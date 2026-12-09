@@ -487,13 +487,20 @@ impl Explosives {
     }
 
     /// Queues contiguous runs of one energetic material. Returns the pixels accepted before the GPU edit limit.
+    /// When `dilate` is true (liquid nitro), expands the material-filtered GPU erase rect by 1 px so moving
+    /// droplets that drifted between the async readback and GPU erase are cleanly consumed without touching water.
     fn erase_cluster(&mut self, world: &mut World<'_>, mut pixels: Vec<(i32, i32)>, material: u16, tick: u64, dilate: bool) -> Vec<(i32, i32)> {
         pixels.sort_unstable_by_key(|&(x, y)| (y, x));
         pixels.dedup();
+        let pad = if dilate { 1 } else { 0 };
         let mut accepted = 0;
         for run in pixels.chunk_by(|a, b| a.1 == b.1 && a.0 + 1 == b.0) {
             let (x, y) = run[0];
-            if !world.live.erase_material(x, y, x + run.len() as i32, y + 1, material) {
+            let x0 = (x - pad).max(0);
+            let y0 = (y - pad).max(0);
+            let x1 = (x + run.len() as i32 + pad).min(self.w);
+            let y1 = (y + 1 + pad).min(self.h);
+            if !world.live.erase_material(x0, y0, x1, y1, material) {
                 break;
             }
             for &(x, y) in run {
@@ -606,7 +613,7 @@ impl Explosives {
         let too_recent = self
             .recent_blasts
             .iter()
-            .any(|&(bx, by, bt)| tick.saturating_sub(bt) < 8 && (bx - cx).hypot(by - cy) < 14.0);
+            .any(|&(bx, by, bt)| tick.saturating_sub(bt) < 12 && (bx - cx).hypot(by - cy) < 18.0);
         if pixels.len() < 3 || too_recent {
             self.fx.extend_from_slice(&[FX_FUSE_SPARK, cx, cy, 4.0, 1.0, 0.0]);
             return;
@@ -669,6 +676,8 @@ impl Explosives {
     fn apply_shock_compaction(&mut self, world: &mut World<'_>, cx: f32, cy: f32, reach_px: f32, w_kg: f32) {
         let r_in = (reach_px * 0.75).max(3.0);
         let r_out = (reach_px * 2.35).clamp(12.0, 72.0);
+        let r_in2 = r_in * r_in;
+        let r_out2 = r_out * r_out;
         let step = 5i32;
         let x0 = ((cx - r_out).floor() as i32).max(0);
         let x1 = ((cx + r_out).ceil() as i32).min(self.w - 1);
@@ -677,12 +686,15 @@ impl Explosives {
         let scale = w_kg.cbrt().clamp(0.45, 1.8);
         let mut by = y0;
         while by <= y1 {
+            let my = by as f32 + step as f32 * 0.5;
+            let dy = my - cy;
+            let dy2 = dy * dy;
             let mut bx = x0;
             while bx <= x1 {
                 let mx = bx as f32 + step as f32 * 0.5;
-                let my = by as f32 + step as f32 * 0.5;
-                let d = (mx - cx).hypot(my - cy);
-                if d >= r_in && d <= r_out && world.room() {
+                let dx = mx - cx;
+                let d2 = dx * dx + dy2;
+                if d2 >= r_in2 && d2 <= r_out2 && world.room() {
                     // Only emit rect if the block actually contains granular matter.
                     let mut has_grain = false;
                     'probe: for py in by..(by + step).min(self.h) {
@@ -694,6 +706,7 @@ impl Explosives {
                         }
                     }
                     if has_grain && self.has_shock_los(world, cx, cy, mx, my) {
+                        let d = d2.sqrt();
                         let t = 1.0 - (d - r_in) / (r_out - r_in).max(1.0);
                         let frac = (0.35 + 0.65 * t * scale).clamp(0.25, 0.98);
                         let scorch = (t * 10.0).round() as u8;
@@ -712,6 +725,8 @@ impl Explosives {
     /// radially outward/upward (creating dramatic submerged geysers).
     fn apply_pressure_spall_and_splash(&mut self, world: &mut World<'_>, cx: f32, cy: f32, reach_px: f32, w_kg: f32) {
         let r_out = (reach_px * 2.1).clamp(12.0, 68.0);
+        let r_out2 = r_out * r_out;
+        let spall_r2 = (reach_px * 1.45) * (reach_px * 1.45);
         let step = 4i32;
         let x0 = ((cx - r_out).floor() as i32).max(0);
         let x1 = ((cx + r_out).ceil() as i32).min(self.w - 1);
@@ -722,14 +737,16 @@ impl Explosives {
 
         let mut by = y0;
         while by <= y1 {
+            let my = by as f32 + step as f32 * 0.5;
+            let dy = my - cy;
+            let dy2 = dy * dy;
             let mut bx = x0;
             while bx <= x1 {
                 let mx = bx as f32 + step as f32 * 0.5;
-                let my = by as f32 + step as f32 * 0.5;
                 let dx = mx - cx;
-                let dy = my - cy;
-                let d = dx.hypot(dy);
-                if d >= 1.5 && d <= r_out && world.room() {
+                let d2 = dx * dx + dy2;
+                if d2 >= 2.25 && d2 <= r_out2 && world.room() {
+                    let check_ground = d2 <= spall_r2;
                     let mut has_brittle = false;
                     let mut has_liquid = false;
                     let mut brittle_ground: Option<(i32, i32)> = None;
@@ -740,8 +757,8 @@ impl Explosives {
                                 has_liquid = true;
                             } else if c.material == self.ids.glass || c.material == self.ids.ice {
                                 has_brittle = true;
-                            } else if c.kind == Kind::Ground
-                                && d <= reach_px * 1.45
+                            } else if check_ground
+                                && c.kind == Kind::Ground
                                 && (c.material == self.ids.plaster || c.material == self.ids.brick)
                                 && brittle_ground.is_none()
                             {
@@ -751,6 +768,7 @@ impl Explosives {
                     }
 
                     if (has_brittle || has_liquid || brittle_ground.is_some()) && self.has_shock_los(world, cx, cy, mx, my) {
+                        let d = d2.sqrt();
                         let falloff = (1.0 - d / r_out).powf(0.85);
                         let ux = dx / d;
                         let uy = dy / d;
@@ -801,7 +819,7 @@ impl Explosives {
 
     /// One tick of energetic materials: sparks, sympathetic shockwaves, nitro impact/heat, gunpowder fuse/confinement,
     /// thermite burning & steel melting, and active crater heaves.
-    pub(crate) fn step(&mut self, world: &mut World<'_>, tick: u64, dt: f32) {
+    pub(crate) fn step(&mut self, world: &mut World<'_>, vessels: &mut crate::vessels::Vessels, tick: u64, dt: f32) {
         if !self.busy() || self.w <= 0 || self.h <= 0 {
             return;
         }
@@ -809,7 +827,7 @@ impl Explosives {
 
         // 1. Step active crater heaves smoothly (calm-speed bounded) and prune expired recent-blast deduplicators.
         self.heaves.retain_mut(|h| !h.step(world));
-        self.recent_blasts.retain(|&(_, _, bt)| tick.saturating_sub(bt) < 10);
+        self.recent_blasts.retain(|&(_, _, bt)| tick.saturating_sub(bt) < 14);
 
         // 2. Process Spark / Detonator tool events.
         let mut nitro_seeds: Vec<(i32, i32)> = Vec::new();
@@ -961,21 +979,23 @@ impl Explosives {
                         }
                     }
                 }
-                // Impact shock: real nitroglycerin can be poured gently into a puddle without exploding; it detonates on
-                // hard impact against solid ground (>= ~5.4 m/s, i.e. a ~1.5 m+ drop or high-pressure hose jet into a
-                // wall), an extreme splash (>= 6.8 m/s), or getting slammed by a falling solid body (>= 3.0 m/s).
-                let near_ground = world.at(px, py - 1).kind == Kind::Ground
-                    || world.at(px, py - 2).kind == Kind::Ground
-                    || world.at(px - 1, py).kind == Kind::Ground
-                    || world.at(px + 1, py).kind == Kind::Ground
-                    || world.at(px, py + 1).kind == Kind::Ground;
-                let near_non_nitro = world.at(px, py - 2).kind != Kind::Empty && world.at(px, py - 2).material != ids.nitro;
-                let decel_shock = near_ground && peak >= 5.2 && (peak - spd) >= 3.4;
-                let wall_slam = near_ground && spd >= 5.6;
-                let extreme_splash = near_non_nitro && spd >= 6.8;
-                if decel_shock || wall_slam || extreme_splash {
-                    nitro_seeds.push((px, py));
-                    continue;
+                // Impact shock: short-circuit before touching world terrain when nitro is calm (huge speedup on calm pools).
+                if peak >= 5.2 || spd >= 5.6 {
+                    let near_ground = world.ground_material(px, py - 1) != 0
+                        || world.ground_material(px, py - 2) != 0
+                        || world.ground_material(px - 1, py) != 0
+                        || world.ground_material(px + 1, py) != 0
+                        || world.ground_material(px, py + 1) != 0;
+                    let decel_shock = near_ground && peak >= 5.2 && (peak - spd) >= 3.4;
+                    let wall_slam = near_ground && spd >= 5.6;
+                    let extreme_splash = spd >= 6.8 && {
+                        let c2 = world.at(px, py - 2);
+                        c2.kind != Kind::Empty && c2.material != ids.nitro
+                    };
+                    if decel_shock || wall_slam || extreme_splash {
+                        nitro_seeds.push((px, py));
+                        continue;
+                    }
                 }
                 if spd >= 4.5 && cx >= 0 && cy >= 0 && cx < self.cw && cy < self.ch {
                     let ci = (cy * self.cw + cx) as usize;
@@ -1002,18 +1022,18 @@ impl Explosives {
             // Note: C4 intentionally ignores thermal (< 1500 C) and impact triggers!
         }
 
-        // 5. Detonate triggered Nitroglycerin clusters (cap at 3 clusters per tick for smooth cascades).
+        // 5. Detonate triggered Nitroglycerin clusters (cap at 2 clusters per tick for smooth 120 fps cascades).
         let mut blasts_this_tick = 0u32;
         for (sx, sy) in nitro_seeds {
-            if blasts_this_tick >= 3 {
-                self.pulses.push(SympatheticPulse { x: sx as f32 + 0.5, y: sy as f32 + 0.5, radius_px: 14.0, delay_ticks: 1 });
+            if blasts_this_tick >= 2 {
+                self.pulses.push(SympatheticPulse { x: sx as f32 + 0.5, y: sy as f32 + 0.5, radius_px: 18.0, delay_ticks: 1 });
                 break;
             }
             let Some(gi) = self.idx(sx, sy) else { continue };
             if self.cells[gi].mat != ids.nitro {
                 continue;
             }
-            let cluster = self.collect_cluster(sx, sy, ids.nitro, false, 15, 320);
+            let cluster = self.collect_cluster(sx, sy, ids.nitro, false, 28, 1200);
             if !cluster.is_empty() {
                 self.detonate_cluster(world, BlastKind::Nitro, cluster, tick, dt);
                 blasts_this_tick += 1;
@@ -1022,31 +1042,31 @@ impl Explosives {
 
         // 6. Detonate triggered C4 clusters.
         for (sx, sy) in c4_seeds {
-            if blasts_this_tick >= 4 {
-                self.pulses.push(SympatheticPulse { x: sx as f32 + 0.5, y: sy as f32 + 0.5, radius_px: 14.0, delay_ticks: 1 });
+            if blasts_this_tick >= 3 {
+                self.pulses.push(SympatheticPulse { x: sx as f32 + 0.5, y: sy as f32 + 0.5, radius_px: 18.0, delay_ticks: 1 });
                 break;
             }
             let Some(gi) = self.idx(sx, sy) else { continue };
             if self.cells[gi].mat != ids.c4 {
                 continue;
             }
-            let cluster = self.collect_cluster(sx, sy, ids.c4, false, 16, 380);
+            let cluster = self.collect_cluster(sx, sy, ids.c4, false, 28, 1200);
             if !cluster.is_empty() {
                 self.detonate_cluster(world, BlastKind::C4, cluster, tick, dt);
                 blasts_this_tick += 1;
             }
         }
 
-        // 7. Gunpowder: ignite new dry pixels -> confined blast OR open-air burning fuse!
+        // 7. Gunpowder: ignite new dry pixels -> confined blast (including inside sealed vessels!) OR open-air burning fuse!
         for (sx, sy) in gp_ignite {
             let Some(gi) = self.idx(sx, sy) else { continue };
             let c = self.cells[gi];
             if c.mat != ids.gunpowder || c.wet {
                 continue;
             }
-            // Check confinement: if buried or tamped inside walls, transition to a pressure burst!
-            if blasts_this_tick < 4 && self.confinement(world, sx, sy) >= 0.65 {
-                let cluster = self.collect_cluster(sx, sy, ids.gunpowder, true, 14, 380);
+            // Check confinement: sealed inside a vessel cavity OR buried/tamped inside walls -> pressure burst!
+            if blasts_this_tick < 3 && (vessels.in_sealed_cavity(world.sim, sx, sy) || self.confinement(world, sx, sy) >= 0.65) {
+                let cluster = self.collect_cluster(sx, sy, ids.gunpowder, true, 24, 900);
                 if cluster.len() >= 6 {
                     self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
                     blasts_this_tick += 1;
@@ -1121,8 +1141,8 @@ impl Explosives {
                 if self.cells[gi].mat != ids.gunpowder || self.cells[gi].wet {
                     continue;
                 }
-                if blasts_this_tick < 4 && self.confinement(world, nx, ny) >= 0.65 {
-                    let cluster = self.collect_cluster(nx, ny, ids.gunpowder, true, 14, 380);
+                if blasts_this_tick < 3 && (vessels.in_sealed_cavity(world.sim, nx, ny) || self.confinement(world, nx, ny) >= 0.65) {
+                    let cluster = self.collect_cluster(nx, ny, ids.gunpowder, true, 24, 900);
                     if cluster.len() >= 6 {
                         self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
                         blasts_this_tick += 1;

@@ -67,8 +67,8 @@ impl World<'_> {
 
     pub(crate) fn blast_body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> f32 {
         let s = self.pixel_m();
-        // Leave room for gravity and contacts before the viewer's runaway guard samples the shard.
-        let limit = jp_gpu::MAX_FACE_SPEED_M_S * 0.8 * self.world_scale().min(1.0);
+        // Keep a generous margin below the viewer's runaway guard (30 m/s) for subsequent gravity and contacts.
+        let limit = jp_gpu::MAX_FACE_SPEED_M_S * 0.55 * self.world_scale().min(1.0);
         self.sim.bodies.impulse_at_bounded(id, [x * s, y * s], p_ns, s, limit)
     }
 }

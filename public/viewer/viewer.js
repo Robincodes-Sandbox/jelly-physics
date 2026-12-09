@@ -108,7 +108,8 @@ hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, fall: 0, vessel: 0, spark: 0, erase: 0 };
 let vesselShape = 0, vesselWallPx = 5;
-const vesselRadiusPx = () => Math.max(14, Math.min(60, Math.round(16 + brushPx() * 1.15)));
+const vesselRadiusPx = () => Math.max(14 * DENSITY, Math.min(60 * DENSITY, Math.round(16 * DENSITY + brushPx() * 1.15)));
+const vesselWallWorldPx = () => Math.max(2, Math.round(vesselWallPx * DENSITY));
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
 // The weapons tool's gun, kept across restarts.
@@ -635,7 +636,7 @@ async function start(bytes) {
     if (mode === 'vessel' && view && !replay && e.button === 0) {
       at(e);
       const solidMat = jp.jp_material_family(h, material) === 0 ? material : (materialId(h, 'concrete') || materialId(h, 'steel') || material);
-      view.paint_vessel(vesselShape, solidMat, pointer.cx, pointer.cy, vesselRadiusPx(), vesselWallPx);
+      view.paint_vessel(vesselShape, solidMat, pointer.cx, pointer.cy, vesselRadiusPx(), vesselWallWorldPx());
       needPresent = true;
       dirty = true;
       return;
@@ -1069,7 +1070,7 @@ function overlay() {
     hadVesselGhost = true;
     if (at) {
       const ro = vesselRadiusPx();
-      const ri = Math.max(4, ro - vesselWallPx);
+      const ri = Math.max(4 * DENSITY, ro - vesselWallWorldPx());
       const ox = at[0] - stroke.x0, oy = stroke.h - (at[1] - stroke.y0);
       ctx.save();
       ctx.strokeStyle = 'rgba(148, 198, 255, 0.92)';

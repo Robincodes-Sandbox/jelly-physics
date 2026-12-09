@@ -79,7 +79,10 @@ pub(crate) struct Vessels {
     /// Only occupied pixels inside sealed cavities are cleared for the next readback.
     occupied: Vec<usize>,
     fill: Vec<Fill>,
+    /// Crowded (`occ >= 2`) pixel indices grouped by cavity id (reused across readbacks, O(crowded) per cavity).
+    crowded_by_cavity: Vec<Vec<usize>>,
     grain: Vec<bool>,
+    strengths: Vec<WallStrength>,
     /// Scratch generation-stamped BFS visit buffer (`w * h`, zero allocations per tick).
     visit: Vec<u32>,
     visit_gen: u32,
@@ -104,7 +107,20 @@ pub(crate) struct Vessels {
 impl Vessels {
     pub(crate) fn new(table: &jp_materials::Table) -> Vessels {
         let grain = (0..=table.len()).map(|id| table.family(MaterialId(id as u16)) == Some(Family::Granular)).collect();
-        Vessels { grain, rng: 0x9e37_79b9_7f4a_7c15, ..Vessels::default() }
+        let strengths = (0..=table.len())
+            .map(|id| wall_strength(table.get(MaterialId(id as u16)).map_or("", |m| m.name.as_str())))
+            .collect();
+        Vessels {
+            ground: ground::Ground::new(table),
+            grain,
+            strengths,
+            rng: 0x9e37_79b9_7f4a_7c15,
+            ..Vessels::default()
+        }
+    }
+
+    fn strength_of(&self, mat_id: u16) -> WallStrength {
+        self.strengths.get(mat_id as usize).copied().unwrap_or_else(|| wall_strength(""))
     }
 
     pub(crate) fn resize(&mut self, w: i32, h: i32) {
@@ -132,16 +148,24 @@ impl Vessels {
         self.fx.clear();
     }
 
-    fn border(sim: &jp_sim::Sim) -> i32 {
-        jp_scene::scenes::WALL * jp_scene::scenes::sandbox_density_at(sim.settings.pixel_size_m, sim.settings.play_pixel_m)
+    fn density(sim: &jp_sim::Sim) -> i32 {
+        jp_scene::scenes::sandbox_density_at(sim.settings.pixel_size_m, sim.settings.play_pixel_m).max(1)
     }
 
     pub(crate) fn needs_particles(&mut self, sim: &jp_sim::Sim, count: u32) -> bool {
         if count < MIN_PARTICLES {
             return false;
         }
-        self.ground.refresh(sim, Self::border(sim));
+        let d = Self::density(sim);
+        self.ground.refresh(sim, jp_scene::scenes::WALL * d, d);
         !self.ground.cavities.is_empty()
+    }
+
+    /// True when `(x, y)` sits inside any closed fixed-ground cavity (O(1) after cached terrain refresh).
+    pub(crate) fn in_sealed_cavity(&mut self, sim: &jp_sim::Sim, x: i32, y: i32) -> bool {
+        let d = Self::density(sim);
+        self.ground.refresh(sim, jp_scene::scenes::WALL * d, d);
+        self.ground.in_sealed_cavity(x, y)
     }
 
     fn clear_overlay(&mut self) {
@@ -204,9 +228,11 @@ impl Vessels {
         if world.sim.table.family(m) != Some(Family::Solid) {
             return 0;
         }
-        let border = Self::border(world.sim);
-        let r_out = radius_px.clamp(10, MAX_VESSEL_RADIUS);
-        let thick = wall_px.clamp(2, 14).min(r_out - 4).max(2);
+        let d = Self::density(world.sim);
+        let border = jp_scene::scenes::WALL * d;
+        let max_r = (MAX_VESSEL_RADIUS * d).min(self.w.min(self.h) / 2 - border - 2).max(10);
+        let r_out = radius_px.clamp(10, max_r);
+        let thick = wall_px.clamp(2, 14 * d).min(r_out - 4).max(2);
         let r_in = r_out - thick;
 
         let x0 = cx.saturating_sub(r_out).max(border);

@@ -43,6 +43,25 @@ const BUBBLE_MIN_PX = 0.5, POP_S = 0.06;
 // A number in [0, 1) from an event's numbers: the overlay's jitter, so that drawing draws no randomness of its own.
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 
+const FLASH_MAX = 48;
+const WAVE_MAX = 24;
+const STRESS_FULL_LUT = Array.from({ length: 16 }, (_, i) => {
+  const t = i / 15;
+  const r = Math.min(255, Math.round(70 + 185 * Math.min(1, t * 1.4)));
+  const gr = Math.max(0, Math.min(255, Math.round(160 + 95 * Math.sin(t * Math.PI))));
+  const b = Math.min(255, Math.round(255 * Math.max(0, 1 - t * 1.35)));
+  return `rgba(${r},${gr},${b},${(0.45 + 0.5 * t).toFixed(2)})`;
+});
+const STRESS_CRACK_LUT = Array.from({ length: 16 }, (_, i) => {
+  const t = i / 15;
+  const r = Math.min(255, Math.round(70 + 185 * Math.min(1, t * 1.4)));
+  const gr = Math.max(0, Math.min(255, Math.round(120 + 95 * Math.sin(t * Math.PI))));
+  const b = Math.min(255, Math.round(255 * Math.max(0, 1 - t * 1.35) + 110));
+  return `rgba(${r},${gr},${b},${(0.45 + 0.5 * t).toFixed(2)})`;
+});
+const STRESS_HINT_LUT = Array.from({ length: 8 }, (_, i) => `rgba(255,205,110,${Math.min(0.65, (i + 1) * 0.085).toFixed(2)})`);
+const STRESS_CRACK_HINT = 'rgba(255,150,70,0.72)';
+
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0, px = 0.015) {
@@ -84,9 +103,9 @@ export class Guns {
       if (kind === 1) {
         // 1-frame white-hot HDR core flash + warm bloom.
         const bloomR = Math.max(18, r * 1.9);
-        this.flashes.push({ x, y, t: 0.14, life: 0.14, r: bloomR, blast: true, variant: v });
+        if (this.flashes.length < FLASH_MAX) this.flashes.push({ x, y, t: 0.14, life: 0.14, r: bloomR, blast: true, variant: v });
         // Crisp expanding shockwave ring.
-        this.waves.push({ x, y, r0: Math.max(4, r * 0.3), r1: Math.max(28, r * 3.2), t: 0.19, life: 0.19, variant: v });
+        if (this.waves.length < WAVE_MAX) this.waves.push({ x, y, r0: Math.max(4, r * 0.3), r1: Math.max(28, r * 3.2), t: 0.19, life: 0.19, variant: v });
         // Off-solver ballistic incandescent sparks & embers (zero solver substep cost).
         const count = Math.min(46, Math.round(16 + inten * 20));
         for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
@@ -101,7 +120,7 @@ export class Guns {
         this.stats.blasts = (this.stats.blasts ?? 0) + 1;
       } else if (kind === 2) {
         // Spark / Detonator tool burst.
-        this.flashes.push({ x, y, t: 0.06, life: 0.06, r: Math.max(7, r * 1.4), blast: true, variant: 4 });
+        if (this.flashes.length < FLASH_MAX) this.flashes.push({ x, y, t: 0.06, life: 0.06, r: Math.max(7, r * 1.4), blast: true, variant: 4 });
         for (let i = 0; i < 6 && this.sparks.length < SPARK_MAX; i++) {
           const a = Math.random() * 6.2832;
           const spd = 65 + Math.random() * 145;
@@ -110,7 +129,7 @@ export class Guns {
         }
       } else if (kind === 3) {
         // Gunpowder open-air fuse crackle.
-        this.flashes.push({ x, y, t: 0.05, life: 0.05, r: 5.5, blast: true, variant: 1 });
+        if (this.flashes.length < FLASH_MAX) this.flashes.push({ x, y, t: 0.05, life: 0.05, r: 5.5, blast: true, variant: 1 });
         for (let i = 0; i < 3 && this.sparks.length < SPARK_MAX; i++) {
           const a = (Math.PI * 0.15) + Math.random() * (Math.PI * 0.7);
           const spd = 55 + Math.random() * 120;
@@ -119,7 +138,7 @@ export class Guns {
         }
       } else if (kind === 4) {
         // Thermite blinding white-gold shower.
-        this.flashes.push({ x, y, t: 0.09, life: 0.09, r: Math.max(8, r * 2.1), blast: true, variant: 5 });
+        if (this.flashes.length < FLASH_MAX) this.flashes.push({ x, y, t: 0.09, life: 0.09, r: Math.max(8, r * 2.1), blast: true, variant: 5 });
         const count = v > 0.5 ? 6 : 3;
         for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
           const a = (Math.PI * 0.1) + Math.random() * (Math.PI * 0.8);
@@ -139,7 +158,7 @@ export class Guns {
         // Hydraulic pressure vessel crack / rupture burst!
         const brittle = inten > 0.5;
         this.shake.amp = Math.max(this.shake.amp, Math.min(4.5, 1.4 + r * 0.22));
-        this.flashes.push({ x, y, t: 0.08, life: 0.08, r: Math.max(6, r * 1.1), blast: true, variant: brittle ? 3 : 2 });
+        if (this.flashes.length < FLASH_MAX) this.flashes.push({ x, y, t: 0.08, life: 0.08, r: Math.max(6, r * 1.1), blast: true, variant: brittle ? 3 : 2 });
         const count = brittle ? 14 : 18;
         for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
           const a = Math.random() * 6.2832;
@@ -445,19 +464,21 @@ export class Guns {
     const arr = this.vesselStress;
     if (!arr || arr.length < 4) return;
     g.save();
-    for (let i = 0; i + 3 < arr.length; i += 4) {
-      const x = arr[i], y = arr[i + 1], stress = arr[i + 2], cracked = arr[i + 3] > 0.5;
-      if (!this.showFullStress && stress < 0.60 && !cracked) continue;
-      const t = Math.min(1, stress);
-      if (this.showFullStress) {
-        const r = Math.round(70 + 185 * Math.min(1, t * 1.4));
-        const gr = Math.round(160 + 95 * Math.sin(t * Math.PI) - (cracked ? 40 : 0));
-        const b = Math.round(255 * Math.max(0, 1 - t * 1.35) + (cracked ? 110 : 0));
-        g.fillStyle = `rgba(${Math.min(255, r)},${Math.max(0, Math.min(255, gr))},${Math.min(255, b)},${(0.45 + 0.5 * t).toFixed(2)})`;
+    let style = '';
+    if (this.showFullStress) {
+      for (let i = 0; i + 3 < arr.length; i += 4) {
+        const x = arr[i], y = arr[i + 1], t = Math.min(1, arr[i + 2]), cracked = arr[i + 3] > 0.5;
+        const bin = (t * 15) | 0;
+        const next = cracked ? STRESS_CRACK_LUT[bin] : STRESS_FULL_LUT[bin];
+        if (next !== style) g.fillStyle = style = next;
         g.fillRect(x - 0.85, y - 0.85, 1.7, 1.7);
-      } else {
-        const a = cracked ? 0.72 : Math.min(0.65, (t - 0.58) * 1.4);
-        g.fillStyle = cracked ? `rgba(255,150,70,${a.toFixed(2)})` : `rgba(255,205,110,${a.toFixed(2)})`;
+      }
+    } else {
+      for (let i = 0; i + 3 < arr.length; i += 4) {
+        const x = arr[i], y = arr[i + 1], t = Math.min(1, arr[i + 2]), cracked = arr[i + 3] > 0.5;
+        if (t < 0.60 && !cracked) continue;
+        const next = cracked ? STRESS_CRACK_HINT : STRESS_HINT_LUT[Math.min(7, ((t - 0.58) * 18) | 0)];
+        if (next !== style) g.fillStyle = style = next;
         g.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
       }
     }

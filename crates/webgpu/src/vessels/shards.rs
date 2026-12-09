@@ -5,11 +5,10 @@ use jp_play::Matter;
 use jp_sim::PixelRect;
 
 use super::{MAX_VESSEL_RADIUS, Vessels, ground::DIRS};
-use crate::strike::{self, World};
+use crate::{explosives::FX_SPALL, strike::{self, World}};
 
-/// Keep shard work proportional to the largest vessel the tool can stamp.
-const MAX_SHARD_PX: usize = 2_800;
-const MAX_MASK_PX: i32 = (2 * MAX_VESSEL_RADIUS + 1).pow(2);
+/// Keep shard work proportional to the largest vessel the tool can stamp (scaled by density^2 at runtime).
+const BASE_MAX_SHARD_PX: usize = 2_800;
 const MAX_ACTIVE_BODIES: usize = 120;
 
 impl Vessels {
@@ -52,7 +51,13 @@ impl Vessels {
     ) {
         let w = self.w;
         let h = self.h;
-        let border = Self::border(world.sim);
+        let d = Self::density(world.sim);
+        let d2 = (d as usize).saturating_mul(d as usize);
+        let max_shard_px = (BASE_MAX_SHARD_PX * d2).min(24_000);
+        let max_r = MAX_VESSEL_RADIUS * d;
+        let max_mask_px = (2 * max_r + 1).saturating_mul(2 * max_r + 1);
+        let small_chip_px = 160 * d2;
+        let border = jp_scene::scenes::WALL * d;
         let is_outer_wall = |x: i32, y: i32| y < border || x < border || x >= w - border;
         // A later seed can reach a component whose search stopped at an anchor or at the size limit.
         if self.visit_gen > u32::MAX - 2 {
@@ -100,7 +105,7 @@ impl Vessels {
                 y0 = y0.min(y);
                 x1 = x1.max(x);
                 y1 = y1.max(y);
-                if queue.len() > MAX_SHARD_PX || (x1 - x0 + 1) * (y1 - y0 + 1) > MAX_MASK_PX {
+                if queue.len() > max_shard_px || (x1 - x0 + 1).saturating_mul(y1 - y0 + 1) > max_mask_px {
                     anchored = true;
                     break;
                 }
@@ -141,16 +146,16 @@ impl Vessels {
         // - cracks broke an upper shard free from a floor-anchored base, OR
         // - a small chipped brittle chunk broke off.
         let should_detach_all_free = free_count >= 2 || (free_count >= 1 && has_anchored);
-        if !should_detach_all_free && !(brittle && pieces.iter().any(|p| p.len() <= 160)) {
+        if !should_detach_all_free && !(brittle && pieces.iter().any(|p| p.len() <= small_chip_px)) {
             return;
         }
 
         let s = world.sim.settings.pixel_size_m;
-        let body_min = world.sim.settings.hold.body_min_px.max(8) as usize;
+        let body_min = (world.sim.settings.hold.body_min_px as usize).max(8 * d2);
 
         let mut body_count = world.sim.bodies.iter().count();
         for mut piece in pieces {
-            if !should_detach_all_free && piece.len() > 160 {
+            if !should_detach_all_free && piece.len() > small_chip_px {
                 continue;
             }
 
@@ -186,15 +191,25 @@ impl Vessels {
             let uy = ry / rl;
             let launch_spd = (1.3 + p_eff * 2.1).clamp(1.2, 4.2);
 
-            let want_body = snapshot.len() >= body_min;
+            let mut want_body = snapshot.len() >= body_min;
             if want_body && body_count >= MAX_ACTIVE_BODIES {
-                continue;
+                // At body cap, shatter small broken pieces into debris instead of leaving them floating mid-air.
+                if snapshot.len() <= small_chip_px {
+                    want_body = false;
+                } else {
+                    continue;
+                }
             }
             let mut debris = Vec::new();
             if !want_body {
                 debris.extend(snapshot.iter().filter_map(|&(x, y, mat, _)| world.props(mat).and_then(|p| p.debris).map(|m| (x, y, m))));
-                if debris.len() != snapshot.len() || !world.live.can_place_particles(debris.len()) {
+                // Solids without a debris material (e.g. steel) still detach cleanly as spark-flashed splinters
+                // instead of remaining stuck floating in mid-air.
+                if !debris.is_empty() && !world.live.can_place_particles(debris.len()) {
                     continue;
+                }
+                if debris.is_empty() {
+                    self.fx.extend_from_slice(&[FX_SPALL, mx, my, 3.0, 0.9, 0.0]);
                 }
             }
 

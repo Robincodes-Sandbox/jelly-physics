@@ -585,7 +585,7 @@ impl GpuView {
         if !self.live.hold_matter && self.explosives.busy() {
             let cut_before = self.sensed.cut.len();
             let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
-            self.explosives.step(&mut world, self.ticks, self.tick_s);
+            self.explosives.step(&mut world, &mut self.vessels, self.ticks, self.tick_s);
             if !self.hold.on && world.sensed.cut.len() > cut_before {
                 let mut cuts = std::mem::take(&mut world.sensed.cut);
                 self.vessels.detach_after_blast(&mut world, &cuts[cut_before..]);
