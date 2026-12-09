@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::*;
 pub(crate) struct Sensed {
     pub(crate) w: i32,
     pub(crate) h: i32,
-    loose: Vec<u16>,
+    pub(super) loose: Vec<u16>,
     /// The last particle copy for probes (`game_probe.rs`): x, y in world pixels, vx, vy in m/s, material; and the
     /// tick it was asked for at.
     pub(crate) copy: Vec<f32>,
@@ -40,7 +40,7 @@ impl Sensed {
         self.copy_tick = 0.0;
     }
 
-    fn pixel(&self, x: i32, y: i32) -> Option<usize> {
+    pub(super) fn pixel(&self, x: i32, y: i32) -> Option<usize> {
         (x >= 0 && y >= 0 && x < self.w && y < self.h).then(|| y as usize * self.w as usize + x as usize)
     }
 }
@@ -257,6 +257,7 @@ impl GpuView {
 impl GpuView {
     /// Sizes the game's maps to the world, `w` by `h` pixels, and clears what is in flight; the draws run on.
     pub fn game_world(&mut self, w: i32, h: i32) {
+        self.clear_growth();
         self.sensed = Sensed { w, h, loose: vec![0; (w.max(0) * h.max(0)) as usize], ..Sensed::default() };
         self.explosives.resize(w, h);
         self.vessels.resize(w, h);
@@ -302,6 +303,7 @@ impl GpuView {
                     g.loose[(y * g.w + x) as usize] = m;
                 }
             }
+            self.finish_plant_request(tick);
         }
         if self.explosives.armed {
             self.live.request_pore(self.ticks);

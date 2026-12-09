@@ -70,6 +70,12 @@ export function wrap(view, log) {
     paint(m, x0, y0, x1, y1) { log.event('paint', [m, x0, y0, x1, y1]); return view.paint(m, x0, y0, x1, y1); },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
+    place_growth(kind, x, y) {
+      const a = [kind, q(x), q(y)];
+      log.event('growth', a);
+      return view.place_growth(...a);
+    },
+    spark(x, y, r) { log.event('spark', [q(x), q(y), r]); return view.spark(q(x), q(y), r); },
     light(x, y, r) { log.event('light', [q(x), q(y), r]); return view.light(q(x), q(y), r); },
     body(m, x0, y0, w, h, mask) { log.event('body', [m, x0, y0, w, h, runs(mask)]); return view.body(m, x0, y0, w, h, mask); },
     shape(m, x0, y0, w, h, mask, cc, ce, tc, te, hang) { log.event('shape', [m, x0, y0, w, h, runs(mask), cc, ce, nan(tc), nan(te), hang ? 1 : 0]); return view.shape(m, x0, y0, w, h, mask, cc, ce, tc, te, hang); },
@@ -119,6 +125,7 @@ export class Replay {
       const t = parseInt(this.ticks[this.i], 36);
       const a = this.args;
       // Recordings from before the hose (ADR 0051) have no aim or pressure: the tap.
+      if (view.growth_needs_sense()) view.sense();
       view.frame(t, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6] ?? 0, a[7] ?? 0);
       ran += t;
       this.i++;
@@ -140,6 +147,8 @@ export class Replay {
     else if (op === 'paint') view.paint(...a);
     else if (op === 'erase') view.erase(...a);
     else if (op === 'warm') view.warm(...a);
+    else if (op === 'growth') view.place_growth(...a);
+    else if (op === 'spark') view.spark(...a);
     else if (op === 'light') view.light(...a);
     else if (op === 'body') view.body(a[0], a[1], a[2], a[3], a[4], unruns(a[5], a[3] * a[4]));
     else if (op === 'shape') view.shape(a[0], a[1], a[2], a[3], a[4], unruns(a[5], a[3] * a[4]), a[6], a[7], a[8] ?? NaN, a[9] ?? NaN, !!a[10]);

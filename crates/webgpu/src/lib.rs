@@ -20,6 +20,7 @@ mod explosives;
 mod figure_world;
 mod game_loop;
 mod game_probe;
+mod growth;
 mod laser;
 mod machine;
 mod materials;
@@ -80,8 +81,10 @@ pub struct GpuView {
     explosives: explosives::Explosives,
     /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
     vessels: vessels::Vessels,
+    growth: growth::Growth,
     /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
     snapshot_prefix: Option<Vec<u8>>,
+    snapshot_growth: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -405,7 +408,9 @@ impl GpuView {
             sprays: Default::default(),
             explosives,
             vessels,
+            growth: Default::default(),
             snapshot_prefix: None,
+            snapshot_growth: Vec::new(),
         })
     }
 
@@ -511,6 +516,7 @@ impl GpuView {
     /// The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels
     /// from the top left, `width_px` world pixels across. Fuel they touch burns and spreads them; held like `warm`.
     pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
+        self.ignite_growth(x, y, width_px);
         self.lighting = Some((x, y, width_px));
     }
 
@@ -564,6 +570,7 @@ impl GpuView {
 
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        self.erase_growth(PixelRect { x0, y0, x1, y1 });
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
@@ -602,6 +609,9 @@ impl GpuView {
             self.vessels.step(&mut world, self.tick_s);
         }
         self.detach_cut();
+        if !self.live.hold_matter {
+            self.step_growth();
+        }
         self.step_characters();
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
         self.bodies.tick(&mut self.sim, &mut self.live, body_dt);
@@ -623,6 +633,7 @@ impl GpuView {
     }
 
     pub fn reset(&mut self) {
+        self.clear_growth();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.snapshot_prefix = None;

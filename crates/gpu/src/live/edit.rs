@@ -237,6 +237,11 @@ impl Live {
         true
     }
 
+    /// Wakes settled matter when an edit changes the strength of its support.
+    pub fn wake_rect_px(&mut self, rect: [i32; 4]) {
+        self.matter.sleep.wake(rect.map(|p| p as f32 * self.matter.p.s));
+    }
+
     /// The world pixel at the lower left of the grid cell holding pixel (x, y): a cell is two pixels square and solid
     /// while two of its four are ground, so ground broken for matter to move in goes a cell at a time.
     pub fn cell_px(&self, x: i32, y: i32) -> (i32, i32) {

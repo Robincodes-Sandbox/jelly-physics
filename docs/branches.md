@@ -4,6 +4,16 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/growth
+
+Rooted trees, grass and rigid stone pillars on the vessels viewer.
+
+### Try
+
+- Draw a strip of packed soil with Fixed or pour soil into the sandbox and let it settle. Press U or select Growth, choose Tree or Grass, and click the exposed surface.
+- Use Spark (F) on a plant to burn it. Choose Pillar and click above the floor to drop stone. Save a setup to keep living growth stages.
+- Run `node tools/growth-check.mjs` for the browser checks and `cargo run --release -p jp-harness --example soil_impact` for the tar and soil comparison.
+
 ## vessels
 
 Fixed-ground pressure vessels, multi-directional radial cracking, and rigid-body shard shattering, branch `vessels` from `explosives` (404eed72).

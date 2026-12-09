@@ -21,7 +21,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
 // per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, `body_load`, ADR
-// 0119) | per cell 1 where `column` carries a body's weight through it, else 0 (lock.wgsl) | the bodies (grip_layout.wgsl)].
+// 0119) | per cell 1 where `column` carries a body's weight through it, else 0 (lock.wgsl) | the bodies (grip_layout.wgsl) |
+// per cell added cohesion from roots, Pa].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | their substep | per-cell isotropic correction].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -84,7 +85,10 @@ fn pore_liquid(c: u32) -> bool {
     return f32(count[c]) + f32(cell[c]) / FX - gm > 0.25;
 }
 fn grain_sin(c: u32) -> f32 { return f32(atomicLoad(&gsum[P.ncell + c])) / f32(atomicLoad(&gsum[c])); }
-fn grain_coh(c: u32) -> f32 { return f32(atomicLoad(&gsum[2u * P.ncell + c])) / CFX * FX / f32(atomicLoad(&gsum[c])); }
+fn grain_coh(c: u32) -> f32 {
+    let roots = fr[arrayLength(&fr) - P.ncell + c];
+    return f32(atomicLoad(&gsum[2u * P.ncell + c])) / CFX * FX / f32(atomicLoad(&gsum[c])) + roots;
+}
 
 // Each grain adds its mass, friction and cohesion to its cell.
 @compute @workgroup_size(256)

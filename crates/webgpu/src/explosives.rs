@@ -1315,6 +1315,7 @@ impl GpuView {
     /// Spark / Detonator tool at canvas pixels `(x, y)` (top-left origin), `width_px` world pixels across.
     /// Lights gunpowder fuses & thermite, and triggers C4 & nitroglycerin cleanly without drowning builds in lava.
     pub fn spark(&mut self, x: f32, y: f32, width_px: u32) {
+        self.ignite_growth(x, y, width_px);
         let (wx, wy) = self.live.to_world_px(x, y);
         let r_px = (0.5 * width_px.max(2) as f32).clamp(2.0, 28.0);
         self.explosives.armed = true;

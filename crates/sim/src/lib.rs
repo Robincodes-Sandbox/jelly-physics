@@ -7,6 +7,7 @@ mod command;
 mod hold;
 mod save;
 mod settle;
+pub mod growth;
 pub mod shape;
 mod snapshot;
 

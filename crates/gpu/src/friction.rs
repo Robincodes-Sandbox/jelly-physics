@@ -97,7 +97,7 @@ pub(crate) fn ops(
     let w4 = |n: u32| 4 * u64::from(n);
     let bodies = crate::bodies::MAX_BODIES as u32;
     let gsum = gpu.storage("grain sums", w4(5 * nc + GRIP_SUM_WORDS * bodies));
-    let fr = gpu.storage("friction rows", w4(grip_at(nx, ny) + nf + GRIP_ROW_WORDS * bodies));
+    let fr = gpu.storage("friction rows", w4(grip_at(nx, ny) + nf + GRIP_ROW_WORDS * bodies + nc));
     let acc = gpu.storage("friction impulses", w4(2 * nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];

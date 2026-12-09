@@ -78,6 +78,25 @@ impl Ground {
 }
 
 impl GpuMatter {
+    /// Uploads one row of apparent root cohesion in Pa on the world's two-pixel matter grid.
+    pub fn root_cohesion_row(&self, x_px: i32, y_px: i32, values: &[f32]) {
+        let (nx, ny) = self.cells;
+        let i = (i64::from(x_px) - i64::from(self.origin_px.0)).div_euclid(2);
+        let j = (i64::from(y_px) - i64::from(self.origin_px.1)).div_euclid(2);
+        if j < 0 || j >= i64::from(ny) {
+            return;
+        }
+        let start = (-i).max(0) as usize;
+        let end = values.len().min((i64::from(nx) - i).max(0) as usize);
+        if start >= end {
+            return;
+        }
+        let buffer = &self.friction_kept.fr;
+        let base = buffer.size() / 4 - u64::from(nx) * u64::from(ny);
+        let offset = base + (j * i64::from(nx) + i + start as i64) as u64;
+        self.gpu.queue.write_buffer(buffer, 4 * offset, bytemuck::cast_slice(&values[start..end]));
+    }
+
     /// Sets the world pixels `w` by `h` from (x0, y0), y up, solid where `solid` says, clipped to the box. Returns
     /// whether any pixel changed.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, solid: &[bool]) -> bool {

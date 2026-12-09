@@ -20,6 +20,7 @@ use crate::{GpuView, strike};
 
 const MAGIC: &[u8; 4] = b"JPS1";
 const VERSION: u32 = 1;
+const GROWTH_MAGIC: &[u8; 4] = b"GRW1";
 
 struct Reader<'a> {
     buf: &'a [u8],
@@ -201,6 +202,10 @@ impl GpuView {
         // The latest presentation count can lag placement, especially while matter is held. Even a zero-count
         // request reads the real GPU tally. Save the ground and poses at submission, while they match the copy.
         self.snapshot_prefix = Some(encode_snapshot_prefix(&self.sim, self.sensed.w, self.sensed.h));
+        let mut growth = std::mem::take(&mut self.snapshot_growth);
+        growth.clear();
+        self.growth_snapshot(&mut growth);
+        self.snapshot_growth = growth;
         true
     }
 
@@ -220,6 +225,10 @@ impl GpuView {
         out.extend_from_slice(&parts);
         push_u32(&mut out, states.len() as u32);
         out.extend_from_slice(&states);
+        if !self.snapshot_growth.is_empty() {
+            out.extend_from_slice(GROWTH_MAGIC);
+            out.extend_from_slice(&self.snapshot_growth);
+        }
         Some(out)
     }
 
@@ -394,7 +403,8 @@ impl GpuView {
         }
         strike::ground(&self.sim, &mut self.live, 0, 0, w, h);
 
-        // 2. Replace dynamic rigid bodies and upload to GPU.
+        // 2. Replace dynamic rigid bodies and the optional living structures.
+        self.clear_growth();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         let mut restored_bodies = 0u32;
         for (pose, mask) in body_records {
@@ -415,6 +425,10 @@ impl GpuView {
         let (loaded_np, mats_used) = self.live.load_snapshot_raw(parts_bytes, states_bytes, &mat_remap).map_err(|e| JsError::new(&e))?;
         for m in mats_used {
             self.explosives.arm_if_energetic(m);
+        }
+
+        if let Some(growth) = bytes[r.at..].strip_prefix(GROWTH_MAGIC) {
+            self.load_growth(growth);
         }
 
         // Sync rigid bodies and present immediately so the restored state renders even when paused.

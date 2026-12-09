@@ -316,6 +316,15 @@ impl Bodies {
         self.reindex();
     }
 
+    /// Removes one body by id, leaving other bodies at the same position alone.
+    pub fn remove(&mut self, id: u32) {
+        if let Some(i) = self.bodies.iter().position(|body| body.id == id) {
+            let body = self.bodies.remove(i);
+            self.world.remove_body(body.handle);
+            self.reindex();
+        }
+    }
+
     fn reindex(&mut self) {
         self.index = self.bodies.iter().enumerate().map(|(i, b)| (b.handle, i)).collect();
     }

@@ -1,3 +1,9 @@
+# Growth sandbox, 9 Dec
+
+- `feat/growth` starts at the verified vessels build, 40969d62. The Growth tool plants trees and grass on soil, and drops rigid rock pillars.
+- Growth state is saved in JPS1 setups. Plants use staged collision masks and a local root cohesion field. Test with `node tools/growth-check.mjs`.
+- The tar problem reproduces on surface placement and after a fall. See `docs/measurements/soil-tar-2026-12-09.md` and #340. Flatworld's wave correction remains on its branch.
+
 # Cohesion takeover, 5 Nov: measurements and solver candidate, not verified for review yet
 
 - Existing `cohesion` worktree; merge of master cd050b6 is staged but uncommitted. Original dirty material patch

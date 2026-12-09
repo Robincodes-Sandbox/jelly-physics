@@ -44,6 +44,10 @@ name = "darcy"
 required-features = ["gpu"]
 
 [[example]]
+name = "soil_impact"
+required-features = ["gpu"]
+
+[[example]]
 name = "sandsink"
 required-features = ["gpu"]
 
