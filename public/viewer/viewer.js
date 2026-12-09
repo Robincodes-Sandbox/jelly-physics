@@ -730,7 +730,6 @@ async function start(bytes) {
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   const bkdOn = backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE);
   $('bkd').hidden = !bkdOn;
-  bkdBtns.setHidden(!bkdOn);
   setups.syncVisibility(!!view);
   if (!view) draw();
   margin.paint(canvas, simple.ON || phone.on);
@@ -788,7 +787,7 @@ function menuRows() {
   let q = density;
   const qName = (d) => $('res').querySelector(`[data-value="${d}"] .nm`).textContent;
   const on = (t) => (t.on ? 'on' : 'off');
-  const bkdList = simple.ON ? simple.BACKDROPS : BACKDROPS;
+  const bkdList = BACKDROPS;
   const settings = [
     ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
     ...(simple.ON || smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
@@ -1361,18 +1360,24 @@ function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'rest
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
 const BACKDROPS = backdrop.NAMES;
-const initBackdrop = simple.ON
-  ? (simple.BACKDROPS.includes(saved.backdrop) ? saved.backdrop : 'hall')
-  : (twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
-backdrop.choose(initBackdrop);
+backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
+const backdropList = $('bkd').querySelector('[role=listbox]');
+for (const name of BACKDROPS) {
+  const option = document.createElement('button');
+  option.type = 'button';
+  option.setAttribute('role', 'option');
+  option.dataset.value = name;
+  const label = document.createElement('span');
+  label.className = 'nm';
+  label.textContent = backdrop.label(name);
+  option.append(label);
+  backdropList.append(option);
+}
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
-const bkdBtns = simple.mountBackdrops(backdrop.current(), pickBackdrop);
 function pickBackdrop(n) {
-  if (simple.ON && !simple.BACKDROPS.includes(n)) n = 'hall';
   backdrop.use(n);
   bkd.show(backdrop.current());
-  bkdBtns.show(backdrop.current());
   if (pane) margin.paint(pane.canvas, simple.ON || phone.on);
 }
 control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect(); return r && [r.left + (x - jp.jp_view_x0(pane.h)) * r.width / pane.w, r.top + (pane.ht - (y - jp.jp_view_y0(pane.h))) * r.height / pane.ht]; }, () => pane?.view, {

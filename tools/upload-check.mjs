@@ -1,7 +1,7 @@
 // Comprehensive headless Chromium (Metal/WebGPU) verification for the uploadable simple viewer:
 // - Desktop (1400x900), short wide (1720x660), phone portrait (390x844 touch), phone landscape (844x390 touch)
 // - Canvas rect vs viewport coverage in every layout
-// - Hidden developer controls & keys, quality label & phone low default, 3 backdrop buttons, x2.5 scale
+// - Hidden developer controls & keys, quality label & phone low default, backdrop dropdown, x2.5 scale
 // - Every material's tool mapping and each tool's offered material list
 // - 3-layer right-click wheel
 // - Pause sign: manual pause, guard pause (via stubbed body_speed reading), and 3rd guard pause restart dialog
@@ -78,16 +78,16 @@ try {
         scale: jpDebug.scale(),
         start: document.getElementById('start').value,
         resLbl: document.getElementById('res-lbl')?.textContent,
-        bkdBtns: [...document.querySelectorAll('#bkd-btns button')].map((b) => b.dataset.value),
+        backdrops: [...document.querySelectorAll('#bkd [role=option]')].map((b) => b.dataset.value),
         toolsW: Math.round(document.getElementById('tools').getBoundingClientRect().width),
-        hiddenAll: ['#scl', '#smooth', '#scn', '#bkd', 'footer', '#map-temp', '#map-pressure', '#hdr', '#m-heat', '#m-gun', '#shape-set'].every(hidden),
+        hiddenAll: ['#scl', '#smooth', '#scn', 'footer', '#map-temp', '#map-pressure', '#hdr', '#m-heat', '#m-gun', '#shape-set'].every(hidden),
         introVisible: !document.getElementById('intro-card')?.hidden,
         introText: document.getElementById('intro-card')?.textContent ?? '',
       };
     });
     check('desktop: simple mode, x2.5 scale, empty start', ui.simple && ui.scale === 2.5 && ui.start === 'empty', { simple: ui.simple, scale: ui.scale, start: ui.start });
     check('desktop: quality label present', ui.resLbl === 'quality', ui.resLbl);
-    check('desktop: 3 backdrop buttons (hall, mountain, forest)', ui.bkdBtns.join(',') === 'hall,mountain,forest', ui.bkdBtns);
+    check('desktop: 13 backdrop choices in the dropdown', ui.backdrops.length === 13 && ui.backdrops.includes('forest'), ui.backdrops);
     check('desktop: left panel width stays 316px', ui.toolsW === 316, ui.toolsW);
     check('desktop: developer controls hidden', ui.hiddenAll);
     check('desktop: intro card explains velocity, direction, size and controller', ui.introVisible && /velocity/i.test(ui.introText) && /direction/i.test(ui.introText) && /size/i.test(ui.introText) && /controller/i.test(ui.introText));
@@ -234,7 +234,8 @@ try {
   {
     const { ctx, page, errors, failed } = await openPage({ viewport: { width: 1720, height: 660 } });
     await checkCanvasCovers(page, 'short wide 1720x660', 1720, 660);
-    await page.click('#bkd-btns button[data-value="mountain"]');
+    await page.click('#bkd .drop-btn');
+    await page.click('#bkd [role=option][data-value="mountain"]');
     await page.waitForTimeout(150);
     await shot(page, '06-desktop-1720x660.png');
     check('short wide 1720x660: zero errors & failed requests', errors.length === 0 && failed.length === 0, { errors, failed });

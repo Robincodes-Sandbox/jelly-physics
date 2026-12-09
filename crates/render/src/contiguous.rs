@@ -187,9 +187,9 @@ pub fn pore(f: &Field, i: usize, liquid: &[bool]) -> usize {
 /// As `view.wgsl`'s `splat_near`: the liquid material splatted within 2 pixels of (x, y), nearest ring first, in the
 /// shader's order, or 0.
 pub fn splat_near(w: usize, h: usize, x: usize, y: usize, mat: &[u16]) -> u16 {
-    for r in 1..=2i64 {
-        for dy in -2..=2i64 {
-            for dx in -2..=2i64 {
+    for r in 1..=REACH as i64 + 1 {
+        for dy in -r..=r {
+            for dx in -r..=r {
                 if dx.abs().max(dy.abs()) != r {
                     continue;
                 }

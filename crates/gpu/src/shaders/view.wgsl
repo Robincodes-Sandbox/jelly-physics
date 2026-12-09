@@ -178,7 +178,9 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
             if (i < 0 || j < 0 || i >= i32(ctl.vw) || j >= i32(ctl.vh)) { continue; }
             let w = select(1.0 - f.x, f.x, dx == 1) * select(1.0 - f.y, f.y, dy == 1);
             let c = u32(j) * ctl.vw + u32(i);
-            atomicAdd(&dens[c], u32(w * FX + 0.5));
+            let weight = u32(w * FX + 0.5);
+            if (weight == 0u) { continue; }
+            atomicAdd(&dens[c], weight);
             atomicMax(&tag[c], tagged(k, mat(p)));
         }
     }
@@ -272,12 +274,18 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if (all && ((l | r | d | u) & WET) != 0u) { atomicOr(&flags[c], LIQUID); }
 }
 
-// The material of a liquid splat within 2 pixels of (x, y), nearest first by rings, or 0.
+// Search the nearest rings. A DENSE neighbour found by seal may be one more pixel from the 3x3 box's splat.
+const SPLAT_REACH: i32 = REACH_LIQUID + 1;
 fn splat_near(x: i32, y: i32) -> u32 {
-    for (var r = 1; r <= 2; r++) {
-        for (var dy = -2; dy <= 2; dy++) {
-            for (var dx = -2; dx <= 2; dx++) {
-                if (max(abs(dx), abs(dy)) != r) { continue; }
+    for (var r = 1; r <= SPLAT_REACH; r++) {
+        for (var dy = -SPLAT_REACH; dy <= SPLAT_REACH; dy++) {
+            if (dy < -r) { continue; }
+            if (dy > r) { break; }
+            // Visit the horizontal edges across, and only their two ends on the in-between rows.
+            let stride = select(2 * r, 1, abs(dy) == r);
+            for (var n = 0; n <= 2 * SPLAT_REACH; n++) {
+                let dx = n * stride - r;
+                if (dx > r) { break; }
                 let a = x + dx; let b = y + dy;
                 if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { continue; }
                 let k = atomicLoad(&tag[u32(b) * ctl.vw + u32(a)]);

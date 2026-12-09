@@ -36,7 +36,8 @@ for (const name of names) {
   const shots = [];
   for (const scale of scales) {
     const r = await page.evaluate(async ([name, scale, K, RUNS]) => {
-      const mod = await import(new URL(`${name}.js?v=${Date.now()}`, location.href).href);
+      const { LANDSCAPES } = await import(new URL('landscapes.js', location.href).href);
+      const mod = LANDSCAPES[name] ?? await import(new URL(`${name}.js?v=${Date.now()}`, location.href).href);
       const { MARGIN } = await import(new URL('kit.js', location.href).href);
       const W = 408, H = 224, m = 0.015 * scale, ms = [];
       let layers;

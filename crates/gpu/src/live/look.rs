@@ -160,6 +160,9 @@ impl Overlay {
     }
 }
 
+// These two entries dispatch over particles. Everything else in the view walks pixels or tiles.
+pub(super) const PARTICLE_PASSES: [usize; 2] = [1, 7];
+
 /// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
 /// provenance draw's, the packed colours and the flats' surfaces.
 pub(super) struct Built {
@@ -223,6 +226,7 @@ pub(super) fn build(
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
     ];
+    debug_assert_eq!(PARTICLE_PASSES.map(|i| g.pipe_names[view_ops[i].pipe].as_str()), ["view.splat", "view.spray"]);
     // The sun over the drawn matter (ADR 0076), before the overlay tints it; each kernel returns at once while off.
     let sm = g.module("sun", &format!("{CTL}{EMIT}{}", include_str!("../shaders/sun.wgsl")), 7);
     let (rays, rsegs) = (w + h - 1, w.min(h).div_ceil(SEG));

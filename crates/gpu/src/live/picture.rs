@@ -3,16 +3,29 @@
 use super::Live;
 
 impl Live {
-    /// The picture's kernels: all of them, less the fire and smoke pixels' (the last) while heat is off, when there
-    /// are none (ADR 0074).
-    pub(crate) fn view_kernels(&self) -> &[crate::kernels::Op] {
-        &self.view_ops[..self.view_ops.len() - usize::from(!self.matter.heat.on)]
+    /// Size splats and spray from the conservative live particle bound used by tick and readback.
+    fn view_kernels(&self) -> impl Iterator<Item = crate::kernels::Op> + '_ {
+        let len = self.view_ops.len() - usize::from(!self.matter.heat.on);
+        let groups = crate::kernels::groups(self.rb.bound);
+        self.view_ops[..len].iter().copied().enumerate().map(move |(i, mut op)| {
+            if super::look::PARTICLE_PASSES.contains(&i) {
+                op.groups = groups;
+            }
+            op
+        })
+    }
+
+    pub(super) fn encode_pixels(&self, pass: &mut wgpu::ComputePass<'_>) {
+        for op in self.view_kernels() {
+            self.matter.gpu.encode(pass, std::slice::from_ref(&op));
+        }
     }
 
     /// The picture's kernels timed on the GPU, as `GpuMatter::profile` times a substep: phase "view" first, then each
     /// kernel; with HDR on, phase "hdr", the meter. The draw to the screen is left out, one quad.
     pub fn profile_view(&self) -> Result<Vec<(String, f64, usize)>, String> {
-        let mut plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_kernels().iter().map(|op| ("view", op)).collect();
+        let view: Vec<_> = self.view_kernels().collect();
+        let mut plan: Vec<_> = view.iter().map(|op| ("view", op)).collect();
         if self.ctl.hdr != 0 {
             plan.extend(self.hdr_ops.iter().map(|op| ("hdr", op)));
         }
@@ -93,7 +106,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("read view") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, self.view_kernels());
+            self.encode_pixels(&mut pass);
         }
         g.queue.submit([enc.finish()]);
         let (w, h) = (self.ctl.vw, self.ctl.vh);

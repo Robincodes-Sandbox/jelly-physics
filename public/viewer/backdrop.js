@@ -1,7 +1,5 @@
 // The sandbox's backdrop (pixel-game-4#50, #177) behind the engine's canvas, which draws its air clear
-// (`view.clear_air`, as the demo's #13 backdrop). A choice of four, each a module in backdrops/: the underground hall
-// (the default), a snowy mountain range under a churning sky with monoliths afloat, a forest dropping leaves, and a
-// red room of curtains, a zigzag floor and still figures (lodge, #203).
+// (`view.clear_air`, as the demo's #13 backdrop). Each scene builds the layers in backdrops/.
 // Every layer is built once from a fixed seed, a pixel a play pixel, value-dithered on a 4x4 Bayer grid (kit.js), and
 // is its own element the compositor moves: the pointer over the page slides each layer a few play pixels by its
 // depth, eased; a haze drifts, a monolith bobs. Static layers draw nothing a frame; the few animated ones (a sky, the
@@ -20,8 +18,15 @@ import * as forest from './backdrops/forest.js';
 import * as lodge from './backdrops/lodge.js';
 import * as lodgeiso from './backdrops/lodgeiso.js';
 import * as purplesea from './backdrops/purplesea.js';
+import { LANDSCAPES } from './backdrops/landscapes.js';
 
-const KINDS = { hall, mountain, forest, lodge, lodgeiso, purplesea };
+const KINDS = { hall, mountain, forest, lodge, lodgeiso, purplesea, ...LANDSCAPES };
+const labels = {
+  lodgeiso: 'lodge, isometric', purplesea: 'purple sea', dunes: 'red dunes',
+  aurora: 'aurora ridge', city: 'twilight city', coast: 'basalt coast',
+  ruins: 'flooded ruins', cavern: 'crystal cavern', observatory: 'observatory',
+};
+export const label = name => labels[name] ?? name;
 export const NAMES = Object.keys(KINDS);
 // The eased offset's time constant, seconds.
 const EASE_S = 0.45;
@@ -100,13 +105,11 @@ function place(t) {
   });
 }
 
-// The element for a layer: a div with a still canvas as its background image, or for an animated one a div holding
-// the canvas in a shadow root, so the pane's only canvases stay the engine's and its overlay (the tools find the view
-// as the pane's canvas). Closed roots also keep Playwright's piercing CSS selectors on that contract.
+// Keep the layer canvas in a closed root so the tools only find the engine and overlay canvases in the pane.
+// Static layers can be composited directly, avoiding a synchronous PNG encode and decode on each change.
 function element(l) {
   const e = document.createElement('div');
   e.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated;will-change:transform';
-  if (!l.anim) { e.style.background = `url(${l.c.toDataURL()}) 0 0 / 100% 100%`; return e; }
   l.c.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated';
   e.attachShadow({ mode: 'closed' }).append(l.c);
   return e;

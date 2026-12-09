@@ -153,7 +153,7 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
         let (fx, fy) = (x - ix, y - iy);
         for (dx, dy, wt) in [(0, 0, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)] {
             let (a, b) = (ix as i64 + dx, iy as i64 + dy);
-            if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h {
+            if wt > 0.0 && a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h {
                 let i = b as usize * w + a as usize;
                 density[i] += wt;
                 liquid_mat[i] = m;

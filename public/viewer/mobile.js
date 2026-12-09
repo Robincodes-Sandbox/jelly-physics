@@ -161,8 +161,6 @@ body.simple.phone header .res-lbl {
 }
 body.simple.phone header .drop#res { margin-left: 0; }
 body.simple.phone header .drop-btn { height: 26px; padding: 0 5px; gap: 4px; font-size: 9.5px; background: #151821e6; }
-body.simple.phone #bkd-btns { margin-left: 1px; }
-body.simple.phone #bkd-btns button { height: 26px; padding: 0 5px; font-size: 9px; background: #151821e6; }
 body.simple.phone #info {
   position: fixed; z-index: 25;
   right: 8px; top: calc(env(safe-area-inset-top) + 88px);

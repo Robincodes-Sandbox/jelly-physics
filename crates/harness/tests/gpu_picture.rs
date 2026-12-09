@@ -77,3 +77,48 @@ fn gpu_grains_match_cpu_renderer() {
         assert!(bad * 2000 <= n, "{name}: {bad} of {n} pixels differ from the CPU renderer");
     }
 }
+
+#[test]
+fn sealed_liquid_borrows_colour_through_the_full_seam_reach() {
+    use jp_materials::Table;
+    use jp_scene::start::{commands_at, new_sandbox_with};
+    use jp_sim::{Command, PixelRect};
+
+    // A binary-exact pixel size puts the outboard horizontal splats at exactly zero weight.
+    let s = 0.015625;
+    let (mut sim, sc) = new_sandbox_with(120, 120, s, s, Table::builtin().unwrap()).unwrap();
+    sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default())).unwrap();
+    let rock = sim.table.id("rock").unwrap();
+    let water = sim.table.id("water").unwrap();
+    sim.edit(&Command::Fill { material: rock, rect: PixelRect { x0: 17, x1: 31, y0: 14, y1: 15 } });
+    for y in 8..=10 {
+        for x in 17..31 {
+            sim.world.particles.push(Spawn {
+                x_m: (x as f32 + 0.5) * s,
+                y_m: (y as f32 + 0.25) * s,
+                vx_m_s: 0.0,
+                vy_m_s: 0.0,
+                mass_kg: sim.table.get(water).unwrap().pixel_mass_kg(s),
+                material: water,
+                seed: 0,
+                enthalpy_j_kg: 0.0,
+                moisture: 0.0,
+            });
+        }
+    }
+    let v = sc.view;
+    let Ok(mut live) = Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 1024) else {
+        return;
+    };
+    live.show(&jp_harness::look::gpu_look(&sim, v));
+    let pic = live.read_view().unwrap();
+    let c = 13 * pic.w as usize + 24;
+    assert_ne!(pic.flags[c] & 2, 0, "fixture has a sealed seam");
+    assert_eq!(pic.liquid[10 * pic.w as usize + 31], 0, "zero-weight splats do not name a material");
+    assert_eq!((pic.flags[c] >> 14) & 63, u32::from(water.0), "the seam draws as water");
+    assert_ne!(pic.img[c] & 0xff_ffff, live.view_origin().2 & 0xff_ffff);
+
+    let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
+    let sample = ((v.h - 1 - 13) * v.w + 24) * 4;
+    assert_eq!(cpu[sample..sample + 3], pic.img[c].to_le_bytes()[..3]);
+}

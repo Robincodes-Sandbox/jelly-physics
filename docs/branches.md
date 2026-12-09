@@ -4,6 +4,14 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/rendering
+
+Liquid seam coverage, live-count rendering dispatches, and thirteen backdrops in a shared dropdown.
+
+- Open the backdrop dropdown in the top bar on desktop or phone. The new choices are Red dunes, Aurora ridge, Twilight city, Basalt coast, Flooded ruins, Crystal cavern and Observatory.
+- Switching backgrounds leaves the simulation running and remembers the selection. The new scenes are static parallax layers.
+- `node tools/render-check.mjs` measures the splat and spray dispatches and checks the dropdown. `cargo test --release -p jp-harness --test gpu_picture` checks liquid seams and picture parity.
+
 ## feat/growth
 
 Rooted trees, grass and rigid stone pillars on the vessels viewer.

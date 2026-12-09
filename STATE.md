@@ -1,3 +1,8 @@
+# Rendering and backdrops, 9 Dec
+
+- `feat/rendering` starts from the published Growth viewer, 3e37e390. Liquid seams inherit colour across the full seal reach. Splat and spray use the live particle bound.
+- Both desktop and touch have one backdrop dropdown with the six existing scenes and seven new pixel-art scenes. Test with `node tools/render-check.mjs`.
+
 # Growth sandbox, 9 Dec
 
 - `feat/growth` starts at the verified vessels build, 40969d62. The Growth tool plants trees and grass on soil, and drops rigid rock pillars.

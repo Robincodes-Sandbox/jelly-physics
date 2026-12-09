@@ -92,7 +92,7 @@ async function openViewer() {
         throw new Error(`unknown material: ${name}`);
       },
       setBackdrop(name) {
-        const btn = [...document.querySelectorAll('#bkd-btns button')].find((b) => b.textContent.trim().toLowerCase() === name);
+        const btn = [...document.querySelectorAll('#bkd [role=option], #bkd-btns button')].find((b) => b.dataset.value === name);
         btn?.click();
       },
       setPaused(want) {

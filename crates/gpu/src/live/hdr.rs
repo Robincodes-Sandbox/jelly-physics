@@ -119,7 +119,7 @@ impl Live {
     /// last.
     pub(super) fn encode_view(&self, pass: &mut wgpu::ComputePass<'_>) {
         let g = &self.matter.gpu;
-        g.encode(pass, self.view_kernels());
+        self.encode_pixels(pass);
         if self.ctl.hdr != 0 {
             self.hdr.pay(&g.queue);
             g.encode(pass, &self.hdr_ops);

@@ -360,13 +360,13 @@ try {
   await tap(B.START); await tap(B.START);
   check('Start closes the menu', !(await menu()).open);
 
-  // The mouse restores the top bar; scenario picker is checked in full mode, backdrop buttons in simple mode.
+  // The mouse restores the top bar; scenario picker is checked in full mode, backdrop dropdown in simple mode.
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
   await wait(100);
   check('the mouse gives the top bar back', await dom(() => !document.body.classList.contains('pad') && getComputedStyle(document.getElementById('restart')).visibility === 'visible'));
   if (simple) {
-    const bkdBtns = await dom(() => [...document.querySelectorAll('#bkd-btns button')].map((b) => b.dataset.value));
-    check('simple top bar has hall, mountain, forest buttons', bkdBtns.join(',') === 'hall,mountain,forest', bkdBtns);
+    const backdrops = await dom(() => [...document.querySelectorAll('#bkd [role=option]')].map((b) => b.dataset.value));
+    check('simple top bar has the backdrop dropdown', backdrops.length === 13 && backdrops.includes('forest'), backdrops);
   } else {
     const opts = await dom(() => [...document.querySelectorAll('#scn [role=option]')].map((o) => o.dataset.value));
     check('the top bar lists every scenario', opts.length > 3 && opts.includes('empty'), opts);

@@ -1,9 +1,7 @@
 // Uploadable simple viewer mode (?full restores the full developer interface).
-// Hides developer controls via body.simple CSS, adds the quality label and the three backdrop buttons
-// (hall, mountain, forest), and switches the canvas to full-bleed viewport cover with no painted margins.
+// Hides developer controls, adds the quality label and uses a full-bleed canvas.
 
 export const ON = !new URLSearchParams(location.search).has('full');
-export const BACKDROPS = ['hall', 'mountain', 'forest'];
 export const MODES = ['drop', 'draw', 'fall', 'vessel', 'growth', 'spark', 'erase'];
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +16,6 @@ export function setup() {
 body.simple #scl,
 body.simple #smooth,
 body.simple #scn,
-body.simple #bkd,
 body.simple #ctl,
 body.simple footer,
 body.simple #map-temp,
@@ -42,14 +39,6 @@ body.simple #info .start-row { display: none !important; }
   color: var(--dim); text-transform: uppercase; letter-spacing: .04em;
 }
 body.simple header .drop#res { margin-left: 0; }
-
-/* Three backdrop buttons: hall, mountain, forest. */
-#bkd-btns { display: inline-flex; gap: 0; margin-left: 8px; }
-#bkd-btns[hidden] { display: none; }
-#bkd-btns button { height: 34px; padding: 0 10px; text-transform: uppercase; letter-spacing: .04em; margin-left: -1px; }
-#bkd-btns button:first-child { margin-left: 0; }
-#bkd-btns button.on { background: color-mix(in srgb, var(--hose) 22%, var(--panel)); border-color: var(--hose); color: #fff; position: relative; z-index: 1; }
-#bkd-btns button:not(:disabled):hover { z-index: 2; }
 
 /* Canvas fills the entire viewport with no painted margins (desktop and phone). */
 body.simple #panes {
@@ -120,37 +109,7 @@ export function mountQualityLabel() {
   res.before(lbl);
 }
 
-export function mountBackdrops(current, pick) {
-  if (!ON) return { show() {}, setHidden() {} };
-  const bkd = $('bkd');
-  const group = document.createElement('div');
-  group.id = 'bkd-btns';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'backdrop');
-  const btns = BACKDROPS.map((name) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.value = name;
-    b.textContent = name;
-    b.title = `${name} backdrop`;
-    b.onclick = () => pick(name);
-    group.append(b);
-    return b;
-  });
-  bkd.after(group);
-  const show = (name) => {
-    for (const b of btns) {
-      const on = b.dataset.value === name;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-    }
-  };
-  show(current);
-  return {
-    show,
-    setHidden(h) { group.hidden = h; },
-  };
-}
+
 
 // Unzoomed layout viewport dimensions (avoids shrinking to the visual zoom window on iOS Safari).
 export function viewport() {
