@@ -255,7 +255,7 @@ impl BodyVessels {
 
                 for &wall in &cav.walls {
                     let Wall { x: gx, y: gy, nx, ny, material: mat_id } = wall;
-                    let t_px = body_wall_thickness(mask, &vessels.bodies.damage, ab.id, gx, gy, nx, ny, max_thick_steps);
+                    let t_px = body_wall_thickness(mask, &vessels.bodies.damage, ab.id, (gx, gy), (nx, ny), max_thick_steps);
                     let ws = vessels.strength_of(mat_id);
                     let cap = (ws.burst_excess * (t_px as f32 / ref_thick).powf(0.85)).max(0.07);
 
@@ -314,7 +314,7 @@ impl BodyVessels {
                     let next = (prev + rate * tick_dt).min(1.5);
                     vessels.bodies.damage.insert((ab.id, gx, gy), next);
 
-                    let t_px = body_wall_thickness(mask, &vessels.bodies.damage, ab.id, gx, gy, nx, ny, max_thick_steps);
+                    let t_px = body_wall_thickness(mask, &vessels.bodies.damage, ab.id, (gx, gy), (nx, ny), max_thick_steps);
                     let reach = ((next * 1.15).clamp(0.0, 1.0) * t_px as f32).ceil() as i32;
                     let (tx, ty) = (-ny, nx);
                     for step in 0..=reach {
@@ -827,10 +827,8 @@ fn body_wall_thickness(
     mask: &Mask,
     damage: &HashMap<(u32, i32, i32), f32>,
     body_id: u32,
-    gx: i32,
-    gy: i32,
-    nx: f32,
-    ny: f32,
+    (gx, gy): (i32, i32),
+    (nx, ny): (f32, f32),
     max_steps: i32,
 ) -> i32 {
     let mut t_px = 1i32;

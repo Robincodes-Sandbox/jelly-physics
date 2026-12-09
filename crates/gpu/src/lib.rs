@@ -127,6 +127,8 @@ pub struct GpuMatter {
     stat: wgpu::Buffer,
     tick_ops: Vec<Op>,
     substep_ops: Vec<Op>,
+    /// Particle transfer passes in `substep_ops`, sorted by dispatch order.
+    particle_transfers: [usize; 2],
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
     /// The same with the bodies' faces in the rows, and the bodies' dispatches round it (grip.rs, `body_friction`);
@@ -373,6 +375,7 @@ impl GpuMatter {
         let gp = |n: u32| groups(n);
         let cm = taken.compact_mask();
         let b = gpu.bind(&p2g_m, Cfg { e: cm[0], d: cm[1], ..cfg }, &params, &[&parts, &acc, &count, &cellacc, &rest]);
+        let scatter = ops.len();
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
@@ -472,6 +475,7 @@ impl GpuMatter {
         let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling));
         let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
+        let gather = ops.len();
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
@@ -502,6 +506,7 @@ impl GpuMatter {
             stat,
             tick_ops,
             substep_ops: ops,
+            particle_transfers: [scatter, gather],
             friction_ops,
             friction_grip_ops,
             grip,
@@ -638,14 +643,27 @@ impl GpuMatter {
 
     /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid, the friction
     /// once there are grains and the bodies' once there are bodies.
-    pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>) {
+    pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>, particle_groups: Option<kernels::Dispatch>) {
         let mut from = 0;
         for (at, ops, _) in self.extras() {
-            self.gpu.encode(pass, &self.substep_ops[from..at]);
+            self.encode_base_ops(pass, from..at, particle_groups);
             self.gpu.encode(pass, ops);
             from = at;
         }
-        self.gpu.encode(pass, &self.substep_ops[from..]);
+        self.encode_base_ops(pass, from..self.substep_ops.len(), particle_groups);
+    }
+
+    fn encode_base_ops(&self, pass: &mut wgpu::ComputePass<'_>, range: std::ops::Range<usize>, particle_groups: Option<kernels::Dispatch>) {
+        let mut first = range.start;
+        if let Some(groups) = particle_groups {
+            for i in self.particle_transfers.into_iter().filter(|i| range.contains(i)) {
+                self.gpu.encode(pass, &self.substep_ops[first..i]);
+                let op = Op { groups, ..self.substep_ops[i] };
+                self.gpu.encode(pass, &[op]);
+                first = i + 1;
+            }
+        }
+        self.gpu.encode(pass, &self.substep_ops[first..range.end]);
     }
 
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
@@ -659,7 +677,7 @@ impl GpuMatter {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("tick"), timestamp_writes: None });
             self.gpu.encode(&mut pass, &self.tick_ops);
             for _ in 0..n {
-                self.encode_substep(&mut pass);
+                self.encode_substep(&mut pass, None);
             }
             self.heat.encode(&self.gpu, &mut pass, dt_s);
         }

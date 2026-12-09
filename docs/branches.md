@@ -14,10 +14,12 @@ Fixed-ground pressure vessels, multi-directional radial cracking, and rigid-body
 - Terrain edits rebuild only the tight interior bounding box of sealed cavities via inverse rim flood (`vessels/ground.rs`). Only sealed cavities with loose matter request particle readbacks for pressure, and `P` renders wall strain through a precomputed colour table.
 - Detached wall pieces become rigid shards (and tiny splinters of debris-free solids such as steel clear cleanly without floating). Follow-up blasts limit the impulse handed to moving bodies (`0.55 * MAX_FACE_SPEED_M_S`), nitro erases drifted liquid droplets cleanly instead of chaining into blast storms, gunpowder sealed inside a vessel detonates as a confined charge, and `Live::reset` clears queued particle edits. A quick Spark tap registers even between frames.
 - Named setups (`SETUPS` dropdown + `SAVE` in the top bar): captures the exact live state (fixed terrain, rigid bodies, GPU particles, velocities, temperatures, wetness, backdrop, quality, pause state), saves it under a custom name to `setups/<slug>.json` via `notes/setups.php` (accessible to both browser and local tools/agents, with `?setup=<slug>` direct loading and `localStorage` fallback), reloads on click, and deletes right from the dropdown.
+- Live particle transfers and compaction scale with the conservative live count. Particle and heat readbacks map only the copied prefix, and an idle tick sends no eraser payload. Setup saves capture particles, terrain and rigid poses from the same tick, including while matter is held.
 
 ### Try
 
 - Place a concrete cup, pour water and nitro into it, then tap Spark at the base. For pressure fracture, fill a thin concrete box with the hose and turn on the pressure view.
+- Run `node tools/live-stress-check.mjs` for the Metal checks of moving and fixed vessels, settling, saved setups, and device loss.
 - https://pixel-game-4.projects.localhost/b/vessels/
 
 ## bodyfriction

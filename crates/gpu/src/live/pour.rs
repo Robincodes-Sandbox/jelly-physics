@@ -27,7 +27,7 @@ const MAX_BACK_STEPS: f32 = 1024.0;
 
 /// The tally (`Count` in pour.wgsl) holding `np` particles, the candidates' buffer, and the kernels before and after
 /// a tick.
-pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
+pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, [Op; 4]) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
     let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, super::edit::NO_SPAWN_TEMP]));
@@ -43,7 +43,7 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
     );
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
     let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
-    let leave = vec![op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
+    let leave = [op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
     (tally, cand, pour, leave)
 }
 

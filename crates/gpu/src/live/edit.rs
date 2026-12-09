@@ -261,24 +261,29 @@ impl Live {
         Some(r)
     }
 
-    /// The eraser's words for pour.wgsl: the rectangles' bounds, their count, the rectangles, then from
-    /// 2 + ERASE_RECTS each one's kick word.
-    pub(super) fn eraser(rects: &[([f32; 4], [f32; 4])]) -> Vec<[f32; 4]> {
-        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for (r, _) in rects {
-            b = [b[0].min(r[0]), b[1].min(r[1]), b[2].max(r[2]), b[3].max(r[3])];
-        }
+    /// The live prefix of pour.wgsl's eraser: bounds, count, then alternating rectangle and edit words.
+    pub(super) fn upload_erases(&mut self) {
+        let rects = if self.paused { &[][..] } else { self.erase.as_slice() };
         if rects.is_empty() {
-            b = [0.0; 4];
+            if self.erase_words.is_empty() {
+                return;
+            }
+            self.erase_words.clear();
+            // Clear once so the previous tick's kicks and erases cannot run again.
+            self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::bytes_of(&[0.0f32; 8]));
+            return;
         }
-        let mut w = vec![[0.0; 4]; 2 + 2 * ERASE_RECTS];
-        w[0] = b;
-        w[1] = [rects.len() as f32, 0.0, 0.0, 0.0];
-        for (i, (r, k)) in rects.iter().take(ERASE_RECTS).enumerate() {
-            w[2 + i] = *r;
-            w[2 + ERASE_RECTS + i] = *k;
+
+        self.erase_words.clear();
+        self.erase_words.extend([[0.0; 4], [rects.len() as f32, 0.0, 0.0, 0.0]]);
+        let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for &(r, edit) in rects {
+            bounds = [bounds[0].min(r[0]), bounds[1].min(r[1]), bounds[2].max(r[2]), bounds[3].max(r[3])];
+            self.erase_words.extend([r, edit]);
         }
-        w
+        self.erase_words[0] = bounds;
+        self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::cast_slice(&self.erase_words));
+        self.erase.clear();
     }
 
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's

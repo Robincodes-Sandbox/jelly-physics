@@ -36,7 +36,6 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Settings, Table};
 use jp_world::World;
 use picture::{draw_pipeline, draw_to};
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 /// Mirrors `Ctl` in view.wgsl and draw.wgsl.
@@ -168,13 +167,14 @@ pub struct Live {
     spawn_marks: Vec<edit::SpawnMarks>,
     cand: wgpu::Buffer,
     pour_ops: Vec<Op>,
-    leave_ops: Vec<Op>,
+    leave_ops: [Op; 4],
     /// Liquid crossing between the flats (ADR 0050 stage C), off without flats.
     cross: cross::Cross,
     /// The particle count from the last readback.
     np: u32,
     staging: wgpu::Buffer,
-    ready: Arc<AtomicBool>,
+    ready: readback::MapCompletion,
+    offered_at_stats: u64,
     in_flight: bool,
     pointer: Option<(f32, f32)>,
     pointer_v: (f32, f32),
@@ -198,6 +198,7 @@ pub struct Live {
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<([f32; 4], [f32; 4])>,
+    erase_words: Vec<[f32; 4]>,
     placed: Vec<Part>,
     /// Particles spawned so far, which draws each one's colour seed.
     spawned: u64,
@@ -369,7 +370,8 @@ impl Live {
             cross: cross::Cross::off(),
             np: n,
             staging,
-            ready: Arc::new(AtomicBool::new(false)),
+            ready: readback::MapCompletion::default(),
+            offered_at_stats: 0,
             in_flight: false,
             pointer: None,
             pointer_v: (0.0, 0.0),
@@ -386,6 +388,7 @@ impl Live {
             pixels,
             erase_buf,
             erase: Vec::new(),
+            erase_words: Vec::new(),
             placed: Vec::new(),
             spawned: 0,
             jet_owed: 0.0,
@@ -438,7 +441,7 @@ impl Live {
         g.queue.write_buffer(&self.tally, 0, bytemuck::bytes_of(&self.initial_np));
         self.matter.p.np = self.initial_np;
         self.np = self.initial_np;
-        self.rb.bound = self.initial_np;
+        self.reset_count_readbacks(self.initial_np);
         self.placed.clear();
         self.erase.clear();
         self.matter.vmax = 0.0;
@@ -451,7 +454,7 @@ impl Live {
     pub fn load_snapshot_raw(&mut self, parts_bytes: &[u8], states_bytes: &[u8], mat_remap: &[u16]) -> Result<(u32, Vec<u16>), String> {
         let ps = crate::PART_BYTES as usize;
         let ss = crate::heat::STATE_BYTES as usize;
-        if parts_bytes.len() % ps != 0 || states_bytes.len() % ss != 0 {
+        if !parts_bytes.len().is_multiple_of(ps) || !states_bytes.len().is_multiple_of(ss) {
             return Err("snapshot particle buffer alignment mismatch".into());
         }
         let n_parts = parts_bytes.len() / ps;
@@ -526,7 +529,7 @@ impl Live {
         g.queue.write_buffer(&self.tally, 0, bytemuck::bytes_of(&np));
         self.matter.p.np = np;
         self.np = np;
-        self.rb.bound = np;
+        self.reset_count_readbacks(np);
         self.matter.grains = grains;
         self.matter.freezable = freezable;
         self.matter.viscous = viscous;

@@ -28,7 +28,7 @@ struct Count {
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
 // This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
-// many rectangles; then from 2 + ERASE_RECTS a word per rectangle, (vx, vy, 1, 0) for a kick that sets the velocity of
+// many pairs of words (rectangle, edit). An edit is (vx, vy, 1, 0) for a kick that sets the velocity of
 // the particles in it (ADR 0064). For an erase z is zero and w is zero or the material to remove.
 @group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
@@ -135,12 +135,12 @@ fn in_edits(p: vec2<f32>) -> bool {
 }
 
 fn edit_holds(i: u32, p: vec2<f32>) -> bool {
-    let r = erase[2u + i];
+    let r = erase[2u + 2u * i];
     return all(p >= r.xy) && all(p < r.zw);
 }
 
 fn kick(i: u32) -> vec4<f32> {
-    return erase[2u + ERASE_RECTS + i];
+    return erase[3u + 2u * i];
 }
 
 // In any erase rect (pixel-game-4#315: every rect holding a particle applies, not the first alone).

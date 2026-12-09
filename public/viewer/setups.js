@@ -122,24 +122,29 @@ async function apiDelete(id) {
 function captureLive(view) {
   return new Promise((resolve, reject) => {
     const deadline = performance.now() + 2500;
-    let requested = false;
     function poll(now) {
+      if (ctx.view() !== view) {
+        reject(new Error('the viewer restarted during the setup save'));
+        return;
+      }
       if (now > deadline) {
         view.cancel_setup_snapshot();
         reject(new Error('timed out waiting for GPU snapshot'));
         return;
       }
-      if (!requested) {
-        requested = view.request_setup_snapshot();
-      }
-      if (requested) {
-        const bytes = view.take_setup_snapshot();
-        if (bytes) {
-          resolve(bytes);
-          return;
+      try {
+        if (view.request_setup_snapshot()) {
+          const bytes = view.take_setup_snapshot();
+          if (bytes) {
+            resolve(bytes);
+            return;
+          }
         }
+        requestAnimationFrame(poll);
+      } catch (error) {
+        view.cancel_setup_snapshot();
+        reject(error);
       }
-      requestAnimationFrame(poll);
     }
     requestAnimationFrame(poll);
   });

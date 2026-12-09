@@ -3,8 +3,7 @@
 
 use super::{BRUSH_WEIGHT, Input, Live, STAT_BYTES, TALLY_BYTES};
 use crate::GpuMatter;
-use crate::kernels::Op;
-use std::sync::atomic::Ordering;
+use crate::kernels::{Op, groups};
 
 impl Live {
     /// One tick of `dt_s` unless paused, submitted on its own: the pour and the parameters are written before it
@@ -53,12 +52,16 @@ impl Live {
                 self.offer(placed)
             }
         };
-        let erase = if self.paused { Vec::new() } else { std::mem::take(&mut self.erase) };
-        self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::cast_slice(&Self::eraser(&erase)));
+        self.upload_erases();
         // The crossing can add particles too: the bound on the count allows its most.
         let most = offered.saturating_add(self.cross.most());
         self.rb.offered += u64::from(most);
-        self.rb.bound = self.rb.bound.saturating_add(most);
+        self.rb.bound = self.rb.bound.saturating_add(most).min(self.matter.capacity);
+        let particle_groups = groups(self.rb.bound);
+        let mut leave = self.leave_ops;
+        for op in &mut leave[..3] {
+            op.groups = particle_groups;
+        }
 
         if self.matter.has_bodies {
             self.body_state();
@@ -100,9 +103,9 @@ impl Live {
                 }
                 if !measured {
                     for _ in 0..n {
-                        m.encode_substep(&mut pass);
+                        m.encode_substep(&mut pass, Some(particle_groups));
                     }
-                    after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);
+                    after_substeps(m, &self.cross, &leave, &mut pass, dt_s);
                 }
             }
         }
@@ -113,7 +116,7 @@ impl Live {
             m.ledger_substeps(l, n)?;
             enc = m.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
-            after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);
+            after_substeps(m, &self.cross, &leave, &mut pass, dt_s);
         }
         let g = &m.gpu;
         // Again, so the picture drawn before the next tick does not show the leavers' old slots.
@@ -126,8 +129,9 @@ impl Live {
         g.queue.submit([enc.finish()]);
         if n > 0 && !self.in_flight {
             self.in_flight = true;
+            self.offered_at_stats = self.rb.offered;
             let ready = self.ready.clone();
-            self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+            self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.finish(r.is_ok()));
         }
         self.copy_forces(n);
         self.matter.ledger = ledger;
@@ -143,7 +147,12 @@ impl Live {
     /// Picks up the fastest speed and the particle count from an earlier tick once its readback has landed.
     fn collect_speed(&mut self) {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
-        if !self.in_flight || !self.ready.swap(false, Ordering::Acquire) {
+        if !self.in_flight {
+            return;
+        }
+        let Some(ready) = self.ready.take() else { return };
+        self.in_flight = false;
+        if !ready {
             return;
         }
         if let Ok(range) = self.staging.slice(..).get_mapped_range() {
@@ -153,9 +162,9 @@ impl Live {
             self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
             let at = (STAT_BYTES + TALLY_BYTES) as usize;
             self.matter.sleep.last = crate::sleep::SettleReading::from_bytes(&range[at..at + crate::sleep::SUMMARY_BYTES as usize]);
+            self.rb.observe(self.np, self.offered_at_stats);
         }
         self.staging.unmap();
-        self.in_flight = false;
     }
 }
 

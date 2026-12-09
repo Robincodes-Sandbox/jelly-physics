@@ -81,7 +81,7 @@ pub struct GpuView {
     /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
     vessels: vessels::Vessels,
     /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
-    snapshot_pending: bool,
+    snapshot_prefix: Option<Vec<u8>>,
 }
 
 #[wasm_bindgen]
@@ -207,8 +207,8 @@ impl GpuView {
 
     /// Whether a new picture has landed since the last call; `picture` and `picture_tick` then give it.
     pub fn take_picture(&mut self) -> bool {
-        let Some((tick, parts, materials)) = self.live.take_particles() else { return false };
         let Some(view) = self.mirror else { return false };
+        let Some((tick, parts, materials)) = self.live.take_particles() else { return false };
         let sim = &mut self.sim;
         let s = sim.settings.pixel_size_m;
         sim.world.particles = Particles::default();
@@ -235,14 +235,14 @@ impl GpuView {
     /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
     /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
     pub fn request_print(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_pore(self.ticks)
+        self.mirror.is_none() && self.snapshot_prefix.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
     /// wrapping sum of FNV-1a over each particle's x, y, vx, vy bits, material and seed, so the slots' order, which
     /// the GPU's appends do not fix, does not count.
     pub fn take_print(&mut self) -> String {
-        if self.mirror.is_some() {
+        if self.mirror.is_some() || self.snapshot_prefix.is_some() {
             return String::new();
         }
         let Some((tick, parts, materials)) = self.live.take_particles() else { return String::new() };
@@ -261,11 +261,11 @@ impl GpuView {
     /// "tick count asleep moving fast mean p50 p99 max" -- the particles, how many are asleep, how many move faster
     /// than 0.05 m/s and than 0.5 m/s, and the speeds' mean, median, 99th percentile and maximum in m/s. Empty before.
     pub fn take_motion(&mut self) -> String {
-        if self.mirror.is_some() {
+        if self.mirror.is_some() || self.snapshot_prefix.is_some() {
             return String::new();
         }
         let Some((tick, parts, _, asleep)) = self.live.take_particles_asleep() else { return String::new() };
-        let mut v: Vec<f32> = parts.iter().map(|p| p[2].hypot(p[3])).collect();
+        let mut v: Vec<f32> = parts.iter().zip(&asleep).map(|(p, asleep)| if *asleep { 0.0 } else { p[2].hypot(p[3]) }).collect();
         let n = v.len();
         let slept = asleep.iter().filter(|a| **a).count();
         let (slow, fast) = (v.iter().filter(|s| **s > 0.05).count(), v.iter().filter(|s| **s > 0.5).count());
@@ -288,14 +288,14 @@ impl GpuView {
 
     /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
     pub fn request_pore(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_pore(self.ticks)
+        self.mirror.is_none() && self.snapshot_prefix.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
     /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore liquid with its saturation and the material id of
     /// the liquid it holds (0 dry, pixel-game-4#193), and every particle of the reference pore fluid, y up; empty before.
     pub fn take_pore(&mut self) -> String {
-        if self.mirror.is_some() {
+        if self.mirror.is_some() || self.snapshot_prefix.is_some() {
             return String::new();
         }
         let Some((tick, grains, water)) = self.live.take_saturations() else { return String::new() };
@@ -405,7 +405,7 @@ impl GpuView {
             sprays: Default::default(),
             explosives,
             vessels,
-            snapshot_pending: false,
+            snapshot_prefix: None,
         })
     }
 
@@ -625,6 +625,7 @@ impl GpuView {
     pub fn reset(&mut self) {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
+        self.snapshot_prefix = None;
         self.explosives.clear_runtime();
         self.vessels.clear_runtime();
         self.sensed.clear_particles();

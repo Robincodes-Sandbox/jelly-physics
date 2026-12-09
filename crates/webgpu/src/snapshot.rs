@@ -97,8 +97,8 @@ fn json_escape(s: &str) -> String {
     out
 }
 
-fn encode_snapshot(sim: &jp_sim::Sim, w: i32, h: i32, parts_bytes: &[u8], states_bytes: &[u8], np: u32) -> Vec<u8> {
-    let mut out = Vec::with_capacity(4096 + parts_bytes.len() + states_bytes.len());
+fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4096);
     out.extend_from_slice(MAGIC);
     push_u32(&mut out, VERSION);
     push_i32(&mut out, w);
@@ -181,52 +181,51 @@ fn encode_snapshot(sim: &jp_sim::Sim, w: i32, h: i32, parts_bytes: &[u8], states
         out.extend_from_slice(&b.mask.seed);
     }
 
-    // GPU particles + heat/wetness states.
-    push_u32(&mut out, np);
-    push_u32(&mut out, parts_bytes.len() as u32);
-    out.extend_from_slice(parts_bytes);
-    push_u32(&mut out, states_bytes.len() as u32);
-    out.extend_from_slice(states_bytes);
     out
 }
 
 #[wasm_bindgen]
 impl GpuView {
-    /// Requests a bit-exact snapshot of the live world (terrain, bodies, and GPU particles + heat/wetness).
-    /// Returns true once the readback is submitted (or immediately when no particles exist).
+    /// Requests a bit-exact snapshot of terrain, bodies, particles and heat state at the current tick.
     pub fn request_setup_snapshot(&mut self) -> bool {
-        self.snapshot_pending = true;
-        if self.live.particles() == 0 {
+        if self.snapshot_prefix.is_some() {
             return true;
         }
         if self.live.readback_in_flight() {
-            // Drain any stale non-snapshot copy so the next request can start cleanly.
-            let _ = self.live.take_particles();
+            // Drain an older game or diagnostic copy before claiming a slot for this snapshot.
+            self.live.discard_ready_readback();
         }
-        if self.live.readback_in_flight() {
+        if !self.live.request_pore(self.ticks) {
             return false;
         }
-        self.live.request_pore(self.ticks)
+        // The latest presentation count can lag placement, especially while matter is held. Even a zero-count
+        // request reads the real GPU tally. Save the ground and poses at submission, while they match the copy.
+        self.snapshot_prefix = Some(encode_snapshot_prefix(&self.sim, self.sensed.w, self.sensed.h));
+        true
     }
 
-    /// Returns the encoded `JPS1` binary setup snapshot once the GPU readback has landed, or `None` while waiting.
+    /// Returns the encoded `JPS1` snapshot once the GPU readback has landed.
     pub fn take_setup_snapshot(&mut self) -> Option<Vec<u8>> {
-        if !self.snapshot_pending {
+        self.snapshot_prefix.as_ref()?;
+        let Some((_tick, parts, states, np)) = self.live.take_snapshot_raw() else {
+            if !self.live.readback_in_flight() {
+                self.snapshot_prefix = None;
+            }
             return None;
-        }
-        let (w, h) = (self.sensed.w, self.sensed.h);
-        if self.live.particles() == 0 {
-            self.snapshot_pending = false;
-            return Some(encode_snapshot(&self.sim, w, h, &[], &[], 0));
-        }
-        let (_tick, parts_bytes, states_bytes, np) = self.live.take_snapshot_raw()?;
-        self.snapshot_pending = false;
-        Some(encode_snapshot(&self.sim, w, h, &parts_bytes, &states_bytes, np))
+        };
+        let mut out = self.snapshot_prefix.take()?;
+        out.reserve(12 + parts.len() + states.len());
+        push_u32(&mut out, np);
+        push_u32(&mut out, parts.len() as u32);
+        out.extend_from_slice(&parts);
+        push_u32(&mut out, states.len() as u32);
+        out.extend_from_slice(&states);
+        Some(out)
     }
 
-    /// Cancels an in-flight setup snapshot request (e.g. if the save prompt is closed).
+    /// Releases the snapshot claim when the save dialog closes.
     pub fn cancel_setup_snapshot(&mut self) {
-        self.snapshot_pending = false;
+        self.snapshot_prefix = None;
     }
 
     /// Human-readable JSON summary of the current world state (stored alongside the binary setup snapshot on disk).
@@ -406,7 +405,7 @@ impl GpuView {
         }
 
         // 3. Reset runtime trackers and load exact GPU particles + heat/wetness states.
-        self.snapshot_pending = false;
+        self.snapshot_prefix = None;
         self.explosives.clear_runtime();
         self.vessels.clear_runtime();
         self.sensed.clear_particles();

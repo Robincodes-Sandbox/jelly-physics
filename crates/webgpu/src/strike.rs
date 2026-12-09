@@ -280,7 +280,7 @@ impl GpuView {
                 }
             }
         }
-        if self.snapshot_pending {
+        if self.snapshot_prefix.is_some() {
             return;
         }
         if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {

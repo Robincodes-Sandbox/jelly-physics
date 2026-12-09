@@ -1,18 +1,54 @@
 //! The particles read back off the GPU: at once natively, for the measures, or without waiting, for a page that
 //! draws them with the CPU's renderer beside the CPU path.
 
-use super::Live;
+use super::{Live, TALLY_BYTES};
 use crate::{PART_BYTES, Part};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
-const TALLY_BYTES: u64 = 16;
+const MAP_PENDING: u8 = 0;
+const MAP_READY: u8 = 1;
+const MAP_FAILED: u8 = 2;
+
+/// One asynchronous mapping; both success and failure release its slot.
+#[derive(Clone, Default)]
+pub(super) struct MapCompletion(Arc<AtomicU8>);
+
+impl MapCompletion {
+    pub(super) fn finish(&self, ok: bool) {
+        self.0.store(if ok { MAP_READY } else { MAP_FAILED }, Ordering::Release);
+    }
+
+    pub(super) fn take(&self) -> Option<bool> {
+        match self.0.swap(MAP_PENDING, Ordering::Acquire) {
+            MAP_READY => Some(true),
+            MAP_FAILED => Some(false),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CopyLayout {
+    // Heat state starts immediately after the particle prefix actually copied.
+    state_at: u64,
+    end: u64,
+}
+
+impl CopyLayout {
+    fn new(copied: u32, states: bool) -> Self {
+        let n = u64::from(copied);
+        let state_at = TALLY_BYTES + PART_BYTES * n;
+        let end = state_at + if states { crate::heat::STATE_BYTES * n } else { 0 };
+        Self { state_at, end }
+    }
+}
 
 /// A copy on its way back: the tally and the particles below a bound on the count, labelled by the caller.
 pub(super) struct Readback {
-    /// Sized for the whole capacity on the first copy.
+    /// Grows with the largest requested prefix, independently of reserved particle slots.
     buf: Option<wgpu::Buffer>,
-    ready: Arc<AtomicBool>,
+    ready: MapCompletion,
     in_flight: bool,
     label: u64,
     copied: u32,
@@ -30,7 +66,7 @@ impl Readback {
     pub(super) fn new(np: u32) -> Readback {
         Readback {
             buf: None,
-            ready: Arc::new(AtomicBool::new(false)),
+            ready: MapCompletion::default(),
             in_flight: false,
             label: 0,
             copied: 0,
@@ -41,9 +77,36 @@ impl Readback {
             waited: 0,
         }
     }
+
+    /// A completed tally plus every possible birth since it was submitted, in particles.
+    pub(super) fn observe(&mut self, count: u32, offered_at_copy: u64) {
+        let since = self.offered - offered_at_copy;
+        self.bound = self.bound.min(u64::from(count).saturating_add(since).min(u64::from(u32::MAX)) as u32);
+    }
+
+    fn discard(&mut self) {
+        if self.in_flight {
+            if let Some(buf) = &self.buf {
+                buf.unmap();
+            }
+            // The canceled callback still owns the old completion value.
+            self.ready = MapCompletion::default();
+            self.in_flight = false;
+        }
+    }
 }
 
 impl Live {
+    pub(super) fn reset_count_readbacks(&mut self, np: u32) {
+        self.rb.discard();
+        self.rb.bound = np;
+        if self.in_flight {
+            self.staging.unmap();
+            self.ready = MapCompletion::default();
+            self.in_flight = false;
+        }
+    }
+
     /// Copies the particles as they will stand once the work submitted so far has run, labelled `label`, unless an
     /// earlier copy is still on its way. Returns whether a copy was made.
     pub fn request_particles(&mut self, label: u64) -> bool {
@@ -63,12 +126,15 @@ impl Live {
         }
         let g = &self.matter.gpu;
         let n = rb.bound.min(self.matter.capacity);
-        let cap = u64::from(self.matter.capacity);
-        let size = TALLY_BYTES + (PART_BYTES + crate::heat::STATE_BYTES) * cap;
+        let layout = CopyLayout::new(n, states);
+        if rb.buf.as_ref().is_some_and(|buf| buf.size() < layout.end) {
+            rb.buf = None;
+        }
         let buf = rb.buf.get_or_insert_with(|| {
+            let max_size = CopyLayout::new(self.matter.capacity, true).end;
             g.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("particles readback"),
-                size,
+                size: layout.end.next_power_of_two().min(max_size),
                 usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             })
@@ -78,20 +144,28 @@ impl Live {
         if n > 0 {
             enc.copy_buffer_to_buffer(&self.matter.parts, 0, buf, TALLY_BYTES, PART_BYTES * u64::from(n));
             if states {
-                let at = TALLY_BYTES + PART_BYTES * cap;
-                enc.copy_buffer_to_buffer(&self.matter.heat.state, 0, buf, at, crate::heat::STATE_BYTES * u64::from(n));
+                enc.copy_buffer_to_buffer(&self.matter.heat.state, 0, buf, layout.state_at, crate::heat::STATE_BYTES * u64::from(n));
             }
         }
         g.queue.submit([enc.finish()]);
         let ready = rb.ready.clone();
-        let end = if states {
-            TALLY_BYTES + PART_BYTES * cap + crate::heat::STATE_BYTES * u64::from(n)
-        } else {
-            TALLY_BYTES + PART_BYTES * u64::from(n)
-        };
-        buf.slice(..end).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        buf.slice(..layout.end).map_async(wgpu::MapMode::Read, move |r| ready.finish(r.is_ok()));
         (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited, rb.states) = (true, label, n, rb.offered, 0, states);
         true
+    }
+
+    /// Releases a pending particle reader's slot once its copy completes, without unpacking its payload.
+    pub fn discard_ready_readback(&mut self) {
+        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        let rb = &mut self.rb;
+        if rb.in_flight
+            && let Some(ready) = rb.ready.take()
+        {
+            if ready && let Some(buf) = &rb.buf {
+                buf.unmap();
+            }
+            rb.in_flight = false;
+        }
     }
 
     /// The copy once it has landed: its label, each particle's (x, y, vx, vy) in SI, and each one's material and
@@ -154,31 +228,29 @@ impl Live {
     #[allow(clippy::type_complexity, reason = "label, particles and, when asked for, their states")]
     fn take_parts(&mut self) -> Option<(u64, Vec<Part>, Option<Vec<crate::heat::State>>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
-        let cap = u64::from(self.matter.capacity);
         let rb = &mut self.rb;
         let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
-        if !rb.ready.swap(false, Ordering::Acquire) {
-            rb.waited += 1;
+        let Some(ready) = rb.ready.take() else {
+            rb.waited = rb.waited.saturating_add(1);
+            return None;
+        };
+        rb.in_flight = false;
+        if !ready {
             return None;
         }
-        let end = if rb.states {
-            TALLY_BYTES + PART_BYTES * cap + crate::heat::STATE_BYTES * u64::from(rb.copied)
-        } else {
-            TALLY_BYTES + PART_BYTES * u64::from(rb.copied)
-        };
-        let out = buf.slice(..end).get_mapped_range().ok().map(|range| {
+        let layout = CopyLayout::new(rb.copied, rb.states);
+        let out = buf.slice(..layout.end).get_mapped_range().ok().map(|range| {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
             let states = rb.states.then(|| {
-                let at = (TALLY_BYTES + PART_BYTES * cap) as usize;
+                let at = layout.state_at as usize;
                 bytemuck::pod_collect_to_vec::<u8, crate::heat::State>(&range[at..at + np * crate::heat::STATE_BYTES as usize])
             });
             (parts.to_vec(), states)
         });
         buf.unmap();
-        rb.in_flight = false;
         let (parts, states) = out?;
-        rb.bound = (parts.len() as u64 + rb.offered - rb.offered_at_copy).min(u64::from(u32::MAX)) as u32;
+        rb.observe(parts.len() as u32, rb.offered_at_copy);
         Some((rb.label, parts, states))
     }
 
