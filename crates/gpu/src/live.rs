@@ -446,6 +446,101 @@ impl Live {
         self.matter.sleep.clear(&self.matter.gpu);
     }
 
+    /// Replaces the live GPU particle and heat-state buffers from raw snapshot bytes, remapping material ids by
+    /// `mat_remap` and dropping any particle outside the grid or inside solid ground. Returns `(loaded_count, mats_used)`.
+    pub fn load_snapshot_raw(&mut self, parts_bytes: &[u8], states_bytes: &[u8], mat_remap: &[u16]) -> Result<(u32, Vec<u16>), String> {
+        let ps = crate::PART_BYTES as usize;
+        let ss = crate::heat::STATE_BYTES as usize;
+        if parts_bytes.len() % ps != 0 || states_bytes.len() % ss != 0 {
+            return Err("snapshot particle buffer alignment mismatch".into());
+        }
+        let n_parts = parts_bytes.len() / ps;
+        let n_states = states_bytes.len() / ss;
+        if n_parts != n_states {
+            return Err("snapshot particle/state count mismatch".into());
+        }
+        let raw_parts: Vec<Part> = bytemuck::pod_collect_to_vec(parts_bytes);
+        let raw_states: Vec<crate::heat::State> = bytemuck::pod_collect_to_vec(states_bytes);
+
+        let s = self.matter.p.s;
+        let (ox, oy) = self.matter.origin_px;
+        let gw = self.matter.ground.w as i32;
+        let gh = (self.matter.ground.px.len() / self.matter.ground.w.max(1)) as i32;
+        let cap = self.matter.capacity as usize;
+
+        let mut parts = Vec::with_capacity(n_parts.min(cap));
+        let mut states = Vec::with_capacity(n_parts.min(cap));
+        let mut used = [false; 256];
+        let mut grains = false;
+        let mut freezable = false;
+        let mut viscous = false;
+        let mut heat_on = false;
+
+        for (mut p, st) in raw_parts.into_iter().zip(raw_states) {
+            if parts.len() >= cap {
+                break;
+            }
+            if !(p.x[0].is_finite() && p.x[1].is_finite() && p.v[0].is_finite() && p.v[1].is_finite() && st.h.is_finite()) {
+                continue;
+            }
+            let old_id = (p.m & 0xffff) as usize;
+            let new_id = mat_remap.get(old_id).copied().unwrap_or(0);
+            let Some((m_base, d_base)) = self.matter.taken.of(new_id) else { continue };
+            let px = (p.x[0] / s).floor() as i32 - ox;
+            let py = (p.x[1] / s).floor() as i32 - oy;
+            if px < 0 || py < 0 || px >= gw || py >= gh {
+                continue;
+            }
+            if self.matter.ground.px[(py * gw + px) as usize] != 0 {
+                continue;
+            }
+            // Keep colour seed (bits 16..23) and scorch level (bits 24..27), clear sleep bit (31).
+            let flags = (p.m & 0x0fff_0000) & !0x8000_0000;
+            p.m = m_base | flags;
+            if !p.d.is_finite() {
+                p.d = d_base;
+            }
+            if !p.cu[0].is_finite() || !p.cu[1].is_finite() {
+                p.cu = [0.0; 2];
+            }
+            if !p.cv[0].is_finite() || !p.cv[1].is_finite() {
+                p.cv = [0.0; 2];
+            }
+            grains |= self.matter.taken.is_grain(p.m);
+            freezable |= self.matter.taken.freezes(p.m);
+            viscous |= self.matter.taken.is_viscous(p.m);
+            heat_on |= self.matter.heat.spawns_hot(p.m) || st.w != 0;
+            if (new_id as usize) < used.len() {
+                used[new_id as usize] = true;
+            }
+            parts.push(p);
+            states.push(st);
+        }
+
+        let np = parts.len() as u32;
+        let g = &self.matter.gpu;
+        if np > 0 {
+            g.queue.write_buffer(&self.matter.parts, 0, bytemuck::cast_slice(&parts));
+            self.matter.heat.upload(&g.queue, &states);
+        }
+        g.queue.write_buffer(&self.tally, 0, bytemuck::bytes_of(&np));
+        self.matter.p.np = np;
+        self.np = np;
+        self.rb.bound = np;
+        self.matter.grains = grains;
+        self.matter.freezable = freezable;
+        self.matter.viscous = viscous;
+        self.matter.heat.on = heat_on || np > 0;
+        self.placed.clear();
+        self.erase.clear();
+        self.matter.vmax = 0.0;
+        self.cross.reset(&self.matter.gpu);
+        self.matter.sleep.clear(&self.matter.gpu);
+
+        let mats_used = used.iter().enumerate().filter_map(|(id, &on)| on.then_some(id as u16)).collect();
+        Ok((np, mats_used))
+    }
+
     /// Surface pixel to metres, on the flat the tools act on (`flats.rs`).
     fn to_world(&self, x: f32, y: f32) -> (f32, f32) {
         let c = &self.ctl;

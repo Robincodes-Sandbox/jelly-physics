@@ -120,6 +120,21 @@ impl Live {
         Some((label, at, materials, st))
     }
 
+    /// Raw GPU particle and heat-state bytes from a completed `request_pore` readback, for bit-exact setup snapshots.
+    pub fn take_snapshot_raw(&mut self) -> Option<(u64, Vec<u8>, Vec<u8>, u32)> {
+        let (label, parts, states) = self.take_parts()?;
+        let states = states?;
+        let n = parts.len().min(states.len());
+        let pbytes = bytemuck::cast_slice(&parts[..n]).to_vec();
+        let sbytes = bytemuck::cast_slice(&states[..n]).to_vec();
+        Some((label, pbytes, sbytes, n as u32))
+    }
+
+    /// True while a GPU particle readback is currently mapped or in flight.
+    pub fn readback_in_flight(&self) -> bool {
+        self.rb.in_flight
+    }
+
     /// The copy `request_pore` made, for the page's wetness read-out (pixel-game-4#153, #193): each pore grain's
     /// position in pixels, its saturation S and the material id of the liquid it holds (0 dry), read from its heat
     /// state's slot byte and units; and each particle of the reference pore fluid's position in pixels. None for a copy

@@ -12,8 +12,8 @@ use wasm_bindgen::prelude::*;
 /// What the game knows of the loose matter: the material per pixel from the last particle copy, a few frames old.
 #[derive(Default)]
 pub(crate) struct Sensed {
-    w: i32,
-    h: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
     loose: Vec<u16>,
     /// The last particle copy for probes (`game_probe.rs`): x, y in world pixels, vx, vy in m/s, material; and the
     /// tick it was asked for at.
@@ -279,6 +279,9 @@ impl GpuView {
                     self.sensed.retired_heat_j += f64::from(r.reply[0]);
                 }
             }
+        }
+        if self.snapshot_pending {
+            return;
         }
         if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {
             let s = self.sim.settings.pixel_size_m;

@@ -27,6 +27,7 @@ mod objects;
 mod platforms;
 mod settle;
 mod shapes;
+mod snapshot;
 mod sprayer;
 mod strike;
 mod tank;
@@ -79,6 +80,8 @@ pub struct GpuView {
     explosives: explosives::Explosives,
     /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
     vessels: vessels::Vessels,
+    /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
+    snapshot_pending: bool,
 }
 
 #[wasm_bindgen]
@@ -402,6 +405,7 @@ impl GpuView {
             sprays: Default::default(),
             explosives,
             vessels,
+            snapshot_pending: false,
         })
     }
 

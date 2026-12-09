@@ -55,6 +55,31 @@ body.pad header .pad-hint{display:block}
 #vessel-set .lbl{width:34px;flex:none;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
 #vessel-set button{flex:1;height:22px;padding:0 4px;font-size:10px;text-transform:uppercase;letter-spacing:.03em;box-shadow:none}
 #vessel-set button.on{background:#94c6ff;color:var(--bg);border-color:#94c6ff}
+/* Named setup dropdown + save popover in header (visible in simple & full WebGPU modes). */
+.setups-wrap{position:relative;display:inline-flex;align-items:center;gap:0;margin-left:8px}
+.setups-wrap[hidden]{display:none}
+.setups-wrap .drop{margin-left:0}
+.setups-wrap #setups-btn{min-width:110px;max-width:190px;height:34px;padding:0 8px}
+.setups-wrap #setups-btn .now{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#setup-save{height:34px;padding:0 10px;margin-left:-1px;text-transform:uppercase;letter-spacing:.04em}
+#setup-save.saved-ok{border-color:#7be382;color:#7be382}
+#setups-list{min-width:230px;max-width:300px;max-height:320px;overflow:auto}
+.setup-row{display:flex;align-items:stretch;border-bottom:1px solid #262b36}
+.setup-row:last-child{border-bottom:0}
+.setup-row.on .setup-item{background:color-mix(in srgb,var(--hose) 18%,transparent);color:#fff}
+.setup-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;border:0;background:transparent;text-align:left;box-shadow:none}
+.setup-item .nm{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--ink)}
+.setup-item small{font-size:9.5px;color:var(--dim);letter-spacing:.02em}
+.setup-item:hover{background:#232833}
+.setup-del{flex:none;width:28px;border:0;border-left:1px solid #262b36;background:transparent;color:var(--dim);font-size:14px;line-height:1;padding:0;box-shadow:none}
+.setup-del:hover{background:#3a1f24;color:#ff8080}
+.setup-empty{padding:8px 10px;font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.setup-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:30;display:flex;align-items:center;gap:4px;padding:5px;background:#0d0f14f0;border:1px solid var(--line);box-shadow:0 8px 24px #00000099}
+.setup-pop[hidden]{display:none}
+.setup-pop input{width:170px;height:26px;padding:0 7px;background:#161922;border:1px solid #3c4354;color:var(--ink);font:inherit;font-size:11px;outline:none}
+.setup-pop input:focus{border-color:#94c6ff}
+.setup-pop button{height:26px;padding:0 8px;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+body.phone .setups-wrap{display:none}
 #tools .modes .m-lbl{display:none}
 /* Every control shows its key in a small cap at its corner. */
 [data-key]{position:relative}
@@ -329,6 +354,18 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="lodge"><span class="nm">lodge</span><small>red room</small></button>
       <button role="option" data-value="lodgeiso"><span class="nm">lodge, isometric</span><small>red room, Twin Peaks</small></button>
       <button role="option" data-value="purplesea"><span class="nm">purple sea</span><small>dark plum</small></button>
+    </div>
+  </div>
+  <div id="setups-wrap" class="setups-wrap" hidden>
+    <div class="drop" id="setups-drop" title="load or delete a saved setup">
+      <button class="drop-btn" id="setups-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="saved setups"><span class="now">setups</span><i class="caret"></i></button>
+      <div role="listbox" id="setups-list" aria-label="saved setups" hidden></div>
+    </div>
+    <button id="setup-save" type="button" title="save current state as a named setup">save</button>
+    <div id="setup-pop" class="setup-pop" hidden>
+      <input id="setup-name" type="text" maxlength="64" placeholder="setup name..." autocomplete="off" spellcheck="false">
+      <button id="setup-ok" type="button">save</button>
+      <button id="setup-cancel" type="button" aria-label="cancel">×</button>
     </div>
   </div>
   <span class="gap"></span>

@@ -13,6 +13,7 @@ Fixed-ground pressure vessels, multi-directional radial cracking, and rigid-body
 - `C` stamps a fixed ring, box or cup in the selected solid. Thin, standard and thick walls scale with display density (3, 5 and 8 play px) so vessels crack and detach consistently across Low, Medium, High and Ultra.
 - Terrain edits rebuild only the tight interior bounding box of sealed cavities via inverse rim flood (`vessels/ground.rs`). Only sealed cavities with loose matter request particle readbacks for pressure, and `P` renders wall strain through a precomputed colour table.
 - Detached wall pieces become rigid shards (and tiny splinters of debris-free solids such as steel clear cleanly without floating). Follow-up blasts limit the impulse handed to moving bodies (`0.55 * MAX_FACE_SPEED_M_S`), nitro erases drifted liquid droplets cleanly instead of chaining into blast storms, gunpowder sealed inside a vessel detonates as a confined charge, and `Live::reset` clears queued particle edits. A quick Spark tap registers even between frames.
+- Named setups (`SETUPS` dropdown + `SAVE` in the top bar): captures the exact live state (fixed terrain, rigid bodies, GPU particles, velocities, temperatures, wetness, backdrop, quality, pause state), saves it under a custom name to `setups/<slug>.json` via `notes/setups.php` (accessible to both browser and local tools/agents, with `?setup=<slug>` direct loading and `localStorage` fallback), reloads on click, and deletes right from the dropdown.
 
 ### Try
 

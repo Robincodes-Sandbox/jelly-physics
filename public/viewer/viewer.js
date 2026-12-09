@@ -43,6 +43,7 @@ import * as modal from './modal.js';
 import * as pauseSign from './pause.js';
 import * as mobile from './mobile.js';
 import * as crash from './crash.js';
+import * as setups from './setups.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -723,6 +724,7 @@ async function start(bytes) {
   const bkdOn = backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE);
   $('bkd').hidden = !bkdOn;
   bkdBtns.setHidden(!bkdOn);
+  setups.syncVisibility(!!view);
   if (!view) draw();
   margin.paint(canvas, simple.ON || phone.on);
 }
@@ -799,7 +801,7 @@ function menuRows() {
   ];
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(), radial: () => layeredRadialState(), mobile: () => mobile.state(),
+globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(), radial: () => layeredRadialState(), mobile: () => mobile.state(), setups: setups.api(),
   // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
   cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
@@ -1594,5 +1596,36 @@ crash.init({
     label: $('label')?.textContent ?? '',
   }),
 });
-start();
+setups.init({
+  view: () => pane?.view ?? null,
+  scale: () => scale,
+  backdrop: () => backdrop.current(),
+  paused: () => paused,
+  prepare: async ({ density: wantD, scale: wantS, backdrop: wantB }) => {
+    if (wantB && wantB !== backdrop.current()) pickBackdrop(wantB);
+    const dStr = wantD ? String(wantD) : density;
+    const sStr = !simple.ON && wantS ? String(wantS) : scale;
+    const needRestart = (DENSITIES.includes(dStr) && dStr !== density) || (sStr !== scale) || !pane?.view;
+    if (needRestart) {
+      if (DENSITIES.includes(dStr)) setDensity(dStr);
+      if (!simple.ON && wantS) setScale(sStr);
+      await start();
+    }
+  },
+  afterLoad: (doc) => {
+    if (pane?.guns) {
+      pane.guns.flashes.length = 0;
+      pane.guns.waves.length = 0;
+      pane.guns.sparks.length = 0;
+      pane.guns.vesselStress = null;
+      pane.guns.vesselStressRevision = -1;
+    }
+    setPaused(!!doc.paused);
+    dirty = true;
+  },
+});
+const wantSetup = new URLSearchParams(location.search).get('setup');
+start().then(() => {
+  if (wantSetup) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
+});
 requestAnimationFrame(frame);
