@@ -219,6 +219,7 @@ impl GpuView {
     pub fn game_world(&mut self, w: i32, h: i32) {
         self.sensed = Sensed { w, h, loose: vec![0; (w.max(0) * h.max(0)) as usize], ..Sensed::default() };
         self.explosives.resize(w, h);
+        self.vessels.resize(w, h);
         self.play.clear();
     }
 

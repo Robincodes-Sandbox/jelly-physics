@@ -48,7 +48,13 @@ body.pad header .pad-hint{display:block}
 #tools .modes button{flex:1;height:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
 #tools .modes button.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
 #tools .modes button[hidden]{display:none}
-#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-fall{--c:#7be382} #m-spark{--c:#ffb830} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c}
+#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-fall{--c:#7be382} #m-vessel{--c:#94c6ff} #m-spark{--c:#ffb830} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c}
+#vessel-set{display:flex;flex-direction:column;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
+#vessel-set[hidden]{display:none}
+#vessel-set .row{display:flex;align-items:center;gap:4px}
+#vessel-set .lbl{width:34px;flex:none;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+#vessel-set button{flex:1;height:22px;padding:0 4px;font-size:10px;text-transform:uppercase;letter-spacing:.03em;box-shadow:none}
+#vessel-set button.on{background:#94c6ff;color:var(--bg);border-color:#94c6ff}
 #tools .modes .m-lbl{display:none}
 /* Every control shows its key in a small cap at its corner. */
 [data-key]{position:relative}
@@ -336,6 +342,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-drop" data-icon="hose" data-px="28" title="hose (Q)" aria-label="hose"><span class="m-lbl">hose</span></button>
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"><span class="m-lbl">fixed</span></button>
     <button id="m-fall" hidden data-icon="fall" data-px="28" title="draw falling (V)" aria-label="draw falling"><span class="m-lbl">fall</span></button>
+    <button id="m-vessel" data-icon="ring" data-px="28" title="ring / vessel (C): place fixed ring, box, or cup that cracks under overpressure" aria-label="ring vessel"><span class="m-lbl">ring</span></button>
     <button id="m-spark" data-icon="spark" data-px="28" title="spark / ignite (F): light fuses, thermite, or detonate C4" aria-label="spark"><span class="m-lbl">spark</span></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"><span class="m-lbl">erase</span></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
@@ -347,6 +354,11 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
+  <div id="vessel-set" hidden>
+    <div class="row" title="fixed vessel shape"><span class="lbl">form</span><button type="button" data-vessel-shape="0" class="on">ring</button><button type="button" data-vessel-shape="1">box</button><button type="button" data-vessel-shape="2">cup</button></div>
+    <div class="row" title="wall thickness in pixels (thicker walls hold higher pressure before cracking)"><span class="lbl">wall</span><button type="button" data-vessel-wall="3">thin</button><button type="button" data-vessel-wall="5" class="on">std</button><button type="button" data-vessel-wall="8">thick</button></div>
+    <div class="row" title="toggle pressure & wall stress map (P)"><span class="lbl">view</span><button type="button" id="vessel-stress-btn">pressure / stress map</button></div>
+  </div>
   <div id="laser-set" hidden>
     <div class="row" title="the beam's power"><span class="lbl">power</span><div id="laser-power" class="steps" aria-label="laser power"></div><span id="laser-power-v"></span></div>
     <div class="row" title="the beam's diameter"><span class="lbl">width</span><div id="laser-width" class="steps" aria-label="laser width"></div><span id="laser-width-v"></span></div>

@@ -4,7 +4,7 @@
 
 export const ON = !new URLSearchParams(location.search).has('full');
 export const BACKDROPS = ['hall', 'mountain', 'forest'];
-export const MODES = ['drop', 'draw', 'fall', 'spark', 'erase'];
+export const MODES = ['drop', 'draw', 'fall', 'vessel', 'spark', 'erase'];
 
 const $ = (id) => document.getElementById(id);
 
@@ -80,12 +80,13 @@ body.simple:not(.phone) #tools .modes button {
 }
 body.simple #tools .modes .m-lbl {
   display: block;
-  font-size: 9.5px;
+  font-size: 8.5px;
   line-height: 11px;
   text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .02em;
   color: var(--dim);
 }
+body.simple:not(.phone) #tools .modes button[data-key]::after { top: -1px; right: -1px; bottom: auto; }
 body.simple #tools .modes button.on .m-lbl { color: var(--ink); }
 `;
   document.head.append(css);
@@ -96,7 +97,7 @@ body.simple #tools .modes button.on .m-lbl { color: var(--ink); }
     drawBtn.title = 'draw fixed (B): draw solid material in place';
     drawBtn.setAttribute('aria-label', 'draw fixed');
   }
-  for (const id of ['m-drop', 'm-draw', 'm-fall', 'm-spark', 'm-erase']) {
+  for (const id of ['m-drop', 'm-draw', 'm-fall', 'm-vessel', 'm-spark', 'm-erase']) {
     const b = $(id);
     if (b) b.dataset.px = '22';
   }

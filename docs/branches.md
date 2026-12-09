@@ -4,6 +4,18 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## vessels
+
+Fixed-ground pressure vessels and hydraulic overpressure cracking, branch `vessels` from `explosives` (404eed72).
+
+### State
+- New `ring` tool (`C`) stamps hollow fixed-ground **ring**, **box**, and open-top **cup** shapes in the selected wall material (`plaster`, `ice`, `wood`, `glass`, `brick`, `concrete`, `rock`, `steel`) at `thin` (3 px), `std` (5 px), or `thick` (8 px) wall thickness, with a live inner/outer dashed preview.
+- Hydraulic overpressure engine (`crates/webgpu/src/vessels.rs`): checks 5-ray cavity confinement so partially filled shapes and open cups never crack prematurely from splash pile-ups, then builds stress once a sealed cavity compresses past full. Wall burst strength scales with material and Barlow thickness `(t / 3)^0.85`, concentrates 2.6x at crack tips, darkens strained wall cells as visible hairline fractures, and ruptures through `world.break_cell` with debris chips, fracture sparks, and a pressurized water blowdown jet. Works on any hand-drawn sealed fixed shape too (`B`).
+- Pressure / stress view toggle (`P` or in the `ring` strip) overlays wall strain hotspots on top of the pressure field.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/vessels/ : press `C` to place a `ring` or `box` (try `concrete` vs `steel`, `thin` vs `thick`), press `Q` to pump water inside past 100%, and press `P` to watch internal pressure and wall strain climb until it cracks and bursts.
+
 ## bodyfriction
 
 Ticket pixel-game-4#313, branch `bodyfriction` from `train` with `footing` merged in. Plan: docs/plans/bodyfriction.md,

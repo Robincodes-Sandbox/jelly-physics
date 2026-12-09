@@ -113,6 +113,7 @@ body.simple.phone #readout { display: none; }
 #mob-drop { --c: var(--hose); }
 #mob-draw { --c: var(--draw); }
 #mob-fall { --c: #7be382; }
+#mob-vessel { --c: #94c6ff; }
 #mob-spark { --c: #ffb830; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
@@ -238,6 +239,7 @@ body.simple.phone #info {
     ['drop', 'hose', 'hose'],
     ['draw', 'fixed', 'fixed'],
     ['fall', 'fall', 'fall'],
+    ['vessel', 'ring', 'ring'],
     ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
   ];

@@ -1315,7 +1315,9 @@ impl GpuView {
 
     /// Drains queued visual FX events as flat 6-float records: [kind, x_px, y_px, radius_px, intensity, variant].
     pub fn take_explosive_fx(&mut self) -> Vec<f32> {
-        std::mem::take(&mut self.explosives.fx)
+        let mut out = std::mem::take(&mut self.explosives.fx);
+        out.extend(self.vessels.take_fx());
+        out
     }
 
     /// JSON telemetry counters for automated testing & diagnostics.

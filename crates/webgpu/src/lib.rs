@@ -30,6 +30,7 @@ mod shapes;
 mod sprayer;
 mod strike;
 mod tank;
+mod vessels;
 
 #[wasm_bindgen]
 extern "C" {
@@ -76,6 +77,8 @@ pub struct GpuView {
     sprays: sprayer::Sprays,
     /// Energetic/explosive materials (gunpowder, nitroglycerin, C4, thermite) and Spark tool.
     explosives: explosives::Explosives,
+    /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
+    vessels: vessels::Vessels,
 }
 
 #[wasm_bindgen]
@@ -376,6 +379,7 @@ impl GpuView {
             play.at_scale(k).map_err(|e| JsError::new(&e))?;
         }
         let explosives = explosives::Explosives::new(&sim.table);
+        let vessels = vessels::Vessels::new();
         Ok(GpuView {
             live,
             adapter,
@@ -397,6 +401,7 @@ impl GpuView {
             cast: Default::default(),
             sprays: Default::default(),
             explosives,
+            vessels,
         })
     }
 
@@ -415,6 +420,34 @@ impl GpuView {
             }
             _ => {}
         }
+    }
+
+    /// Stamps a hollow fixed-ground pressure vessel (`0` Ring, `1` Box, `2` Cup) at canvas `(x, y)`
+    /// with outer radius `radius_px` and wall thickness `wall_px`.
+    pub fn paint_vessel(&mut self, shape: u32, material: u16, x: f32, y: f32, radius_px: f32, wall_px: u32) -> u32 {
+        let (wx, wy) = self.live.to_world_px(x, y);
+        self.paint_vessel_world(shape, material, wx.round() as i32, wy.round() as i32, radius_px.round() as i32, wall_px as i32)
+    }
+
+    /// Stamps a hollow fixed-ground vessel in world pixels (y up), for scripted tests and presets.
+    pub fn paint_vessel_world(&mut self, shape: u32, material: u16, wx: i32, wy: i32, radius_px: i32, wall_px: i32) -> u32 {
+        let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+        self.vessels.paint_vessel(&mut world, shape, material, wx, wy, radius_px, wall_px)
+    }
+
+    /// True while loose particles exist so the viewer requests async particle readbacks for overpressure tracking.
+    pub fn vessels_busy(&self) -> bool {
+        self.live.particles() >= 32
+    }
+
+    /// Live strained & cracked wall pixels for the viewer overlay: `[x_px, y_px, stress, cracked]` * N.
+    pub fn vessel_stress(&self) -> Vec<f32> {
+        self.vessels.stress_overlay().to_vec()
+    }
+
+    /// JSON telemetry for vessel pressure & ruptures.
+    pub fn vessels_info(&self) -> String {
+        format!(r#"{{"peak_stress":{:.3},"ruptured_cells":{}}}"#, self.vessels.peak_stress, self.vessels.ruptured_cells)
     }
 
     /// A solid `material` drawn as one object that falls and floats: the `w` by `h` world pixels from (x0, y0), y
@@ -518,6 +551,7 @@ impl GpuView {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
+        self.vessels.clear_rect(x0, y0, x1, y1);
         self.sensed.cut.push(PixelRect { x0, y0, x1, y1 });
     }
 
@@ -539,6 +573,10 @@ impl GpuView {
         if !self.live.hold_matter && self.explosives.busy() {
             let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             self.explosives.step(&mut world, self.ticks, self.tick_s);
+        }
+        if !self.live.hold_matter {
+            let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+            self.vessels.step(&mut world, self.tick_s);
         }
         self.detach_cut();
         self.step_characters();
@@ -565,6 +603,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.explosives.clear_runtime();
+        self.vessels.clear_runtime();
         self.reset_at = self.ticks;
     }
 

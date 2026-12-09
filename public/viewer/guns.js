@@ -47,7 +47,7 @@ export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0, px = 0.015) {
     setPixel(px);
-    Object.assign(this, { view, holder, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], waves: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false, shake: { amp: 0, t: 0 } });
+    Object.assign(this, { view, holder, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], waves: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false, shake: { amp: 0, t: 0 }, vesselStress: null, showFullStress: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -135,8 +135,25 @@ export class Guns {
           const life = 0.14 + Math.random() * 0.2;
           this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, shard: true, grav: 300 });
         }
+      } else if (kind === 7) {
+        // Hydraulic pressure vessel crack / rupture burst!
+        const brittle = inten > 0.5;
+        this.shake.amp = Math.max(this.shake.amp, Math.min(4.5, 1.4 + r * 0.22));
+        this.flashes.push({ x, y, t: 0.08, life: 0.08, r: Math.max(6, r * 1.1), blast: true, variant: brittle ? 3 : 2 });
+        const count = brittle ? 14 : 18;
+        for (let i = 0; i < count && this.sparks.length < SPARK_MAX; i++) {
+          const a = Math.random() * 6.2832;
+          const spd = 55 + Math.random() * 185;
+          const life = 0.14 + Math.random() * 0.26;
+          this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, t: life, life, hot: !brittle, shard: brittle, grav: 300, variant: brittle ? 3 : 2 });
+        }
       }
     }
+  }
+
+  setVesselStress(arr, fullMap) {
+    this.vesselStress = arr && arr.length >= 4 ? arr : null;
+    this.showFullStress = !!fullMap;
   }
 
   // A mount's shot left world pixel (x, y) along `aim` (rad from +x): its flash and the muzzle's sparks, sized by the
@@ -279,7 +296,7 @@ export class Guns {
       this.holder.style.transform = '';
       this.shake.amp = 0;
     }
-    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.waves.length || this.sparks.length || this.dust.length || this.debris.busy() || this.hot.busy() || this.bubbles.length;
+    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.waves.length || this.sparks.length || this.dust.length || this.debris.busy() || this.hot.busy() || this.bubbles.length || !!this.vesselStress;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -375,6 +392,7 @@ export class Guns {
       g.beginPath(); g.moveTo(t.x1 - ux * TRACER_HEAD_PX, t.y1 - uy * TRACER_HEAD_PX); g.lineTo(t.x1, t.y1); g.stroke();
     }
     this.laser?.draw(g);
+    this.drawVesselStress(g);
     this.drawNades(g);
     g.globalCompositeOperation = 'source-over';
     for (const b of this.bubbles) {
@@ -417,6 +435,29 @@ export class Guns {
       g.fillStyle = s.hit ? `rgba(255,255,255,${Math.min(1, s.t * 10)})` : `rgba(255,190,90,${Math.min(1, s.t * 10)})`;
       g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1);
     }
+  }
+
+  drawVesselStress(g) {
+    const arr = this.vesselStress;
+    if (!arr || arr.length < 4) return;
+    g.save();
+    for (let i = 0; i + 3 < arr.length; i += 4) {
+      const x = arr[i], y = arr[i + 1], stress = arr[i + 2], cracked = arr[i + 3] > 0.5;
+      if (!this.showFullStress && stress < 0.60 && !cracked) continue;
+      const t = Math.min(1, stress);
+      if (this.showFullStress) {
+        const r = Math.round(70 + 185 * Math.min(1, t * 1.4));
+        const gr = Math.round(160 + 95 * Math.sin(t * Math.PI) - (cracked ? 40 : 0));
+        const b = Math.round(255 * Math.max(0, 1 - t * 1.35) + (cracked ? 110 : 0));
+        g.fillStyle = `rgba(${Math.min(255, r)},${Math.max(0, Math.min(255, gr))},${Math.min(255, b)},${(0.45 + 0.5 * t).toFixed(2)})`;
+        g.fillRect(x - 0.85, y - 0.85, 1.7, 1.7);
+      } else {
+        const a = cracked ? 0.72 : Math.min(0.65, (t - 0.58) * 1.4);
+        g.fillStyle = cracked ? `rgba(255,150,70,${a.toFixed(2)})` : `rgba(255,205,110,${a.toFixed(2)})`;
+        g.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+      }
+    }
+    g.restore();
   }
 
   drawNades(g) { drawObjects(g, this.objects, this.rgb); }

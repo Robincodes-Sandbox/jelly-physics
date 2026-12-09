@@ -106,7 +106,9 @@ if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
-const picked = { drop: 0, draw: 0, fall: 0, spark: 0, erase: 0 };
+const picked = { drop: 0, draw: 0, fall: 0, vessel: 0, spark: 0, erase: 0 };
+let vesselShape = 0, vesselWallPx = 5;
+const vesselRadiusPx = () => Math.max(14, Math.min(60, Math.round(16 + brushPx() * 1.15)));
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
 // The weapons tool's gun, kept across restarts.
@@ -237,7 +239,7 @@ function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
   $('picked').textContent = '';
-  if (simple.ON) $('mat-title').textContent = mode === 'draw' ? 'materials · solids' : 'materials';
+  if (simple.ON) $('mat-title').textContent = (mode === 'draw' || mode === 'vessel') ? 'materials · solids' : 'materials';
   if ((mode === 'erase' || mode === 'spark') && !simple.ON) return;
   if (mode === 'heat') {
     for (const [sign, name, c] of HEAT) {
@@ -273,8 +275,8 @@ function palette(h, gpuPath) {
     const id = materialId(h, name);
     // A place whose material the engine lacks is left out; the rest keep their keys.
     if (!id) return;
-    // In simple mode, drawing in place (fixed) offers solid materials only, and the hose offers everything but them.
-    if (simple.ON && mode === 'draw' && jp.jp_material_family(h, id) !== 0) return;
+    // In simple mode, fixed draw and ring/vessel offer solid materials only, and the hose offers everything but them.
+    if (simple.ON && (mode === 'draw' || mode === 'vessel') && jp.jp_material_family(h, id) !== 0) return;
     if (simple.ON && mode === 'drop' && jp.jp_material_family(h, id) === 0) return;
     // The tile is the material's own pixels; its name stays the button's text for the tools that pick by name.
     const b = document.createElement('button');
@@ -629,6 +631,15 @@ async function start(bytes) {
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     // The turret tool puts a gun on what is under the pointer, facing the box's middle, and the player takes it.
     if (mode === 'gun' && view && !replay && e.button === 0) { at(e); placeTurret(pointer.x, pointer.y); return; }
+    // The ring / vessel tool stamps a fixed-ground hollow Ring, Box, or Cup that cracks under overpressure.
+    if (mode === 'vessel' && view && !replay && e.button === 0) {
+      at(e);
+      const solidMat = jp.jp_material_family(h, material) === 0 ? material : (materialId(h, 'concrete') || materialId(h, 'steel') || material);
+      view.paint_vessel(vesselShape, solidMat, pointer.cx, pointer.cy, vesselRadiusPx(), vesselWallPx);
+      needPresent = true;
+      dirty = true;
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
   };
@@ -838,6 +849,7 @@ function radial(x, y, h) {
 function toolFor(m, id) {
   if (!pane) return m;
   const solid = jp.jp_material_family(pane.h, id) === 0;
+  if (m === 'vessel') return solid ? 'vessel' : 'drop';
   if (simple.ON) {
     if (m === 'fall') return 'fall';
     if (m === 'drop' || m === 'draw' || m === 'erase' || m === 'spark') return solid ? 'draw' : 'drop';
@@ -851,7 +863,7 @@ function choose(m, id) {
   if (m !== 'heat') m = toolFor(m, id);
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
-  if (m === 'drop' || m === 'draw' || m === 'fall') announce(id);
+  if (m === 'drop' || m === 'draw' || m === 'fall' || m === 'vessel') announce(id);
 }
 
 // A hotkey's target (prefs.js) taken as a click on it would.
@@ -879,6 +891,12 @@ function setMode(m) {
   $('m-draw').classList.toggle('on', m === 'draw');
   $('m-fall').hidden = !simple.ON;
   $('m-fall').classList.toggle('on', m === 'fall');
+  $('m-vessel').hidden = !pane?.view;
+  $('m-vessel').classList.toggle('on', m === 'vessel');
+  $('vessel-set').hidden = !pane?.view || m !== 'vessel';
+  if (m === 'vessel' && pane && (!picked.vessel || jp.jp_material_family(pane.h, picked.vessel) !== 0)) {
+    picked.vessel = materialId(pane.h, 'concrete') || materialId(pane.h, 'steel') || picked.draw;
+  }
   $('m-spark').hidden = !pane?.view;
   $('m-spark').classList.toggle('on', m === 'spark');
   $('m-erase').classList.toggle('on', m === 'erase');
@@ -897,6 +915,25 @@ function setMode(m) {
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
 $('m-fall').onclick = () => setMode('fall');
+$('m-vessel').onclick = () => setMode('vessel');
+for (const b of document.querySelectorAll('#vessel-set [data-vessel-shape]')) {
+  b.onclick = () => {
+    vesselShape = Number(b.dataset.vesselShape);
+    for (const x of document.querySelectorAll('#vessel-set [data-vessel-shape]')) x.classList.toggle('on', x === b);
+    dirty = true;
+  };
+}
+for (const b of document.querySelectorAll('#vessel-set [data-vessel-wall]')) {
+  b.onclick = () => {
+    vesselWallPx = Number(b.dataset.vesselWall);
+    for (const x of document.querySelectorAll('#vessel-set [data-vessel-wall]')) x.classList.toggle('on', x === b);
+    dirty = true;
+  };
+}
+$('vessel-stress-btn').onclick = () => {
+  maps.pressure.flip();
+  $('vessel-stress-btn').classList.toggle('on', maps.pressure.on);
+};
 $('m-spark').onclick = () => setMode('spark');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
@@ -935,8 +972,8 @@ smooth.on = simple.ON ? true : (saved.smooth ?? true);
 const hdr = toggle('hdr', (on) => { pane?.view?.set_tonemap(on ? TONEMAP : 0); dirty = true; });
 hdr.on = simple.ON ? false : !!saved.hdr;
 const maps = {
-  temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
-  pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
+  temp: toggle('map-temp', (on) => { if (on) { maps.pressure.on = false; $('vessel-stress-btn')?.classList.remove('on'); } mapOverlay(); }),
+  pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; $('vessel-stress-btn')?.classList.toggle('on', on); mapOverlay(); }),
 };
 // The size slider steps through the brush select's sizes (the select stays the record for the current tool); sizes
 // the tool cannot take are off the slider's end.
@@ -985,6 +1022,7 @@ addEventListener('keydown', (e) => {
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'v' && simple.ON) setMode('fall');
+  if (k === 'c' && pane?.view) setMode('vessel');
   if (k === 'f' && pane?.view) setMode('spark');
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL && !simple.ON) setMode('heat');
@@ -993,7 +1031,7 @@ addEventListener('keydown', (e) => {
   if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !simple.ON && !maps.temp.disabled) maps.temp.flip();
-  if (k === 'p' && !simple.ON && !maps.pressure.hidden) maps.pressure.flip();
+  if (k === 'p' && pane?.view) { maps.pressure.flip(); $('vessel-stress-btn')?.classList.toggle('on', maps.pressure.on); }
   if (k === 'y' && !simple.ON && !hdr.disabled) hdr.flip();
   if (k === 'l' && !simple.ON && pane?.view) { if (settle.flip()) maps.temp.on = maps.pressure.on = false; mapOverlay(); }
 });
@@ -1007,8 +1045,9 @@ for (const [type, down] of [['keydown', true], ['keyup', false]]) {
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
 // The brush ring in the tool's colour, as in the stylesheet.
-const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], spark: [255, 184, 48], erase: [255, 127, 168], heat: [255, 138, 61] };
+const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], vessel: [148, 198, 255], spark: [255, 184, 48], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
+let hadVesselGhost = false;
 function overlay() {
   if (!dirty || !over || !pane) return;
   dirty = false;
@@ -1017,7 +1056,40 @@ function overlay() {
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, marks, ring);
+  const ctx = over.getContext('2d');
+  if (hadVesselGhost && mode !== 'vessel') {
+    ctx.clearRect(0, 0, stroke.w, stroke.h);
+    hadVesselGhost = false;
+  }
+  if (mode === 'vessel') {
+    ctx.clearRect(0, 0, stroke.w, stroke.h);
+    hadVesselGhost = true;
+    if (at) {
+      const ro = vesselRadiusPx();
+      const ri = Math.max(4, ro - vesselWallPx);
+      const ox = at[0] - stroke.x0, oy = stroke.h - (at[1] - stroke.y0);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 198, 255, 0.92)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      if (vesselShape === 0) {
+        ctx.arc(ox, oy, ro, 0, Math.PI * 2);
+        ctx.moveTo(ox + ri, oy);
+        ctx.arc(ox, oy, ri, 0, Math.PI * 2);
+      } else if (vesselShape === 1) {
+        ctx.rect(ox - ro, oy - ro, ro * 2, ro * 2);
+        ctx.rect(ox - ri, oy - ri, ri * 2, ri * 2);
+      } else {
+        ctx.moveTo(ox - ro, oy - ro); ctx.lineTo(ox - ro, oy + ro); ctx.lineTo(ox + ro, oy + ro); ctx.lineTo(ox + ro, oy - ro);
+        ctx.moveTo(ox - ri, oy - ro); ctx.lineTo(ox - ri, oy + ri); ctx.lineTo(ox + ri, oy + ri); ctx.lineTo(ox + ri, oy - ro);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+  drawOverlay(ctx, stroke, jp.jp_material_colour(pane.h, material), at, r, marks, ring);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
@@ -1044,7 +1116,7 @@ function tool(h) {
   if (!pointer.down || pointer.rect) return;
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
   if (mode === 'draw' || mode === 'fall' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
-  if (mode === 'heat' || mode === 'spark') return;
+  if (mode === 'heat' || mode === 'spark' || mode === 'vessel') return;
   const r = brushPx();
   // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
   // where the sim drops what it spawns. At a world scale the tap runs sqrt(SCALE) times faster in metres, Froude's
@@ -1160,10 +1232,10 @@ function gpuFrame(real, gap) {
     if (didEdit) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark' && !p.replay) { p.view.spark(pointer.cx, pointer.cy, r); }
-    const expBusy = !p.replay && !!p.view.explosives_busy?.();
+    const expBusy = !p.replay && (!!p.view.explosives_busy?.() || !!p.view.vessels_busy?.());
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
-    // mount is busy, something is still flying, or energetic/explosive materials are active.
+    // mount is busy, something is still flying, or energetic/vessel pressure tracking is active.
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
@@ -1177,6 +1249,9 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && p.view.take_explosive_fx) {
       const fx = p.view.take_explosive_fx();
       if (fx.length) p.guns.ingestExplosives(fx);
+    }
+    if (p.guns && !p.replay && p.view.vessel_stress) {
+      p.guns.setVesselStress(p.view.vessel_stress(), maps.pressure.on);
     }
     if (!simple.ON || session.recording()) session.after(p.view, fps);
     if (!simple.ON) film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());
