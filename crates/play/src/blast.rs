@@ -274,7 +274,19 @@ pub const PUSH_MAX_PX: f32 = 4.0 * CRATER_MAX_PX as f32;
 /// the first body pixel, `r` out, an object `D` deep across the plane (a vehicle's track pair, `s / share`; any other
 /// body its pixel) stands in `sin(atan(D / 2r))` of that lune, and takes that share of `P0 / RAYS` along the ray at
 /// that point. A ray ends at matter (the ground's share is #114's step), the world's edge or [`PUSH_MAX_PX`].
-pub fn push(m: &mut impl Matter, (x, y): (f32, f32), w_kg: f32, air_j: f64, out: &mut Blast) {
+pub fn push(m: &mut impl Matter, at: (f32, f32), w_kg: f32, air_j: f64, out: &mut Blast) {
+    push_with(m, at, w_kg, air_j, out, |m, id, at, p| if m.body_impulse(id, at, p) { 1.0 } else { 0.0 });
+}
+
+/// As `push`, with the body solver returning the fraction of each ray's impulse it can accept.
+pub fn push_with<M: Matter>(
+    m: &mut M,
+    (x, y): (f32, f32),
+    w_kg: f32,
+    air_j: f64,
+    out: &mut Blast,
+    mut impulse: impl FnMut(&mut M, u32, (f32, f32), [f32; 2]) -> f32,
+) {
     if !(w_kg > 0.0 && air_j > 0.0) {
         return;
     }
@@ -307,8 +319,9 @@ pub fn push(m: &mut impl Matter, (x, y): (f32, f32), w_kg: f32, air_j: f64, out:
             let at = (px + t[0] * (0.5 * (lo + hi) - b), py + t[1] * (0.5 * (lo + hi) - b));
             let p = p0 / RAYS as f64 * covered * half / (1.0 + half * half).sqrt();
             let p_ns = [(p * f64::from(dx)) as f32, (p * f64::from(dy)) as f32];
-            if m.body_impulse(hit.id, at, p_ns) {
-                out.body_ns = [out.body_ns[0] + p_ns[0], out.body_ns[1] + p_ns[1]];
+            let taken = impulse(m, hit.id, at, p_ns);
+            if taken > 0.0 {
+                out.body_ns = [out.body_ns[0] + p_ns[0] * taken, out.body_ns[1] + p_ns[1] * taken];
                 out.body_rays += 1;
             }
             break;

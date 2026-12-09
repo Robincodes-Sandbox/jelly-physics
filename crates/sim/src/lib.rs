@@ -149,6 +149,17 @@ impl Sim {
         r
     }
 
+    /// Removes fixed terrain and its held-pixel metadata, leaving bodies and loose particles in place.
+    pub fn erase_ground(&mut self, rect: PixelRect) {
+        self.hung.clear(rect.x0, rect.y0, rect.x1, rect.y1);
+        for y in rect.y0..rect.y1 {
+            for x in rect.x0..rect.x1 {
+                self.world.set_pixel(x, y, jp_world::Pixel::default());
+            }
+        }
+        self.band = None;
+    }
+
     /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011). Nothing
     /// settles: the GPU solver builds its terrain once (ADR 0019).
     pub fn advance_with<E>(

@@ -6,7 +6,7 @@ use crate::GpuView;
 use jp_gpu::Live;
 use jp_materials::{Family, MaterialId};
 use jp_play::{Cell, Flown, Kind, Matter, Props};
-use jp_sim::{Command, PixelRect, Sim};
+use jp_sim::{PixelRect, Sim};
 use wasm_bindgen::prelude::*;
 
 /// What the game knows of the loose matter: the material per pixel from the last particle copy, a few frames old.
@@ -31,6 +31,46 @@ pub(crate) struct World<'a> {
     pub(crate) sim: &'a mut Sim,
     pub(crate) live: &'a mut Live,
     pub(crate) sensed: &'a mut Sensed,
+}
+
+impl Sensed {
+    pub(crate) fn clear_particles(&mut self) {
+        self.loose.fill(0);
+        self.copy.clear();
+        self.copy_tick = 0.0;
+    }
+
+    fn pixel(&self, x: i32, y: i32) -> Option<usize> {
+        (x >= 0 && y >= 0 && x < self.w && y < self.h).then(|| y as usize * self.w as usize + x as usize)
+    }
+}
+
+impl World<'_> {
+    /// The ground record is authoritative, including loose material laid as held terrain.
+    pub(crate) fn ground_material(&self, x: i32, y: i32) -> u16 {
+        let p = self.sim.world.pixel(x, y);
+        if self.sim.table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0 {
+            p.material.0
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn vacate_material(&mut self, x: i32, y: i32, material: u16) {
+        let s = &mut self.sensed;
+        if let Some(p) = s.pixel(x, y)
+            && s.loose[p] == material
+        {
+            s.loose[p] = 0;
+        }
+    }
+
+    pub(crate) fn blast_body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> f32 {
+        let s = self.pixel_m();
+        // Leave room for gravity and contacts before the viewer's runaway guard samples the shard.
+        let limit = jp_gpu::MAX_FACE_SPEED_M_S * 0.8 * self.world_scale().min(1.0);
+        self.sim.bodies.impulse_at_bounded(id, [x * s, y * s], p_ns, s, limit)
+    }
 }
 
 impl Matter for World<'_> {
@@ -123,12 +163,12 @@ impl Matter for World<'_> {
     }
 
     fn at(&self, x: i32, y: i32) -> Cell {
-        let ground = self.sim.world.material_at(x, y);
-        if self.sim.table.family(ground) == Some(Family::Solid) || self.sim.world.pixel(x, y).flags & jp_world::FLAG_ANCHORED != 0 {
-            return Cell { kind: Kind::Ground, material: ground.0 };
+        let ground = self.ground_material(x, y);
+        if ground != 0 {
+            return Cell { kind: Kind::Ground, material: ground };
         }
         let s = &self.sensed;
-        let m = s.loose.get((y * s.w + x) as usize).copied().unwrap_or(0);
+        let m = s.pixel(x, y).map_or(0, |p| s.loose[p]);
         let kind = match self.sim.table.family(MaterialId(m)) {
             Some(Family::Granular) => Kind::Grains,
             Some(Family::Liquid) => Kind::Liquid,
@@ -178,8 +218,8 @@ impl Matter for World<'_> {
 
     fn vacate(&mut self, x: i32, y: i32) {
         let s = &mut self.sensed;
-        if let Some(m) = s.loose.get_mut((y * s.w + x) as usize) {
-            *m = 0;
+        if let Some(p) = s.pixel(x, y) {
+            s.loose[p] = 0;
         }
     }
 
@@ -187,7 +227,7 @@ impl Matter for World<'_> {
         // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water
         // standing over it once the rectangles merge.
         for &(x, y) in pixels {
-            self.sim.edit(&Command::Erase { rect: PixelRect { x0: x, y0: y, x1: x + 1, y1: y + 1 } });
+            self.sim.erase_ground(PixelRect { x0: x, y0: y, x1: x + 1, y1: y + 1 });
         }
         ground(self.sim, self.live, qx, qy, qx + 2, qy + 2);
         self.sensed.cut.push(PixelRect { x0: qx, y0: qy, x1: qx + 2, y1: qy + 2 });
@@ -242,6 +282,9 @@ impl GpuView {
         }
         if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {
             let s = self.sim.settings.pixel_size_m;
+            if self.reset_at > 0 && tick <= self.reset_at {
+                return;
+            }
             if self.explosives.armed || states.is_some() {
                 self.explosives.ingest_readback(tick, s, &self.sim.table, &parts, &materials, states.as_deref());
             }

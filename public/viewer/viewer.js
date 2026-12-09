@@ -642,6 +642,9 @@ async function start(bytes) {
     }
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
+    if (mode === 'spark' && view && !replay && !paused && !pointer.push && !pointer.erase) {
+      pane.sparkPress = [pointer.cx, pointer.cy];
+    }
   };
   canvas.onpointermove = (e) => { if (!e.isPrimary) return; at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
@@ -1231,8 +1234,15 @@ function gpuFrame(real, gap) {
     const didEdit = pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay;
     if (didEdit) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark' && !p.replay) { p.view.spark(pointer.cx, pointer.cy, r); }
-    const expBusy = !p.replay && (!!p.view.explosives_busy?.() || !!p.view.vessels_busy?.());
+    if (ticks > 0 && !p.replay) {
+      if (p.sparkPress) {
+        p.view.spark(...p.sparkPress, r);
+        p.sparkPress = null;
+      } else if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark') {
+        p.view.spark(pointer.cx, pointer.cy, r);
+      }
+    }
+    const expBusy = !p.replay && (!paused || ticks > 0) && (p.view.explosives_busy() || p.view.vessels_busy());
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
     // mount is busy, something is still flying, or energetic/vessel pressure tracking is active.
@@ -1246,12 +1256,12 @@ function gpuFrame(real, gap) {
     } else if (!simple.ON || ticks > 0 || didEdit || gpuRun === 0 || p.needPresent()) {
       p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
     }
-    if (p.guns && !p.replay && p.view.take_explosive_fx) {
+    if (p.guns && !p.replay && p.view.has_explosive_fx()) {
       const fx = p.view.take_explosive_fx();
       if (fx.length) p.guns.ingestExplosives(fx);
     }
-    if (p.guns && !p.replay && p.view.vessel_stress) {
-      p.guns.setVesselStress(p.view.vessel_stress(), maps.pressure.on);
+    if (p.guns && !p.replay) {
+      p.guns.updateVesselStress(maps.pressure.on);
     }
     if (!simple.ON || session.recording()) session.after(p.view, fps);
     if (!simple.ON) film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());
@@ -1437,6 +1447,7 @@ $('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').valu
 $('restart').onclick = () => start();
 // The pause button shows play while paused; frames.js reads aria-pressed for the state.
 function setPaused(on) {
+  if (on && pane) pane.sparkPress = null;
   paused = on;
   const b = $('pause');
   b.setAttribute('aria-pressed', String(on));

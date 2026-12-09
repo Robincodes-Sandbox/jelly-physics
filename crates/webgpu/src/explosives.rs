@@ -282,6 +282,7 @@ impl Explosives {
         self.nitro_peak_age.fill(0);
         self.empty_reads = 0;
         self.stats = Stats::default();
+        self.armed = false;
     }
 
     pub(crate) fn arm_if_energetic(&mut self, mat: u16) {
@@ -485,30 +486,24 @@ impl Explosives {
         out
     }
 
-    /// Merges pixel coordinates into horizontal runs to stay well within GPU `ERASE_RECTS = 1024`.
-    fn erase_cluster(&mut self, world: &mut World<'_>, pixels: &[(i32, i32)], tick: u64, dilate: bool) {
-        if pixels.is_empty() {
-            return;
-        }
-        let mut sorted = pixels.to_vec();
-        sorted.sort_unstable_by_key(|&(x, y)| (y, x));
-        let mut i = 0;
-        while i < sorted.len() {
-            let y = sorted[i].1;
-            let x0 = sorted[i].0;
-            let mut x1 = x0 + 1;
-            self.mark_consumed(x0, y, tick, dilate);
-            world.vacate(x0, y);
-            i += 1;
-            while i < sorted.len() && sorted[i].1 == y && sorted[i].0 <= x1 + 1 {
-                let x = sorted[i].0;
-                self.mark_consumed(x, y, tick, dilate);
-                world.vacate(x, y);
-                x1 = x + 1;
-                i += 1;
+    /// Queues contiguous runs of one energetic material. Returns the pixels accepted before the GPU edit limit.
+    fn erase_cluster(&mut self, world: &mut World<'_>, mut pixels: Vec<(i32, i32)>, material: u16, tick: u64, dilate: bool) -> Vec<(i32, i32)> {
+        pixels.sort_unstable_by_key(|&(x, y)| (y, x));
+        pixels.dedup();
+        let mut accepted = 0;
+        for run in pixels.chunk_by(|a, b| a.1 == b.1 && a.0 + 1 == b.0) {
+            let (x, y) = run[0];
+            if !world.live.erase_material(x, y, x + run.len() as i32, y + 1, material) {
+                break;
             }
-            world.live.erase(x0, y, x1, y + 1);
+            for &(x, y) in run {
+                self.mark_consumed(x, y, tick, dilate);
+                world.vacate_material(x, y, material);
+            }
+            accepted += run.len();
         }
+        pixels.truncate(accepted);
+        pixels
     }
 
     /// Measures how confined `(x, y)` is (0.0 = wide open air, 1.0 = completely enclosed by walls or deep overburden).
@@ -561,9 +556,9 @@ impl Explosives {
             let t = k as f32 / steps as f32;
             let px = (x0 + dx * t).floor() as i32;
             let py = (y0 + dy * t).floor() as i32;
-            let c = world.at(px, py);
-            if c.kind == Kind::Ground {
-                if c.material == self.ids.steel {
+            let ground = world.ground_material(px, py);
+            if ground != 0 {
+                if ground == self.ids.steel {
                     return false;
                 }
                 solid_px += 1;
@@ -576,21 +571,36 @@ impl Explosives {
     }
 
     /// Executes a mass-scaled 3D-equivalent detonation using `jp_play::blast::detonate` + `Heave` + Zone 2 effects.
-    fn detonate_cluster(&mut self, world: &mut World<'_>, kind: BlastKind, pixels: &[(i32, i32)], tick: u64, dt: f32) {
+    fn detonate_cluster(&mut self, world: &mut World<'_>, kind: BlastKind, pixels: Vec<(i32, i32)>, tick: u64, dt: f32) {
+        let material = match kind {
+            BlastKind::Nitro => self.ids.nitro,
+            BlastKind::C4 => self.ids.c4,
+            BlastKind::Gunpowder => self.ids.gunpowder,
+        };
+        let next = pixels.first().copied();
+        let n = pixels.len();
+        let pixels = self.erase_cluster(world, pixels, material, tick, kind == BlastKind::Nitro);
+        if pixels.len() < n
+            && let Some((x, y)) = next
+        {
+            self.pulses.push(SympatheticPulse { x: x as f32 + 0.5, y: y as f32 + 0.5, radius_px: 32.0, delay_ticks: 1 });
+        }
+        if kind == BlastKind::Gunpowder {
+            for p in &pixels {
+                self.burning_gp.remove(p);
+            }
+        }
         if pixels.is_empty() {
             return;
         }
         let n = pixels.len() as f32;
         let (mut sx, mut sy) = (0.0f32, 0.0f32);
-        for &(x, y) in pixels {
+        for &(x, y) in &pixels {
             sx += x as f32 + 0.5;
             sy += y as f32 + 0.5;
         }
         let cx = sx / n;
         let cy = sy / n;
-
-        // Erase consumed explosive pixels before cratering so rays march straight into the surrounding structure.
-        self.erase_cluster(world, pixels, tick, kind == BlastKind::Nitro);
 
         // Stray 1-2 px droplets or pixels inside a very recent blast's core just flash & vanish cleanly without re-blasting.
         let too_recent = self
@@ -615,7 +625,9 @@ impl Explosives {
 
         let row = kind.row();
         let (mut blast, heave) = blast::detonate(world, &row, (cx, cy), w_kg, dt);
-        blast::push(world, (cx, cy), w_kg, blast.air_j, &mut blast);
+        if !world.sim.bodies.is_empty() {
+            blast::push_with(world, (cx, cy), w_kg, blast.air_j, &mut blast, World::blast_body_impulse);
+        }
 
         let reach_px = (blast.reach_m / s).max((w_kg.cbrt() * 0.28 / s).clamp(5.0, 44.0));
 
@@ -858,8 +870,7 @@ impl Explosives {
         for p in ready_pulses {
             let r2 = p.radius_px * p.radius_px;
             // Scan energetic list (usually hundreds/few thousand px — super fast!).
-            let list = self.list.clone();
-            for (px, py) in list {
+            for &(px, py) in &self.list {
                 let dx = px as f32 + 0.5 - p.x;
                 let dy = py as f32 + 0.5 - p.y;
                 if dx * dx + dy * dy > r2 {
@@ -1004,7 +1015,7 @@ impl Explosives {
             }
             let cluster = self.collect_cluster(sx, sy, ids.nitro, false, 15, 320);
             if !cluster.is_empty() {
-                self.detonate_cluster(world, BlastKind::Nitro, &cluster, tick, dt);
+                self.detonate_cluster(world, BlastKind::Nitro, cluster, tick, dt);
                 blasts_this_tick += 1;
             }
         }
@@ -1021,7 +1032,7 @@ impl Explosives {
             }
             let cluster = self.collect_cluster(sx, sy, ids.c4, false, 16, 380);
             if !cluster.is_empty() {
-                self.detonate_cluster(world, BlastKind::C4, &cluster, tick, dt);
+                self.detonate_cluster(world, BlastKind::C4, cluster, tick, dt);
                 blasts_this_tick += 1;
             }
         }
@@ -1037,10 +1048,7 @@ impl Explosives {
             if blasts_this_tick < 4 && self.confinement(world, sx, sy) >= 0.65 {
                 let cluster = self.collect_cluster(sx, sy, ids.gunpowder, true, 14, 380);
                 if cluster.len() >= 6 {
-                    for &pt in &cluster {
-                        self.burning_gp.remove(&pt);
-                    }
-                    self.detonate_cluster(world, BlastKind::Gunpowder, &cluster, tick, dt);
+                    self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
                     blasts_this_tick += 1;
                     continue;
                 }
@@ -1102,12 +1110,10 @@ impl Explosives {
                     finished_gp.push((x, y));
                 }
             }
-            for pt in &finished_gp {
-                self.burning_gp.remove(pt);
-            }
-            if !finished_gp.is_empty() {
-                self.stats.fuse_burned += finished_gp.len() as u32;
-                self.erase_cluster(world, &finished_gp, tick, false);
+            let consumed = self.erase_cluster(world, finished_gp, ids.gunpowder, tick, false);
+            self.stats.fuse_burned += consumed.len() as u32;
+            for pt in consumed {
+                self.burning_gp.remove(&pt);
             }
             // Add newly spread fuse pixels — checking if the fuse just reached a confined charge!
             for (nx, ny) in next_gp {
@@ -1118,10 +1124,7 @@ impl Explosives {
                 if blasts_this_tick < 4 && self.confinement(world, nx, ny) >= 0.65 {
                     let cluster = self.collect_cluster(nx, ny, ids.gunpowder, true, 14, 380);
                     if cluster.len() >= 6 {
-                        for &pt in &cluster {
-                            self.burning_gp.remove(&pt);
-                        }
-                        self.detonate_cluster(world, BlastKind::Gunpowder, &cluster, tick, dt);
+                        self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
                         blasts_this_tick += 1;
                         continue;
                     }
@@ -1167,16 +1170,16 @@ impl Explosives {
                             continue;
                         }
                         let dist2 = dx * dx + dy * dy;
-                        if dist2 <= 3 {
-                            if let Some(gi) = self.idx(nx, ny) {
-                                let nc = self.cells[gi];
-                                if nc.mat == ids.thermite && !self.burning_th.contains_key(&(nx, ny)) && self.next_f32() < 0.25 {
-                                    next_th.push((nx, ny));
-                                } else if nc.mat == ids.gunpowder && !nc.wet {
-                                    self.burning_gp.entry((nx, ny)).or_insert(0.05);
-                                } else if nc.mat == ids.nitro {
-                                    self.pulses.push(SympatheticPulse { x: nx as f32 + 0.5, y: ny as f32 + 0.5, radius_px: 5.0, delay_ticks: 0 });
-                                }
+                        if dist2 <= 3
+                            && let Some(gi) = self.idx(nx, ny)
+                        {
+                            let nc = self.cells[gi];
+                            if nc.mat == ids.thermite && !self.burning_th.contains_key(&(nx, ny)) && self.next_f32() < 0.25 {
+                                next_th.push((nx, ny));
+                            } else if nc.mat == ids.gunpowder && !nc.wet {
+                                self.burning_gp.entry((nx, ny)).or_insert(0.05);
+                            } else if nc.mat == ids.nitro {
+                                self.pulses.push(SympatheticPulse { x: nx as f32 + 0.5, y: ny as f32 + 0.5, radius_px: 5.0, delay_ticks: 0 });
                             }
                         }
                         // Thermal erosion of solid ground (especially downward through steel beams!).
@@ -1256,17 +1259,12 @@ impl Explosives {
             }
 
             // Convert finished thermite pixels into white-hot molten slag (lava at 2200 C)!
-            for pt in &finished_th {
-                self.burning_th.remove(pt);
-            }
-            if !finished_th.is_empty() {
-                self.erase_cluster(world, &finished_th, tick, false);
-                for &(x, y) in &finished_th {
-                    if ids.lava != 0 && self.next_f32() < 0.68 {
-                        let vx = (self.next_f32() - 0.5) * 1.4;
-                        let vy = 0.4 + self.next_f32() * 1.0;
-                        world.live.place_moving_temp(x as f32 + 0.5, y as f32 + 0.5, vx, vy, ids.lava, 2200.0);
-                    }
+            for (x, y) in self.erase_cluster(world, finished_th, ids.thermite, tick, false) {
+                self.burning_th.remove(&(x, y));
+                if ids.lava != 0 && self.next_f32() < 0.68 {
+                    let vx = (self.next_f32() - 0.5) * 1.4;
+                    let vy = 0.4 + self.next_f32() * 1.0;
+                    world.live.place_moving_temp(x as f32 + 0.5, y as f32 + 0.5, vx, vy, ids.lava, 2200.0);
                 }
             }
             for pt in next_th {
@@ -1311,6 +1309,11 @@ impl GpuView {
     /// True while energetic materials exist in the world or any blast/burn/heave/spark is active.
     pub fn explosives_busy(&self) -> bool {
         self.explosives.busy()
+    }
+
+    /// True when the next FX drain has events to send to the viewer.
+    pub fn has_explosive_fx(&self) -> bool {
+        !self.explosives.fx.is_empty() || self.vessels.has_fx()
     }
 
     /// Drains queued visual FX events as flat 6-float records: [kind, x_px, y_px, radius_px, intensity, variant].

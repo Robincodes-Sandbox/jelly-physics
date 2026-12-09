@@ -5,6 +5,7 @@
 
 mod beans;
 mod bodies;
+pub use bodies::MAX_FACE_SPEED_M_S;
 mod cross;
 mod edit;
 mod emit;

@@ -29,7 +29,7 @@ struct Count {
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
 // This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
 // many rectangles; then from 2 + ERASE_RECTS a word per rectangle, (vx, vy, 1, 0) for a kick that sets the velocity of
-// the particles in it (ADR 0064), zero for an erase.
+// the particles in it (ADR 0064). For an erase z is zero and w is zero or the material to remove.
 @group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
@@ -134,12 +134,13 @@ fn kick(i: u32) -> vec4<f32> {
 }
 
 // In any erase rect (pixel-game-4#315: every rect holding a particle applies, not the first alone).
-fn erased(p: vec2<f32>) -> bool {
-    if (!in_edits(p)) { return false; }
+fn erased(p: Part) -> bool {
+    if (!in_edits(p.x)) { return false; }
     let n = u32(erase[1].x);
     for (var i = 0u; i < ERASE_RECTS; i++) {
         if (i >= n) { break; }
-        if (kick(i).z == 0.0 && edit_holds(i, p)) { return true; }
+        let e = kick(i);
+        if (e.z == 0.0 && (e.w == 0.0 || u32(e.w) == (p.m & 0xffffu)) && edit_holds(i, p.x)) { return true; }
     }
     return false;
 }
@@ -149,7 +150,7 @@ fn erased(p: vec2<f32>) -> bool {
 fn out(p: Part) -> bool {
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     let inside = g.x >= 1.5 && g.x <= f32(P.nx) - 2.5 && g.y >= 1.5;
-    return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p.x);
+    return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p);
 }
 
 @compute @workgroup_size(256)

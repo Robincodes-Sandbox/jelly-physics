@@ -346,7 +346,7 @@ impl Live {
 
 /// Fastest a body's faces are handed to the GPU, m/s: a fall of 45 m, ten times the tallest box run. Past it the
 /// rigid step has blown up, and faces that fast would fling the liquid (docs/learnings/gpu-hangs.md).
-const MAX_FACE_SPEED_M_S: f32 = 30.0;
+pub const MAX_FACE_SPEED_M_S: f32 = 30.0;
 
 /// A body's velocity and spin as its faces may carry them: finite, and no point of a body `size_m` across faster
 /// than `MAX_FACE_SPEED_M_S`.

@@ -1,7 +1,7 @@
 // Loads a viewer page in headless Chromium on Metal (WebGPU on), pours water for two seconds, and prints the build,
 // the path it took, the status line, the label after the pour and any page errors, WebGPU validation errors included. Non-zero when the page throws, the
-// status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 crude, B the pencil,
-// shift+7 concrete, 1 water (the hose back), shift+7 concrete (the pencil again on the GPU path), E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
+// status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+5 crude, B the pencil,
+// alt+1 concrete, 1 water (the hose back), alt+1 concrete (the pencil again on the GPU path), E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
 // layout prints.
 // node tools/viewer-check.mjs [url]
 import { createRequire } from 'node:module';
@@ -43,10 +43,11 @@ try {
   if (!/[?&]gpu=0/.test(url) && /not webgpu/.test(status)) { console.log('gpu     fell back to the CPU'); ok = false; }
   if (!(t(after) > t(before))) { console.log('time stands still'); ok = false; }
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id]);
-  // On the CPU path a solid picked with the hose stays there and drops as a body (ADR 0036); the GPU path takes the pencil.
+  // Simple mode and the GPU path switch to the pencil for solids. Full mode on CPU can drop solids (ADR 0036).
   const cpu = (await page.evaluate(() => document.getElementById('status').textContent)).includes('cpu wasm');
+  const simple = await page.evaluate(() => document.body.classList.contains('simple'));
   const keys = [];
-  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'crude,m-drop'], ['KeyB', ',m-draw'], ['Shift+Digit7', 'concrete,m-draw'], ['Digit1', 'water,m-drop'], ['Shift+Digit7', cpu ? 'concrete,m-drop' : 'concrete,m-draw'], ['KeyE', ',m-erase'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
+  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit5', 'crude,m-drop'], ['KeyB', ',m-draw'], ['Alt+Digit1', 'concrete,m-draw'], ['Digit1', 'water,m-drop'], ['Alt+Digit1', cpu && !simple ? 'concrete,m-drop' : 'concrete,m-draw'], ['KeyE', ',m-erase'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(100);
     const got = (await picked()).join(',');

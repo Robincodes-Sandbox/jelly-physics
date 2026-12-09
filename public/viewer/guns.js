@@ -47,7 +47,7 @@ export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0, px = 0.015) {
     setPixel(px);
-    Object.assign(this, { view, holder, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], waves: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false, shake: { amp: 0, t: 0 }, vesselStress: null, showFullStress: false });
+    Object.assign(this, { view, holder, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], waves: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false, shake: { amp: 0, t: 0 }, vesselStress: null, vesselStressRevision: 0, showFullStress: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -151,9 +151,13 @@ export class Guns {
     }
   }
 
-  setVesselStress(arr, fullMap) {
-    this.vesselStress = arr && arr.length >= 4 ? arr : null;
-    this.showFullStress = !!fullMap;
+  updateVesselStress(fullMap) {
+    this.showFullStress = fullMap;
+    const revision = this.view.vessel_stress_revision();
+    if (revision === this.vesselStressRevision) return;
+    this.vesselStressRevision = revision;
+    const points = this.view.vessel_stress();
+    this.vesselStress = points.length >= 4 ? points : null;
   }
 
   // A mount's shot left world pixel (x, y) along `aim` (rad from +x): its flash and the muzzle's sparks, sized by the

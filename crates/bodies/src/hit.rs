@@ -64,8 +64,18 @@ impl Bodies {
     /// of mass. Returns the share taken, or `None` for a body that is not dynamic (a turret's fixed stand): the world
     /// takes it.
     pub fn impulse_at(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2]) -> Option<f32> {
+        self.apply_impulse(id, at_m, p_ns, None).map(|(share, _)| share)
+    }
+
+    /// Applies the share of an impulse that keeps translation plus rotation at the mask's edge within the given
+    /// speed. Returns the fraction taken, so a blast can account for the momentum actually transferred.
+    pub fn impulse_at_bounded(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2], pixel_m: f32, limit_m_s: f32) -> f32 {
+        self.apply_impulse(id, at_m, p_ns, Some((pixel_m, limit_m_s))).map_or(0.0, |(_, fraction)| fraction)
+    }
+
+    fn apply_impulse(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2], bound: Option<(f32, f32)>) -> Option<(f32, f32)> {
         if let Some(taken) = self.puppet_impulse(id, p_ns) {
-            return taken;
+            return taken.map(|share| (share, 1.0));
         }
         let share = self.share_of(id);
         let b = self.bodies.iter().find(|b| b.id == id)?;
@@ -73,8 +83,33 @@ impl Bodies {
         if !rb.is_dynamic() {
             return None;
         }
-        rb.apply_impulse_at_point(Vector::new(p_ns[0] * share, p_ns[1] * share), Vector::new(at_m[0], at_m[1]), true);
-        Some(share)
+
+        let mut impulse = Vector::new(p_ns[0] * share, p_ns[1] * share);
+        let point = Vector::new(at_m[0], at_m[1]);
+        let mut fraction = 1.0;
+        if let Some((pixel_m, limit_m_s)) = bound {
+            let span_m = b.mask.w.max(b.mask.h) as f32 * pixel_m;
+            let v = rb.linvel();
+            let spin = rb.angvel();
+            let arm = point - rb.center_of_mass();
+            let torque = arm.x * impulse.y - arm.y * impulse.x;
+            let dv = impulse / b.mass.mass_kg as f32;
+            let dw = torque / b.mass.inertia_kg_m2 as f32;
+            let before = v.length() + span_m * spin.abs();
+            let after = (v + dv).length() + span_m * (spin + dw).abs();
+            if !before.is_finite() || !after.is_finite() {
+                return None;
+            }
+            if after > limit_m_s && after > before {
+                // The speed bound is convex along the impulse, so interpolation is safe for off-centre hits too.
+                fraction = ((limit_m_s - before) / (after - before)).max(0.0);
+                impulse *= fraction;
+            }
+        }
+        if fraction > 0.0 {
+            rb.apply_impulse_at_point(impulse, point, true);
+        }
+        Some((share, fraction))
     }
 
     /// Whether a body other than `id` has a pixel at a world point, metres.
@@ -97,5 +132,30 @@ impl Bodies {
     /// The share of a whole object body `id` carries: its vehicle's slice share, or 1.
     pub fn share_of(&self, id: u32) -> f32 {
         self.host_of(id).and_then(|h| self.vehicles.iter().find(|v| v.id == h)).map_or(1.0, |v| v.share as f32)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Launch, Mask, Settings, Table};
+
+    #[test]
+    fn large_off_centre_impulse_stays_inside_the_body_speed_limit() {
+        let table = Table::builtin().unwrap();
+        let settings = Settings { pixel_size_m: 0.005, ..Settings::builtin().unwrap() };
+        let s = settings.pixel_size_m;
+        let wood = table.id("wood").unwrap();
+        let mask = Mask::filled(3, 30, wood, |_, _| 0);
+        let mut bodies = Bodies::default();
+        let id = bodies.add(&table, &settings, mask, 1.0, 1.0, Launch::default()).unwrap();
+        let limit = 24.0;
+        let first = bodies.impulse_at_bounded(id, [1.0, 1.0], [100.0, 0.0], s, limit);
+        assert!(first > 0.0 && first < 1.0);
+        let (_, pose) = bodies.get(id).unwrap();
+        let speed = pose.vx_m_s.hypot(pose.vy_m_s) + pose.spin_rad_s.abs() * 30.0 * s;
+        assert!((speed - limit).abs() < 1e-4, "speed including spin was {speed}");
+        let opposite = bodies.impulse_at_bounded(id, [1.0, 1.0], [-50.0 * first, 0.0], s, limit);
+        assert_eq!(opposite, 1.0);
     }
 }

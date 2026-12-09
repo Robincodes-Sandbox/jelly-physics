@@ -26,15 +26,21 @@ pub(crate) struct Ledger {
 impl GpuView {
     /// Before a tick: what the cuts since the last cut off falls.
     pub(crate) fn detach_cut(&mut self) {
-        let cut = std::mem::take(&mut self.sensed.cut);
-        if !self.hold.on || cut.is_empty() {
+        if !self.hold.on {
+            self.sensed.cut.clear();
             return;
         }
+        if self.sensed.cut.is_empty() {
+            return;
+        }
+        let mut cut = std::mem::take(&mut self.sensed.cut);
         let d = self.sim.detach(&cut);
         let e = jp_scene::look::EDGE_REACH_PX;
         for r in cut.iter().chain(&d.rects) {
             crate::strike::ground(&self.sim, &mut self.live, r.x0 - e, r.y0 - e, r.x1 + e, r.y1 + e);
         }
+        cut.clear();
+        self.sensed.cut = cut;
         let h = &mut self.hold;
         h.detaches += 1;
         h.searched += u64::from(d.searched);

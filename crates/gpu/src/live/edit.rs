@@ -184,6 +184,16 @@ impl Live {
         }
     }
 
+    /// Removes only particles of `material` in these world pixels. Never widens into another edit if the queue is full.
+    pub fn erase_material(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, material: u16) -> bool {
+        if !self.erase_room() || material == 0 {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [0.0, 0.0, 0.0, f32::from(material)]));
+        true
+    }
+
     /// Sets the velocity of the matter in world pixels x0..x1, y0..y1 to (vx, vy) m/s at the end of the next tick: an
     /// impact throwing what lies loose there (ADR 0064). False, and nothing done, once the tick's rectangles are used.
     pub fn kick(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32) -> bool {
@@ -311,6 +321,11 @@ impl Live {
             self.beans_in(&mut placed[start..], material);
         }
         self.placed = placed;
+    }
+
+    /// Whether there is room even if every particle in flight and queued for placement survives.
+    pub fn can_place_particles(&self, extra: usize) -> bool {
+        (self.rb.bound as usize).saturating_add(self.placed.len()).saturating_add(extra) <= self.matter.capacity as usize
     }
 
     /// One particle of `material` at world pixel (x, y), y up, moving at (vx, vy) m/s, as `place` spawns them: the

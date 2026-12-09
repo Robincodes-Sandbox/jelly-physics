@@ -379,7 +379,7 @@ impl GpuView {
             play.at_scale(k).map_err(|e| JsError::new(&e))?;
         }
         let explosives = explosives::Explosives::new(&sim.table);
-        let vessels = vessels::Vessels::new();
+        let vessels = vessels::Vessels::new(&sim.table);
         Ok(GpuView {
             live,
             adapter,
@@ -413,6 +413,7 @@ impl GpuView {
             Some(Family::Solid) => {
                 self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
                 self.ground(x0, y0, x1, y1);
+                self.vessels.clear_rect(x0, y0, x1, y1);
             }
             Some(Family::Liquid | Family::Granular) => {
                 self.explosives.arm_if_energetic(material);
@@ -432,12 +433,17 @@ impl GpuView {
     /// Stamps a hollow fixed-ground vessel in world pixels (y up), for scripted tests and presets.
     pub fn paint_vessel_world(&mut self, shape: u32, material: u16, wx: i32, wy: i32, radius_px: i32, wall_px: i32) -> u32 {
         let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
-        self.vessels.paint_vessel(&mut world, shape, material, wx, wy, radius_px, wall_px)
+        self.vessels.paint_vessel(&mut world, shape, material, (wx, wy), radius_px, wall_px)
     }
 
-    /// True while loose particles exist so the viewer requests async particle readbacks for overpressure tracking.
-    pub fn vessels_busy(&self) -> bool {
-        self.live.particles() >= 32
+    /// True when loose particles and at least one sealed cavity can build pressure.
+    pub fn vessels_busy(&mut self) -> bool {
+        self.vessels.needs_particles(&self.sim, self.live.particles())
+    }
+
+    /// Changes when the cached wall overlay needs uploading to the viewer.
+    pub fn vessel_stress_revision(&self) -> u32 {
+        self.vessels.overlay_revision()
     }
 
     /// Live strained & cracked wall pixels for the viewer overlay: `[x_px, y_px, stress, cracked]` * N.
@@ -581,8 +587,10 @@ impl GpuView {
             let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             self.explosives.step(&mut world, self.ticks, self.tick_s);
             if !self.hold.on && world.sensed.cut.len() > cut_before {
-                let blast_cuts = world.sensed.cut[cut_before..].to_vec();
-                self.vessels.detach_after_blast(&mut world, &blast_cuts);
+                let mut cuts = std::mem::take(&mut world.sensed.cut);
+                self.vessels.detach_after_blast(&mut world, &cuts[cut_before..]);
+                cuts.truncate(cut_before);
+                world.sensed.cut = cuts;
             }
         }
         if !self.live.hold_matter {
@@ -615,6 +623,8 @@ impl GpuView {
         self.live.reset();
         self.explosives.clear_runtime();
         self.vessels.clear_runtime();
+        self.sensed.clear_particles();
+        self.sensed.cut.clear();
         self.reset_at = self.ticks;
     }
 
