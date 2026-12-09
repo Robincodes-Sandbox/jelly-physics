@@ -15,6 +15,7 @@
 //!   and pressurized blowdown jets. Any disconnected wall arcs no longer anchored to the floor/terrain
 //!   immediately detach into real colliding, tumbling `jp-bodies` rigid-body chunks blasted outward radially!
 
+mod bodies;
 mod ground;
 mod pressure;
 mod shards;
@@ -76,6 +77,7 @@ pub(crate) struct Vessels {
     /// Scratch per-pixel total particle count (`w * h`).
     occ: Vec<u16>,
     ground: ground::Ground,
+    bodies: bodies::BodyVessels,
     /// Only occupied pixels inside sealed cavities are cleared for the next readback.
     occupied: Vec<usize>,
     fill: Vec<Fill>,
@@ -138,6 +140,7 @@ impl Vessels {
         self.last_ground_revision = None;
         self.damage.clear();
         self.cracked_vis.clear();
+        self.bodies.clear_runtime();
         for p in self.occupied.drain(..) {
             self.occ[p] = 0;
         }
@@ -158,14 +161,23 @@ impl Vessels {
         }
         let d = Self::density(sim);
         self.ground.refresh(sim, jp_scene::scenes::WALL * d, d);
-        !self.ground.cavities.is_empty()
+        let has_body_cavities = self.bodies.refresh(sim, d);
+        !self.ground.cavities.is_empty() || has_body_cavities
     }
 
-    /// True when `(x, y)` sits inside any closed fixed-ground cavity (O(1) after cached terrain refresh).
+    /// True when `(x, y)` sits inside any closed fixed-ground or rigid-body cavity.
     pub(crate) fn in_sealed_cavity(&mut self, sim: &jp_sim::Sim, x: i32, y: i32) -> bool {
         let d = Self::density(sim);
         self.ground.refresh(sim, jp_scene::scenes::WALL * d, d);
-        self.ground.in_sealed_cavity(x, y)
+        if self.ground.in_sealed_cavity(x, y) {
+            return true;
+        }
+        self.bodies.refresh(sim, d) && self.bodies.in_sealed_cavity(sim, x, y)
+    }
+
+    /// Carves and shatters non-vehicle rigid bodies caught within an explosive blast radius.
+    pub(crate) fn shatter_bodies_in_blast(&mut self, world: &mut World<'_>, cx: f32, cy: f32, reach_px: f32, w_kg: f32) {
+        bodies::BodyVessels::shatter_in_blast(self, world, cx, cy, reach_px, w_kg);
     }
 
     fn clear_overlay(&mut self) {

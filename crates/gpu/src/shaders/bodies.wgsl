@@ -112,22 +112,32 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     let y = i32(floor((p.x.y - P.oy) / P.s));
     let word = px_word(x, y);
     if (word < 2u) { return; }
-    // Back along its motion through the body: where it came in.
+    // Back along its motion through the body: where it came in. Prefer the nearest open pixel in that entry
+    // half-space (dot >= 0, so perpendicular escapes like "below" at a moving tread corner keep their scan-order tie,
+    // pixel-game-4#301) so a thin 3-8 px vessel wall moving onto fluid never teleports particles out the opposite face.
     let back = point_v(word - 2u, p.x) - p.v;
+    let has_back = dot(back, back) > 1e-4;
     var best = vec2<i32>(0); var bd = 1 << 30;
-    for (var r = 1; r <= REACH && bd == (1 << 30); r++) {
+    var any_best = vec2<i32>(0); var any_bd = 1 << 30;
+    for (var r = 1; r <= REACH; r++) {
+        if (bd < (1 << 30)) { break; }
+        if (!has_back && any_bd < (1 << 30)) { break; }
         for (var dy = -r; dy <= r; dy++) {
             for (var dx = -r; dx <= r; dx++) {
                 if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u) { continue; }
                 let d2 = dx * dx + dy * dy;
-                if (d2 < bd) { bd = d2; best = vec2<i32>(dx, dy); }
+                if (d2 < any_bd) { any_bd = d2; any_best = vec2<i32>(dx, dy); }
+                if (has_back && dot(vec2<f32>(f32(dx), f32(dy)), back) >= 0.0 && d2 < bd) {
+                    bd = d2;
+                    best = vec2<i32>(dx, dy);
+                }
             }
         }
     }
-    if (bd == (1 << 30)) { return; }
-    // Open as near on the opposite face: inside a plate. Out on the face it came in from.
-    let face = vec2<f32>(best);
-    if (px_word(x - best.x, y - best.y) == 0u && dot(face, back) < 0.0) { best = -best; }
+    if (bd == (1 << 30)) {
+        if (any_bd == (1 << 30)) { return; }
+        best = any_best;
+    }
     let o = vec2<f32>(P.ox, P.oy);
     let h = k * 747796405u + 2891336453u;
     let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;

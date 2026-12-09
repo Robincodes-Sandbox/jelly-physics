@@ -128,6 +128,7 @@ impl Vessels {
         let revision = world.sim.world.revision();
         let terrain_changed = self.last_ground_revision.replace(revision) != Some(revision);
         if !can_fill && self.peak_stress == 0.0 && self.damage.len() == self.cracked_vis.len()
+            && self.bodies.damage.is_empty()
             && (!terrain_changed || self.damage.is_empty())
         {
             return;
@@ -143,7 +144,9 @@ impl Vessels {
         };
         if can_fill {
             self.last_copy_tick = copy_tick;
-            self.measure_fill(&world.sensed.copy);
+            if !self.ground.cavities.is_empty() {
+                self.measure_fill(&world.sensed.copy);
+            }
         }
         let w = self.w;
         let h = self.h;
@@ -414,6 +417,10 @@ impl Vessels {
             }
         }
 
+        // 6b. Evaluate sealed cavities, hoop stress, radial cracks & bursts on moving `jp-bodies` rigid bodies!
+        let mut body_stress_points: Vec<[f32; 4]> = Vec::new();
+        super::bodies::BodyVessels::step(self, world, can_fill, tick_dt, &mut peak, &mut body_stress_points);
+
         // 7. Rebuild compact stress & crack overlay array (`[x, y, stress, cracked]` per point).
         let had_overlay = !self.overlay.is_empty();
         self.overlay.clear();
@@ -438,6 +445,13 @@ impl Vessels {
                 self.overlay.extend_from_slice(&[gx as f32 + 0.5, gy as f32 + 0.5, st.min(1.5), 0.0]);
                 pts += 1;
             }
+        }
+        for pt in body_stress_points {
+            if pts >= MAX_PTS {
+                break;
+            }
+            self.overlay.extend_from_slice(&pt);
+            pts += 1;
         }
         if had_overlay || !self.overlay.is_empty() {
             self.overlay_revision = self.overlay_revision.wrapping_add(1);

@@ -67,9 +67,9 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = cand[k];
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
-    // One placed in the ground would sit there at rest through the tick's substeps until the leavers take it, its
-    // weight on the faces inside the solid pulling the FLIP increment of the matter beside it (bug 25).
-    if (in_ground(p.x)) { return; }
+    // One placed in the ground or inside a rigid body would sit there at rest or be expelled across thin walls
+    // (bug 25; moving vessels).
+    if (in_solid(p.x)) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         let mat = mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
@@ -102,6 +102,16 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(1)
 fn commit() {
     atomicMin(&live.np, live.cap);
+}
+
+// Inside fixed ground OR any stamped rigid body (solid_px != 0): used by `pour` so the hose never spawns
+// particles inside a rigid body's walls.
+fn in_solid(p: vec2<f32>) -> bool {
+    let px = i32(floor((p.x - P.ox) / P.s));
+    let py = i32(floor((p.y - P.oy) / P.s));
+    let w = 2 * i32(P.nx);
+    if (px < 0 || py < 0 || px >= w || py >= 2 * i32(P.ny)) { return false; }
+    return solid_px[u32(py * w + px)] != 0u;
 }
 
 // Inside ground drawn over it since: the particle is taken out, as the CPU's erase takes matter out. A body's pixels

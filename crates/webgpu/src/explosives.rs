@@ -578,7 +578,7 @@ impl Explosives {
     }
 
     /// Executes a mass-scaled 3D-equivalent detonation using `jp_play::blast::detonate` + `Heave` + Zone 2 effects.
-    fn detonate_cluster(&mut self, world: &mut World<'_>, kind: BlastKind, pixels: Vec<(i32, i32)>, tick: u64, dt: f32) {
+    fn detonate_cluster(&mut self, world: &mut World<'_>, vessels: &mut crate::vessels::Vessels, kind: BlastKind, pixels: Vec<(i32, i32)>, tick: u64, dt: f32) {
         let material = match kind {
             BlastKind::Nitro => self.ids.nitro,
             BlastKind::C4 => self.ids.c4,
@@ -637,6 +637,9 @@ impl Explosives {
         }
 
         let reach_px = (blast.reach_m / s).max((w_kg.cbrt() * 0.28 / s).clamp(5.0, 44.0));
+        if !world.sim.bodies.is_empty() {
+            vessels.shatter_bodies_in_blast(world, cx, cy, reach_px, w_kg);
+        }
 
         // 1. Fireball puff + hot ignition flash into the air grid (with DDA wall occlusion).
         if blast.puff[2] > 0.0 {
@@ -1035,7 +1038,7 @@ impl Explosives {
             }
             let cluster = self.collect_cluster(sx, sy, ids.nitro, false, 28, 1200);
             if !cluster.is_empty() {
-                self.detonate_cluster(world, BlastKind::Nitro, cluster, tick, dt);
+                self.detonate_cluster(world, vessels, BlastKind::Nitro, cluster, tick, dt);
                 blasts_this_tick += 1;
             }
         }
@@ -1052,7 +1055,7 @@ impl Explosives {
             }
             let cluster = self.collect_cluster(sx, sy, ids.c4, false, 28, 1200);
             if !cluster.is_empty() {
-                self.detonate_cluster(world, BlastKind::C4, cluster, tick, dt);
+                self.detonate_cluster(world, vessels, BlastKind::C4, cluster, tick, dt);
                 blasts_this_tick += 1;
             }
         }
@@ -1068,7 +1071,7 @@ impl Explosives {
             if blasts_this_tick < 3 && (vessels.in_sealed_cavity(world.sim, sx, sy) || self.confinement(world, sx, sy) >= 0.65) {
                 let cluster = self.collect_cluster(sx, sy, ids.gunpowder, true, 24, 900);
                 if cluster.len() >= 6 {
-                    self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
+                    self.detonate_cluster(world, vessels, BlastKind::Gunpowder, cluster, tick, dt);
                     blasts_this_tick += 1;
                     continue;
                 }
@@ -1144,7 +1147,7 @@ impl Explosives {
                 if blasts_this_tick < 3 && (vessels.in_sealed_cavity(world.sim, nx, ny) || self.confinement(world, nx, ny) >= 0.65) {
                     let cluster = self.collect_cluster(nx, ny, ids.gunpowder, true, 24, 900);
                     if cluster.len() >= 6 {
-                        self.detonate_cluster(world, BlastKind::Gunpowder, cluster, tick, dt);
+                        self.detonate_cluster(world, vessels, BlastKind::Gunpowder, cluster, tick, dt);
                         blasts_this_tick += 1;
                         continue;
                     }
