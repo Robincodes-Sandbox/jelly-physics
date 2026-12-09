@@ -445,9 +445,15 @@ impl GpuView {
         self.vessels.stress_overlay().to_vec()
     }
 
-    /// JSON telemetry for vessel pressure & ruptures.
+    /// JSON telemetry for vessel pressure, ruptures & detached rigid-body shards.
     pub fn vessels_info(&self) -> String {
-        format!(r#"{{"peak_stress":{:.3},"ruptured_cells":{}}}"#, self.vessels.peak_stress, self.vessels.ruptured_cells)
+        format!(
+            r#"{{"peak_stress":{:.3},"ruptured_cells":{},"detached_shards":{},"bodies":{}}}"#,
+            self.vessels.peak_stress,
+            self.vessels.ruptured_cells,
+            self.vessels.detached_shards,
+            self.sim.bodies.iter().count()
+        )
     }
 
     /// A solid `material` drawn as one object that falls and floats: the `w` by `h` world pixels from (x0, y0), y
@@ -571,8 +577,13 @@ impl GpuView {
             self.explosives.arm_if_energetic(material);
         }
         if !self.live.hold_matter && self.explosives.busy() {
+            let cut_before = self.sensed.cut.len();
             let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             self.explosives.step(&mut world, self.ticks, self.tick_s);
+            if !self.hold.on && world.sensed.cut.len() > cut_before {
+                let blast_cuts = world.sensed.cut[cut_before..].to_vec();
+                self.vessels.detach_after_blast(&mut world, &blast_cuts);
+            }
         }
         if !self.live.hold_matter {
             let mut world = strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };

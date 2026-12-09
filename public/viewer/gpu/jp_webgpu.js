@@ -1565,7 +1565,7 @@ export class GpuView {
         return ret !== 0;
     }
     /**
-     * JSON telemetry for vessel pressure & ruptures.
+     * JSON telemetry for vessel pressure, ruptures & detached rigid-body shards.
      * @returns {string}
      */
     vessels_info() {

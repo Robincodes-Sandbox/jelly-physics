@@ -6,15 +6,16 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## vessels
 
-Fixed-ground pressure vessels and hydraulic overpressure cracking, branch `vessels` from `explosives` (404eed72).
+Fixed-ground pressure vessels, multi-directional radial cracking, and rigid-body shard shattering, branch `vessels` from `explosives` (404eed72).
 
 ### State
 - New `ring` tool (`C`) stamps hollow fixed-ground **ring**, **box**, and open-top **cup** shapes in the selected wall material (`plaster`, `ice`, `wood`, `glass`, `brick`, `concrete`, `rock`, `steel`) at `thin` (3 px), `std` (5 px), or `thick` (8 px) wall thickness, with a live inner/outer dashed preview.
-- Hydraulic overpressure engine (`crates/webgpu/src/vessels.rs`): checks 5-ray cavity confinement so partially filled shapes and open cups never crack prematurely from splash pile-ups, then builds stress once a sealed cavity compresses past full. Wall burst strength scales with material and Barlow thickness `(t / 3)^0.85`, concentrates 2.6x at crack tips, darkens strained wall cells as visible hairline fractures, and ruptures through `world.break_cell` with debris chips, fracture sparks, and a pressurized water blowdown jet. Works on any hand-drawn sealed fixed shape too (`B`).
+- Whole-cavity overpressure & multi-directional fracture engine (`crates/webgpu/src/vessels.rs`): a single-pass bounded flood fill identifies sealed cavities of any size and quality level (rejecting open cups and partially filled vessels cleanly), tracks both bulk fill (`avg_occ`) and jammed granular cores (`max_core_occ`) so sand cracks walls before solver instability, and drives 3–5 well-spaced radial cracks around brittle rings/boxes (1–2 tearing slits for ductile steel/wood) with visible through-wall hairline fractures.
+- Rigid-body shard detachment: when cracks (from overpressure or internal explosives) split a vessel into disconnected arcs — or break upper sections free from a floor-anchored base — unanchored arcs detach from fixed ground into real tumbling `jp-bodies` chunks kicked radially outward while tiny slivers turn into flying debris.
 - Pressure / stress view toggle (`P` or in the `ring` strip) overlays wall strain hotspots on top of the pressure field.
 
 ### Try
-- https://pixel-game-4.projects.localhost/b/vessels/ : press `C` to place a `ring` or `box` (try `concrete` vs `steel`, `thin` vs `thick`), press `Q` to pump water inside past 100%, and press `P` to watch internal pressure and wall strain climb until it cracks and bursts.
+- https://pixel-game-4.projects.localhost/b/vessels/ : press `C` to place a `ring` or `box` (try `concrete` or `glass` vs `steel`, either floating or resting on the floor), press `Q` to pump water or sand inside past 100%, and watch radial cracks spread in all directions before the broken arcs fly apart and crash to the floor.
 
 ## bodyfriction
 
