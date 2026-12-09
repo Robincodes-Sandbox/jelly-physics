@@ -951,16 +951,17 @@ $('vessel-stress-btn').onclick = () => {
   maps.pressure.flip();
   $('vessel-stress-btn').classList.toggle('on', maps.pressure.on);
 };
-$('m-growth').onclick = () => setMode('growth');
-for (const button of $('growth-set').querySelectorAll('[data-growth]')) {
-  button.onclick = () => {
-    growthKind = Number(button.dataset.growth);
-    for (const other of $('growth-set').querySelectorAll('[data-growth]')) {
-      other.classList.toggle('on', other === button);
-      other.setAttribute('aria-pressed', String(other === button));
-    }
-  };
+const growthChoices = [...$('growth-set').querySelectorAll('[data-growth]')];
+function chooseGrowth(kind) {
+  growthKind = kind;
+  for (const button of growthChoices) {
+    const selected = Number(button.dataset.growth) === kind;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
 }
+$('m-growth').onclick = () => setMode('growth');
+for (const button of growthChoices) button.onclick = () => chooseGrowth(Number(button.dataset.growth));
 $('m-spark').onclick = () => setMode('spark');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
@@ -1543,6 +1544,14 @@ mobile.setup({
   simpleOn: simple.ON,
   phoneOn: phone.on,
   setMode,
+  growthAvailable: () => !!pane?.view,
+  growthChoices: () => growthChoices.map(button => ({
+    kind: Number(button.dataset.growth),
+    name: button.textContent,
+    description: button.title,
+    selected: Number(button.dataset.growth) === growthKind,
+  })),
+  chooseGrowth,
   pickMaterial: (id) => choose(mode, id),
   setBrushIndex: (i) => {
     const s = $('brush');

@@ -117,6 +117,19 @@ try {
   await page.waitForFunction(() => globalThis.jpDebug.view().body_trace().includes('body '));
   assert.deepEqual(errors, []);
   console.log('Growth tool and pillar placement passed in the viewer');
+
+  await page.close();
+  const phone = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
+  await phone.goto(base.href);
+  await phone.waitForFunction(() => document.body.classList.contains('phone') && globalThis.jpDebug?.view()?.ticks() >= 4);
+  const skipTour = phone.getByRole('button', { name: 'skip tour' });
+  if (await skipTour.isVisible()) await skipTour.tap();
+  await phone.locator('#mob-growth').tap();
+  await phone.locator('#mob-growth-modal [data-growth="1"]').tap();
+  assert.equal(await phone.locator('#growth-set [data-growth="1"]').getAttribute('aria-pressed'), 'true');
+  await phone.locator('#mob-growth').tap();
+  await phone.locator('#mob-growth-modal [data-growth="1"].on').waitFor();
+  console.log('Growth selection passed in the phone toolbar');
 } finally {
   await browser.close();
 }

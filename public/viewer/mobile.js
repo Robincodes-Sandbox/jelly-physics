@@ -114,6 +114,8 @@ body.simple.phone #readout { display: none; }
 #mob-draw { --c: var(--draw); }
 #mob-fall { --c: #7be382; }
 #mob-vessel { --c: #94c6ff; }
+#mob-growth { --c: #9fca80; }
+#mob-growth[hidden] { display: none; }
 #mob-spark { --c: #ffb830; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
@@ -196,6 +198,13 @@ body.simple.phone #info {
 #mob-tune .dial-head { width: 100%; display: flex; justify-content: space-between; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
 #mob-tune svg.dial { display: block; touch-action: none; cursor: pointer; }
 
+@media (max-width: 390px) {
+  #mob-bar { gap: 3px; }
+  #mob-mat { width: 48px; }
+  #mob-tune-btn { width: 52px; }
+  .mob-tool .m-lbl { font-size: 8px; }
+}
+
 /* Scrollable materials picker list inside the unified modal. */
 .mob-mat-list { display: flex; flex-direction: column; gap: 4px; }
 .mob-mat-row {
@@ -240,6 +249,7 @@ body.simple.phone #info {
     ['draw', 'fixed', 'fixed'],
     ['fall', 'fall', 'fall'],
     ['vessel', 'ring', 'ring'],
+    ['growth', 'growth', 'growth'],
     ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
   ];
@@ -255,7 +265,11 @@ body.simple.phone #info {
     s.className = 'm-lbl';
     s.textContent = lbl;
     b.append(s);
-    b.onclick = () => { api.setMode(m); sync(); };
+    b.onclick = () => {
+      api.setMode(m);
+      if (m === 'growth') { closeTune(); openGrowthModal(); }
+      sync();
+    };
     bar.append(b);
     toolBtns[m] = b;
   }
@@ -491,6 +505,30 @@ function syncTune() {
   dirVal.textContent = `${Math.round((a * 180) / Math.PI)}°`;
 }
 
+function openGrowthModal() {
+  const list = document.createElement('div');
+  list.className = 'mob-mat-list';
+  for (const choice of api.growthChoices()) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = choice.selected ? 'mob-mat-row on' : 'mob-mat-row';
+    row.dataset.growth = String(choice.kind);
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const name = document.createElement('span');
+    name.className = 'nm';
+    name.textContent = choice.name;
+    const description = document.createElement('span');
+    description.className = 'fa';
+    description.textContent = choice.description;
+    meta.append(name, description);
+    row.append(meta);
+    row.onclick = () => { api.chooseGrowth(choice.kind); modal.closeModal(); };
+    list.append(row);
+  }
+  modal.openModal({ id: 'mob-growth-modal', title: 'growth', body: list });
+}
+
 function openMaterialsModal() {
   const { mode, currentId, items } = api.materialsForModal();
   const list = document.createElement('div');
@@ -539,6 +577,7 @@ export function sync() {
   if (!active || !api) return;
   const st = api.brushState();
   for (const [m, b] of Object.entries(toolBtns)) b.classList.toggle('on', m === st.mode);
+  toolBtns.growth.hidden = !api.growthAvailable();
   if (matBtn) {
     if (st.tileUrl) matBtn.style.setProperty('--tile', `url(${st.tileUrl})`);
     else matBtn.style.removeProperty('--tile');
