@@ -291,6 +291,17 @@ impl Bodies {
         self.iter().find(|(b, _)| b.id == id)
     }
 
+    /// The largest contact impulse summed over a single collider pair, N s, after the rigid step.
+    pub fn peak_contact_impulse_ns(&self, id: u32) -> f32 {
+        let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return 0.0 };
+        let Some(rb) = self.world.bodies.get(b.handle) else { return 0.0 };
+        rb.colliders()
+            .iter()
+            .flat_map(|&collider| self.world.narrow_phase.contact_pairs_with(collider))
+            .map(|pair| pair.total_impulse_magnitude())
+            .fold(0.0, f32::max)
+    }
+
     /// Where a point fixed in a body's frame is in the world, metres, and how fast it moves, m/s.
     pub fn point_motion(&self, id: u32, local_m: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
         let (b, p) = self.get(id)?;
@@ -519,6 +530,9 @@ impl Bodies {
     }
 
     fn below_world(&self, body: &Body) -> bool {
+        if self.puppet_matter(body.id).is_some() {
+            return false;
+        }
         self.world.bodies.get(body.handle).is_none_or(|rb| {
             // A puppet has no Rapier colliders, so its rigid centre is the origin of the raster.
             let centre = if self.puppets.contains_key(&body.id) {

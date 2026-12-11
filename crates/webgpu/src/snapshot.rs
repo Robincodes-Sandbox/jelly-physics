@@ -398,16 +398,23 @@ impl GpuView {
                 ground_px += 1;
             }
         }
+        if !self.sim.table.id(crate::boundary::NAME).is_some_and(|id| mat_remap.contains(&id.0)) && self.entities_supported() {
+            crate::boundary::protect(&mut self.sim, w, h);
+        }
         strike::ground(&self.sim, &mut self.live, 0, 0, w, h);
 
         // 2. Replace dynamic rigid bodies and the optional living structures.
         self.clear_growth();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.clear_entities();
+        self.props.clear();
         let mut restored_bodies = 0u32;
         for (pose, mask) in body_records {
             let id = self.sim.bodies.next_id();
             if self.sim.bodies.restore(&self.sim.table, &self.sim.settings, id, mask, pose).is_some() {
+                if let Some((body, _)) = self.sim.bodies.get(id) {
+                    self.props.restore(id, &body.mask, &self.sim.table);
+                }
                 restored_bodies += 1;
             }
         }

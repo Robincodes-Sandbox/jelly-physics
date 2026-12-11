@@ -44,6 +44,7 @@ import * as pauseSign from './pause.js';
 import * as mobile from './mobile.js';
 import * as crash from './crash.js';
 import * as setups from './setups.js';
+import { layPlayground } from './playgrounds.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -108,18 +109,34 @@ const saved = prefs.load();
 const blobOptions = $('blob-options');
 const blobSize = blobOptions.querySelector('[data-blob-size]');
 const blobColour = blobOptions.querySelector('[data-blob-colour]');
+const blobShape = blobOptions.querySelector('[data-blob-shape]');
+const entityKind = blobOptions.querySelector('[data-entity-kind]');
 blobSize.value = String(saved.blob?.size ?? 1);
 blobColour.checked = saved.blob?.random ?? true;
+blobShape.value = String(saved.blob?.shape ?? 0);
+entityKind.value = saved.blob?.kind ?? 'blob';
+function showEntityOptions(panel, kind) {
+  for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
+}
+entityKind.onchange = () => showEntityOptions(blobOptions, entityKind.value);
+showEntityOptions(blobOptions, entityKind.value);
+
 function mobileBlobOptions() {
   const options = blobOptions.cloneNode(true);
   options.removeAttribute('id');
   options.hidden = false;
-  const size = options.querySelector('[data-blob-size]');
-  const colour = options.querySelector('[data-blob-colour]');
-  size.value = blobSize.value;
-  colour.checked = blobColour.checked;
-  size.onchange = () => { blobSize.value = size.value; };
-  colour.onchange = () => { blobColour.checked = colour.checked; };
+  for (const [selector, original, field] of [
+    ['[data-blob-size]', blobSize, 'value'], ['[data-blob-shape]', blobShape, 'value'],
+    ['[data-blob-colour]', blobColour, 'checked'], ['[data-entity-kind]', entityKind, 'value'],
+  ]) {
+    const input = options.querySelector(selector);
+    input[field] = original[field];
+    input.onchange = () => {
+      original[field] = input[field];
+      showEntityOptions(options, entityKind.value);
+      showEntityOptions(blobOptions, entityKind.value);
+    };
+  }
   return options;
 }
 hose.init(saved.hose);
@@ -247,8 +264,9 @@ prefs.fix((t) => {
 });
 // Every tool takes a solid: the GPU hose cannot pour one, so picking one there takes the pencil (choose).
 function offered(h, id, gpuPath) {
-  if (!gpuPath) return true;
-  return GPU_LIQUIDS.includes(materialName(h, id)) || jp.jp_material_family(h, id) === 0;
+  const name = materialName(h, id);
+  if (['sandbox boundary', 'crate boards', 'barrel staves'].includes(name)) return false;
+  return !gpuPath || GPU_LIQUIDS.includes(name) || jp.jp_material_family(h, id) === 0;
 }
 function materialId(h, name) {
   for (let id = 1; id <= jp.jp_material_count(h); id++) if (materialName(h, id) === name) return id;
@@ -479,7 +497,7 @@ function laserSliders(g) {
 }
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
-async function start(bytes) {
+async function start(bytes, playground) {
   gpuRun = 0; slow = 0; fastFor = 0;
   pauseSign.reset();
   // Ultra is nine times the particles of low: the CPU path would crawl, so it is offered on the GPU only.
@@ -578,6 +596,7 @@ async function start(bytes) {
   // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The margin left over is the
   // scene's own ground and air, drawn by margin.js.
   let needPresent = true;
+  let openWalls = false;
   const [initW, initH] = simple.viewport();
   const initPortrait = initH > initW;
   let lastSurf = [0, 0];
@@ -611,7 +630,7 @@ async function start(bytes) {
         view.resize(sw, sh);
       }
     }
-    margin.paint(canvas, simple.ON || phone.on);
+    margin.paint(canvas, simple.ON || phone.on || openWalls);
   };
   fit();
   let resizeTimer = 0;
@@ -641,8 +660,12 @@ async function start(bytes) {
   const press = (e, erase, push) => {
     at(e);
     if (mode === 'blob' && view && !replay && !erase && !push) {
-      const id = view.spawn_blob_variant(pointer.x + 0.5, pointer.y + 0.5, Number(blobSize.value), Number(blobColour.checked));
-      $('picked').textContent = id == null ? 'Needs open space · maximum 8 blobs' : 'Click in open space';
+      const x = pointer.x + 0.5, y = pointer.y + 0.5;
+      const kind = entityKind.value;
+      const id = kind === 'blob'
+        ? view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value))
+        : view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
+      $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
       needPresent = true;
       return;
     }
@@ -726,7 +749,7 @@ async function start(bytes) {
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
-  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
+  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
   wetSlider();
   showWet();
   showTemp();
@@ -744,7 +767,9 @@ async function start(bytes) {
   $('save').disabled = !!view;
   $('res').hidden = scene !== '3';
   $('scl').hidden = scene !== '3';
-  if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
+  if (playground && view) {
+    layPlayground(playground, view, w, ht, 4 * DENSITY);
+  } else if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
@@ -758,7 +783,7 @@ async function start(bytes) {
   $('bkd').hidden = !bkdOn;
   setups.syncVisibility(!!view);
   if (!view) draw();
-  margin.paint(canvas, simple.ON || phone.on);
+  margin.paint(canvas, simple.ON || phone.on || openWalls);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const blobAvailable = () => !!pane?.view?.entities_supported() && !pane.replay;
@@ -1578,7 +1603,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
-  blob: { size: Number(blobSize.value), random: blobColour.checked },
+  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
@@ -1673,6 +1698,16 @@ crash.init({
   }),
 });
 setups.init({
+  canPlaygrounds: () => !!pane?.view?.entities_supported() && !pane.replay,
+  loadPlayground: async (id) => {
+    scene = '3';
+    await start(null, id);
+    if (!pane?.view) throw new Error('WebGPU is required to load this playground');
+  },
+  removeWalls: () => {
+    if (pane?.view?.remove_walls()) pane.openWalls();
+  },
+  onError: (error) => { $('notice').textContent = error.message; },
   view: () => pane?.view ?? null,
   scale: () => scale,
   backdrop: () => backdrop.current(),

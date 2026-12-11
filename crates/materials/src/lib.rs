@@ -38,6 +38,9 @@ impl MaterialId {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Material {
+    /// Structural boundary that can only be removed by an explicit world edit.
+    #[serde(default)]
+    pub protected: bool,
     pub name: String,
     pub family: Family,
     pub density_kg_m3: f32,

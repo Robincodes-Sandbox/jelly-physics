@@ -38,7 +38,12 @@ export function load() {
   for (const k of ['scene', 'start', 'path', 'brush', 'density', 'scale', 'backdrop']) if (typeof o[k] === 'string') out[k] = o[k];
   for (const k of ['temp', 'pressure', 'inplace', 'folded', 'hdr']) if (typeof o[k] === 'boolean') out[k] = o[k];
   if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
-  if ([0, 1, 2].includes(o.blob?.size) && typeof o.blob?.random === 'boolean') out.blob = o.blob;
+  if ([0, 1, 2].includes(o.blob?.size) && typeof o.blob?.random === 'boolean') out.blob = {
+    size: o.blob.size,
+    random: o.blob.random,
+    shape: [0, 1, 2, 3].includes(o.blob.shape) ? o.blob.shape : 0,
+    kind: ['blob', 'crate', 'barrel'].includes(o.blob.kind) ? o.blob.kind : 'blob',
+  };
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
   out.sizes = {};

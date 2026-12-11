@@ -422,6 +422,21 @@ mu = 0.6
 source = "rubber on dry wood 0.5 to 0.7; typical, from memory"
 
 [[sole]]
+material = "sandbox boundary"
+mu = 1.1
+source = "Protected granite perimeter, same sole contact as rock"
+
+[[sole]]
+material = "crate boards"
+mu = 0.6
+source = "Crate pine, same sole contact as wood"
+
+[[sole]]
+material = "barrel staves"
+mu = 0.6
+source = "Barrel pine, same sole contact as wood"
+
+[[sole]]
 material = "brick"
 mu = 0.8
 source = "rubber on dry brick 0.7 to 0.9; typical, from memory"

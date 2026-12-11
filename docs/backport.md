@@ -98,3 +98,7 @@ section.
 - Moving blob wall grip (#346, #347, ADR 0128): GPU uses the existing friction and viscous body faces. CPU blob
   contact bounds are shared in `jp-play`. The CPU viewer needs its moving mask, pressure and granular traction
   coupling to run the same coating test.
+
+- Sandbox playgrounds and props (#348–#351, ADR 0129): recipes, protected sandbox boundaries and prop lifetime
+  run in the GPU viewer. Outline and momentum rules and prop data are shared in `jp-play`, with the rigid board
+  split in `jp-bodies` for a future CPU viewer owner.

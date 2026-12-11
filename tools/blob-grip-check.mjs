@@ -34,10 +34,11 @@ try {
       const canvas = document.querySelector('canvas');
       const cast = scenario === 'cast';
       const [w, h, s] = cast ? [256, 156, 0.0075] : [160, 120, 0.015];
-      canvas.width = w + 8;
-      canvas.height = h + 4;
+      const density = cast ? 2 : 1;
+      canvas.width = w + 8 * density;
+      canvas.height = h + 4 * density;
       const started = performance.now();
-      const view = await GpuView.create_sandbox(canvas, w, h, s, 0.015, 24_000);
+      const view = await GpuView.create_sandbox(canvas, w / density, h / density, s, 0.015, 24_000);
       const startMs = performance.now() - started;
       view.game_world(canvas.width, canvas.height);
       const mat = Object.fromEntries(JSON.parse(view.materials()).map((row) => [row.name, row.id]));

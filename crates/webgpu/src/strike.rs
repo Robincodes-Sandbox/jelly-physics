@@ -222,11 +222,18 @@ impl Matter for World<'_> {
     fn break_cell(&mut self, (qx, qy): (i32, i32), pixels: &[(i32, i32)]) {
         // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water
         // standing over it once the rectangles merge.
+        let mut cut = false;
         for &(x, y) in pixels {
+            if self.protected_ground(x, y) {
+                continue;
+            }
+            cut = true;
             self.sim.erase_ground(PixelRect { x0: x, y0: y, x1: x + 1, y1: y + 1 });
         }
-        ground(self.sim, self.live, qx, qy, qx + 2, qy + 2);
-        self.sensed.cut.push(PixelRect { x0: qx, y0: qy, x1: qx + 2, y1: qy + 2 });
+        if cut {
+            ground(self.sim, self.live, qx, qy, qx + 2, qy + 2);
+            self.sensed.cut.push(PixelRect { x0: qx, y0: qy, x1: qx + 2, y1: qy + 2 });
+        }
     }
 
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool {

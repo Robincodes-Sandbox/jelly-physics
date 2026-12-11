@@ -1,0 +1,3 @@
+width_play_px = 18      # outside span of either prop, relative to the sandbox play grid
+wall_play_px = 2        # board thickness in the same grid
+crate_strength_pa = 6500.0 # desired failure of the joined frame under contact, not the strength of pine itself

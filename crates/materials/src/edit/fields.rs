@@ -83,6 +83,7 @@ pub const FIELDS: &[Field] = &[
     f("sparks_per_hit", "mechanics", "", "0 to 20", lin(0.0, 20.0, 20)),
     f("target_resistance_pa", "mechanics", "Pa", "0 or more; 0 a round does not bore it", N),
     t("debris", "mechanics", "a grain in the table"),
+    Field { key: "protected", kind: Kind::Bool, group: "mechanics", unit: "", range: "solid removable only by an explicit edit", slider: N },
     Field { key: "loosens", kind: Kind::Bool, group: "mechanics", unit: "", range: "with a debris", slider: N },
     f("grain_diameter_m", "grains", "m", "0 with particle_density, or over 0 to 0.1", N),
     f("particle_density_kg_m3", "grains", "kg/m3", "0 with grain_diameter, or at least the bulk density", N),

@@ -1,6 +1,6 @@
 use jp_play::entities::{BodyStep, Brush, EntitiesSpec, Entity, Kind, Loads, Skin, Space, Surface, step_cast};
 
-const RIGID: Surface = Surface { grip: 0.7, bounce: 1.0, support_only: false };
+const RIGID: Surface = Surface { grip: 0.7, bounce: 1.0, support_only: false, rigid: None };
 const SPACE: Space = Space { pixel_m: 0.015, scale: 1.0, gravity_m_s2: 9.81, dt_s: 1.0 / 60.0 };
 
 #[test]
@@ -282,7 +282,7 @@ fn loose_cover_does_not_project_a_supported_blob_into_the_floor() {
     let mut blob = Entity::spawn(Kind::Blob, [50.0, 24.1], spec, SPACE, floor).unwrap();
     let underneath = |_, y| match y {
         ..16 => Some(RIGID),
-        24..40 => Some(Surface { grip: 0.6, bounce: 0.0, support_only: true }),
+        24..40 => Some(Surface { grip: 0.6, bounce: 0.0, support_only: true, rigid: None }),
         _ => None,
     };
     for _ in 0..40 {
@@ -311,4 +311,44 @@ fn a_particle_snapshot_overlapping_the_centre_cannot_lift_the_blob() {
         assert!(!blob.buried);
         assert!((blob.centre_px[1] - 18.0).abs() < 0.05);
     }
+}
+
+#[test]
+fn a_cube_lands_on_its_flat_face_below_the_equivalent_circle() {
+    use jp_play::entities::Shape;
+    let floor = |_, y| (y < 10).then_some(Surface { bounce: 0.3, ..RIGID });
+    let base = EntitiesSpec::builtin().unwrap().blob;
+    let cube = base.with_shape(Shape::Cube);
+    let mut blob = Entity::spawn(Kind::Blob, [50.0, 29.0], cube, SPACE, floor).unwrap();
+    for _ in 0..76 {
+        blob.step(cube, SPACE, Loads::default(), floor);
+    }
+    let expected = 10.0 + cube.radius_px(SPACE) * core::f32::consts::FRAC_1_SQRT_2;
+    assert!(blob.grounded && (blob.centre_px[1] - expected).abs() < 0.05, "{:?}", blob.centre_px);
+    assert!(cube.mass_kg(SPACE) < base.mass_kg(SPACE));
+}
+
+#[test]
+fn a_circle_can_approach_a_cube_corner_closer_than_its_circumcircle() {
+    use jp_play::entities::Shape;
+    let base = EntitiesSpec::builtin().unwrap().blob;
+    let cube = base.with_shape(Shape::Cube);
+    let space = Space { gravity_m_s2: 0.0, ..SPACE };
+    let air = |_, _| None;
+    let mut boxy = Entity::spawn(Kind::Blob, [50.0, 50.0], cube, space, air).unwrap();
+    let mut ball = Entity::spawn(Kind::Blob, [64.4, 50.0], base, space, air).unwrap();
+    ball.velocity_m_s = [-0.3, 0.0];
+    let step = |boxy: &mut Entity, ball: &mut Entity| {
+        step_cast(
+            &mut [Some(BodyStep { entity: boxy, spec: cube, loads: Loads::default() }), Some(BodyStep { entity: ball, spec: base, loads: Loads::default() })],
+            space,
+            air,
+        );
+    };
+    step(&mut boxy, &mut ball);
+    assert_eq!(boxy.velocity_m_s, [0.0; 2]);
+    for _ in 0..10 {
+        step(&mut boxy, &mut ball);
+    }
+    assert!(boxy.velocity_m_s[0] < -0.1 && ball.velocity_m_s[0] > boxy.velocity_m_s[0]);
 }

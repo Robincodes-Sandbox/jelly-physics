@@ -12,6 +12,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod artillery;
+mod boundary;
 mod character;
 mod entities;
 mod explosives;
@@ -24,6 +25,7 @@ mod machine;
 mod materials;
 mod objects;
 mod platforms;
+mod props;
 mod settle;
 mod shapes;
 mod snapshot;
@@ -74,6 +76,7 @@ pub struct GpuView {
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
     entities: entities::Cast,
+    props: props::Props,
     /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
     sprays: sprayer::Sprays,
     /// Energetic/explosive materials (gunpowder, nitroglycerin, C4, thermite) and Spark tool.
@@ -104,6 +107,9 @@ impl GpuView {
         if !sim.bodies.is_empty() {
             return Err(JsError::new("a scene's own bodies run on the CPU solver"));
         }
+        if id == SceneId::Sandbox {
+            boundary::protect(&mut sim, sc.view.w as i32, sc.view.h as i32);
+        }
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         live.show(&jp_scene::look::gpu_look(&sim, sc.view));
@@ -123,6 +129,7 @@ impl GpuView {
         let (mut sim, sc) = materials::table().and_then(|t| new_sandbox_with(inner_w, inner_h, pixel_size_m, play_pixel_m, t)).map_err(|e| JsError::new(&e))?;
         let start = commands_at(&sc, 0);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
+        boundary::protect(&mut sim, sc.view.w as i32, sc.view.h as i32);
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         // Compensate coarse-pixel thermal inertia relative to desktop high-res 0.75 cm pixels (conduction ~ 1/s^2)
@@ -405,6 +412,7 @@ impl GpuView {
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
             entities: entities::Cast::new()?,
+            props: props::Props::new()?,
             sprays: Default::default(),
             explosives,
             vessels,
@@ -615,11 +623,15 @@ impl GpuView {
         }
         self.step_characters();
         let forces = self.live.body_forces();
+        self.props.take_pressure(&forces);
         if !self.live.hold_matter {
             self.step_entities(&input, &forces);
         }
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
         self.bodies.tick_with_forces(&mut self.sim, &mut self.live, body_dt, forces);
+        if body_dt > 0.0 {
+            self.step_props();
+        }
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
         }
@@ -642,6 +654,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.clear_entities();
+        self.props.clear();
         self.snapshot_prefix = None;
         self.explosives.clear_runtime();
         self.vessels.clear_runtime();

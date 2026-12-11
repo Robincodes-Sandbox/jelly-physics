@@ -256,6 +256,68 @@ impl Bodies {
         }
         Ok(BodyEdit { removed: edit.removed, old_pose: p, pieces })
     }
+
+    /// Separate four joined boards into independent bodies, carrying their original matter and point velocities.
+    pub fn split_boards(
+        &mut self,
+        table: &Table,
+        settings: &Settings,
+        id: u32,
+        wood: jp_materials::MaterialId,
+        board: impl Fn(i32, i32, i32, i32) -> usize,
+    ) -> Option<[u32; 4]> {
+        let (b, pose) = self.get(id)?;
+        let source = &b.mask;
+        let mut bounds = [[source.w, source.h, 0, 0]; 4];
+        for y in 0..source.h {
+            for x in 0..source.w {
+                if source.at(x, y) == 0 {
+                    continue;
+                }
+                let b = bounds.get_mut(board(x, y, source.w, source.h))?;
+                *b = [b[0].min(x), b[1].min(y), b[2].max(x + 1), b[3].max(y + 1)];
+            }
+        }
+        let mut pieces = Vec::with_capacity(4);
+        for (i, [x0, y0, x1, y1]) in bounds.into_iter().enumerate() {
+            if x0 >= x1 || y0 >= y1 {
+                continue;
+            }
+            let mut part = Mask::filled(x1 - x0, y1 - y0, jp_materials::MaterialId(0), |_, _| 0);
+            part.units = source.units.as_ref().map(|_| vec![0; part.material.len()]);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let from = (y * source.w + x) as usize;
+                    if source.material[from] == 0 || board(x, y, source.w, source.h) != i {
+                        continue;
+                    }
+                    let to = ((y - y0) * part.w + x - x0) as usize;
+                    part.material[to] = wood.0;
+                    part.seed[to] = source.seed[from];
+                    if let (Some(a), Some(b)) = (&mut part.units, &source.units) {
+                        a[to] = b[from];
+                    }
+                }
+            }
+            let mass = part.mass(table, f64::from(settings.pixel_size_m));
+            if mass.mass_kg <= 0.0 {
+                return None;
+            }
+            let at = piece_pose(pose, b.mass.com_m, [x0, y0], mass.com_m, settings.pixel_size_m);
+            pieces.push((part, at));
+        }
+        if pieces.len() < 2 {
+            return None;
+        }
+        self.take(id)?;
+        let mut ids = [0; 4];
+        for (i, (mask, pose)) in pieces.into_iter().enumerate() {
+            let next = self.next_id();
+            self.restore(table, settings, next, mask, pose)?;
+            ids[i] = next;
+        }
+        Some(ids)
+    }
 }
 
 /// Where a piece cut from a body in pose `p` (its centre of mass `old_com`, frame metres) starts: its frame at

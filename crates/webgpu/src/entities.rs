@@ -4,7 +4,7 @@ use crate::{GpuView, character::covers, strike::World};
 use jp_base::{dmath, rng::random_u64};
 use jp_bodies::PuppetMatter;
 use jp_gpu::{BodyForces, EnvironmentRequest, Input};
-use jp_play::entities::{self, BlobSpec, BodyStep, Brush, EntitiesSpec, Entity, Kind, Loads, Personality, Skin, SkinSpec, Space, Surface};
+use jp_play::entities::{self, BlobSpec, BodyStep, Brush, EntitiesSpec, Entity, Kind, Loads, Personality, RigidSurface, Shape, Skin, SkinSpec, Space, Surface};
 use jp_play::{Kind as CellKind, Matter, cell};
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
@@ -121,6 +121,7 @@ impl GpuView {
             count += 1;
             true
         });
+        let mut reactions = Vec::new();
         {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let mut inputs = self.entities.slots.iter_mut().zip(loads);
@@ -128,8 +129,25 @@ impl GpuView {
                 std::array::from_fn(|_| inputs.next().map(|(slot, loads)| BodyStep { entity: &mut slot.entity, spec: slot.spec, loads }));
             let mut cache = RefCell::new(&mut self.entities.terrain_cache);
             cache.get_mut().begin_tick();
-            entities::step_cast(&mut cast[..count], space, |x, y| cache.borrow_mut().at(x, y, &world));
+            entities::step_cast_with_reactions(&mut cast[..count], space, |x, y| cache.borrow_mut().at(x, y, &world), |reaction| reactions.push(reaction));
         }
+        for reaction in reactions {
+            let at_m = reaction.at_px.map(|p| p * space.pixel_m);
+            if self.sim.bodies.impulse_at(reaction.id, at_m, reaction.impulse_ns).is_some() {
+                self.props.note_contact(reaction.id, reaction.impulse_ns[0].hypot(reaction.impulse_ns[1]) / space.dt_s);
+            }
+        }
+        let width = self.sensed.w as f32;
+        self.entities.slots.retain(|slot| {
+            let [x, y] = slot.entity.centre_px;
+            let span = slot.spec.radius_px(space) / (1.0 - slot.entity.squash);
+            if y + span < 0.0 || x + span < 0.0 || x - span > width {
+                self.sim.bodies.remove(slot.id);
+                self.bodies.puppet_ns.remove(&slot.id);
+                return false;
+            }
+            true
+        });
         for slot in &mut self.entities.slots {
             let was_visible = self.sim.bodies.mask_visible(slot.id);
             self.sim.bodies.set_puppet_visible(slot.id, !slot.entity.buried);
@@ -226,6 +244,12 @@ impl GpuView {
 
     /// Place an individual. Size is 0 small, 1 medium or 2 large; palette is 0 green, 1 varied.
     pub fn spawn_blob_variant(&mut self, x: f32, y: f32, size: u8, palette: u8) -> Option<u32> {
+        self.spawn_blob_shape(x, y, size, palette, 0)
+    }
+
+    /// Place an individual with circle, cube, triangle or pentagon outline (0 through 3).
+    pub fn spawn_blob_shape(&mut self, x: f32, y: f32, size: u8, palette: u8, shape: u8) -> Option<u32> {
+        let shape = Shape::from_index(shape)?;
         if palette > 1 {
             return None;
         }
@@ -240,7 +264,7 @@ impl GpuView {
             let stride = if draw & 1 == 0 { 1 } else { n - 1 };
             types.colours[((draw % n + stride * (serial % n)) % n) as usize]
         });
-        let id = self.place_blob(x, y, types.spec.varied(size, personality), colour)?;
+        let id = self.place_blob(x, y, types.spec.varied(size, personality).with_shape(shape), colour)?;
         self.entities.serial += 1;
         Some(id)
     }
@@ -276,6 +300,10 @@ impl GpuView {
 
 #[wasm_bindgen]
 impl GpuView {
+    pub fn entity_shape(&self, id: u32) -> Option<u8> {
+        self.entities.slots.iter().find(|s| s.id == id).map(|s| s.spec.shape().index())
+    }
+
     /// Version 1 profile: density kg/m³, bounce, hop height in radii, social drive, swimming and RGB.
     pub fn entity_profile_v1(&self, id: u32) -> Vec<f32> {
         let Some(s) = self.entities.slots.iter().find(|s| s.id == id) else { return Vec::new() };
@@ -335,7 +363,11 @@ fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {
 }
 
 fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
-    let pixel = cell(world, x, y);
+    let (w, h) = world.size();
+    if x < 0 || y < 0 || x >= w || y >= h {
+        return None;
+    }
+    let pixel = world.at(x, y);
     if pixel.kind.solid() {
         return Some(material_surface(world, pixel.material, pixel.kind == CellKind::Grains));
     }
@@ -348,15 +380,28 @@ fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
         let (dx, dy) = (wx - pose.x_m, wy - pose.y_m);
         let u = ((dx * pose.cos + dy * pose.sin) / s).floor() as i32;
         let v = ((-dx * pose.sin + dy * pose.cos) / s).floor() as i32;
-        return Some(material_surface(world, body.mask.at(u, v), false));
+        let mut surface = material_surface(world, body.mask.at(u, v), false);
+        if !body.driven() {
+            let [cx, cy] = body.mass.com_m.map(|x| x as f32);
+            surface.rigid = Some(RigidSurface {
+                id: body.id,
+                centre_px: [(pose.x_m + cx * pose.cos - cy * pose.sin) / s, (pose.y_m + cx * pose.sin + cy * pose.cos) / s],
+                velocity_m_s: [pose.vx_m_s, pose.vy_m_s],
+                spin_rad_s: pose.spin_rad_s,
+                inv_kg: (1.0 / body.mass.mass_kg) as f32,
+                inv_kg_m2: (1.0 / body.mass.inertia_kg_m2) as f32,
+            });
+        }
+        return Some(surface);
     }
     None
 }
 
 fn material_surface(world: &World<'_>, material: u16, support_only: bool) -> Surface {
-    world.props(material).map_or(Surface { grip: 0.7, bounce: 0.3, support_only }, |p| Surface {
+    world.props(material).map_or(Surface { grip: 0.7, bounce: 0.3, support_only, rigid: None }, |p| Surface {
         grip: p.friction_mu.max(0.0),
         bounce: p.restitution,
         support_only,
+        rigid: None,
     })
 }

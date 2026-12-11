@@ -3,6 +3,8 @@
 // Persists to notes/setups.php (disk: <repo>/setups/<slug>.json so both browser and local agents can
 // inspect/load them), falling back cleanly to localStorage when served without PHP.
 
+import { PLAYGROUNDS } from './playgrounds.js';
+
 const LS_KEY = 'jp.setups.v1';
 const ENDPOINT = 'notes/setups.php';
 const $ = (id) => document.getElementById(id);
@@ -160,7 +162,7 @@ function qualityName(d) {
 
 function setLabel(text) {
   const now = $('setups-btn')?.querySelector('.now');
-  if (now) now.textContent = text || 'setups';
+  if (now) now.textContent = text || 'load';
 }
 
 function flashSave(text) {
@@ -192,17 +194,13 @@ function renderList() {
   const list = $('setups-list');
   if (!list) return;
   list.replaceChildren();
-  if (!items.length) {
-    const empty = document.createElement('div');
-    empty.className = 'setup-empty';
-    empty.textContent = 'no saved setups';
-    list.append(empty);
-    return;
-  }
-  for (const s of items) {
+  const builtins = ctx.canPlaygrounds() ? PLAYGROUNDS : [];
+  for (const s of [...builtins, ...items]) {
+    const builtin = builtins.includes(s);
     const row = document.createElement('div');
     row.className = 'setup-row' + (s.id === activeId ? ' on' : '');
     row.dataset.id = s.id;
+    if (builtin) row.dataset.preset = '';
 
     const loadBtn = document.createElement('button');
     loadBtn.type = 'button';
@@ -220,14 +218,16 @@ function renderList() {
     if (s.bodies > 0) parts.push(`${s.bodies} ${s.bodies === 1 ? 'body' : 'bodies'}`);
     if (!parts.length && s.ground_px > 0) parts.push(`${fmtCount(s.ground_px)} wall`);
     parts.push(qualityName(s.density || 1));
-    sub.textContent = parts.join(' · ');
+    sub.textContent = builtin ? s.description : parts.join(' · ');
 
     loadBtn.append(nm, sub);
     loadBtn.onclick = () => {
       closeMenu();
-      loadById(s.id);
+      loadById(s.id).catch((error) => ctx.onError(error));
     };
 
+    row.append(loadBtn);
+    if (builtin) { list.append(row); continue; }
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'setup-del';
@@ -239,16 +239,24 @@ function renderList() {
       await removeById(s.id);
     };
 
-    row.append(loadBtn, delBtn);
+    row.append(delBtn);
     list.append(row);
+  }
+  if (ctx.canPlaygrounds()) {
+    const walls = document.createElement('button');
+    walls.className = 'setup-walls';
+    walls.type = 'button';
+    walls.textContent = 'Remove walls';
+    walls.onclick = () => { closeMenu(); ctx.removeWalls(); };
+    list.append(walls);
   }
 }
 
 export async function refresh() {
   items = await apiList();
-  if (activeId && !items.some((s) => s.id === activeId)) {
+  if (activeId && !PLAYGROUNDS.some((s) => s.id === activeId) && !items.some((s) => s.id === activeId)) {
     activeId = null;
-    setLabel('setups');
+    setLabel('load');
   }
   renderList();
   return items;
@@ -289,6 +297,15 @@ export async function loadById(idOrName) {
   if (!ctx) throw new Error('setups not initialised');
   if (!items.length) await refresh();
   const q = String(idOrName || '').trim();
+  const builtin = ctx.canPlaygrounds() && PLAYGROUNDS.find((s) => s.id === q);
+  if (builtin) {
+    await ctx.loadPlayground(builtin.id);
+    ctx.afterLoad({ paused: false });
+    activeId = builtin.id;
+    setLabel(builtin.name);
+    renderList();
+    return { setup: builtin };
+  }
   const match = items.find((s) => s.id === q || s.name.toLowerCase() === q.toLowerCase());
   const id = match ? match.id : slugify(q);
   const doc = await apiGet(id);
@@ -312,10 +329,11 @@ export async function loadById(idOrName) {
 }
 
 export async function removeById(id) {
+  if (PLAYGROUNDS.some((s) => s.id === id)) return false;
   await apiDelete(id);
   if (activeId === id) {
     activeId = null;
-    setLabel('setups');
+    setLabel('load');
   }
   await refresh();
 }

@@ -25,6 +25,7 @@ pub mod mounts;
 pub mod object;
 pub mod place;
 pub mod preview;
+pub mod props;
 pub mod rng;
 pub mod rocket;
 pub mod search;
@@ -150,6 +151,10 @@ pub trait Matter {
     /// on as a fragment (ADR 0118, hits.rs `throw`). 0, none does.
     fn body_min_px(&self) -> u32 {
         0
+    }
+    /// Whether the sandbox boundary protects this ground pixel from simulation damage.
+    fn protected_ground(&self, x: i32, y: i32) -> bool {
+        self.table().get(jp_materials::MaterialId(self.at(x, y).material)).is_some_and(|p| p.protected)
     }
     /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
     fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {

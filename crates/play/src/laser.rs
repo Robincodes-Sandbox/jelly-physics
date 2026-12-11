@@ -230,6 +230,10 @@ impl Laser {
     /// `q` J on ground pixel `px` of `material`.
     #[allow(clippy::too_many_arguments)]
     fn ground(&mut self, m: &mut impl Matter, px: (i32, i32), material: u16, u: [f32; 2], q: f64, melt: Option<u16>, now_s: f64, shot: &mut Shot) {
+        if m.protected_ground(px.0, px.1) {
+            self.ledger.reflected_j += q;
+            return;
+        }
         let Some(pr) = m.props(material) else { return };
         let eps = f64::from(pr.emissivity.clamp(0.0, 1.0));
         self.ledger.reflected_j += (1.0 - eps) * q;
@@ -244,8 +248,10 @@ impl Laser {
         e.j = e.j * keep + eps * q;
         e.at_s = now_s;
         let held = e.j;
-        let pixels: Vec<(i32, i32)> =
-            (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(x, y)| cell(m, x, y).kind == Kind::Ground && in_world(m, x, y)).collect();
+        let pixels: Vec<(i32, i32)> = (0..4)
+            .map(|k| (key.0 + k % 2, key.1 + k / 2))
+            .filter(|&(x, y)| in_world(m, x, y) && cell(m, x, y).kind == Kind::Ground && !m.protected_ground(x, y))
+            .collect();
         let kg = pixels.len() as f64 * f64::from(pr.density_kg_m3) * s * s * s;
         let chars = pr.density_kg_m3 < self.row.char_below_kg_m3;
         let melt_c = melt.and_then(|id| m.props(id)).map_or(1100.0, |p| p.temperature_c);

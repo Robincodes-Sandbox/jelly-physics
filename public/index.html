@@ -59,7 +59,7 @@ body.pad header .pad-hint{display:block}
 #growth-set button.on{background:#9fca80;color:var(--bg);border-color:#9fca80}
 #m-growth{--c:#9fca80} #m-blob{--c:#98e56b}
 .blob-options{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;margin-top:5px}
-.blob-options[hidden]{display:none}
+.blob-options[hidden],.blob-options [hidden]{display:none}
 .blob-options label{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
 .blob-options input{accent-color:#98e56b}
 #vessel-set .row{display:flex;align-items:center;gap:4px}
@@ -84,13 +84,17 @@ body.pad header .pad-hint{display:block}
 .setup-item:hover{background:#232833}
 .setup-del{flex:none;width:28px;border:0;border-left:1px solid #262b36;background:transparent;color:var(--dim);font-size:14px;line-height:1;padding:0;box-shadow:none}
 .setup-del:hover{background:#3a1f24;color:#ff8080}
-.setup-empty{padding:8px 10px;font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.setup-walls{display:block;width:100%;text-align:left;padding:8px;border:0;background:transparent;color:var(--dim);font-size:11px}
+.setup-walls:hover{background:#232833;color:var(--ink)}
 .setup-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:30;display:flex;align-items:center;gap:4px;padding:5px;background:#0d0f14f0;border:1px solid var(--line);box-shadow:0 8px 24px #00000099}
 .setup-pop[hidden]{display:none}
 .setup-pop input{width:170px;height:26px;padding:0 7px;background:#161922;border:1px solid #3c4354;color:var(--ink);font:inherit;font-size:11px;outline:none}
 .setup-pop input:focus{border-color:#94c6ff}
 .setup-pop button{height:26px;padding:0 8px;text-transform:uppercase;letter-spacing:.04em;font-size:10px}
-body.phone .setups-wrap{display:none}
+body.phone #setups-wrap{margin-left:0}
+body.phone #setups-btn{min-width:0;max-width:9ch;padding:0 5px}
+body.phone #setups-list{left:auto;right:0}
+body.phone #setup-save{padding:0 5px}
 #tools .modes .m-lbl{display:none}
 /* Every control shows its key in a small cap at its corner. */
 [data-key]{position:relative}
@@ -363,8 +367,8 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <div role="listbox" aria-label="backdrop" hidden></div>
   </div>
   <div id="setups-wrap" class="setups-wrap" hidden>
-    <div class="drop" id="setups-drop" title="load or delete a saved setup">
-      <button class="drop-btn" id="setups-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="saved setups"><span class="now">setups</span><i class="caret"></i></button>
+    <div class="drop" id="setups-drop" title="load a playground or saved setup">
+      <button class="drop-btn" id="setups-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="saved setups"><span class="now">load</span><i class="caret"></i></button>
       <div role="listbox" id="setups-list" aria-label="saved setups" hidden></div>
     </div>
     <button id="setup-save" type="button" title="save current state as a named setup">save</button>
@@ -387,7 +391,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-fall" hidden data-icon="fall" data-px="28" title="draw falling (V)" aria-label="draw falling"><span class="m-lbl">fall</span></button>
     <button id="m-vessel" data-icon="ring" data-px="28" title="ring / vessel (C): place fixed ring, box, or cup that cracks under overpressure" aria-label="ring vessel"><span class="m-lbl">ring</span></button>
     <button id="m-growth" hidden data-icon="growth" data-px="28" title="growth (U)" aria-label="growth"><span class="m-lbl">growth</span></button>
-    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place a blob (J)" aria-label="place a blob"><span class="m-lbl">blob</span></button>
+    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place a blob, crate, or barrel (J)" aria-label="place an entity"><span class="m-lbl">blob</span></button>
     <button id="m-spark" data-icon="spark" data-px="28" title="spark / ignite (F): light fuses, thermite, or detonate C4" aria-label="spark"><span class="m-lbl">spark</span></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"><span class="m-lbl">erase</span></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
@@ -400,8 +404,10 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <select id="brush" hidden></select>
   <div id="blob-options" class="blob-options" hidden aria-label="Blob options">
-    <label>Size <select data-blob-size><option value="0">Small</option><option value="1" selected>Medium</option><option value="2">Large</option></select></label>
-    <label><input type="checkbox" data-blob-colour checked> Random colour</label>
+    <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option></select></label>
+    <label data-blob-only>Shape <select data-blob-shape><option value="0">Circle</option><option value="1">Cube</option><option value="2">Triangle</option><option value="3">Pentagon</option></select></label>
+    <label data-blob-only>Size <select data-blob-size><option value="0">Small</option><option value="1" selected>Medium</option><option value="2">Large</option></select></label>
+    <label data-blob-only><input type="checkbox" data-blob-colour checked> Random colour</label>
   </div>
   <div id="growth-set" hidden aria-label="growth type">
     <button type="button" class="on" data-growth="0" aria-pressed="true" title="Plant on exposed soil or turf">tree</button>

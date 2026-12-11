@@ -54,9 +54,10 @@ pub(crate) fn keys(family: Family) -> (&'static [&'static str], &'static [&'stat
                 "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => {
-            (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens"])
-        }
+        Family::Solid => (
+            &["friction_angle_deg", "restitution"],
+            &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens", "protected"],
+        ),
     }
 }
 
@@ -139,6 +140,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if let Some(why) = m.pore.as_ref().and_then(|p| p.refused()) {
             return fail(why);
+        }
+        if m.protected && (m.impact_pa != 0.0 || m.crater_pa != 0.0 || m.melted.is_some() || m.debris.is_some()) {
+            return fail("protected ground cannot have impact, cratering, melt or debris rules".into());
         }
         // Impact (ADR 0064): a non-negative strength; debris names a grain in the table.
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {

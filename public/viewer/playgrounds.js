@@ -1,0 +1,54 @@
+// Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
+export const PLAYGROUNDS = [
+  { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
+  { id: '@platforms', name: 'Platforms', description: 'Floating ledges and stepping stones' },
+  { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
+];
+
+export function layPlayground(id, view, worldW, worldH, wall) {
+  const innerW = worldW - 2 * wall;
+  const innerH = worldH - wall;
+  const ids = Object.fromEntries(JSON.parse(view.materials()).map(({ id, name }) => [name, id]));
+  const X = (x) => wall + Math.round(x * innerW);
+  const Y = (y) => wall + Math.round(y * innerH);
+  const rect = (material, x, y, right, top) => view.paint(ids[material], X(x), Y(y), X(right), Y(top));
+  if (id === '@levels') {
+    rect('brick', 0, 0.16, 0.73, 0.195);
+    rect('brick', 0.27, 0.35, 1, 0.385);
+    rect('brick', 0, 0.54, 0.66, 0.575);
+    rect('brick', 0.35, 0.72, 1, 0.755);
+    rect('rock', 0.16, 0, 0.30, 0.09);
+    rect('rock', 0.59, 0, 0.68, 0.10);
+  } else if (id === '@platforms') {
+    rect('wood', 0.07, 0.23, 0.35, 0.258);
+    rect('wood', 0.54, 0.18, 0.87, 0.208);
+    rect('wood', 0.38, 0.40, 0.63, 0.43);
+    rect('wood', 0.07, 0.56, 0.28, 0.59);
+    rect('wood', 0.69, 0.62, 0.93, 0.65);
+    rect('rock', 0.43, 0, 0.50, 0.22);
+    rect('rock', 0.92, 0, 1, 0.37);
+  } else if (id === '@landscape') {
+    const profile = [[0, 0.46], [0.12, 0.52], [0.23, 0.39], [0.39, 0.13], [0.53, 0.09], [0.66, 0.10], [0.78, 0.265], [0.89, 0.38], [1, 0.325]];
+    const base = wall;
+    const right = wall + innerW;
+    const earth = new Uint8Array(innerW * (Y(0.53) - base));
+    const tops = [];
+    for (let x = 0, segment = 0; x < innerW; x++) {
+      const u = (x + 0.5) / innerW;
+      while (u > profile[segment + 1][0]) segment++;
+      const [a, lo] = profile[segment], [b, hi] = profile[segment + 1];
+      const y = Y(lo + (hi - lo) * (u - a) / (b - a)) - base;
+      tops.push(y);
+      for (let row = 0; row < y; row++) earth[row * innerW + x] = 1;
+    }
+    view.shape(ids.rock, wall, base, innerW, earth.length / innerW, earth, 0, 0, NaN, NaN, true);
+    const waterline = Y(0.19);
+    for (let x = wall; x < right;) {
+      const floor = base + tops[x - wall];
+      let end = x + 1;
+      while (end < right && base + tops[end - wall] === floor) end++;
+      if (floor < waterline) view.paint(ids.water, x, floor, end, waterline);
+      x = end;
+    }
+  }
+}

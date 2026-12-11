@@ -1193,7 +1193,7 @@ impl Explosives {
                         // Thermal erosion of solid ground (especially downward through steel beams!).
                         if dist2 <= 9 {
                             let c = world.at(nx, ny);
-                            if c.kind == Kind::Ground {
+                            if c.kind == Kind::Ground && !world.protected_ground(nx, ny) {
                                 let gravity_bias = if dy < 0 {
                                     2.4
                                 } else if dy == 0 {
@@ -1251,8 +1251,10 @@ impl Explosives {
                 if !melted_cells.insert(key) {
                     continue;
                 }
-                let pixels: Vec<(i32, i32)> =
-                    (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(px, py)| world.at(px, py).kind == Kind::Ground).collect();
+                let pixels: Vec<(i32, i32)> = (0..4)
+                    .map(|k| (key.0 + k % 2, key.1 + k / 2))
+                    .filter(|&(px, py)| !world.protected_ground(px, py) && world.at(px, py).kind == Kind::Ground)
+                    .collect();
                 if pixels.is_empty() {
                     continue;
                 }

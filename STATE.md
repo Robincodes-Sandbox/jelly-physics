@@ -1,3 +1,10 @@
+# Sandbox playgrounds and props, 11 Dec
+
+- `feat/rendering` (#348–#351, ADR 0129) adds Levels, Platforms and Landscape to Load, protected walls that the
+  eraser or Remove walls can open, and proper blob outflow through those gaps.
+- Blob options add Circle, Cube, Triangle and Pentagon, plus placeable crates and barrels. A hard load can
+  break crates into physical boards. `node tools/playgrounds-check.mjs` exercises the new viewer paths.
+
 # Blob wall grip and stability, 11 Dec
 
 - `feat/rendering` (#346, #347, ADR 0128) uses the granular wall law on moving blob skins. Viscous and cohesive

@@ -1,4 +1,4 @@
-//! A contact-aligned, area-preserving skin over the continuous circle.
+//! A contact-aligned, area-preserving skin over the continuous outline.
 
 use super::{BlobSpec, Entity, Skin, SkinSpec, Space, World, surface};
 use jp_base::dmath;
@@ -46,6 +46,7 @@ impl DrawPose {
         let h = (y + ey).ceil() as i32 - y0;
         let n = (w * h) as usize;
         let (sin, cos) = dmath::sin_cos(self.angle_rad);
+        let outline = spec.shape().outline(1.0, self.angle_rad);
         let mut materials = vec![0; n];
         let mut colours = vec![None; n];
         let mut count = 0;
@@ -56,12 +57,13 @@ impl DrawPose {
                 let dy = (wy as f32 + 0.5 - y) / r;
                 let u = (dx * ny - dy * nx) / width;
                 let v = (dx * nx + dy * ny) / height;
-                if u * u + v * v >= 1.0 || surface(world, wx, wy).is_some_and(|s| !s.support_only) {
+                let world_uv = [u * ny + v * nx, v * ny - u * nx];
+                if !outline.contains(world_uv) || surface(world, wx, wy).is_some_and(|s| !s.support_only) {
                     continue;
                 }
                 let i = (row * w + col) as usize;
                 materials[i] = material;
-                let colour = blob_colour(u * ny + v * nx, v * ny - u * nx, sin, cos, self.colour);
+                let colour = blob_colour(world_uv[0], world_uv[1], sin, cos, self.colour);
                 colours[i] =
                     Some(if self.burning { tint(colour, [150, 62, 24], 0.43 + self.charred * 0.4) } else { tint(colour, [54, 51, 36], self.charred * 0.62) });
                 count += 1;
@@ -94,7 +96,7 @@ fn blob_colour(u: f32, v: f32, sin: f32, cos: f32, colour: Option<[u8; 3]>) -> [
     if (ex / 0.34).powi(2) + (ey / 0.29).powi(2) < 1.0 {
         return [227, 248, 175];
     }
-    let shade = (0.45 + 0.55 * dmath::sqrt(1.0 - u * u - v * v) + 0.24 * (v - u)).clamp(0.0, 1.0);
+    let shade = (0.45 + 0.55 * dmath::sqrt((1.0 - u * u - v * v).max(0.0)) + 0.24 * (v - u)).clamp(0.0, 1.0);
     let gleam = (1.0 - ((u + 0.35) / 0.31).powi(2) - ((v - 0.58) / 0.15).powi(2)).max(0.0);
     if let Some(colour) = colour {
         return colour.map(|channel| ((0.40 + 0.6 * shade) * f32::from(channel) + 60.0 * gleam).min(255.0) as u8);

@@ -172,6 +172,9 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
             for y in rect.y0..rect.y1 {
                 for x in rect.x0..rect.x1 {
                     if family == Family::Solid {
+                        if sim.table.get(sim.world.material_at(x, y)).is_some_and(|p| p.protected) {
+                            continue;
+                        }
                         let seed = random_u64(sim.seed, sim.tick, ((x as u32 as u64) << 32) | y as u32 as u64, 2) as u8;
                         let p = Pixel { material, seed, flags: FLAG_ANCHORED, ..Default::default() };
                         sim.world.set_pixel(x, y, p);

@@ -975,3 +975,48 @@ emissivity = 0.85
 temperature_c = 20.0
 impact_pa = 8.0e6
 source = "iron-oxide / aluminium thermite mix (Fe2O3 + 2Al): bulk density ~2200 kg/m3, rust-red powder with metallic flecks, c ~720 J/kg K, k ~0.85 W/m K (typical); requires high ignition temperature (~1100 C, lava or Spark), burns non-explosively into superheated molten slag that melts through steel"
+
+[[material]]
+name = "sandbox boundary"
+family = "solid"
+density_kg_m3 = 2600.0
+friction_angle_deg = 33.0
+restitution = 0.3
+colour_rgb = [92, 86, 80]
+colour_spread = 0.10
+specific_heat_j_kg_k = 790.0
+conductivity_w_m_k = 2.8
+emissivity = 0.9
+temperature_c = 20.0
+protected = true
+source = "Sandbox boundary. Uses the contact, colour and thermal properties of rock. Simulation damage cannot remove it."
+
+[[material]]
+name = "crate boards"
+family = "solid"
+density_kg_m3 = 500.0
+friction_angle_deg = 22.0
+restitution = 0.26
+colour_rgb = [155, 102, 58]
+colour_spread = 0.14
+specific_heat_j_kg_k = 1600.0
+conductivity_w_m_k = 0.13
+emissivity = 0.9
+temperature_c = 20.0
+impact_pa = 25.0e6
+source = "Sandbox crate boards. Pine contact and heat values from the wood row, warmer timber for the crate's silhouette."
+
+[[material]]
+name = "barrel staves"
+family = "solid"
+density_kg_m3 = 500.0
+friction_angle_deg = 22.0
+restitution = 0.32
+colour_rgb = [125, 73, 42]
+colour_spread = 0.12
+specific_heat_j_kg_k = 1600.0
+conductivity_w_m_k = 0.13
+emissivity = 0.9
+temperature_c = 20.0
+impact_pa = 25.0e6
+source = "Sandbox barrel staves. Pine properties with a slightly springier curved shell and a dark stained finish."

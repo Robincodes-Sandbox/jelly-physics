@@ -1,11 +1,13 @@
 //! Continuous sandbox entities, stepped on the game tick against terrain cells (ADR 0125).
 
 mod contacts;
+mod shape;
 mod terrain;
 mod thermal;
 
-pub use contacts::{BodyStep, step_cast};
-pub use terrain::Surface;
+pub use contacts::{BodyStep, step_cast, step_cast_with_reactions};
+pub use shape::Shape;
+pub use terrain::{Reaction, RigidSurface, Surface};
 pub use thermal::{Skin, SkinSpec};
 
 use jp_base::dmath;
@@ -70,6 +72,8 @@ pub struct BlobSpec {
     swim_delay_s: f32,
     #[serde(skip)]
     social: f32,
+    #[serde(skip)]
+    shape: Shape,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -124,6 +128,14 @@ impl BlobSpec {
         }
     }
 
+    pub fn with_shape(self, shape: Shape) -> Self {
+        Self { shape, ..self }
+    }
+
+    pub fn shape(self) -> Shape {
+        self.shape
+    }
+
     pub fn density(self) -> f32 {
         self.density_kg_m3
     }
@@ -150,11 +162,11 @@ impl BlobSpec {
 
     /// The solver exchanges momentum per slice one simulation pixel thick.
     pub fn mass_kg(self, space: Space) -> f32 {
-        core::f32::consts::PI * self.radius_m(space).powi(2) * space.pixel_m * self.density_kg_m3
+        self.shape.area_per_r2() * self.radius_m(space).powi(2) * space.pixel_m * self.density_kg_m3
     }
 
     pub fn inertia_kg_m2(self, space: Space) -> f32 {
-        self.mass_kg(space) * self.radius_m(space).powi(2) * terrain::INERTIA_RATIO
+        self.mass_kg(space) * self.radius_m(space).powi(2) * self.shape.inertia_per_mr2()
     }
 
     fn hop_speed(self, space: Space) -> f32 {
@@ -172,7 +184,7 @@ impl Entity {
         if !x.is_finite()
             || !y.is_finite()
             || surface(x.floor() as i32, y.floor() as i32).is_some()
-            || Terrain::new(spec.radius_px(space), &surface).contact(centre_px).is_some()
+            || Terrain::new(spec, space, 0.0, &surface).contact(centre_px).is_some()
         {
             return None;
         }
@@ -260,7 +272,9 @@ impl Entity {
         }
         let spin_limit = spec.max_speed(space) / spec.radius_m(space);
         self.spin_rad_s = self.spin_rad_s.clamp(-spin_limit, spin_limit);
-        self.angle_rad = (self.angle_rad + self.spin_rad_s * space.dt_s) % core::f32::consts::TAU;
+        if spec.shape == Shape::Circle {
+            self.angle_rad = (self.angle_rad + self.spin_rad_s * space.dt_s) % core::f32::consts::TAU;
+        }
     }
 
     fn swim(&mut self, spec: BlobSpec, space: Space, terrain: &Terrain<'_>, immersion: f32) {
