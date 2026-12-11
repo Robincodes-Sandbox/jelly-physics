@@ -1,3 +1,9 @@
+# Blob wall grip and stability, 11 Dec
+
+- `feat/rendering` (#346, #347, ADR 0128) uses the granular wall law on moving blob skins. Viscous and cohesive
+  matter follows the skin through the existing solver, and fixed cover holds the blob in place until cleared.
+- `node tools/blob-grip-check.mjs` checks material contact, covering and clearing, reset, and an eight-blob timing sample.
+
 # Blob contacts and buoyancy, 11 Dec
 
 - `feat/rendering` (#345, ADR 0127) gives blobs swept pair contacts, surface-dependent bounce, an elastic crouch and hop,

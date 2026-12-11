@@ -84,3 +84,61 @@ fn with_body_friction_off_only_ploughing_stops_it() {
     // 6.1 measured; NaN when it was still going after FOLLOW_S.
     assert!(d.is_nan() || d > 3.0 * coulomb, "slid {d:.3} m against Coulomb's {coulomb:.3} m");
 }
+
+#[test]
+fn a_body_that_requests_grip_gets_the_same_wall_law_as_the_global_setting() {
+    use jp_gpu::BodyStamp;
+    use jp_materials::Table;
+
+    fn shear(global: bool, skin: bool) -> Option<f32> {
+        let table = Table::builtin().expect("materials");
+        let (mut sim, sc) = jp_scene::start::new_sandbox_with(96, 64, PIXEL_M, PIXEL_M, table).expect("scene");
+        sim.settings.matter.body_friction = global;
+        sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default())).expect("ground");
+        let mut live = match Live::headless(104, 72, &sim.world, &sim.table, &sim.settings, 5_000) {
+            Ok(live) => live,
+            Err(err) => {
+                eprintln!("no GPU solver here: {err}");
+                return None;
+            }
+        };
+        live.show(&jp_harness::look::gpu_look(&sim, sc.view));
+        let m = sim.table.id("soil").expect("soil");
+        let dt = 1.0 / sim.settings.tick_hz as f32;
+        let px = |p: f32| p * PIXEL_M;
+        let colours = [Some([193, 180, 158]); 56 * 4];
+        let body = BodyStamp {
+            id: 1,
+            revision: 0,
+            grain_grip: skin,
+            w: 56,
+            h: 4,
+            colours: &colours,
+            origin_m: [px(20.0), px(16.0)],
+            cos: 1.0,
+            sin: 0.0,
+            com_m: [px(48.0), px(18.0)],
+            v_m_s: [0.8, 0.0],
+            spin_rad_s: 0.0,
+            mass_kg: 0.0,
+            inertia_kg_m2: 0.0,
+        };
+        live.place(32, 20, 64, 27, m.0);
+        let mut sum = 0.0f32;
+        for _ in 0..32 {
+            live.set_bodies(&[body]);
+            live.tick(dt, Input::default()).expect("tick");
+            live.wait().expect("wait");
+            for (_, forces) in live.body_forces() {
+                sum += forces[0].1[0] * dt;
+            }
+        }
+        Some(sum)
+    }
+
+    let Some(global) = shear(true, false) else { return };
+    let Some(skin) = shear(false, true) else { return };
+    let Some(sliding) = shear(false, false) else { return };
+    assert!(global < sliding - 0.01, "global={global}, opted-in skin={skin}, slip={sliding}");
+    assert!((global - skin).abs() < 0.01, "global={global}, opted-in skin={skin}");
+}

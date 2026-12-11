@@ -39,6 +39,8 @@ pub(crate) struct BodyRow {
     pub first: u32,
     pub count: u32,
     pub pad: u32,
+    /// First word is 1 for a moving wall in the granular friction solve.
+    pub grip: [u32; 4],
 }
 
 /// Mirrors `Entry` in couple.wgsl: an open cell beside a body, its j (normal x, y and r x n, m, summed over its faces

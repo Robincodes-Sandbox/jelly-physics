@@ -10,7 +10,6 @@ pub(super) struct DrawPose {
     squash: f32,
     normal: [f32; 2],
     angle_rad: f32,
-    velocity_m_s: [f32; 2],
     charred: f32,
     burning: bool,
     colour: Option<[u8; 3]>,
@@ -20,12 +19,12 @@ type Stamp = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
 
 impl DrawPose {
     pub(super) fn new(e: &Entity, skin: &Skin, spec: SkinSpec, colour: Option<[u8; 3]>) -> Self {
+        let squash = (e.squash * 64.0).round() / 64.0;
         Self {
             centre_px: e.centre_px.map(|v| (v * 8.0).round() / 8.0),
-            squash: (e.squash * 64.0).round() / 64.0,
-            normal: e.squash_normal,
+            squash,
+            normal: if squash == 0.0 { [0.0, 1.0] } else { e.squash_normal },
             angle_rad: (e.angle_rad * 32.0).round() / 32.0,
-            velocity_m_s: e.velocity_m_s,
             charred: (skin.fuel_used(spec) * 16.0).round() / 16.0,
             burning: skin.burning,
             colour,

@@ -1,4 +1,4 @@
-// Bodies in the grains' friction rows (ADR 0121), cfg.b 1 with `matter.body_friction`: a body's face in a row takes
+// Bodies in the grains' friction rows (ADR 0121): a moving wall face in a row takes
 // the body's velocity there, as the rows of two colours back left it, and the row's stiffness has the body's mobility
 // in it, times the body's faces against matter (mass splitting), so the rows of one colour cannot overshoot it
 // together. The rows' j dp go into the body's sums; grip.wgsl gives the final impulses to the body's force.

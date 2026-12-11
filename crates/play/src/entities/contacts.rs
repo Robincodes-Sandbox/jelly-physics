@@ -21,9 +21,11 @@ pub fn step_cast(cast: &mut [Option<BodyStep<'_>>], space: Space, surface: impl 
         *pose = s.as_ref().filter(|s| !s.entity.buried).map(|s| (s.entity.centre_px, s.spec.radius_px(space)));
     }
     let mut most_m_s = 0.0f32;
+    let mut smallest_px = f32::INFINITY;
+    let mut room_px = [0.0; LIMIT];
     for (i, s) in cast.iter_mut().enumerate().filter_map(|(i, s)| s.as_mut().map(|s| (i, s))) {
         let terrain = Terrain::new(s.spec.radius_px(space), &surface);
-        if !terrain.recover(s.entity) {
+        if terrain.centre_blocked(s.entity.centre_px) {
             s.entity.buried = true;
             s.entity.velocity_m_s = [0.0; 2];
             s.entity.spin_rad_s = 0.0;
@@ -36,27 +38,35 @@ pub fn step_cast(cast: &mut [Option<BodyStep<'_>>], space: Space, surface: impl 
         steer_social(s, &poses, i, space);
         s.entity.prepare(s.spec, space, s.loads, &terrain);
         let [vx, vy] = s.entity.velocity_m_s;
-        most_m_s = most_m_s.max(vx.hypot(vy));
+        let speed = vx.hypot(vy);
+        most_m_s = most_m_s.max(speed);
+        smallest_px = smallest_px.min(terrain.radius);
+        // Repay at most the planned motion and a one-cell contact error over the entire tick.
+        room_px[i] = terrain::FOOTING_SHELL_PX + speed * space.dt_s / space.pixel_m;
     }
-    // A transfer can speed up the lighter partner during the march. The relative motion remains small compared
-    // with the smallest blob diameter, and the pair constraints run at each increment.
-    let sweep_factor = if cast.len() > 1 { 2.0 } else { 1.0 };
+    // Each disc can cover half a cell, so a pair closes by at most about one cell in a step.
     let dt = space.dt_s;
-    let steps = ((sweep_factor * most_m_s * dt / space.pixel_m / terrain::STEP_PX).ceil() as usize).clamp(1, terrain::MAX_STEPS);
+    let reach_px = terrain::STEP_PX.min(smallest_px * 0.5);
+    let steps = ((most_m_s * dt / space.pixel_m / reach_px).ceil() as usize).clamp(1, terrain::MAX_STEPS);
     let step_px_s_m = dt / (steps as f32 * space.pixel_m);
     for _ in 0..steps {
-        for s in cast.iter_mut().flatten().filter(|s| !s.entity.buried) {
+        for (s, room) in cast.iter_mut().zip(&mut room_px).filter_map(active) {
             for (p, v) in s.entity.centre_px.iter_mut().zip(s.entity.velocity_m_s) {
                 *p += v * step_px_s_m;
             }
-            Terrain::new(s.spec.radius_px(space), &surface).separate(s.entity, s.spec, space);
+            Terrain::new(s.spec.radius_px(space), &surface).separate(s.entity, s.spec, space, room);
         }
         for _ in 0..PAIR_PASSES {
-            if !solve_pairs(cast, space) {
+            let contacts = solve_pairs(cast, space);
+            if contacts == 0 {
                 break;
             }
-            for s in cast.iter_mut().flatten().filter(|s| !s.entity.buried) {
-                Terrain::new(s.spec.radius_px(space), &surface).separate(s.entity, s.spec, space);
+            for (i, (s, room)) in cast.iter_mut().zip(&mut room_px).enumerate() {
+                if contacts & (1 << i) != 0
+                    && let Some(s) = s
+                {
+                    Terrain::new(s.spec.radius_px(space), &surface).separate(s.entity, s.spec, space, room);
+                }
             }
         }
     }
@@ -64,6 +74,10 @@ pub fn step_cast(cast: &mut [Option<BodyStep<'_>>], space: Space, surface: impl 
         let terrain = Terrain::new(s.spec.radius_px(space), &surface);
         s.entity.finish(s.spec, space, &terrain);
     }
+}
+
+fn active<'a, 'body>((body, room): (&'a mut Option<BodyStep<'body>>, &'a mut f32)) -> Option<(&'a mut BodyStep<'body>, &'a mut f32)> {
+    body.as_mut().filter(|s| !s.entity.buried).map(|s| (s, room))
 }
 
 fn steer_social(s: &mut BodyStep<'_>, poses: &[Option<([f32; 2], f32)>], own: usize, space: Space) {
@@ -88,16 +102,20 @@ fn steer_social(s: &mut BodyStep<'_>, poses: &[Option<([f32; 2], f32)>], own: us
     }
 }
 
-fn solve_pairs(cast: &mut [Option<BodyStep<'_>>], space: Space) -> bool {
-    let mut hit = false;
+fn solve_pairs(cast: &mut [Option<BodyStep<'_>>], space: Space) -> u32 {
+    let mut contacts = 0;
     for i in 0..cast.len() {
         let (left, right) = cast.split_at_mut(i + 1);
         let Some(a) = left[i].as_mut().filter(|s| !s.entity.buried) else { continue };
-        for b in right.iter_mut().flatten().filter(|s| !s.entity.buried) {
-            hit |= separate_pair(a, b, space);
+        for (j, b) in right.iter_mut().enumerate() {
+            if let Some(b) = b.as_mut().filter(|s| !s.entity.buried)
+                && separate_pair(a, b, space)
+            {
+                contacts |= (1 << i) | (1 << (i + j + 1));
+            }
         }
     }
-    hit
+    contacts
 }
 
 fn separate_pair<'a>(a: &mut BodyStep<'a>, b: &mut BodyStep<'a>, space: Space) -> bool {

@@ -200,14 +200,18 @@ fn a_soft_bed_absorbs_an_impact_that_a_hard_surface_returns() {
 }
 
 #[test]
-fn an_instant_cover_places_the_blob_in_nearby_free_space_without_an_impulse() {
+fn a_solid_cover_keeps_the_blob_in_place_even_with_nearby_open_space() {
     let spec = EntitiesSpec::builtin().unwrap().blob;
     let empty = |_, _| None;
     let cover = |x, y| (y < 36 && (36..64).contains(&x)).then_some(RIGID);
     let mut blob = Entity::spawn(Kind::Blob, [50.0, 30.0], spec, SPACE, empty).unwrap();
-    blob.step(spec, SPACE, Loads::default(), cover);
-    assert!(blob.centre_px[1] >= 44.0 - 0.05);
-    assert!(blob.velocity_m_s[1] <= 0.0 && blob.velocity_m_s[0].abs() < 0.01);
+    for _ in 0..15 {
+        blob.step(spec, SPACE, Loads::default(), cover);
+        assert!(blob.buried && blob.centre_px == [50.0, 30.0]);
+        assert_eq!(blob.velocity_m_s, [0.0; 2]);
+    }
+    blob.step(spec, SPACE, Loads::default(), empty);
+    assert!(!blob.buried && blob.centre_px[1] < 30.0);
 }
 
 #[test]
@@ -286,4 +290,25 @@ fn loose_cover_does_not_project_a_supported_blob_into_the_floor() {
         assert!(!blob.buried && blob.centre_px[1] >= 24.0);
     }
     assert!(blob.grounded);
+}
+
+#[test]
+fn a_particle_snapshot_overlapping_the_centre_cannot_lift_the_blob() {
+    let spec = EntitiesSpec::builtin().unwrap().blob;
+    let floor = |_, y| (y < 10).then_some(RIGID);
+    let mut blob = Entity::spawn(Kind::Blob, [50.0, 18.01], spec, SPACE, floor).unwrap();
+    let filled = |_, y| {
+        if y < 10 {
+            Some(RIGID)
+        } else if y < 45 {
+            Some(Surface { support_only: true, bounce: 0.0, ..RIGID })
+        } else {
+            None
+        }
+    };
+    for _ in 0..65 {
+        blob.step(spec, SPACE, Loads::default(), filled);
+        assert!(!blob.buried);
+        assert!((blob.centre_px[1] - 18.0).abs() < 0.05);
+    }
 }

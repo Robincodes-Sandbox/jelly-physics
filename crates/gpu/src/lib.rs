@@ -131,9 +131,10 @@ pub struct GpuMatter {
     particle_transfers: [usize; 2],
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
-    /// The same with the bodies' faces in the rows, and the bodies' dispatches round it (grip.rs, `body_friction`);
-    /// empty when off.
+    /// The same with moving wall faces and their reaction forces (grip.rs, ADR 0121).
     friction_grip_ops: Vec<Op>,
+    pub(crate) grip_all_bodies: bool,
+    pub(crate) has_gripping_bodies: bool,
     grip: grip::Grip,
     friction_kept: friction::Kept,
     friction_at: usize,
@@ -444,7 +445,7 @@ impl GpuMatter {
             cfg,
             fb,
             (table, rho_ref),
-            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s], m.body_friction),
+            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
             &mut zero_f,
         );
         friction_kept.corr = Some(dvel.clone());
@@ -483,7 +484,7 @@ impl GpuMatter {
         let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
-        let grip = grip::Grip::new(&mut gpu, m.body_friction, &params, cfg, grip::Bufs { solid: &solid, kind: &kind }, (&friction_kept, &bodies));
+        let grip = grip::Grip::new(&mut gpu, &params, cfg, grip::Bufs { solid: &solid, kind: &kind }, (&friction_kept, &bodies));
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
         bodies.on_d.iter_mut().for_each(|v| v.push(body_hooks.redot));
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
@@ -509,6 +510,8 @@ impl GpuMatter {
             particle_transfers: [scatter, gather],
             friction_ops,
             friction_grip_ops,
+            grip_all_bodies: m.body_friction,
+            has_gripping_bodies: false,
             grip,
             friction_kept,
             friction_at,
@@ -622,7 +625,7 @@ impl GpuMatter {
             out.push((self.beans.at, &self.beans.ops, "gather"));
         }
         if self.grains {
-            let grip = self.has_bodies && self.grip.on();
+            let grip = self.has_gripping_bodies;
             if grip {
                 out.push((self.friction_at, &self.grip.pre, "bodies"));
             }

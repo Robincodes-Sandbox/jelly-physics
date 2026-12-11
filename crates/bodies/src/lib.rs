@@ -327,6 +327,7 @@ impl Bodies {
 
     /// Removes one body by id, leaving other bodies at the same position alone.
     pub fn remove(&mut self, id: u32) {
+        self.puppets.remove(&id);
         if let Some(i) = self.bodies.iter().position(|body| body.id == id) {
             let body = self.bodies.remove(i);
             self.world.remove_body(body.handle);
@@ -499,14 +500,13 @@ impl Bodies {
         }
         // A sleeping body has not moved, so only an awake one can have left. Removed in creation order, so the
         // outflow sums the same way every run.
-        let below = |b: &Body| self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0);
-        if !self.awake().into_iter().any(|i| below(&self.bodies[i])) {
+        if !self.awake().into_iter().any(|i| self.below_world(&self.bodies[i])) {
             return 0.0;
         }
         let mut gone = 0.0;
         let mut keep = Vec::with_capacity(self.bodies.len());
         for b in std::mem::take(&mut self.bodies) {
-            if self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0) {
+            if self.below_world(&b) {
                 gone += b.mass.mass_kg;
                 self.world.remove_body(b.handle);
             } else {
@@ -516,6 +516,18 @@ impl Bodies {
         self.bodies = keep;
         self.reindex();
         gone
+    }
+
+    fn below_world(&self, body: &Body) -> bool {
+        self.world.bodies.get(body.handle).is_none_or(|rb| {
+            // A puppet has no Rapier colliders, so its rigid centre is the origin of the raster.
+            let centre = if self.puppets.contains_key(&body.id) {
+                rb.position() * Vector::new(body.mass.com_m[0] as f32, body.mass.com_m[1] as f32)
+            } else {
+                rb.center_of_mass()
+            };
+            centre.y < 0.0
+        })
     }
 
     /// The solver sweeps a bullet against every other body but never one bullet against another, so a body is a

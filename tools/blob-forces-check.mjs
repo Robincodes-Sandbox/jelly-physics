@@ -60,9 +60,16 @@ try {
         const initial = (await step(32)).at(-1).pose;
         const moved = await step(42, true);
         const last = moved.at(-1).pose;
+        let angle = initial[5];
+        let turn = 0;
+        for (const { pose } of moved) {
+          const step = pose[5] - angle;
+          turn += Math.abs(Math.atan2(Math.sin(step), Math.cos(step)));
+          angle = pose[5];
+        }
         return {
           dx: last[0] - initial[0],
-          turn: last[5] - initial[5],
+          turn,
           peakForce: Math.max(...moved.map(({ medium }) => medium[4])),
           peakSpeed,
         };

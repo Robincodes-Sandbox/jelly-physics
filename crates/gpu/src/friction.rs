@@ -81,15 +81,14 @@ pub(crate) struct Kept {
 
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours, then the jam (rate 1/s, stress Pa, speed m/s) where its rate is above 0. `zero` clears a buffer of n
-/// words. With `grip` (`matter.body_friction`), the same again with the bodies' faces in the rows (ADR 0121), for
-/// a box with bodies; else that list is empty.
+/// words. The second list is the same friction with walls that move (ADR 0121), dispatched only when a body asks for it.
 pub(crate) fn ops(
     gpu: &mut Gpu,
     params: &wgpu::Buffer,
     cfg: Cfg,
     b: Bufs,
     (table, rho_ref): (&Table, f32),
-    (capacity, sweeps, jam, grip): (u32, u32, [f32; 3], bool),
+    (capacity, sweeps, jam): (u32, u32, [f32; 3]),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
 ) -> (Vec<Op>, Vec<Op>, Kept) {
     let (nx, ny) = (cfg.nx, cfg.ny);
@@ -128,7 +127,7 @@ pub(crate) fn ops(
         ops
     };
     let ops = list(gpu, SHADER_OFF, 0);
-    let with_bodies = if grip { list(gpu, SHADER, 1) } else { Vec::new() };
+    let with_bodies = list(gpu, SHADER, 1);
     (
         ops,
         with_bodies,

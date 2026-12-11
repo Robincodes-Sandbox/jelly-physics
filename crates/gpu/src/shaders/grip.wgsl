@@ -1,4 +1,4 @@
-// A body's faces in the grains' friction (ADR 0121, `matter.body_friction`): before the friction, each body's
+// A gripping body's faces in the grains' friction (ADR 0121): before the friction, each body's
 // velocity and mobility into the rows (`open`) and each face its body (`mark`); after it, the impulse every row left on
 // a body's faces into the body's force sums (`push`), as -lambda h^2 s / dt along the face with its torque. The sand's
 // faces took -c lambda h^2 s from the same impulses (friction.wgsl `apply`, `sweep`), so the momentum is exact to the
@@ -6,6 +6,7 @@
 struct Body {
     com: vec2<f32>, v: vec2<f32>, w: f32, cw: f32, cv: vec2<f32>,
     wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
+    grip: vec4<u32>,
 }
 
 // The terrain word per cell: 0 open, 1 ground, slot + 2 a body (bodies.wgsl).
@@ -76,8 +77,9 @@ fn mark(@builtin(global_invocation_id) id: vec3<u32>) {
     else if (b >= 2u && a == 0u) { s = b - 1u; wet = matter(i0, j0); }
     else if (a >= 2u && a == b) { s = a - 1u; }
     if (s > GRIP_BODIES) { s = 0u; }
+    if (s != 0u && bodies[s - 1u].grip.x == 0u) { s = 0u; }
     fr[grip_at() + f] = f32(s);
-    if (wet) { atomicAdd(&gsum[grip_n(s - 1u)], 1); }
+    if (wet && s != 0u) { atomicAdd(&gsum[grip_n(s - 1u)], 1); }
 }
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }

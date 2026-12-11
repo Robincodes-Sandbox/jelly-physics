@@ -94,3 +94,7 @@ section.
 
 - Blob contacts and personalities (#345, ADR 0127): the swept pair step and terrain law are in shared `jp-play`.
   The CPU viewer would need the entity owner and raster proxies, plus pressure and heat feedback to match wet and hot interactions.
+
+- Moving blob wall grip (#346, #347, ADR 0128): GPU uses the existing friction and viscous body faces. CPU blob
+  contact bounds are shared in `jp-play`. The CPU viewer needs its moving mask, pressure and granular traction
+  coupling to run the same coating test.

@@ -7,8 +7,7 @@ use crate::bodies::{GpuBodies, MAX_BODIES};
 use crate::friction::{Kept, grip_at};
 use crate::kernels::{Cfg, Gpu, Op, groups};
 
-/// The bodies' dispatches round the friction, both empty when off.
-#[derive(Default)]
+/// The bodies' dispatches round the friction.
 pub(crate) struct Grip {
     /// Before the friction: the bodies' records, then the faces' marks.
     pub pre: Vec<Op>,
@@ -23,10 +22,7 @@ pub(crate) struct Bufs<'a> {
 }
 
 impl Grip {
-    pub fn new(gpu: &mut Gpu, on: bool, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (kept, bodies): (&Kept, &GpuBodies)) -> Self {
-        if !on {
-            return Self::default();
-        }
+    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (kept, bodies): (&Kept, &GpuBodies)) -> Self {
         let (nx, ny) = (cfg.nx, cfg.ny);
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let source = concat!(include_str!("shaders/grip_layout.wgsl"), include_str!("shaders/grip.wgsl"));
@@ -39,7 +35,4 @@ impl Grip {
         Self { pre, post }
     }
 
-    pub fn on(&self) -> bool {
-        !self.pre.is_empty()
-    }
 }

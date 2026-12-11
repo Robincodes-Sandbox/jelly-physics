@@ -152,6 +152,8 @@ impl Coupling {
                     sim.bodies.puppet_matter(b.id).map_or((mass_kg, inertia_kg_m2, p.spin_rad_s), |q| (q.mass_kg, q.inertia_kg_m2, q.spin_rad_s));
                 Some(BodyStamp {
                     id: b.id,
+                    revision: b.edits,
+                    grain_grip: sim.bodies.puppet_matter(b.id).is_some(),
                     w: b.mask.w.max(0) as usize,
                     h: b.mask.h.max(0) as usize,
                     colours: &shape.colours,

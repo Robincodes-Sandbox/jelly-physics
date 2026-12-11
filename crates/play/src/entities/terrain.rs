@@ -16,6 +16,8 @@ pub(super) const STEP_PX: f32 = 0.5;
 pub(super) const MAX_STEPS: usize = 48;
 pub(super) const SWEEP_REACH_PX: f32 = STEP_PX * MAX_STEPS as f32;
 const CONTACTS_PER_STEP: usize = 4;
+/// The one-cell shell where a particle readback can provide a supporting grain contact.
+pub(super) const FOOTING_SHELL_PX: f32 = 2.0 * STEP_PX;
 const SUPPORT_NUDGE_PX: f32 = 0.02;
 // A floor contact has an upward normal that can carry weight, including steep slopes.
 const SUPPORT_NORMAL_Y: f32 = 0.25;
@@ -42,29 +44,15 @@ impl<'a> Terrain<'a> {
         self.contact([x, y - SUPPORT_NUDGE_PX]).filter(|c| c.normal[1] > SUPPORT_NORMAL_Y)
     }
 
-    /// Instantaneous terrain edits can enclose a centre between two simulation ticks.
-    pub fn recover(&self, e: &mut Entity) -> bool {
-        let [x, y] = e.centre_px;
-        if (self.surface)(x.floor() as i32, y.floor() as i32).is_none_or(|s| s.support_only) {
-            return true;
-        }
-        const DIAGONAL: f32 = core::f32::consts::FRAC_1_SQRT_2;
-        let directions = [[0.0, 1.0], [-DIAGONAL, DIAGONAL], [DIAGONAL, DIAGONAL], [-1.0, 0.0], [1.0, 0.0]];
-        for radii in [0.5, 1.0, 1.5, 2.0, 2.5, 3.0] {
-            for [dx, dy] in directions {
-                let at = [x + self.radius * radii * dx, y + self.radius * radii * dy];
-                if (self.surface)(at[0].floor() as i32, at[1].floor() as i32).is_none() && self.contact(at).is_none() {
-                    e.centre_px = at;
-                    e.velocity_m_s = [0.0; 2];
-                    return true;
-                }
-            }
-        }
-        false
+    /// An edited solid can enclose the centre before the first sweep. Wait for a route out at the current pose.
+    pub fn centre_blocked(&self, [x, y]: [f32; 2]) -> bool {
+        (self.surface)(x.floor() as i32, y.floor() as i32).is_some_and(|s| !s.support_only)
     }
 
     pub fn contact(&self, [px, py]: [f32; 2]) -> Option<Contact> {
         let r = self.radius;
+        let shell_sq = (r - FOOTING_SHELL_PX).max(0.0).powi(2);
+        let inside_grains = (self.surface)(px.floor() as i32, py.floor() as i32).is_some_and(|s| s.support_only);
         let mut deepest = None;
         for y in (py - r).floor() as i32..=(py + r).floor() as i32 {
             for x in (px - r).floor() as i32..=(px + r).floor() as i32 {
@@ -75,7 +63,12 @@ impl<'a> Terrain<'a> {
                 if distance_sq >= r * r {
                     continue;
                 }
-                let Some(surface) = (self.surface)(x, y).filter(|s| !s.support_only || dy > 0.0) else { continue };
+                let Some(surface) = (self.surface)(x, y) else { continue };
+                if surface.support_only
+                    && (inside_grains || distance_sq < shell_sq || dy <= SUPPORT_NORMAL_Y * dmath::sqrt(distance_sq) || (self.surface)(x, y + 1).is_some())
+                {
+                    continue;
+                }
                 let candidate = if distance_sq > 0.0 {
                     let distance = dmath::sqrt(distance_sq);
                     Contact { normal: [dx / distance, dy / distance], depth_px: r - distance, surface }
@@ -101,20 +94,25 @@ impl<'a> Terrain<'a> {
         deepest
     }
 
-    pub fn separate(&self, e: &mut Entity, spec: BlobSpec, space: Space) {
+    pub fn separate(&self, e: &mut Entity, spec: BlobSpec, space: Space, room_px: &mut f32) {
         let bounce_min_m_s = space.gravity_m_s2 * space.dt_s;
         for _ in 0..CONTACTS_PER_STEP {
             let Some(contact) = self.contact(e.centre_px) else { break };
-            e.resolve(contact, spec, space, bounce_min_m_s);
+            let push_px = contact.depth_px.min(*room_px);
+            e.resolve(contact, push_px, spec, space, bounce_min_m_s);
+            *room_px -= push_px;
+            if *room_px <= 0.0 {
+                break;
+            }
         }
     }
 }
 
 impl Entity {
-    fn resolve(&mut self, contact: Contact, spec: BlobSpec, space: Space, bounce_min_m_s: f32) {
+    fn resolve(&mut self, contact: Contact, push_px: f32, spec: BlobSpec, space: Space, bounce_min_m_s: f32) {
         let [nx, ny] = contact.normal;
-        self.centre_px[0] += contact.depth_px * nx;
-        self.centre_px[1] += contact.depth_px * ny;
+        self.centre_px[0] += push_px * nx;
+        self.centre_px[1] += push_px * ny;
         let [vx, vy] = self.velocity_m_s;
         let into = vx * nx + vy * ny;
         if into >= 0.0 {

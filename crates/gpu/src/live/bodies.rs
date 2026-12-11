@@ -14,6 +14,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Clone, Copy, Debug)]
 pub struct BodyStamp<'a> {
     pub id: u32,
+    /// Revision of the mask or its colours, independent of position.
+    pub revision: u32,
+    /// Use the granular wall coupling when the global setting is off.
+    pub grain_grip: bool,
     pub w: usize,
     pub h: usize,
     pub colours: &'a [Option<[u8; 3]>],
@@ -34,6 +38,7 @@ pub struct BodyStamp<'a> {
 #[derive(Clone, Debug, Default)]
 struct Stamped {
     id: u32,
+    revision: u32,
     pose: [f32; 4],
     /// Box pixels it holds, look pixels it coloured, and the world pixel rectangle x0, y0, x1, y1 they lie in.
     pixels: Vec<usize>,
@@ -97,6 +102,8 @@ impl Live {
     pub fn set_bodies(&mut self, bodies: &[BodyStamp]) {
         let bodies = &bodies[..bodies.len().min(MAX_BODIES)];
         self.matter.has_bodies = !bodies.is_empty();
+        let grip_all = self.matter.grip_all_bodies;
+        self.matter.has_gripping_bodies = self.matter.has_bodies && (grip_all || bodies.iter().any(|b| b.grain_grip));
         let ids: Vec<u32> = bodies.iter().map(|b| b.id).collect();
         if ids != self.stamps.ids {
             (self.stamps.ids, self.stamps.floor) = (ids, self.frame);
@@ -104,7 +111,7 @@ impl Live {
         let st = &self.stamps;
         let moved: Vec<bool> = (0..bodies.len().max(st.slots.len()))
             .map(|k| match (bodies.get(k), st.slots.get(k)) {
-                (Some(b), Some(s)) => s.id != b.id || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
+                (Some(b), Some(s)) => s.id != b.id || s.revision != b.revision || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
                 _ => true,
             })
             .collect();
@@ -131,7 +138,7 @@ impl Live {
                 let (cv, cw) = bounded(b.v_m_s, b.spin_rad_s, rim);
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
                 let (im, ii) = (inv(b.mass_kg), inv(b.inertia_kg_m2));
-                BodyRow { com: b.com_m, v: cv, spin: cw, cw, cv, wm: kappa * im, wi: kappa * ii, im, ii, rim, first, count, pad: 0 }
+                BodyRow { com: b.com_m, v: cv, spin: cw, cw, cv, wm: kappa * im, wi: kappa * ii, im, ii, rim, first, count, pad: 0, grip: [u32::from(grip_all || b.grain_grip), 0, 0, 0] }
             })
             .collect();
         if !rows.is_empty() {
@@ -173,7 +180,7 @@ impl Live {
                 continue;
             }
             let slot = &mut st.slots[k];
-            (slot.id, slot.pose) = (b.id, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
+            (slot.id, slot.revision, slot.pose) = (b.id, b.revision, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
             // Cut to the box and the look: a body thrown far away would otherwise walk billions of pixels here.
             let r = bounds(b, s_m);
             let (lo_x, lo_y) = (ox.min(lk.x0), oy.min(lk.y0));

@@ -8,6 +8,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 struct Body {
     com: vec2<f32>, v: vec2<f32>, w: f32, cw: f32, cv: vec2<f32>,
     wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
+    grip: vec4<u32>,
 }
 
 @group(0) @binding(2) var<storage, read_write> solid: array<u32>;

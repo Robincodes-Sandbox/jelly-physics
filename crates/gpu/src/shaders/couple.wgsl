@@ -8,6 +8,7 @@
 struct Body {
     com: vec2<f32>, v: vec2<f32>, w: f32, cw: f32, cv: vec2<f32>,
     wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
+    grip: vec4<u32>,
 }
 // One cell beside a body: j, and `turn` 0 unless an earlier body has the same cell (then 1, applied apart).
 struct Entry { cell: u32, turn: u32, jx: f32, jy: f32, jw: f32, slot: u32, p0: u32, p1: u32 }

@@ -85,19 +85,25 @@ impl Bodies {
         if let Some(path) = &mut b.path {
             path.origin_m = origin_m;
         }
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.colours = colours;
+        }
+        self.set_puppet_velocity(settings, id, v_m_s);
+        true
+    }
+
+    /// Update motion without replacing the mask, its mass or its revision.
+    pub fn set_puppet_velocity(&mut self, settings: &Settings, id: u32, v_m_s: [f32; 2]) {
+        let Some(puppet) = self.puppets.get_mut(&id) else { return };
         let most = settings.bodies.max_speed_m_s;
         let size = v_m_s[0].hypot(v_m_s[1]);
-        let v = if !(size.is_finite() && most.is_finite()) {
+        puppet.v_m_s = if !(size.is_finite() && most.is_finite()) {
             [0.0, 0.0]
         } else if size <= most {
             v_m_s
         } else {
             [v_m_s[0] * most / size, v_m_s[1] * most / size]
         };
-        if let Some(p) = self.puppets.get_mut(&id) {
-            (p.colours, p.v_m_s) = (colours, v);
-        }
-        true
     }
 
     /// Puppet `id`'s motion as its owner gave it (`pose_puppet`), m/s; None for any other body. The matter takes this
@@ -233,6 +239,21 @@ mod tests {
         let most = settings.bodies.max_speed_m_s;
         assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0, 1.0], [0.0, -4.0 * most]));
         assert_eq!(b.puppet_velocity(id), Some([0.0, -most]));
+    }
+
+    #[test]
+    fn the_raster_origin_below_zero_does_not_remove_a_puppet_above_it() {
+        let (table, settings) = setup();
+        let mut b = Bodies::default();
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let id = b.add_puppet(&table, &settings, m, c, [1.0, -0.05], 14.0).expect("added");
+        let world = jp_world::World::default();
+        b.step(&world, &table, &settings, 1.0 / 60.0);
+        assert!(b.get(id).is_some());
+        b.set_puppet_visible(id, false);
+        b.remove(id);
+        assert!(!b.is_puppet(id));
+        assert!(b.get(id).is_none());
     }
 
     #[test]

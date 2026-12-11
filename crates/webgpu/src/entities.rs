@@ -6,11 +6,14 @@ use jp_bodies::PuppetMatter;
 use jp_gpu::{BodyForces, EnvironmentRequest, Input};
 use jp_play::entities::{self, BlobSpec, BodyStep, Brush, EntitiesSpec, Entity, Kind, Loads, Personality, Skin, SkinSpec, Space, Surface};
 use jp_play::{Kind as CellKind, Matter, cell};
+use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
 mod drawing;
+mod terrain_cache;
 
 use drawing::DrawPose;
+use terrain_cache::TerrainCache;
 
 const SKIN_TAG: u32 = 1 << 31;
 const HEAT_EVERY_TICKS: u64 = 4;
@@ -26,6 +29,7 @@ pub(crate) struct Cast {
     sizes: [f32; 3],
     serial: u64,
     slots: Vec<Slot>,
+    terrain_cache: TerrainCache,
 }
 
 struct Slot {
@@ -37,6 +41,7 @@ struct Slot {
     immersion: f32,
     force_n: [f32; 2],
     last: DrawPose,
+    ground_revision: u64,
 }
 
 impl Cast {
@@ -50,6 +55,7 @@ impl Cast {
             sizes: spec.sizes,
             serial: 0,
             slots: Vec::with_capacity(entities::LIMIT),
+            terrain_cache: TerrainCache::new(),
         })
     }
 
@@ -70,7 +76,7 @@ impl GpuView {
     pub(crate) fn clear_entities(&mut self) {
         self.entities.serial = 0;
         for slot in self.entities.slots.drain(..) {
-            self.sim.bodies.take_puppet(slot.id);
+            self.sim.bodies.remove(slot.id);
             self.bodies.puppet_ns.remove(&slot.id);
         }
     }
@@ -120,7 +126,9 @@ impl GpuView {
             let mut inputs = self.entities.slots.iter_mut().zip(loads);
             let mut cast: [_; entities::LIMIT] =
                 std::array::from_fn(|_| inputs.next().map(|(slot, loads)| BodyStep { entity: &mut slot.entity, spec: slot.spec, loads }));
-            entities::step_cast(&mut cast[..count], space, |x, y| surface(&world, x, y));
+            let mut cache = RefCell::new(&mut self.entities.terrain_cache);
+            cache.get_mut().begin_tick();
+            entities::step_cast(&mut cast[..count], space, |x, y| cache.borrow_mut().at(x, y, &world));
         }
         for slot in &mut self.entities.slots {
             let was_visible = self.sim.bodies.mask_visible(slot.id);
@@ -131,11 +139,15 @@ impl GpuView {
             let spec = slot.spec;
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let pose = DrawPose::new(&slot.entity, &slot.skin, skin, slot.colour);
-            if !was_visible || pose != slot.last {
+            let ground_revision = world.sim.world.revision();
+            if !was_visible || pose != slot.last || ground_revision != slot.ground_revision {
                 let (mask, colours, origin) = pose.raster(spec, space, backing.0, &world);
                 if self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.id, mask, colours, origin, slot.entity.velocity_m_s) {
                     slot.last = pose;
+                    slot.ground_revision = ground_revision;
                 }
+            } else {
+                self.sim.bodies.set_puppet_velocity(&self.sim.settings, slot.id, slot.entity.velocity_m_s);
             }
             self.sim.bodies.set_puppet_matter(slot.id, mobility(spec, space, slot.entity.spin_rad_s));
         }
@@ -257,7 +269,7 @@ impl GpuView {
         let room = spec.mass_kg(space) * spec.max_speed(space);
         let id = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room)?;
         self.sim.bodies.set_puppet_matter(id, mobility(spec, space, entity.spin_rad_s));
-        self.entities.slots.push(Slot { id, entity, spec, colour, skin, immersion: 0.0, force_n: [0.0; 2], last });
+        self.entities.slots.push(Slot { id, entity, spec, colour, skin, immersion: 0.0, force_n: [0.0; 2], last, ground_revision: self.sim.world.revision() });
         Some(id)
     }
 }
