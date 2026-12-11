@@ -11,22 +11,23 @@ const CONTACTS_PER_STEP: usize = 4;
 const SUPPORT_NUDGE_PX: f32 = 0.02;
 // A floor contact has an upward normal that can carry weight, including steep slopes.
 const SUPPORT_NORMAL_Y: f32 = 0.25;
-// Solid sphere: I / (m r²).
-const INERTIA_RATIO: f32 = 0.4;
+// Solid disk: I / (m r²).
+pub(super) const INERTIA_RATIO: f32 = 0.5;
 
 pub(super) struct Terrain<'a> {
     pub radius: f32,
-    solid: &'a dyn Fn(i32, i32) -> bool,
+    surface: &'a dyn Fn(i32, i32) -> Option<f32>,
 }
 
 pub(super) struct Contact {
     normal: [f32; 2],
     depth_px: f32,
+    friction: f32,
 }
 
 impl<'a> Terrain<'a> {
-    pub fn new(radius: f32, solid: &'a dyn Fn(i32, i32) -> bool) -> Self {
-        Self { radius, solid }
+    pub fn new(radius: f32, surface: &'a dyn Fn(i32, i32) -> Option<f32>) -> Self {
+        Self { radius, surface }
     }
 
     pub fn has_support(&self, [x, y]: [f32; 2]) -> bool {
@@ -42,12 +43,13 @@ impl<'a> Terrain<'a> {
                 let dx = px - px.clamp(cx, cx + 1.0);
                 let dy = py - py.clamp(cy, cy + 1.0);
                 let distance_sq = dx * dx + dy * dy;
-                if distance_sq >= r * r || !(self.solid)(x, y) {
+                if distance_sq >= r * r {
                     continue;
                 }
+                let Some(friction) = (self.surface)(x, y) else { continue };
                 let candidate = if distance_sq > 0.0 {
                     let distance = dmath::sqrt(distance_sq);
-                    Contact { normal: [dx / distance, dy / distance], depth_px: r - distance }
+                    Contact { normal: [dx / distance, dy / distance], depth_px: r - distance, friction }
                 } else {
                     // Terrain may be painted directly over a creature between ticks.
                     let faces = [
@@ -56,10 +58,11 @@ impl<'a> Terrain<'a> {
                         (py - cy, [0.0, -1.0], (x, y - 1)),
                         (cy + 1.0 - py, [0.0, 1.0], (x, y + 1)),
                     ];
-                    let Some((d, normal, _)) = faces.into_iter().filter(|(_, _, (x, y))| !(self.solid)(*x, *y)).min_by(|a, b| a.0.total_cmp(&b.0)) else {
+                    let Some((d, normal, _)) = faces.into_iter().filter(|(_, _, (x, y))| (self.surface)(*x, *y).is_none()).min_by(|a, b| a.0.total_cmp(&b.0))
+                    else {
                         continue;
                     };
-                    Contact { normal, depth_px: r + d }
+                    Contact { normal, depth_px: r + d, friction }
                 };
                 if deepest.as_ref().is_none_or(|c: &Contact| candidate.depth_px > c.depth_px) {
                     deepest = Some(candidate);
@@ -108,7 +111,7 @@ impl Entity {
         let t = [ny, -nx];
         let r = spec.radius_m(space);
         let slip = vx * t[0] + vy * t[1] + self.spin_rad_s * r;
-        let friction = spec.friction * normal_dv;
+        let friction = dmath::sqrt(spec.friction * contact.friction) * normal_dv;
         let tangent_dv = (-slip / (1.0 + 1.0 / INERTIA_RATIO)).clamp(-friction, friction);
         self.velocity_m_s = [vx + normal_dv * nx + tangent_dv * t[0], vy + normal_dv * ny + tangent_dv * t[1]];
         self.spin_rad_s += tangent_dv / (INERTIA_RATIO * r);
@@ -116,7 +119,7 @@ impl Entity {
         // Use impact speed relative to a one-radius drop to drive the visual compression.
         let reference_m_s = dmath::sqrt(2.0 * space.gravity_m_s2 * r);
         if reference_m_s > 0.0 {
-            self.squash = self.squash.max((-into / reference_m_s).min(1.0) * spec.squash_limit);
+            self.compress((-into / reference_m_s).min(1.0) * spec.squash_limit, contact.normal);
         }
     }
 }

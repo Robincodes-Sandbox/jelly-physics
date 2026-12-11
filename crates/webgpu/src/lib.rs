@@ -516,6 +516,7 @@ impl GpuView {
     /// The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels
     /// from the top left, `width_px` world pixels across. Fuel they touch burns and spreads them; held like `warm`.
     pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
+        self.ignite_entities_at(x, y, width_px);
         self.ignite_growth(x, y, width_px);
         self.lighting = Some((x, y, width_px));
     }
@@ -613,11 +614,12 @@ impl GpuView {
             self.step_growth();
         }
         self.step_characters();
+        let forces = self.live.body_forces();
         if !self.live.hold_matter {
-            self.step_entities(&input);
+            self.step_entities(&input, &forces);
         }
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
-        self.bodies.tick(&mut self.sim, &mut self.live, body_dt);
+        self.bodies.tick_with_forces(&mut self.sim, &mut self.live, body_dt, forces);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
         }

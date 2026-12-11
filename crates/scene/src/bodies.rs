@@ -12,7 +12,7 @@
 //! stopped twice. So a late push adds only what is left of it past the contacts' push the same way since it was due,
 //! and uses that up.
 
-use jp_gpu::{BodyStamp, Live};
+use jp_gpu::{BodyForces, BodyStamp, Live};
 use jp_sim::Sim;
 use std::collections::{BTreeMap, VecDeque};
 
@@ -46,6 +46,12 @@ pub struct Coupling {
 impl Coupling {
     /// Before a GPU tick of `dt_s`: the push read back so far, one rigid step, and the stamps.
     pub fn tick(&mut self, sim: &mut Sim, live: &mut Live, dt_s: f32) {
+        let forces = live.body_forces();
+        self.tick_with_forces(sim, live, dt_s, forces);
+    }
+
+    /// Advance rigid bodies and stamp their poses after the owners of finite-mobility puppets have consumed this copy.
+    pub fn tick_with_forces(&mut self, sim: &mut Sim, live: &mut Live, dt_s: f32, forces: Vec<BodyForces>) {
         self.applied.clear();
         // The coming tick's step is the first that sees a push that lands now; one from tick `frame` was due in the
         // step after it, live.frames() - frame ticks ago.
@@ -53,12 +59,12 @@ impl Coupling {
         let mut pushes: Vec<(u32, [f32; 2])> = Vec::new();
         // The pushes made inside the coming step, kept out of what it says the contacts did.
         let mut pushed: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
-        for (frame, forces) in live.body_forces() {
+        for (frame, forces) in forces {
             let late_s = last.saturating_sub(frame) as f32 * dt_s;
             for (id, f) in forces {
                 pushes.retain(|p| p.0 != id);
                 pushes.push((id, [f[0], f[1]]));
-                if sim.bodies.is_puppet(id) && f[0].is_finite() && f[1].is_finite() {
+                if sim.bodies.is_puppet(id) && sim.bodies.puppet_matter(id).is_none() && f[0].is_finite() && f[1].is_finite() {
                     self.puppet_ns.entry(id).or_default().push((frame, [f[0] * dt_s, f[1] * dt_s]));
                 }
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
@@ -141,6 +147,8 @@ impl Coupling {
                     }
                     _ => (shape.mass_kg, shape.inertia_kg_m2, com_m, sim.bodies.puppet_velocity(b.id).unwrap_or([p.vx_m_s, p.vy_m_s])),
                 };
+                let (mass_kg, inertia_kg_m2, spin_rad_s) =
+                    sim.bodies.puppet_matter(b.id).map_or((mass_kg, inertia_kg_m2, p.spin_rad_s), |q| (q.mass_kg, q.inertia_kg_m2, q.spin_rad_s));
                 Some(BodyStamp {
                     id: b.id,
                     w: b.mask.w.max(0) as usize,
@@ -151,7 +159,7 @@ impl Coupling {
                     sin: p.sin,
                     com_m,
                     v_m_s,
-                    spin_rad_s: p.spin_rad_s,
+                    spin_rad_s,
                     mass_kg,
                     inertia_kg_m2,
                 })

@@ -270,6 +270,9 @@ impl GpuView {
     pub fn sense(&mut self) {
         if let Some(replies) = self.live.take_environment() {
             for r in replies {
+                if self.entities.receive_heat(r) {
+                    continue;
+                }
                 if self.play.flight.nades.iter().any(|n| n.id == u64::from(r.id)) {
                     self.sensed.replies.insert(u64::from(r.id), r);
                 } else {

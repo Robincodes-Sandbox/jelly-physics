@@ -1,8 +1,8 @@
 # Blob toy tuning at a 1.5 cm play pixel (ADR 0125). Lengths scale with the world, speeds with sqrt(length).
 [blob]
 radius_m = 0.12           # eight play pixels across the radius
-density_kg_m3 = 1040.0    # a water-rich gel, modeled as a solid sphere for mass
-restitution = 0.17        # a soft landing retains little normal speed
+density_kg_m3 = 1040.0    # a water-rich gel, mass uses the solver’s 2D slice thickness
+restitution = 0.28        # a soft landing retains little normal speed
 friction = 0.7            # contact can turn a side push into a roll
 rolling_drag_per_s = 1.2  # damping from deformation at the contact patch
 hop_period_s = 1.8        # pause between grounded hops
@@ -12,3 +12,15 @@ push_accel_m_s2 = 18.0    # peak acceleration from the sandbox push tool
 max_speed_m_s = 5.0       # toy speed limit for strong impacts
 squash_half_life_s = 0.095 # recovery from landing and pushing
 squash_limit = 0.29       # maximum fractional compression of the silhouette
+swim_speed_m_s = 0.75     # size-scaled target relative to the sandbox
+swim_accel_m_s2 = 12.0    # peak thrust divided by mass, applied in liquid
+swim_min_immersion = 0.4  # wetted share needed to paddle
+
+[skin]
+thickness_m = 0.0008       # active gel skin depth, scaled with the blob
+specific_heat_j_kg_k = 3700.0 # water-rich gel
+contact_w_m2_k = 1800.0    # liquid contact conductance per area for a thin skin
+ignition_c = 180.0         # flammable coating, game choice
+quench_c = 90.0            # sustained combustion needs a hot surface
+air_min_share = 0.27       # flame needs exposed skin
+fuel_s = 5.0               # finite combustible coating, seconds at full flame

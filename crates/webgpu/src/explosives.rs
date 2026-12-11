@@ -1307,6 +1307,7 @@ impl GpuView {
         self.ignite_growth(x, y, width_px);
         let (wx, wy) = self.live.to_world_px(x, y);
         let r_px = (0.5 * width_px.max(2) as f32).clamp(2.0, 28.0);
+        self.ignite_entities_world([wx, wy], r_px);
         self.explosives.armed = true;
         self.explosives.empty_reads = 0;
         self.explosives.sparks.push(PendingSpark { x: wx, y: wy, r_px });
@@ -1314,6 +1315,7 @@ impl GpuView {
 
     /// Spark directly in world pixels `(wx, wy)` (y up), for scripted tests & probes.
     pub fn spark_world(&mut self, wx: f32, wy: f32, radius_px: f32) {
+        self.ignite_entities_world([wx, wy], radius_px.clamp(2.0, 32.0));
         self.explosives.armed = true;
         self.explosives.empty_reads = 0;
         self.explosives.sparks.push(PendingSpark { x: wx, y: wy, r_px: radius_px.clamp(2.0, 32.0) });

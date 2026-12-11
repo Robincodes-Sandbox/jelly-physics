@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| blob material interaction (ADR 0126, #344) | finite-mass pressure coupling and thermal exchange | motion, swimming and skin state shared in jp-play | bind fluid impulses and temperature exchange to the native entity controls |
 | sandbox entities and jelly blob (ADR 0125, #343) | native game step, single-flat WebGPU binding | terrain contact and behaviour in jp-play | bind terrain occupancy, the entity tick, and a pose publisher in the CPU viewer |
 | growing trees and grass, root cohesion and stone pillars (ADR 0123, #339) | living masks and local apparent cohesion | growth geometry and root profile shared | wire placement, driven bodies and the root field into the CPU granular bound |
 | material-mask munitions and exact edits (ADR 0096, objects checkpoint) | native flight/contact; GPU thermal exchange pending runtime verification | mask/edit/rolling laws shared; CPU matter oracle unchanged | bind calm bodies and the same typed object events; add paired environment heat exchange when CPU heat exists |

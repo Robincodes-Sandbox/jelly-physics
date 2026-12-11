@@ -9,6 +9,7 @@ Keep each section short and current; update it in the same commit as the work.
 Jelly blob entities, liquid seam coverage, live-count rendering dispatches, and thirteen backdrops.
 
 - Choose Blob on desktop or phone, or press J, then place one in open space. It lands on rock and sand, rolls, squashes and hops. ADR 0125, #343.
+- Spray the blob with the hose to roll it away, place it underwater to watch it swim, or light it with Spark. Hot lava also heats and pushes it. ADR 0126, #344.
 - Draw a shelf and erase it after the blob lands. Alt-drag to push the blob.
 - Open the backdrop dropdown in the top bar on desktop or phone. The new choices are Red dunes, Aurora ridge, Twilight city, Basalt coast, Flooded ruins, Crystal cavern and Observatory.
 - Switching backgrounds leaves the simulation running and remembers the selection. The new scenes are static parallax layers.

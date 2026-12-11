@@ -35,6 +35,7 @@ pub use loose::LAYER_PX;
 pub use machine::{ArmSpec, DriveSpec, Form, JointKind, JointSpec, MachineSpec, PartSpec, Servo, Shape};
 pub use machine_drive::{Intent, MachineState};
 pub use mask::{Mask, MassProps, Rect, rects};
+pub use puppet::PuppetMatter;
 pub use turret::{TURRET, TurretSpec};
 pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
 

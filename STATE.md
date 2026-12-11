@@ -1,3 +1,10 @@
+# Blob interaction with matter, 11 Dec
+
+- `feat/rendering` (#344, ADR 0126) gives the blob finite mobility in the pressure solver, plus limited swim thrust,
+  direction-dependent contact squash, wet quenching and a combustible skin. Try Blob (J), Hose (Q) and Spark (F).
+- The original entity and Growth setup behavior is covered by the viewer checks. `node tools/blob-forces-check.mjs`
+  runs the WebGPU hose, pool and lava probes.
+
 # Sandbox entities on the rendering branch, 11 Dec
 
 - `feat/rendering` (#343, ADR 0125) adds a jelly blob to the single-flat GPU viewer. Blob tool or J, then click

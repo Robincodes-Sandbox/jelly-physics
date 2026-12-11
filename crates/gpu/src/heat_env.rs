@@ -112,6 +112,10 @@ impl Environment {
 }
 
 impl crate::Live {
+    pub fn heat_active(&self) -> bool {
+        self.matter.heat.on
+    }
+
     pub fn environment_busy(&self) -> bool {
         self.matter.heat.environment.busy()
     }

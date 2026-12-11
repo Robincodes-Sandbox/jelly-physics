@@ -2,35 +2,51 @@
 
 use crate::{GpuView, character::covers, strike::World};
 use jp_base::dmath;
-use jp_bodies::{KG_PER_UNIT, Mask};
-use jp_gpu::Input;
-use jp_play::entities::{self, BlobSpec, Brush, EntitiesSpec, Entity, Kind, Space};
-use jp_play::{Matter, cell};
+use jp_bodies::PuppetMatter;
+use jp_gpu::{BodyForces, EnvironmentRequest, Input};
+use jp_play::entities::{self, BlobSpec, Brush, EntitiesSpec, Entity, Kind, Loads, Skin, SkinSpec, Space};
+use jp_play::{Kind as CellKind, Matter, cell};
 use wasm_bindgen::prelude::*;
+
+mod drawing;
+
+use drawing::DrawPose;
+
+const SKIN_TAG: u32 = 1 << 31;
+const HEAT_EVERY_TICKS: u64 = 4;
+const WET_SAMPLES: u32 = 16;
 
 pub(crate) struct Cast {
     spec: BlobSpec,
+    skin: SkinSpec,
     slots: Vec<Slot>,
 }
 
 struct Slot {
     id: u32,
     entity: Entity,
+    skin: Skin,
+    immersion: f32,
+    force_n: [f32; 2],
     last: DrawPose,
-}
-
-#[derive(PartialEq)]
-struct DrawPose {
-    centre_px: [f32; 2],
-    squash: f32,
-    angle_rad: f32,
-    velocity_m_s: [f32; 2],
 }
 
 impl Cast {
     pub fn new() -> Result<Self, JsError> {
-        let spec = EntitiesSpec::builtin().map_err(|e| JsError::new(&e.to_string()))?.blob;
-        Ok(Self { spec, slots: Vec::with_capacity(entities::LIMIT) })
+        let spec = EntitiesSpec::builtin().map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(Self { spec: spec.blob, skin: spec.skin, slots: Vec::with_capacity(entities::LIMIT) })
+    }
+
+    pub(crate) fn receive_heat(&mut self, reply: EnvironmentRequest) -> bool {
+        if reply.id & SKIN_TAG == 0 {
+            return false;
+        }
+        let id = reply.id ^ SKIN_TAG;
+        if let Some(slot) = self.slots.iter_mut().find(|s| s.id == id) {
+            slot.skin.exchange(reply.reply[0], reply.capacity_j_k);
+            return true;
+        }
+        false
     }
 }
 
@@ -47,12 +63,13 @@ impl GpuView {
         Space { pixel_m: settings.pixel_size_m, scale: jp_play::world_scale_of(settings.play_pixel_m), gravity_m_s2: settings.gravity_m_s2, dt_s: self.tick_s }
     }
 
-    pub(crate) fn step_entities(&mut self, input: &Input) {
+    pub(crate) fn step_entities(&mut self, input: &Input, forces: &[BodyForces]) {
         if self.entities.slots.is_empty() {
             return;
         }
         let space = self.entity_space();
         let spec = self.entities.spec;
+        let skin = self.entities.skin;
         let brush = input.push.then(|| {
             let (x, y) = self.live.to_world(input.x, input.y);
             Brush { centre_px: [x / space.pixel_m, y / space.pixel_m], radius_px: self.live.push_radius_m() / space.pixel_m }
@@ -60,29 +77,86 @@ impl GpuView {
         let Some(backing) = self.sim.table.id("wood") else { return };
         self.entities.slots.retain_mut(|slot| {
             let Some(mut impulse) = self.sim.bodies.take_puppet(slot.id) else { return false };
-            if let Some(pushes) = self.bodies.puppet_ns.remove(&slot.id) {
-                let limit = spec.mass_kg(space) * space.gravity_m_s2 * space.dt_s;
-                let mut pressure = [0.0; 2];
-                for (_, j) in pushes {
-                    for (sum, j) in pressure.iter_mut().zip(j) {
-                        *sum += j;
+            let mut angular_impulse = 0.0;
+            slot.force_n = [0.0; 2];
+            for (_, rows) in forces {
+                if let Some((_, f)) = rows.iter().find(|(id, _)| *id == slot.id)
+                    && f[..3].iter().all(|v| v.is_finite())
+                {
+                    for i in 0..2 {
+                        impulse[i] += f[i] * space.dt_s;
+                        slot.force_n[i] += f[i];
                     }
-                }
-                for (total, p) in impulse.iter_mut().zip(pressure) {
-                    *total += p.clamp(-limit, limit);
+                    angular_impulse += f[2] * space.dt_s;
                 }
             }
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
-            slot.entity.step(spec, space, impulse, brush, |x, y| solid(&world, x, y));
-            let pose = DrawPose::from(&slot.entity);
+            slot.immersion = immersion(&world, slot.entity.centre_px, spec.radius_px(space));
+            slot.skin.step(skin, slot.immersion, space.dt_s);
+            let loads = Loads { impulse_ns: impulse, angular_impulse_n_m_s: angular_impulse, brush, immersion: slot.immersion, burning: slot.skin.burning };
+            slot.entity.step(spec, space, loads, |x, y| surface(&world, x, y));
+            let pose = DrawPose::new(&slot.entity, &slot.skin, skin);
             if pose != slot.last {
-                let (mask, colours, origin) = pose.raster(slot.entity.kind, spec, space, backing.0, &world);
-                if self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.id, mask, colours, origin, pose.velocity_m_s) {
+                let (mask, colours, origin) = pose.raster(spec, space, backing.0, &world);
+                if self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.id, mask, colours, origin, slot.entity.velocity_m_s) {
                     slot.last = pose;
                 }
             }
+            self.sim.bodies.set_puppet_matter(slot.id, mobility(spec, space, slot.entity.spin_rad_s));
             true
         });
+        self.entity_heat(spec, space);
+    }
+
+    fn entity_heat(&mut self, spec: BlobSpec, space: Space) {
+        let slots = &self.entities.slots;
+        let skin = self.entities.skin;
+        // The fire brush has one emitter. Cycle it over burning blobs to keep emission bounded.
+        if let Some(slot) = slots.get(self.ticks as usize % slots.len().max(1)).filter(|s| s.skin.burning) {
+            let [x, y] = slot.entity.centre_px;
+            let radius = spec.radius_px(space);
+            self.live.light_world(x, y + 0.68 * radius, 0.68 * radius);
+        }
+        if slots.is_empty() || !self.live.heat_active() || self.live.environment_busy() || !self.ticks.is_multiple_of(HEAT_EVERY_TICKS) {
+            return;
+        }
+        let mut requests = [EnvironmentRequest::default(); entities::LIMIT];
+        let dt = space.dt_s * HEAT_EVERY_TICKS as f32;
+        let radius = spec.radius_m(space) + 1.75 * space.pixel_m;
+        for (r, slot) in requests.iter_mut().zip(slots) {
+            let [x_m, y_m] = slot.entity.centre_px.map(|p| p * space.pixel_m);
+            *r = EnvironmentRequest {
+                id: slot.id | SKIN_TAG,
+                x_m,
+                y_m,
+                cos: 1.0,
+                sin: 0.0,
+                half_length_m: radius,
+                half_width_m: radius,
+                casing_k: slot.skin.temperature_k,
+                capacity_j_k: skin.capacity_j_k(spec, space),
+                conductance_dt_j_k: skin.conductance_w_k(spec, space) * dt,
+                surface_area_dt_m2_s: skin.surface_m2(spec, space) * dt,
+                reply: [0.0; 5],
+            };
+        }
+        self.live.queue_environment(&requests[..slots.len()]);
+    }
+
+    pub(crate) fn ignite_entities_at(&mut self, x: f32, y: f32, width_px: u32) {
+        let space = self.entity_space();
+        let (x, y) = self.live.to_world(x, y);
+        self.ignite_entities_world([x / space.pixel_m, y / space.pixel_m], (0.5 * width_px as f32).clamp(2.0, 28.0));
+    }
+
+    pub(crate) fn ignite_entities_world(&mut self, [x, y]: [f32; 2], tool_radius_px: f32) {
+        let reach = tool_radius_px + self.entities.spec.radius_px(self.entity_space());
+        for slot in &mut self.entities.slots {
+            let [cx, cy] = slot.entity.centre_px;
+            if (x - cx).hypot(y - cy) <= reach {
+                slot.skin.ignite(self.entities.skin, slot.immersion);
+            }
+        }
     }
 }
 
@@ -114,12 +188,14 @@ impl GpuView {
         if self.entities.slots.iter().any(|s| (x - s.entity.centre_px[0]).hypot(y - s.entity.centre_px[1]) < 2.0 * r) {
             return None;
         }
-        let entity = Entity::spawn(Kind::Blob, [x, y], spec, space, |x, y| solid(&world, x, y))?;
-        let last = DrawPose::from(&entity);
-        let (mask, colours, origin) = last.raster(entity.kind, spec, space, backing.0, &world);
+        let entity = Entity::spawn(Kind::Blob, [x, y], spec, space, |x, y| surface(&world, x, y))?;
+        let skin = Skin::new(self.entities.skin);
+        let last = DrawPose::new(&entity, &skin, self.entities.skin);
+        let (mask, colours, origin) = last.raster(spec, space, backing.0, &world);
         let room = spec.mass_kg(space) * spec.max_speed(space);
         let id = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room)?;
-        self.entities.slots.push(Slot { id, entity, last });
+        self.sim.bodies.set_puppet_matter(id, mobility(spec, space, entity.spin_rad_s));
+        self.entities.slots.push(Slot { id, entity, skin, immersion: 0.0, force_n: [0.0; 2], last });
         Some(id)
     }
 
@@ -138,90 +214,57 @@ impl GpuView {
             f32::from(u8::from(e.grounded)),
         ]
     }
+    /// Version 1 medium probe: immersion, skin °C, burning, fuel s, measured force N (x, y), squash normal (x, y).
+    pub fn entity_medium_v1(&self, id: u32) -> Vec<f32> {
+        let Some(slot) = self.entities.slots.iter().find(|s| s.id == id) else { return Vec::new() };
+        vec![
+            slot.immersion,
+            slot.skin.temperature_k - 273.15,
+            f32::from(u8::from(slot.skin.burning)),
+            slot.skin.fuel_s,
+            slot.force_n[0],
+            slot.force_n[1],
+            slot.entity.squash_normal[0],
+            slot.entity.squash_normal[1],
+        ]
+    }
 }
 
-fn solid(world: &World<'_>, x: i32, y: i32) -> bool {
-    if cell(world, x, y).kind.solid() {
-        return true;
+fn mobility(spec: BlobSpec, space: Space, spin_rad_s: f32) -> PuppetMatter {
+    PuppetMatter { mass_kg: spec.mass_kg(space), inertia_kg_m2: spec.inertia_kg_m2(space), spin_rad_s }
+}
+
+fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {
+    let mut wet = 0;
+    for i in 0..WET_SAMPLES {
+        let a = core::f32::consts::TAU * i as f32 / WET_SAMPLES as f32;
+        let (sin, cos) = dmath::sin_cos(a);
+        // A moving body can evacuate its nearest cells between particle readbacks.
+        if [0.9, 2.4].into_iter().any(|pad| {
+            let r = radius + pad;
+            cell(world, (x + r * cos).floor() as i32, (y + r * sin).floor() as i32).kind == CellKind::Liquid
+        }) {
+            wet += 1;
+        }
+    }
+    wet as f32 / WET_SAMPLES as f32
+}
+
+fn surface(world: &World<'_>, x: i32, y: i32) -> Option<f32> {
+    let pixel = cell(world, x, y);
+    if pixel.kind.solid() {
+        return Some(world.props(pixel.material).map_or(0.7, |p| p.friction_mu.max(0.0)));
     }
     let s = world.pixel_m();
     let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
-    world.sim.bodies.iter().any(|(b, p)| !world.sim.bodies.is_puppet(b.id) && covers(&p, &b.mask, s, wx, wy))
-}
-
-impl From<&Entity> for DrawPose {
-    fn from(e: &Entity) -> Self {
-        // The body stamp is rasterized. Quantize the pose finely enough to keep its pixels steady at rest.
-        Self {
-            centre_px: e.centre_px.map(|v| (v * 8.0).round() / 8.0),
-            squash: (e.squash * 64.0).round() / 64.0,
-            angle_rad: (e.angle_rad * 32.0).round() / 32.0,
-            velocity_m_s: e.velocity_m_s,
+    for (body, pose) in world.sim.bodies.iter() {
+        if world.sim.bodies.is_puppet(body.id) || !covers(&pose, &body.mask, s, wx, wy) {
+            continue;
         }
+        let (dx, dy) = (wx - pose.x_m, wy - pose.y_m);
+        let u = ((dx * pose.cos + dy * pose.sin) / s).floor() as i32;
+        let v = ((-dx * pose.sin + dy * pose.cos) / s).floor() as i32;
+        return Some(world.props(body.mask.at(u, v)).map_or(0.7, |p| p.friction_mu.max(0.0)));
     }
-}
-
-type Stamp = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
-
-impl DrawPose {
-    fn raster(&self, kind: Kind, spec: BlobSpec, space: Space, material: u16, world: &World<'_>) -> Stamp {
-        let r = spec.radius_px(space);
-        let [x, y] = self.centre_px;
-        let height = 1.0 - self.squash;
-        let width = 1.0 / height;
-        let x0 = (x - r * width).floor() as i32;
-        let y0 = (y - r).floor() as i32;
-        let w = (x + r * width).ceil() as i32 - x0;
-        let h = (y + r * (1.0 - 2.0 * self.squash)).ceil() as i32 - y0;
-        let n = (w * h) as usize;
-        let (sin, cos) = dmath::sin_cos(self.angle_rad);
-        let mut materials = vec![0; n];
-        let mut colours = vec![None; n];
-        let mut count = 0;
-        for row in 0..h {
-            for col in 0..w {
-                let (wx, wy) = (x0 + col, y0 + row);
-                let u = (wx as f32 + 0.5 - x) / (r * width);
-                let v = (wy as f32 + 0.5 - y + r * self.squash) / (r * height);
-                if u * u + v * v >= 1.0 || solid(world, wx, wy) {
-                    continue;
-                }
-                let i = (row * w + col) as usize;
-                materials[i] = material;
-                colours[i] = Some(match kind {
-                    Kind::Blob => blob_colour(u, v, sin, cos),
-                });
-                count += 1;
-            }
-        }
-        let mut units = vec![0; n];
-        let total = (f64::from(spec.mass_kg(space)) / KG_PER_UNIT).round() as u64;
-        if let Some(each) = total.checked_div(count) {
-            let mut extra = total % count;
-            for (units, &m) in units.iter_mut().zip(&materials) {
-                if m != 0 {
-                    *units = each + u64::from(extra > 0);
-                    extra = extra.saturating_sub(1);
-                }
-            }
-        }
-        (Mask { w, h, material: materials, seed: vec![0; n], units: Some(units) }, colours, [x0 as f32 * space.pixel_m, y0 as f32 * space.pixel_m])
-    }
-}
-
-// A green gel dome with one eye on its skin. The dome's highlight stays in world light as the eye rolls with it.
-fn blob_colour(u: f32, v: f32, sin: f32, cos: f32) -> [u8; 3] {
-    let (ex, ey) = (u * cos + v * sin - 0.2, v * cos - u * sin - 0.05);
-    if (ex - 0.06).powi(2) + ey.powi(2) < 0.15_f32.powi(2) {
-        if (ex - 0.02).powi(2) + (ey - 0.06).powi(2) < 0.055_f32.powi(2) {
-            return [247, 255, 235];
-        }
-        return [13, 33, 26];
-    }
-    if (ex / 0.34).powi(2) + (ey / 0.29).powi(2) < 1.0 {
-        return [227, 248, 175];
-    }
-    let shade = (0.45 + 0.55 * dmath::sqrt(1.0 - u * u - v * v) + 0.24 * (v - u)).clamp(0.0, 1.0);
-    let gleam = (1.0 - ((u + 0.35) / 0.31).powi(2) - ((v - 0.58) / 0.15).powi(2)).max(0.0);
-    [(25.0 + 98.0 * shade + 125.0 * gleam) as u8, (72.0 + 145.0 * shade + 38.0 * gleam) as u8, (40.0 + 48.0 * shade + 112.0 * gleam) as u8]
+    None
 }

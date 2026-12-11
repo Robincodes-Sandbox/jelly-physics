@@ -1,5 +1,5 @@
 //! A puppet (pixel-game-4#271, docs/plans/characters.md): a body something outside the solver poses, a character's
-//! silhouette. It is driven (kinematic, infinitely heavy to the matter) and has no colliders, so the rigid step
+//! silhouette. It is driven and has no Rapier colliders, so the rigid step
 //! neither moves it nor lets it move others; its mask is replaced each tick with the pose's raster, carrying the
 //! figure's exact mass in units. Rounds and blasts find it by its mask as any body and hand it impulses, which it
 //! keeps for its owner to take next tick, up to the most its owner can take (`room_ns`): an impulse that would pass
@@ -18,6 +18,15 @@ pub(crate) struct Puppet {
     received_ns: [f32; 2],
     room_ns: f32,
     v_m_s: [f32; 2],
+    matter: Option<PuppetMatter>,
+}
+
+/// The finite mobility of a puppet driven by its owner through the matter pressure solve.
+#[derive(Clone, Copy, Debug)]
+pub struct PuppetMatter {
+    pub mass_kg: f32,
+    pub inertia_kg_m2: f32,
+    pub spin_rad_s: f32,
 }
 
 impl Bodies {
@@ -42,7 +51,7 @@ impl Bodies {
             self.world.remove_collider(c);
         }
         let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
-        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0] });
+        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None });
         Some(id)
     }
 
@@ -94,6 +103,17 @@ impl Bodies {
     /// rather than the rigid step's, which is zero between whole-pixel steps and a spike on one.
     pub fn puppet_velocity(&self, id: u32) -> Option<[f32; 2]> {
         self.puppets.get(&id).map(|q| q.v_m_s)
+    }
+
+    /// Enable finite mobility for a puppet whose owner takes the solver's impulses at the start of each tick.
+    pub fn set_puppet_matter(&mut self, id: u32, motion: PuppetMatter) {
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.matter = Some(motion);
+        }
+    }
+
+    pub fn puppet_matter(&self, id: u32) -> Option<PuppetMatter> {
+        self.puppets.get(&id)?.matter
     }
 
     /// The impulse puppet `id` was given since the last take, N s, and a fresh start; None once its body is gone
