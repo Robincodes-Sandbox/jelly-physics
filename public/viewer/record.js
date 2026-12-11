@@ -73,6 +73,11 @@ export function wrap(view, log) {
       if (id != null) log.event('blob', [x, y]);
       return id;
     },
+    spawn_blob_variant(x, y, size, colour) {
+      const id = view.spawn_blob_variant(x, y, size, colour);
+      if (id != null) log.event('blob_variant', [x, y, size, colour]);
+      return id;
+    },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
     place_growth(kind, x, y) {
@@ -151,6 +156,7 @@ export class Replay {
     if (op === 'p') this.args = a;
     else if (op === 'paint') view.paint(...a);
     else if (op === 'blob') view.spawn_blob(...a);
+    else if (op === 'blob_variant') view.spawn_blob_variant(...a);
     else if (op === 'erase') view.erase(...a);
     else if (op === 'warm') view.warm(...a);
     else if (op === 'growth') view.place_growth(...a);

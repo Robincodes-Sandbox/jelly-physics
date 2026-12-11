@@ -1,12 +1,16 @@
 # Blob toy tuning at a 1.5 cm play pixel (ADR 0125). Lengths scale with the world, speeds with sqrt(length).
+# Sizes scale the collider, mass, heat capacity, and silhouette together.
+sizes = [0.70, 1.0, 1.4]
+colours = [[143, 222, 86], [101, 194, 244], [240, 135, 173], [205, 158, 246], [244, 189, 85], [90, 220, 184]]
+
 [blob]
 radius_m = 0.12           # eight play pixels across the radius
 density_kg_m3 = 1040.0    # a water-rich gel, mass uses the solver’s 2D slice thickness
-restitution = 0.28        # a soft landing retains little normal speed
+restitution = 0.57        # self contact restitution, combined with the surface for terrain
 friction = 0.7            # contact can turn a side push into a roll
 rolling_drag_per_s = 1.2  # damping from deformation at the contact patch
 hop_period_s = 1.8        # pause between grounded hops
-hop_height_radii = 0.75   # height of an unimpeded hop
+hop_height_radii = 1.1   # height of an unimpeded hop
 hop_run_radii = 3.0       # range on level ground
 push_accel_m_s2 = 18.0    # peak acceleration from the sandbox push tool
 max_speed_m_s = 5.0       # toy speed limit for strong impacts
@@ -14,7 +18,43 @@ squash_half_life_s = 0.095 # recovery from landing and pushing
 squash_limit = 0.29       # maximum fractional compression of the silhouette
 swim_speed_m_s = 0.75     # size-scaled target relative to the sandbox
 swim_accel_m_s2 = 12.0    # peak thrust divided by mass, applied in liquid
-swim_min_immersion = 0.4  # wetted share needed to paddle
+swim_min_immersion = 0.4  # wetted share needed to push off the bottom
+swim_start_immersion = 0.84 # begin paddling when submerged
+swim_stop_immersion = 0.62  # rest once enough of the skin is exposed
+swim_delay_s = 0.16        # passing waves do not immediately trigger a stroke
+crouch_s = 0.15            # time to load a grounded hop
+
+# Curious: approaches neighbours and floats in fresh water.
+[[personality]]
+density_scale = 0.78
+bounce_scale = 1.0
+hop_height_scale = 1.12
+hop_period_scale = 0.86
+social = 1.0
+
+# Wary: backs away from neighbours.
+[[personality]]
+density_scale = 0.87
+bounce_scale = 0.86
+hop_height_scale = 0.90
+hop_period_scale = 0.73
+social = -1.0
+
+# Springy: more elastic impacts and a high launch.
+[[personality]]
+density_scale = 0.75
+bounce_scale = 1.25
+hop_height_scale = 1.55
+hop_period_scale = 0.70
+social = 0.0
+
+# Steady: dense and unhurried. Sinks passively in water and can paddle back up.
+[[personality]]
+density_scale = 1.05
+bounce_scale = 0.73
+hop_height_scale = 0.78
+hop_period_scale = 1.27
+social = 0.0
 
 [skin]
 thickness_m = 0.0008       # active gel skin depth, scaled with the blob

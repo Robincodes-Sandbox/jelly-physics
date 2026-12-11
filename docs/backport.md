@@ -91,3 +91,6 @@ section.
   CPU mechanics frozen; shared3kPa defaults apply to both. Port after the CPU's disc and local-stress laws,
   adapting its pressure/stress-row contract and warm start together.
 | body friction: a body's faces in the grains' friction rows at its velocity, the impulses into its force sums (ADR 0121, #313, `matter.body_friction`) | yes: `grip.wgsl`, `friction_grip.wgsl` | no: the CPU friction has no bodies | after the CPU coupled projection (ADR 0042): tag body faces from the stamp, carry the body's velocity through the CPU rows' Gauss-Seidel, the rows' impulses into the CPU push |
+
+- Blob contacts and personalities (#345, ADR 0127): the swept pair step and terrain law are in shared `jp-play`.
+  The CPU viewer would need the entity owner and raster proxies, plus pressure and heat feedback to match wet and hot interactions.

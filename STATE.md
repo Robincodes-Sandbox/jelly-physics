@@ -1,3 +1,9 @@
+# Blob contacts and buoyancy, 11 Dec
+
+- `feat/rendering` (#345, ADR 0127) gives blobs swept pair contacts, surface-dependent bounce, an elastic crouch and hop,
+  and different densities and personalities. Choose size and random colour in Blob on desktop or in Blob options on the phone.
+- `node tools/blob-contacts-check.mjs` exercises the WebGPU collision, material cover, flotation and toolbar cases.
+
 # Blob interaction with matter, 11 Dec
 
 - `feat/rendering` (#344, ADR 0126) gives the blob finite mobility in the pressure solver, plus limited swim thrust,

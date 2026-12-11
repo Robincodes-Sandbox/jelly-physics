@@ -7,7 +7,7 @@
 
 const VERSION = 1, SAVE_MS = 300;
 let KEY = 'jp.prefs';
-const MODES = ['drop', 'draw', 'fall', 'erase', 'heat', 'gun'];
+const MODES = ['drop', 'draw', 'fall', 'erase', 'heat', 'gun', 'blob'];
 
 let keys = {};
 let snapshot = null, last = '';
@@ -38,6 +38,7 @@ export function load() {
   for (const k of ['scene', 'start', 'path', 'brush', 'density', 'scale', 'backdrop']) if (typeof o[k] === 'string') out[k] = o[k];
   for (const k of ['temp', 'pressure', 'inplace', 'folded', 'hdr']) if (typeof o[k] === 'boolean') out[k] = o[k];
   if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
+  if ([0, 1, 2].includes(o.blob?.size) && typeof o.blob?.random === 'boolean') out.blob = o.blob;
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
   out.sizes = {};

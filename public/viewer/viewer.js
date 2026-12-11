@@ -105,6 +105,23 @@ else if (simple.ON) prefs.scope('simple');
 // The name card on a pick (#212), the Twin Peaks mode's for now.
 if (twin.ON) namecard.enable();
 const saved = prefs.load();
+const blobOptions = $('blob-options');
+const blobSize = blobOptions.querySelector('[data-blob-size]');
+const blobColour = blobOptions.querySelector('[data-blob-colour]');
+blobSize.value = String(saved.blob?.size ?? 1);
+blobColour.checked = saved.blob?.random ?? true;
+function mobileBlobOptions() {
+  const options = blobOptions.cloneNode(true);
+  options.removeAttribute('id');
+  options.hidden = false;
+  const size = options.querySelector('[data-blob-size]');
+  const colour = options.querySelector('[data-blob-colour]');
+  size.value = blobSize.value;
+  colour.checked = blobColour.checked;
+  size.onchange = () => { blobSize.value = size.value; };
+  colour.onchange = () => { blobColour.checked = colour.checked; };
+  return options;
+}
 hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, fall: 0, vessel: 0, spark: 0, erase: 0 };
@@ -624,7 +641,7 @@ async function start(bytes) {
   const press = (e, erase, push) => {
     at(e);
     if (mode === 'blob' && view && !replay && !erase && !push) {
-      const id = view.spawn_blob(pointer.x + 0.5, pointer.y + 0.5);
+      const id = view.spawn_blob_variant(pointer.x + 0.5, pointer.y + 0.5, Number(blobSize.value), Number(blobColour.checked));
       $('picked').textContent = id == null ? 'Needs open space · maximum 8 blobs' : 'Click in open space';
       needPresent = true;
       return;
@@ -936,6 +953,7 @@ function setMode(m) {
   $('m-gun').hidden = simple.ON || !pane?.guns;
   $('m-blob').hidden = !canBlob;
   $('m-blob').classList.toggle('on', m === 'blob');
+  blobOptions.hidden = m !== 'blob';
   $('m-gun').classList.toggle('on', m === 'gun');
   $('gun-keys').hidden = simple.ON || m !== 'gun';
   if (pane?.guns) showSets(pane.guns); else { $('laser-set').hidden = true; $('charge-set').hidden = true; }
@@ -1560,6 +1578,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
+  blob: { size: Number(blobSize.value), random: blobColour.checked },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
@@ -1570,6 +1589,7 @@ mobile.setup({
   setMode,
   growthAvailable: () => !!pane?.view,
   blobAvailable,
+  blobOptions: mobileBlobOptions,
   growthChoices: () => growthChoices.map(button => ({
     kind: Number(button.dataset.growth),
     name: button.textContent,

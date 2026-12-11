@@ -115,7 +115,7 @@ impl Bodies {
     /// Whether a body other than `id` has a pixel at a world point, metres.
     fn other_at(&self, id: u32, x_m: f32, y_m: f32, s: f32) -> bool {
         self.iter().any(|(b, p)| {
-            if b.id == id {
+            if b.id == id || !self.mask_visible(b.id) {
                 return false;
             }
             let (dx, dy) = (x_m - p.x_m, y_m - p.y_m);

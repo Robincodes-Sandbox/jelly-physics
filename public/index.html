@@ -58,6 +58,10 @@ body.pad header .pad-hint{display:block}
 #growth-set button{flex:1;min-height:25px}
 #growth-set button.on{background:#9fca80;color:var(--bg);border-color:#9fca80}
 #m-growth{--c:#9fca80} #m-blob{--c:#98e56b}
+.blob-options{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;margin-top:5px}
+.blob-options[hidden]{display:none}
+.blob-options label{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
+.blob-options input{accent-color:#98e56b}
 #vessel-set .row{display:flex;align-items:center;gap:4px}
 #vessel-set .lbl{width:34px;flex:none;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
 #vessel-set button{flex:1;height:22px;padding:0 4px;font-size:10px;text-transform:uppercase;letter-spacing:.03em;box-shadow:none}
@@ -395,6 +399,10 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
+  <div id="blob-options" class="blob-options" hidden aria-label="Blob options">
+    <label>Size <select data-blob-size><option value="0">Small</option><option value="1" selected>Medium</option><option value="2">Large</option></select></label>
+    <label><input type="checkbox" data-blob-colour checked> Random colour</label>
+  </div>
   <div id="growth-set" hidden aria-label="growth type">
     <button type="button" class="on" data-growth="0" aria-pressed="true" title="Plant on exposed soil or turf">tree</button>
     <button type="button" data-growth="1" aria-pressed="false" title="Plant on exposed soil or turf">grass</button>

@@ -301,10 +301,13 @@ impl Bodies {
         Some((point, [p.vx_m_s - p.spin_rad_s * ry, p.vy_m_s + p.spin_rad_s * rx]))
     }
 
-    /// Removes every body whose centre of mass lies in x0..x1 by y0..y1, metres. A tool, not physics.
+    /// Removes each exposed body whose centre of mass lies in x0..x1 by y0..y1, metres.
     pub fn remove_in(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
         let world = &mut self.world;
         self.bodies.retain(|b| {
+            if self.puppets.get(&b.id).is_some_and(|p| !p.visible) {
+                return true;
+            }
             let inside = world.bodies.get(b.handle).is_some_and(|rb| {
                 // A puppet's collider-free frame is at the mask origin. Its mass is in the stamp.
                 let c = if self.puppets.contains_key(&b.id) {
@@ -346,7 +349,7 @@ impl Bodies {
 
     /// The body whose mask covers the point, and the point in that body's frame, metres. `s` is the pixel size.
     pub fn body_at(&self, x_m: f32, y_m: f32, s: f32) -> Option<(u32, [f32; 2])> {
-        self.iter().find_map(|(b, p)| {
+        self.iter().filter(|(b, _)| self.mask_visible(b.id)).find_map(|(b, p)| {
             let (dx, dy) = (x_m - p.x_m, y_m - p.y_m);
             let local = [dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos];
             let (u, v) = ((local[0] / s).floor() as i32, (local[1] / s).floor() as i32);

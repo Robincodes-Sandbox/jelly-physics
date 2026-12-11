@@ -3,9 +3,17 @@
 use super::{BlobSpec, Entity, Space};
 use jp_base::dmath;
 
+#[derive(Clone, Copy)]
+pub struct Surface {
+    pub grip: f32,
+    pub bounce: f32,
+    /// Loose grains provide a footing. Moving grain loads on the other faces come from the matter solver.
+    pub support_only: bool,
+}
+
 // Cover at most half a cell before testing contact. The speed limit enforces the sweep's reach.
-const STEP_PX: f32 = 0.5;
-const MAX_STEPS: usize = 48;
+pub(super) const STEP_PX: f32 = 0.5;
+pub(super) const MAX_STEPS: usize = 48;
 pub(super) const SWEEP_REACH_PX: f32 = STEP_PX * MAX_STEPS as f32;
 const CONTACTS_PER_STEP: usize = 4;
 const SUPPORT_NUDGE_PX: f32 = 0.02;
@@ -16,22 +24,43 @@ pub(super) const INERTIA_RATIO: f32 = 0.5;
 
 pub(super) struct Terrain<'a> {
     pub radius: f32,
-    surface: &'a dyn Fn(i32, i32) -> Option<f32>,
+    surface: &'a dyn Fn(i32, i32) -> Option<Surface>,
 }
 
 pub(super) struct Contact {
-    normal: [f32; 2],
+    pub normal: [f32; 2],
     depth_px: f32,
-    friction: f32,
+    pub surface: Surface,
 }
 
 impl<'a> Terrain<'a> {
-    pub fn new(radius: f32, surface: &'a dyn Fn(i32, i32) -> Option<f32>) -> Self {
+    pub fn new(radius: f32, surface: &'a dyn Fn(i32, i32) -> Option<Surface>) -> Self {
         Self { radius, surface }
     }
 
-    pub fn has_support(&self, [x, y]: [f32; 2]) -> bool {
-        self.contact([x, y - SUPPORT_NUDGE_PX]).is_some_and(|c| c.normal[1] > SUPPORT_NORMAL_Y)
+    pub fn support(&self, [x, y]: [f32; 2]) -> Option<Contact> {
+        self.contact([x, y - SUPPORT_NUDGE_PX]).filter(|c| c.normal[1] > SUPPORT_NORMAL_Y)
+    }
+
+    /// Instantaneous terrain edits can enclose a centre between two simulation ticks.
+    pub fn recover(&self, e: &mut Entity) -> bool {
+        let [x, y] = e.centre_px;
+        if (self.surface)(x.floor() as i32, y.floor() as i32).is_none_or(|s| s.support_only) {
+            return true;
+        }
+        const DIAGONAL: f32 = core::f32::consts::FRAC_1_SQRT_2;
+        let directions = [[0.0, 1.0], [-DIAGONAL, DIAGONAL], [DIAGONAL, DIAGONAL], [-1.0, 0.0], [1.0, 0.0]];
+        for radii in [0.5, 1.0, 1.5, 2.0, 2.5, 3.0] {
+            for [dx, dy] in directions {
+                let at = [x + self.radius * radii * dx, y + self.radius * radii * dy];
+                if (self.surface)(at[0].floor() as i32, at[1].floor() as i32).is_none() && self.contact(at).is_none() {
+                    e.centre_px = at;
+                    e.velocity_m_s = [0.0; 2];
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     pub fn contact(&self, [px, py]: [f32; 2]) -> Option<Contact> {
@@ -46,10 +75,10 @@ impl<'a> Terrain<'a> {
                 if distance_sq >= r * r {
                     continue;
                 }
-                let Some(friction) = (self.surface)(x, y) else { continue };
+                let Some(surface) = (self.surface)(x, y).filter(|s| !s.support_only || dy > 0.0) else { continue };
                 let candidate = if distance_sq > 0.0 {
                     let distance = dmath::sqrt(distance_sq);
-                    Contact { normal: [dx / distance, dy / distance], depth_px: r - distance, friction }
+                    Contact { normal: [dx / distance, dy / distance], depth_px: r - distance, surface }
                 } else {
                     // Terrain may be painted directly over a creature between ticks.
                     let faces = [
@@ -62,7 +91,7 @@ impl<'a> Terrain<'a> {
                     else {
                         continue;
                     };
-                    Contact { normal, depth_px: r + d, friction }
+                    Contact { normal, depth_px: r + d, surface }
                 };
                 if deepest.as_ref().is_none_or(|c: &Contact| candidate.depth_px > c.depth_px) {
                     deepest = Some(candidate);
@@ -72,26 +101,11 @@ impl<'a> Terrain<'a> {
         deepest
     }
 
-    pub fn advance(&self, e: &mut Entity, spec: BlobSpec, space: Space) {
-        let dt = space.dt_s;
-        let steps = ((e.velocity_m_s[0].hypot(e.velocity_m_s[1]) * dt / space.pixel_m / STEP_PX).ceil() as usize).clamp(1, MAX_STEPS);
-        let step_px_s_m = dt / (steps as f32 * space.pixel_m);
-        let bounce_min_m_s = space.gravity_m_s2 * dt;
-        e.grounded = false;
-        for _ in 0..steps {
-            for (p, v) in e.centre_px.iter_mut().zip(e.velocity_m_s) {
-                *p += v * step_px_s_m;
-            }
-            for _ in 0..CONTACTS_PER_STEP {
-                let Some(contact) = self.contact(e.centre_px) else { break };
-                e.resolve(contact, spec, space, bounce_min_m_s);
-            }
-        }
-        e.grounded |= e.velocity_m_s[1] <= 0.0 && self.has_support(e.centre_px);
-        if e.grounded {
-            let drag = dmath::exp(-spec.rolling_drag_per_s * dt);
-            e.velocity_m_s[0] *= drag;
-            e.spin_rad_s *= drag;
+    pub fn separate(&self, e: &mut Entity, spec: BlobSpec, space: Space) {
+        let bounce_min_m_s = space.gravity_m_s2 * space.dt_s;
+        for _ in 0..CONTACTS_PER_STEP {
+            let Some(contact) = self.contact(e.centre_px) else { break };
+            e.resolve(contact, spec, space, bounce_min_m_s);
         }
     }
 }
@@ -106,12 +120,12 @@ impl Entity {
         if into >= 0.0 {
             return;
         }
-        let restitution = if -into > bounce_min_m_s { spec.restitution } else { 0.0 };
+        let restitution = if -into > bounce_min_m_s { dmath::sqrt(spec.restitution * contact.surface.bounce) } else { 0.0 };
         let normal_dv = -(1.0 + restitution) * into;
         let t = [ny, -nx];
         let r = spec.radius_m(space);
         let slip = vx * t[0] + vy * t[1] + self.spin_rad_s * r;
-        let friction = dmath::sqrt(spec.friction * contact.friction) * normal_dv;
+        let friction = dmath::sqrt(spec.friction * contact.surface.grip) * normal_dv;
         let tangent_dv = (-slip / (1.0 + 1.0 / INERTIA_RATIO)).clamp(-friction, friction);
         self.velocity_m_s = [vx + normal_dv * nx + tangent_dv * t[0], vy + normal_dv * ny + tangent_dv * t[1]];
         self.spin_rad_s += tangent_dv / (INERTIA_RATIO * r);

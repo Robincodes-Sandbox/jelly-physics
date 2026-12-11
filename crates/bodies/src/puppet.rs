@@ -19,6 +19,7 @@ pub(crate) struct Puppet {
     room_ns: f32,
     v_m_s: [f32; 2],
     matter: Option<PuppetMatter>,
+    pub(crate) visible: bool,
 }
 
 /// The finite mobility of a puppet driven by its owner through the matter pressure solve.
@@ -51,7 +52,7 @@ impl Bodies {
             self.world.remove_collider(c);
         }
         let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
-        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None });
+        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None, visible: true });
         Some(id)
     }
 
@@ -129,6 +130,17 @@ impl Bodies {
 
     pub fn is_puppet(&self, id: u32) -> bool {
         self.puppets.contains_key(&id)
+    }
+
+    /// A hidden puppet keeps its id while terrain encloses it, without adding a second solid mask.
+    pub fn set_puppet_visible(&mut self, id: u32, visible: bool) {
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.visible = visible;
+        }
+    }
+
+    pub fn mask_visible(&self, id: u32) -> bool {
+        self.puppets.get(&id).is_none_or(|p| p.visible)
     }
 
     /// The colours a puppet is drawn in, one per mask cell, None for any other body.

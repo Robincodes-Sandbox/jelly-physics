@@ -1,8 +1,11 @@
 //! Continuous sandbox entities, stepped on the game tick against terrain cells (ADR 0125).
 
+mod contacts;
 mod terrain;
 mod thermal;
 
+pub use contacts::{BodyStep, step_cast};
+pub use terrain::Surface;
 pub use thermal::{Skin, SkinSpec};
 
 use jp_base::dmath;
@@ -28,14 +31,20 @@ pub struct Entity {
     pub squash_normal: [f32; 2],
     pub grounded: bool,
     pub spin_rad_s: f32,
+    pub swimming: bool,
+    pub buried: bool,
     face: f32,
     hop_in_s: f32,
+    submerged_s: f32,
 }
 
 #[derive(Deserialize)]
 pub struct EntitiesSpec {
     pub blob: BlobSpec,
     pub skin: SkinSpec,
+    pub personality: [Personality; 4],
+    pub colours: [[u8; 3]; 6],
+    pub sizes: [f32; 3],
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -55,6 +64,22 @@ pub struct BlobSpec {
     swim_speed_m_s: f32,
     swim_accel_m_s2: f32,
     swim_min_immersion: f32,
+    crouch_s: f32,
+    swim_start_immersion: f32,
+    swim_stop_immersion: f32,
+    swim_delay_s: f32,
+    #[serde(skip)]
+    social: f32,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub struct Personality {
+    density_scale: f32,
+    bounce_scale: f32,
+    hop_height_scale: f32,
+    hop_period_scale: f32,
+    /// Positive seeks neighbours and negative gives them room. Zero favours its own heading.
+    social: f32,
 }
 
 impl EntitiesSpec {
@@ -87,6 +112,34 @@ pub struct Loads {
 }
 
 impl BlobSpec {
+    pub fn varied(self, size: f32, personality: Personality) -> Self {
+        Self {
+            radius_m: self.radius_m * size,
+            density_kg_m3: self.density_kg_m3 * personality.density_scale,
+            restitution: (self.restitution * personality.bounce_scale).min(0.9),
+            hop_height_radii: self.hop_height_radii * personality.hop_height_scale,
+            hop_period_s: self.hop_period_s * personality.hop_period_scale,
+            social: personality.social,
+            ..self
+        }
+    }
+
+    pub fn density(self) -> f32 {
+        self.density_kg_m3
+    }
+
+    pub fn bounce(self) -> f32 {
+        self.restitution
+    }
+
+    pub fn social(self) -> f32 {
+        self.social
+    }
+
+    pub fn hop_height(self) -> f32 {
+        self.hop_height_radii
+    }
+
     pub fn radius_m(self, space: Space) -> f32 {
         self.radius_m * space.scale
     }
@@ -114,7 +167,7 @@ impl BlobSpec {
 }
 
 impl Entity {
-    pub fn spawn(kind: Kind, centre_px: [f32; 2], spec: BlobSpec, space: Space, surface: impl Fn(i32, i32) -> Option<f32>) -> Option<Self> {
+    pub fn spawn(kind: Kind, centre_px: [f32; 2], spec: BlobSpec, space: Space, surface: impl Fn(i32, i32) -> Option<Surface>) -> Option<Self> {
         let [x, y] = centre_px;
         if !x.is_finite()
             || !y.is_finite()
@@ -132,13 +185,19 @@ impl Entity {
             squash_normal: [0.0, 1.0],
             grounded: false,
             spin_rad_s: 0.0,
+            swimming: false,
+            buried: false,
             face: 1.0,
             hop_in_s: spec.hop_period_s,
+            submerged_s: 0.0,
         })
     }
 
-    pub fn step(&mut self, spec: BlobSpec, space: Space, loads: Loads, surface: impl Fn(i32, i32) -> Option<f32>) {
-        let terrain = Terrain::new(spec.radius_px(space), &surface);
+    pub fn step(&mut self, spec: BlobSpec, space: Space, loads: Loads, surface: impl Fn(i32, i32) -> Option<Surface>) {
+        step_cast(&mut [Some(BodyStep { entity: self, spec, loads })], space, surface);
+    }
+
+    fn prepare(&mut self, spec: BlobSpec, space: Space, loads: Loads, terrain: &Terrain<'_>) {
         let dt = space.dt_s;
         self.hop_in_s = (self.hop_in_s - dt).max(0.0);
         self.squash *= dmath::exp(-core::f32::consts::LN_2 * dt / spec.squash_half_life_s);
@@ -166,18 +225,42 @@ impl Entity {
         if loads.burning {
             self.hop_in_s = self.hop_in_s.min(spec.hop_period_s / 3.0);
         }
-        if loads.immersion >= spec.swim_min_immersion {
-            self.swim(spec, space, &terrain, loads.immersion);
+        // Wait through a passing wave before starting a stroke. A wet blob on the bed can push off right away.
+        if loads.immersion >= spec.swim_start_immersion {
+            self.submerged_s = (self.submerged_s + dt).min(spec.swim_delay_s);
         } else {
-            self.hop(spec, space, &terrain);
+            self.submerged_s = 0.0;
+        }
+        self.swimming = (self.swimming && loads.immersion >= spec.swim_stop_immersion)
+            || (self.grounded && loads.immersion >= spec.swim_min_immersion)
+            || (self.submerged_s >= spec.swim_delay_s && loads.immersion >= spec.swim_start_immersion);
+        if self.swimming {
+            self.swim(spec, space, terrain, loads.immersion);
+        } else {
+            self.hop(spec, space, terrain);
         }
         self.velocity_m_s[1] -= space.gravity_m_s2 * dt;
+        self.bound_speed(max_speed);
+        self.grounded = false;
+    }
+
+    fn bound_speed(&mut self, max_speed: f32) {
         let speed = self.velocity_m_s[0].hypot(self.velocity_m_s[1]);
         if speed > max_speed {
             self.velocity_m_s = self.velocity_m_s.map(|v| v * (max_speed / speed));
         }
-        terrain.advance(self, spec, space);
-        self.angle_rad = (self.angle_rad + self.spin_rad_s * dt) % core::f32::consts::TAU;
+    }
+
+    fn finish(&mut self, spec: BlobSpec, space: Space, terrain: &Terrain<'_>) {
+        self.grounded |= self.velocity_m_s[1] <= 0.0 && terrain.support(self.centre_px).is_some();
+        if self.grounded {
+            let drag = dmath::exp(-spec.rolling_drag_per_s * space.dt_s);
+            self.velocity_m_s[0] *= drag;
+            self.spin_rad_s *= drag;
+        }
+        let spin_limit = spec.max_speed(space) / spec.radius_m(space);
+        self.spin_rad_s = self.spin_rad_s.clamp(-spin_limit, spin_limit);
+        self.angle_rad = (self.angle_rad + self.spin_rad_s * space.dt_s) % core::f32::consts::TAU;
     }
 
     fn swim(&mut self, spec: BlobSpec, space: Space, terrain: &Terrain<'_>, immersion: f32) {
@@ -191,7 +274,7 @@ impl Entity {
         }
         // A blob pressed against the bed can push off it before it has water under its skin.
         self.hop_in_s = self.hop_in_s.min(spec.hop_period_s / 3.0);
-        if self.grounded && dir[1] > 0.5 && self.hop_in_s == 0.0 && terrain.has_support(self.centre_px) {
+        if self.grounded && dir[1] > 0.5 && self.hop_in_s == 0.0 && terrain.support(self.centre_px).is_some() {
             self.velocity_m_s[1] += spec.hop_speed(space);
             self.hop_in_s = spec.hop_period_s / 3.0;
             self.grounded = false;
@@ -212,7 +295,14 @@ impl Entity {
     }
 
     fn hop(&mut self, spec: BlobSpec, space: Space, terrain: &Terrain<'_>) {
-        if self.hop_in_s > 0.0 || space.gravity_m_s2 <= 0.0 || !self.grounded || !terrain.has_support(self.centre_px) {
+        if space.gravity_m_s2 <= 0.0 || !self.grounded || self.hop_in_s > spec.crouch_s {
+            return;
+        }
+        let Some(support) = terrain.support(self.centre_px) else { return };
+        let [nx, ny] = support.normal;
+        if self.hop_in_s > 0.0 {
+            let compression = 1.0 - self.hop_in_s / spec.crouch_s;
+            self.compress(compression * spec.squash_limit * 0.8, support.normal);
             return;
         }
         let [x, y] = self.centre_px;
@@ -220,11 +310,12 @@ impl Entity {
         if terrain.contact([x + self.face * r, y + r * 0.5]).is_some() {
             self.face = -self.face;
         }
-        let radius_m = spec.radius_m(space);
-        let up = spec.hop_speed(space);
+        // A yielding bed absorbs some of the take-off work. Even loose snow can support a small push.
+        let up = spec.hop_speed(space) * (0.55 + 0.45 * dmath::sqrt(support.surface.bounce));
         let flight_s = 2.0 * up / space.gravity_m_s2;
-        self.velocity_m_s[0] += self.face * radius_m * spec.hop_run_radii / flight_s;
-        self.velocity_m_s[1] += up;
+        let roll = self.face * spec.radius_m(space) * spec.hop_run_radii / flight_s;
+        self.velocity_m_s[0] += nx * up + ny * roll;
+        self.velocity_m_s[1] += ny * up - nx * roll;
         self.hop_in_s = spec.hop_period_s;
         self.grounded = false;
     }

@@ -18,6 +18,7 @@ let api = null;
 let matBtn = null;
 let toolBtns = {};
 let tuneBtn = null;
+let tuneLabel = null;
 let tunePanel = null;
 let sizeSlider = null;
 let sizeVal = null;
@@ -296,9 +297,20 @@ body.simple.phone #info {
   tTop.append(tuneSizeBadge);
   const tLbl = document.createElement('span');
   tLbl.className = 'm-lbl';
-  tLbl.innerHTML = 'size/aim<i class="caret"></i>';
+  tuneLabel = document.createTextNode('size/aim');
+  const caret = document.createElement('i');
+  caret.className = 'caret';
+  tLbl.append(tuneLabel, caret);
   tuneBtn.append(tTop, tLbl);
-  tuneBtn.onclick = (e) => { e.stopPropagation(); toggleTune(); };
+  tuneBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (api.brushState().mode === 'blob') {
+      closeTune();
+      modal.openModal({ id: 'mob-blob-options', title: 'Blob options', body: api.blobOptions() });
+    } else {
+      toggleTune();
+    }
+  };
   bar.append(tuneBtn);
 
   document.body.append(bar);
@@ -593,6 +605,11 @@ export function sync() {
     matBtn.style.backgroundColor = st.colour || 'var(--panel)';
     matBtn.setAttribute('aria-label', st.materialName ? `materials: ${st.materialName}` : 'materials');
   }
+  const placingBlob = st.mode === 'blob';
+  if (tuneBtn) tuneBtn.setAttribute('aria-label', placingBlob ? 'Blob options' : 'size, strength, temperature and direction');
+  if (tuneLabel) tuneLabel.data = placingBlob ? 'blob options' : 'size/aim';
+  if (tuneSizeBadge) tuneSizeBadge.hidden = placingBlob;
+  if (placingBlob) closeTune();
   if (tuneSizeBadge) tuneSizeBadge.textContent = `${st.px}px`;
   if (tunePanel && !tunePanel.hidden) syncTune();
 }

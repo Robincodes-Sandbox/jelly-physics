@@ -134,6 +134,7 @@ impl Coupling {
         let stamps: Vec<BodyStamp> = sim
             .bodies
             .iter()
+            .filter(|(b, _)| sim.bodies.mask_visible(b.id))
             .filter_map(|(b, p)| {
                 let shape = self.shapes.get(&b.id)?;
                 let (cx, cy) = (b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);

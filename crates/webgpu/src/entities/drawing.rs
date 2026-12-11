@@ -13,12 +13,13 @@ pub(super) struct DrawPose {
     velocity_m_s: [f32; 2],
     charred: f32,
     burning: bool,
+    colour: Option<[u8; 3]>,
 }
 
 type Stamp = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
 
 impl DrawPose {
-    pub(super) fn new(e: &Entity, skin: &Skin, spec: SkinSpec) -> Self {
+    pub(super) fn new(e: &Entity, skin: &Skin, spec: SkinSpec, colour: Option<[u8; 3]>) -> Self {
         Self {
             centre_px: e.centre_px.map(|v| (v * 8.0).round() / 8.0),
             squash: (e.squash * 64.0).round() / 64.0,
@@ -27,6 +28,7 @@ impl DrawPose {
             velocity_m_s: e.velocity_m_s,
             charred: (skin.fuel_used(spec) * 16.0).round() / 16.0,
             burning: skin.burning,
+            colour,
         }
     }
 
@@ -55,12 +57,12 @@ impl DrawPose {
                 let dy = (wy as f32 + 0.5 - y) / r;
                 let u = (dx * ny - dy * nx) / width;
                 let v = (dx * nx + dy * ny) / height;
-                if u * u + v * v >= 1.0 || surface(world, wx, wy).is_some() {
+                if u * u + v * v >= 1.0 || surface(world, wx, wy).is_some_and(|s| !s.support_only) {
                     continue;
                 }
                 let i = (row * w + col) as usize;
                 materials[i] = material;
-                let colour = blob_colour(u * ny + v * nx, v * ny - u * nx, sin, cos);
+                let colour = blob_colour(u * ny + v * nx, v * ny - u * nx, sin, cos, self.colour);
                 colours[i] =
                     Some(if self.burning { tint(colour, [150, 62, 24], 0.43 + self.charred * 0.4) } else { tint(colour, [54, 51, 36], self.charred * 0.62) });
                 count += 1;
@@ -82,7 +84,7 @@ impl DrawPose {
 }
 
 // A green gel dome with one eye on its skin. The dome's highlight stays in world light as the eye rolls with it.
-fn blob_colour(u: f32, v: f32, sin: f32, cos: f32) -> [u8; 3] {
+fn blob_colour(u: f32, v: f32, sin: f32, cos: f32, colour: Option<[u8; 3]>) -> [u8; 3] {
     let (ex, ey) = (u * cos + v * sin - 0.2, v * cos - u * sin - 0.05);
     if (ex - 0.06).powi(2) + ey.powi(2) < 0.15_f32.powi(2) {
         if (ex - 0.02).powi(2) + (ey - 0.06).powi(2) < 0.055_f32.powi(2) {
@@ -95,6 +97,9 @@ fn blob_colour(u: f32, v: f32, sin: f32, cos: f32) -> [u8; 3] {
     }
     let shade = (0.45 + 0.55 * dmath::sqrt(1.0 - u * u - v * v) + 0.24 * (v - u)).clamp(0.0, 1.0);
     let gleam = (1.0 - ((u + 0.35) / 0.31).powi(2) - ((v - 0.58) / 0.15).powi(2)).max(0.0);
+    if let Some(colour) = colour {
+        return colour.map(|channel| ((0.40 + 0.6 * shade) * f32::from(channel) + 60.0 * gleam).min(255.0) as u8);
+    }
     [(25.0 + 98.0 * shade + 125.0 * gleam) as u8, (72.0 + 145.0 * shade + 38.0 * gleam) as u8, (40.0 + 48.0 * shade + 112.0 * gleam) as u8]
 }
 
