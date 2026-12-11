@@ -305,7 +305,12 @@ impl Bodies {
         let world = &mut self.world;
         self.bodies.retain(|b| {
             let inside = world.bodies.get(b.handle).is_some_and(|rb| {
-                let c = rb.center_of_mass();
+                // A puppet's collider-free frame is at the mask origin. Its mass is in the stamp.
+                let c = if self.puppets.contains_key(&b.id) {
+                    rb.position() * Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32)
+                } else {
+                    rb.center_of_mass()
+                };
                 c.x >= x0 && c.x < x1 && c.y >= y0 && c.y < y1
             });
             if inside {

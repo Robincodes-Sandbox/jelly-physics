@@ -1,7 +1,4 @@
-//! The viewer's WebGPU path (ADR 0032): a scene's starting matter handed to the GPU solver, which steps and draws
-//! into a canvas without waiting on the GPU. Liquid of one density in fixed terrain, as the solver takes it; any
-//! other scene is refused with the reason, and the viewer runs the CPU wasm instead. No logic lives here. Built for
-//! wasm32 only: natively the solver has `jp live`.
+//! WebGPU viewer bindings (ADR 0032). The live GPU solver draws the scene directly into the canvas.
 #![cfg(target_arch = "wasm32")]
 
 use jp_gpu::{Input, Live, Rows};
@@ -16,6 +13,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod character;
+mod entities;
 mod explosives;
 mod figure_world;
 mod game_loop;
@@ -75,6 +73,7 @@ pub struct GpuView {
     game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
+    entities: entities::Cast,
     /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
     sprays: sprayer::Sprays,
     /// Energetic/explosive materials (gunpowder, nitroglycerin, C4, thermite) and Spark tool.
@@ -405,6 +404,7 @@ impl GpuView {
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
+            entities: entities::Cast::new()?,
             sprays: Default::default(),
             explosives,
             vessels,
@@ -613,6 +613,9 @@ impl GpuView {
             self.step_growth();
         }
         self.step_characters();
+        if !self.live.hold_matter {
+            self.step_entities(&input);
+        }
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
         self.bodies.tick(&mut self.sim, &mut self.live, body_dt);
         if let Some((x, y, w, sign)) = self.warming {
@@ -636,6 +639,7 @@ impl GpuView {
         self.clear_growth();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
+        self.clear_entities();
         self.snapshot_prefix = None;
         self.explosives.clear_runtime();
         self.vessels.clear_runtime();

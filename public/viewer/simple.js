@@ -2,7 +2,7 @@
 // Hides developer controls, adds the quality label and uses a full-bleed canvas.
 
 export const ON = !new URLSearchParams(location.search).has('full');
-export const MODES = ['drop', 'draw', 'fall', 'vessel', 'growth', 'spark', 'erase'];
+export const MODES = ['drop', 'draw', 'fall', 'vessel', 'growth', 'blob', 'spark', 'erase'];
 
 const $ = (id) => document.getElementById(id);
 
@@ -86,7 +86,7 @@ body.simple #tools .modes button.on .m-lbl { color: var(--ink); }
     drawBtn.title = 'draw fixed (B): draw solid material in place';
     drawBtn.setAttribute('aria-label', 'draw fixed');
   }
-  for (const id of ['m-drop', 'm-draw', 'm-fall', 'm-vessel', 'm-growth', 'm-spark', 'm-erase']) {
+  for (const id of ['m-drop', 'm-draw', 'm-fall', 'm-vessel', 'm-growth', 'm-blob', 'm-spark', 'm-erase']) {
     const b = $(id);
     if (b) b.dataset.px = '22';
   }

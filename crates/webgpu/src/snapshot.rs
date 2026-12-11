@@ -403,6 +403,7 @@ impl GpuView {
         // 2. Replace dynamic rigid bodies and the optional living structures.
         self.clear_growth();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
+        self.clear_entities();
         let mut restored_bodies = 0u32;
         for (pose, mask) in body_records {
             let id = self.sim.bodies.next_id();

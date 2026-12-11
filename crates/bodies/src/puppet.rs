@@ -204,6 +204,19 @@ mod tests {
     }
 
     #[test]
+    fn erasing_under_a_puppet_uses_its_mask_centre() {
+        let (table, settings) = setup();
+        let mut b = Bodies::default();
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let id = b.add_puppet(&table, &settings, m, c, [1.0, 1.0], 14.0).expect("added");
+        b.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+        b.remove_in(0.95, 0.95, 1.15, 1.04);
+        assert!(b.get(id).is_some(), "erasing the bottom only took the mask's origin");
+        b.remove_in(0.95, 1.15, 1.15, 1.25);
+        assert!(b.get(id).is_none(), "erasing the mask's centre takes the puppet");
+    }
+
+    #[test]
     fn a_puppet_keeps_impulses_up_to_its_room_taking_a_part_to_fill_it() {
         let (table, settings) = setup();
         let mut b = Bodies::default();

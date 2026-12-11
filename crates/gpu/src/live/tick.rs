@@ -33,10 +33,11 @@ impl Live {
         }
         self.pointer = Some(here);
         let s = self.matter.p.s;
+        let brush_radius = self.push_radius_m();
         let c = &mut self.ctl;
         let k = (self.pointer_v.0.hypot(self.pointer_v.1) / c.vref).max(1.0);
         (c.bx, c.by, c.bvx, c.bvy) = (here.0, here.1, self.pointer_v.0 / k, self.pointer_v.1 / k);
-        c.br = (0.03 * c.wpx).max(12.0) * s;
+        c.br = brush_radius;
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
         self.jet_speed = 0.0;
         let offered = match input.rows {

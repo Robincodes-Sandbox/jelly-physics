@@ -6,6 +6,20 @@ const N = 12;
 const SVG = 'http://www.w3.org/2000/svg';
 
 const MAPS = {
+  blob: [
+    '............',
+    '....EEEE....',
+    '...EEEEEE...',
+    '..EEEEEEEE..',
+    '.EEEEEWWEE..',
+    '.EEEEEWDEEE.',
+    '.EEEEEEEEEE.',
+    '.EEEEEEEEEE.',
+    '..EEEEEEEE..',
+    '...EEEEEE...',
+    '............',
+    '............',
+  ],
   hose: [
     '............',
     'GGGGGG......',

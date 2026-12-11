@@ -1,3 +1,10 @@
+# Sandbox entities on the rendering branch, 11 Dec
+
+- `feat/rendering` (#343, ADR 0125) adds a jelly blob to the single-flat GPU viewer. Blob tool or J, then click
+  in open space. The fixed game step handles falling, landing, rolling and autonomous hops. Alt-drag pushes it.
+- The figure's puppet proxy carries the creature's contact surface to the matter and impact systems.
+  The circle remains the first contact shape. Limbs, creature-to-creature contacts and CPU viewer support are future work.
+
 # Rendering and backdrops, 9 Dec
 
 - `feat/rendering` starts from the published Growth viewer, 3e37e390. Liquid seams inherit colour across the full seal reach. Splat and spray use the live particle bound.

@@ -115,7 +115,8 @@ body.simple.phone #readout { display: none; }
 #mob-fall { --c: #7be382; }
 #mob-vessel { --c: #94c6ff; }
 #mob-growth { --c: #9fca80; }
-#mob-growth[hidden] { display: none; }
+#mob-blob { --c: #98e56b; }
+#mob-growth[hidden], #mob-blob[hidden] { display: none; }
 #mob-spark { --c: #ffb830; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
@@ -139,6 +140,14 @@ body.simple.phone #readout { display: none; }
 #mob-tune-btn[aria-expanded=true] { border-color: var(--hose); background: color-mix(in srgb, var(--hose) 24%, #151821); box-shadow: 2px 2px 0 var(--hose); }
 #mob-tune-btn[aria-expanded=true] .m-lbl { color: #fff; }
 #mob-tune-btn[aria-expanded=true] .caret { transform: scaleY(-1); }
+
+@media (max-width: 420px) {
+  #mob-bar { gap: 3px; }
+  #mob-mat { width: 49px; }
+  #mob-tune-btn { width: 54px; }
+  .mob-tool { padding-inline: 0; }
+  .mob-tool .m-lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 8px; letter-spacing: 0; }
+}
 
 /* Utility header row floating right under #mob-bar in portrait, or beside it in landscape. */
 body.simple.phone header {
@@ -248,6 +257,7 @@ body.simple.phone #info {
     ['fall', 'fall', 'fall'],
     ['vessel', 'ring', 'ring'],
     ['growth', 'growth', 'growth'],
+    ['blob', 'blob', 'blob'],
     ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
   ];
@@ -576,6 +586,7 @@ export function sync() {
   const st = api.brushState();
   for (const [m, b] of Object.entries(toolBtns)) b.classList.toggle('on', m === st.mode);
   toolBtns.growth.hidden = !api.growthAvailable();
+  toolBtns.blob.hidden = !api.blobAvailable();
   if (matBtn) {
     if (st.tileUrl) matBtn.style.setProperty('--tile', `url(${st.tileUrl})`);
     else matBtn.style.removeProperty('--tile');

@@ -11,6 +11,7 @@ pub mod bubbles;
 pub mod control;
 pub mod cpu;
 pub mod ejecta;
+pub mod entities;
 pub mod flight;
 pub mod game;
 mod game_json;

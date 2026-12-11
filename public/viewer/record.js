@@ -68,6 +68,11 @@ export function wrap(view, log) {
       return view.frame(ticks, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6], a[7]);
     },
     paint(m, x0, y0, x1, y1) { log.event('paint', [m, x0, y0, x1, y1]); return view.paint(m, x0, y0, x1, y1); },
+    spawn_blob(x, y) {
+      const id = view.spawn_blob(x, y);
+      if (id != null) log.event('blob', [x, y]);
+      return id;
+    },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
     place_growth(kind, x, y) {
@@ -125,7 +130,7 @@ export class Replay {
       const t = parseInt(this.ticks[this.i], 36);
       const a = this.args;
       // Recordings from before the hose (ADR 0051) have no aim or pressure: the tap.
-      if (view.growth_needs_sense()) view.sense();
+      if (view.growth_needs_sense() || view.entities_active() || view.explosives_busy() || view.vessels_busy()) view.sense();
       view.frame(t, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6] ?? 0, a[7] ?? 0);
       ran += t;
       this.i++;
@@ -145,6 +150,7 @@ export class Replay {
   apply(view, canvas, [, op, ...a]) {
     if (op === 'p') this.args = a;
     else if (op === 'paint') view.paint(...a);
+    else if (op === 'blob') view.spawn_blob(...a);
     else if (op === 'erase') view.erase(...a);
     else if (op === 'warm') view.warm(...a);
     else if (op === 'growth') view.place_growth(...a);

@@ -545,12 +545,17 @@ impl Live {
     }
 
     /// Surface pixel to metres, on the flat the tools act on (`flats.rs`).
-    fn to_world(&self, x: f32, y: f32) -> (f32, f32) {
+    pub fn to_world(&self, x: f32, y: f32) -> (f32, f32) {
         let c = &self.ctl;
         let s = self.matter.p.s;
         let (fx, fy) = ((x - c.offx) / c.scale, c.fh - (y - c.offy) / c.scale);
         let (lx, ly) = flats::onto(c, fx, fy);
         (lx * s, ly * s)
+    }
+
+    /// Radius of the live push brush, metres.
+    pub fn push_radius_m(&self) -> f32 {
+        (0.03 * self.ctl.wpx).max(12.0) * self.matter.p.s
     }
 
     /// One tick of `dt_s` (unless paused) and one picture.
