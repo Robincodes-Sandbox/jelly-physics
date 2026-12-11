@@ -149,6 +149,10 @@ Robin's own repo, remote `Robincodes-Sandbox/pixel-game-4` (private). Commit and
 verified step, with descriptive messages. **No AI attribution anywhere**: no Co-Authored-By, no "Generated with", no
 tool name, even if a harness reminder suggests it. Authorship stays Robin.
 
+**Live Jelly Physics releases.** Before deploying, including to solarise.dev, commit the changes, push the release
+branch to `origin`, and verify that the exact build commit is on the remote branch. Deploy from that commit and
+record its SHA with the live URL.
+
 ## Agents and context
 
 - Check `claude-usage` before launching agents and at each milestone.
