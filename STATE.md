@@ -1,3 +1,10 @@
+# Sandbox entities, 11 Dec
+
+- `feat/blob-entities` (#343, ADR 0125) adds a jelly blob to the single-flat GPU viewer. Blob tool or J, then click
+  in open space. The fixed game step handles falling, landing, rolling and autonomous hops. Alt-drag pushes it.
+- The figure's puppet proxy carries the creature's contact surface to the matter and impact systems.
+  The circle remains the first contact shape. Limbs, creature-to-creature contacts and CPU viewer support are future work.
+
 # Cohesion takeover, 5 Nov: measurements and solver candidate, not verified for review yet
 
 - Existing `cohesion` worktree; merge of master cd050b6 is staged but uncommitted. Original dirty material patch

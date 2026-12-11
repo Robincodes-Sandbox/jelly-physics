@@ -194,7 +194,7 @@ const places = () => {
 const slotOf = (name) => places().findIndex((p) => p?.[0] === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
-const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
+const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X', blob: 'J' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
@@ -242,6 +242,7 @@ function palette(h, gpuPath) {
     return;
   }
   if (mode === 'gun') return;
+  if (mode === 'blob') { $('picked').textContent = 'Click in open space'; return; }
   material = picked[mode];
   const shown = places();
   const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
@@ -505,6 +506,7 @@ async function start(bytes) {
   }
   // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
   const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
+  if (replay) view.game_world(w, ht);
   if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, scale: SCALE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
@@ -548,7 +550,13 @@ async function start(bytes) {
   // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
   // A press at client (e.clientX, e.clientY), from the pointer or a controller (gamepad.js).
   const press = (e, erase, push) => {
-    pointer.down = true; pointer.erase = erase; pointer.push = push; at(e);
+    at(e);
+    if (mode === 'blob' && view && !replay && !erase && !push) {
+      const id = view.spawn_blob(pointer.x + 0.5, pointer.y + 0.5);
+      $('picked').textContent = id == null ? 'Needs open space · maximum 8 blobs' : 'Click in open space';
+      return;
+    }
+    pointer.down = true; pointer.erase = erase; pointer.push = push;
     pointer.lx = pointer.x; pointer.ly = pointer.y;
     pointer.shape = mode === 'draw' && !erase && !push && shapes.down(pointer.x, pointer.y);
     if (view || mode !== 'drop') return;
@@ -627,7 +635,7 @@ async function start(bytes) {
   margin.paint(canvas, phone.on);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
-const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
+const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : []), ...(pane?.view?.entities_supported() && !pane.replay ? ['blob'] : [])];
 // A turret at world pixel (x, y), facing the middle of the box, driven at once (the 'gun' mode is the turret tool).
 function placeTurret(x, y) {
   const p = pane;
@@ -752,6 +760,8 @@ const toolSize = { ...saved.sizes };
 function setMode(m) {
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
   if (m === 'gun' && !pane?.guns) m = 'drop';
+  const canBlob = !!pane?.view?.entities_supported() && !pane.replay;
+  if (m === 'blob' && !canBlob) m = 'drop';
   if (mode) toolSize[mode] = $('brush').value;
   mode = m;
   if (toolSize[m] && [...$('brush').options].some((o) => o.value === toolSize[m])) $('brush').value = toolSize[m];
@@ -761,12 +771,14 @@ function setMode(m) {
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
   $('m-heat').hidden = !HEAT_TOOL;
+  $('m-blob').hidden = !canBlob;
+  $('m-blob').classList.toggle('on', m === 'blob');
   $('m-gun').hidden = !pane?.guns;
   $('m-gun').classList.toggle('on', m === 'gun');
   $('gun-keys').hidden = m !== 'gun';
   if (pane?.guns) showSets(pane.guns); else { $('laser-set').hidden = true; $('charge-set').hidden = true; }
-  $('keys').style.display = m === 'gun' ? 'none' : '';
-  $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
+  $('keys').style.display = m === 'gun' || m === 'blob' ? 'none' : '';
+  $('size').parentElement.style.display = m === 'gun' || m === 'blob' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
   hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); dirty = true;
@@ -776,6 +788,7 @@ $('m-draw').onclick = () => setMode('draw');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
 $('m-gun').onclick = () => setMode('gun');
+$('m-blob').onclick = () => setMode('blob');
 // The heat maps along the bottom: each a button pressed or not, applied to the view as it changes and at each start.
 function toggle(id, apply) {
   const b = $(id);
@@ -855,6 +868,7 @@ addEventListener('keydown', (e) => {
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL) setMode('heat');
   if (k === 'x') setMode('gun');
+  if (k === 'j' && pane?.view?.entities_supported() && !pane.replay) setMode('blob');
   if (k === 'r') $('restart').click();
   if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
@@ -880,7 +894,7 @@ function overlay() {
   dirty = false;
   const r = brushPx();
   hose.gauge(pane.view, mode === 'drop', r, material);
-  const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
+  const at = pointer.inside && !pointer.rect && (mode !== 'blob' || pointer.erase) ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
   drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, marks, ring);
@@ -1029,7 +1043,7 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    } else if (p.guns && !p.replay && characters.busy()) p.view.sense();
+    } else if (!p.replay && (characters.busy() || p.view.entities_active() || mode === 'blob')) p.view.sense();
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };

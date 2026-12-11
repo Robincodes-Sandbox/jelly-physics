@@ -4,6 +4,22 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/blob-entities
+
+Ticket pixel-game-4#343. A sandbox entity that lands on terrain, rolls, squashes and hops. ADR 0125.
+
+### State
+
+- The WebGPU check holds blobs on a rock shelf and loose sand, erases each support, and checks the original handles
+  survive the fall. It also exercises the push brush and the existing in-game impact path.
+- The prototype has round contact and visual squash. Other entity shapes, limb physics and cast save support are
+  future work.
+
+### Try
+
+- Select **blob** or press **J**, then click in open space. A blob lands on material and moves on its own.
+- Draw a shelf, put a blob over it, and erase the shelf while it is standing there. Alt-drag beside it to push it.
+
 ## bodyfriction
 
 Ticket pixel-game-4#313, branch `bodyfriction` from `train` with `footing` merged in. Plan: docs/plans/bodyfriction.md,

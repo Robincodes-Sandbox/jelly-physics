@@ -1,7 +1,4 @@
-//! The viewer's WebGPU path (ADR 0032): a scene's starting matter handed to the GPU solver, which steps and draws
-//! into a canvas without waiting on the GPU. Liquid of one density in fixed terrain, as the solver takes it; any
-//! other scene is refused with the reason, and the viewer runs the CPU wasm instead. No logic lives here. Built for
-//! wasm32 only: natively the solver has `jp live`.
+//! WebGPU viewer bindings (ADR 0032). The live GPU solver draws the scene directly into the canvas.
 #![cfg(target_arch = "wasm32")]
 
 use jp_gpu::{Input, Live, Rows};
@@ -16,6 +13,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod character;
+mod entities;
 mod figure_world;
 mod game_loop;
 mod game_probe;
@@ -71,6 +69,7 @@ pub struct GpuView {
     game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
+    entities: entities::Cast,
     /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
     sprays: sprayer::Sprays,
 }
@@ -368,6 +367,7 @@ impl GpuView {
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
+            entities: entities::Cast::new()?,
             sprays: Default::default(),
         })
     }
@@ -499,6 +499,7 @@ impl GpuView {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
         self.detach_cut();
         self.step_characters();
+        self.step_entities(&input);
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
@@ -520,6 +521,7 @@ impl GpuView {
     pub fn reset(&mut self) {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
+        self.clear_entities();
         self.reset_at = self.ticks;
     }
 

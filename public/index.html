@@ -48,7 +48,7 @@ body.pad header .pad-hint{display:block}
 #tools .modes button{flex:1;height:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
 #tools .modes button.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
 #tools .modes button[hidden]{display:none}
-#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c}
+#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c} #m-blob{--c:#98e56b}
 /* Every control shows its key in a small cap at its corner. */
 [data-key]{position:relative}
 [data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
@@ -336,6 +336,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
+    <button id="m-blob" hidden title="place a blob (J)" aria-label="place a blob">blob</button>
     <button id="m-gun" hidden title="place a turret (X)" aria-label="place a turret">turret</button>
   </div>
   <div id="picked"></div>
