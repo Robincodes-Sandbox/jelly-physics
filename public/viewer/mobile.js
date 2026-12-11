@@ -115,9 +115,8 @@ body.simple.phone #readout { display: none; }
 #mob-draw { --c: var(--draw); }
 #mob-fall { --c: #7be382; }
 #mob-vessel { --c: #94c6ff; }
-#mob-growth { --c: #9fca80; }
 #mob-blob { --c: #98e56b; }
-#mob-growth[hidden], #mob-blob[hidden] { display: none; }
+#mob-blob[hidden] { display: none; }
 #mob-spark { --c: #ffb830; }
 #mob-erase { --c: var(--erase); }
 #mob-tune-btn {
@@ -257,7 +256,6 @@ body.simple.phone #info {
     ['draw', 'fixed', 'fixed'],
     ['fall', 'fall', 'fall'],
     ['vessel', 'ring', 'ring'],
-    ['growth', 'growth', 'growth'],
     ['blob', 'blob', 'blob'],
     ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
@@ -276,7 +274,6 @@ body.simple.phone #info {
     b.append(s);
     b.onclick = () => {
       api.setMode(m);
-      if (m === 'growth') { closeTune(); openGrowthModal(); }
       sync();
     };
     bar.append(b);
@@ -525,30 +522,6 @@ function syncTune() {
   dirVal.textContent = `${Math.round((a * 180) / Math.PI)}°`;
 }
 
-function openGrowthModal() {
-  const list = document.createElement('div');
-  list.className = 'mob-mat-list';
-  for (const choice of api.growthChoices()) {
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = choice.selected ? 'mob-mat-row on' : 'mob-mat-row';
-    row.dataset.growth = String(choice.kind);
-    const meta = document.createElement('span');
-    meta.className = 'meta';
-    const name = document.createElement('span');
-    name.className = 'nm';
-    name.textContent = choice.name;
-    const description = document.createElement('span');
-    description.className = 'fa';
-    description.textContent = choice.description;
-    meta.append(name, description);
-    row.append(meta);
-    row.onclick = () => { api.chooseGrowth(choice.kind); modal.closeModal(); };
-    list.append(row);
-  }
-  modal.openModal({ id: 'mob-growth-modal', title: 'growth', body: list });
-}
-
 function openMaterialsModal() {
   const { mode, currentId, items } = api.materialsForModal();
   const list = document.createElement('div');
@@ -597,7 +570,6 @@ export function sync() {
   if (!active || !api) return;
   const st = api.brushState();
   for (const [m, b] of Object.entries(toolBtns)) b.classList.toggle('on', m === st.mode);
-  toolBtns.growth.hidden = !api.growthAvailable();
   toolBtns.blob.hidden = !api.blobAvailable();
   if (matBtn) {
     if (st.tileUrl) matBtn.style.setProperty('--tile', `url(${st.tileUrl})`);

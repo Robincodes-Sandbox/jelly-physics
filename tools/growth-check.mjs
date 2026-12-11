@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
-const base = new URL(process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/feat-growth/');
+const base = new URL(process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/feat-rendering/');
 const probe = new URL('?growth-check', base).href;
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -106,17 +106,20 @@ try {
   assert.deepEqual(result.lit, [3, 1, 12]);
   assert.deepEqual(result.burnt, [2, 0, 8]);
   assert.deepEqual(result.reset, [[0, 0, 0], 0, 0]);
-  await page.goto(base.href);
-  await page.waitForFunction(() => globalThis.jpDebug?.view()?.ticks() >= 4);
-  await page.keyboard.press('KeyU');
-  await page.locator('#growth-set [data-growth="2"]').click();
-  await page.locator('#growth-set [data-growth="2"].on').waitFor();
-  const surface = page.locator('.pane canvas:not(.over)').first();
-  const box = await surface.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForFunction(() => globalThis.jpDebug.view().body_trace().includes('body '));
+  const growthControls = '#m-growth, #growth-set, #mob-growth, #mob-growth-modal';
+  await page.addInitScript(() => {
+    localStorage.setItem('jp.prefs', JSON.stringify({ v: 1, mode: 'growth' }));
+  });
+  for (const url of [base.href, new URL('?full', base).href]) {
+    await page.goto(url);
+    await page.waitForFunction(() => globalThis.jpDebug?.view()?.ticks() >= 4);
+    await page.locator('#m-drop.on').waitFor();
+    await page.keyboard.press('KeyU');
+    assert.equal(await page.locator(growthControls).count(), 0);
+    assert.equal(await page.locator('#m-drop.on').count(), 1);
+  }
   assert.deepEqual(errors, []);
-  console.log('Growth tool and pillar placement passed in the viewer');
+  console.log('Growth controls and shortcut are disabled in both desktop modes');
 
   await page.close();
   const phone = await browser.newPage({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true });
@@ -124,12 +127,9 @@ try {
   await phone.waitForFunction(() => document.body.classList.contains('phone') && globalThis.jpDebug?.view()?.ticks() >= 4);
   const skipTour = phone.getByRole('button', { name: 'skip tour' });
   if (await skipTour.isVisible()) await skipTour.tap();
-  await phone.locator('#mob-growth').tap();
-  await phone.locator('#mob-growth-modal [data-growth="1"]').tap();
-  assert.equal(await phone.locator('#growth-set [data-growth="1"]').getAttribute('aria-pressed'), 'true');
-  await phone.locator('#mob-growth').tap();
-  await phone.locator('#mob-growth-modal [data-growth="1"].on').waitFor();
-  console.log('Growth selection passed in the phone toolbar');
+  await phone.locator('#mob-drop.on').waitFor();
+  assert.equal(await phone.locator(growthControls).count(), 0);
+  console.log('Growth controls are absent from the phone toolbar');
 } finally {
   await browser.close();
 }

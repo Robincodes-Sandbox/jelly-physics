@@ -142,7 +142,7 @@ function mobileBlobOptions() {
 hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, fall: 0, vessel: 0, spark: 0, erase: 0 };
-let vesselShape = 0, vesselWallPx = 5, growthKind = 0;
+let vesselShape = 0, vesselWallPx = 5;
 const vesselRadiusPx = () => Math.max(14 * DENSITY, Math.min(60 * DENSITY, Math.round(16 * DENSITY + brushPx() * 1.15)));
 const vesselWallWorldPx = () => Math.max(2, Math.round(vesselWallPx * DENSITY));
 // The saved picks are names; they become ids once a scene's materials exist.
@@ -172,7 +172,7 @@ function materialName(h, id) {
 const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam', 'gunpowder', 'nitroglycerin', 'c4', 'thermite'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
-// tile's title, from data/materials.toml. The packed-soil tile makes a fixed bed for the Growth tool.
+// tile's title, from data/materials.toml.
 // NEW LIQUIDS (pixel-game-4#59): shift+8, shift+9 and shift+0 are mercury, baked beans and liquid nitrogen. Baked
 // beans took oobleck's place (pixel-game-4#91); oobleck stays in the table as the shear-thickening test material. A place
 // whose material the table lacks is left out, so they appear with no change here once #59 is merged. Fire and smoke
@@ -682,13 +682,6 @@ async function start(bytes, playground) {
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     // The turret tool puts a gun on what is under the pointer, facing the box's middle, and the player takes it.
     if (mode === 'gun' && view && !replay && e.button === 0) { at(e); placeTurret(pointer.x, pointer.y); return; }
-    if (mode === 'growth' && view && !replay && e.button === 0 && !e.shiftKey && !phone.erasing()) {
-      at(e);
-      view.place_growth(growthKind, pointer.cx, pointer.cy);
-      needPresent = true;
-      dirty = true;
-      return;
-    }
     // The ring / vessel tool stamps a fixed-ground hollow Ring, Box, or Cup that cracks under overpressure.
     if (mode === 'vessel' && view && !replay && e.button === 0) {
       at(e);
@@ -950,7 +943,6 @@ function setMode(m) {
   if (!simple.ON && m === 'fall') m = 'draw';
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
   if (m === 'gun' && !pane?.guns) m = 'drop';
-  if (m === 'growth' && !pane?.view) m = 'drop';
   const canBlob = blobAvailable();
   if (m === 'blob' && !canBlob) m = 'drop';
   if (mode) toolSize[mode] = $('brush').value;
@@ -967,9 +959,6 @@ function setMode(m) {
   if (m === 'vessel' && pane && (!picked.vessel || jp.jp_material_family(pane.h, picked.vessel) !== 0)) {
     picked.vessel = materialId(pane.h, 'concrete') || materialId(pane.h, 'steel') || picked.draw;
   }
-  $('m-growth').hidden = !pane?.view;
-  $('m-growth').classList.toggle('on', m === 'growth');
-  $('growth-set').hidden = m !== 'growth';
   $('m-spark').hidden = !pane?.view;
   $('m-spark').classList.toggle('on', m === 'spark');
   $('m-erase').classList.toggle('on', m === 'erase');
@@ -983,7 +972,7 @@ function setMode(m) {
   $('gun-keys').hidden = simple.ON || m !== 'gun';
   if (pane?.guns) showSets(pane.guns); else { $('laser-set').hidden = true; $('charge-set').hidden = true; }
   $('keys').style.display = m === 'gun' || m === 'blob' ? 'none' : '';
-  $('size').parentElement.style.display = m === 'gun' || m === 'growth' || m === 'blob' ? 'none' : '';
+  $('size').parentElement.style.display = m === 'gun' || m === 'blob' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
   hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); mobile.sync(); dirty = true;
@@ -1010,17 +999,6 @@ $('vessel-stress-btn').onclick = () => {
   maps.pressure.flip();
   $('vessel-stress-btn').classList.toggle('on', maps.pressure.on);
 };
-const growthChoices = [...$('growth-set').querySelectorAll('[data-growth]')];
-function chooseGrowth(kind) {
-  growthKind = kind;
-  for (const button of growthChoices) {
-    const selected = Number(button.dataset.growth) === kind;
-    button.classList.toggle('on', selected);
-    button.setAttribute('aria-pressed', String(selected));
-  }
-}
-$('m-growth').onclick = () => setMode('growth');
-for (const button of growthChoices) button.onclick = () => chooseGrowth(Number(button.dataset.growth));
 $('m-spark').onclick = () => setMode('spark');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
@@ -1111,7 +1089,6 @@ addEventListener('keydown', (e) => {
   if (k === 'b') setMode('draw');
   if (k === 'v' && simple.ON) setMode('fall');
   if (k === 'c' && pane?.view) setMode('vessel');
-  if (k === 'u' && pane?.view) setMode('growth');
   if (k === 'f' && pane?.view) setMode('spark');
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL && !simple.ON) setMode('heat');
@@ -1135,7 +1112,7 @@ for (const [type, down] of [['keydown', true], ['keyup', false]]) {
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
 // The brush ring in the tool's colour, as in the stylesheet.
-const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], vessel: [148, 198, 255], growth: [159, 202, 128], spark: [255, 184, 48], erase: [255, 127, 168], heat: [255, 138, 61] };
+const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], vessel: [148, 198, 255], spark: [255, 184, 48], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
 let hadVesselGhost = false;
 function overlay() {
@@ -1612,16 +1589,8 @@ mobile.setup({
   simpleOn: simple.ON,
   phoneOn: phone.on,
   setMode,
-  growthAvailable: () => !!pane?.view,
   blobAvailable,
   blobOptions: mobileBlobOptions,
-  growthChoices: () => growthChoices.map(button => ({
-    kind: Number(button.dataset.growth),
-    name: button.textContent,
-    description: button.title,
-    selected: Number(button.dataset.growth) === growthKind,
-  })),
-  chooseGrowth,
   pickMaterial: (id) => choose(mode, id),
   setBrushIndex: (i) => {
     const s = $('brush');

@@ -1,3 +1,8 @@
+# Growth placement controls, 11 Dec
+
+- `feat/rendering` (#352) removes the Growth button, tree/grass/pillar picker, and U shortcut on desktop and phone.
+- Existing growth in setups and replays still runs. `node tools/growth-check.mjs` covers setup restoration and the removed controls.
+
 # Sandbox playgrounds and props, 11 Dec
 
 - `feat/rendering` (#348–#351, ADR 0129) adds Levels, Platforms and Landscape to Load, protected walls that the

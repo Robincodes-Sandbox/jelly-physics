@@ -53,11 +53,7 @@ body.pad header .pad-hint{display:block}
 #m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-fall{--c:#7be382} #m-vessel{--c:#94c6ff} #m-spark{--c:#ffb830} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c}
 #vessel-set{display:flex;flex-direction:column;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
 #vessel-set[hidden]{display:none}
-#growth-set{display:flex;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--line)}
-#growth-set[hidden]{display:none}
-#growth-set button{flex:1;min-height:25px}
-#growth-set button.on{background:#9fca80;color:var(--bg);border-color:#9fca80}
-#m-growth{--c:#9fca80} #m-blob{--c:#98e56b}
+#m-blob{--c:#98e56b}
 .blob-options{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;margin-top:5px}
 .blob-options[hidden],.blob-options [hidden]{display:none}
 .blob-options label{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
@@ -292,7 +288,6 @@ body:not(.phone) #palette button.custom .ed{color:var(--hot);border-color:var(--
 /* The tools' windows are only boxes for wider screens: on a phone their contents lay out as before. */
 body.phone .win{display:contents}
 body.phone #tools .modes{order:-2;grid-column:1/-1;flex-wrap:wrap}
-body.phone #growth-set{grid-column:1/-1}
 body.phone #palette{order:-1}
 /* phone.js: a compact top bar with the map toggles in it, the scene on top and the tools in a strip under it
    (portrait) or a column beside it (landscape). Touch has no keys, so no keycaps. */
@@ -390,7 +385,6 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"><span class="m-lbl">fixed</span></button>
     <button id="m-fall" hidden data-icon="fall" data-px="28" title="draw falling (V)" aria-label="draw falling"><span class="m-lbl">fall</span></button>
     <button id="m-vessel" data-icon="ring" data-px="28" title="ring / vessel (C): place fixed ring, box, or cup that cracks under overpressure" aria-label="ring vessel"><span class="m-lbl">ring</span></button>
-    <button id="m-growth" hidden data-icon="growth" data-px="28" title="growth (U)" aria-label="growth"><span class="m-lbl">growth</span></button>
     <button id="m-blob" hidden data-icon="blob" data-px="28" title="place a blob, crate, or barrel (J)" aria-label="place an entity"><span class="m-lbl">blob</span></button>
     <button id="m-spark" data-icon="spark" data-px="28" title="spark / ignite (F): light fuses, thermite, or detonate C4" aria-label="spark"><span class="m-lbl">spark</span></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"><span class="m-lbl">erase</span></button>
@@ -408,11 +402,6 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <label data-blob-only>Shape <select data-blob-shape><option value="0">Circle</option><option value="1">Cube</option><option value="2">Triangle</option><option value="3">Pentagon</option></select></label>
     <label data-blob-only>Size <select data-blob-size><option value="0">Small</option><option value="1" selected>Medium</option><option value="2">Large</option></select></label>
     <label data-blob-only><input type="checkbox" data-blob-colour checked> Random colour</label>
-  </div>
-  <div id="growth-set" hidden aria-label="growth type">
-    <button type="button" class="on" data-growth="0" aria-pressed="true" title="Plant on exposed soil or turf">tree</button>
-    <button type="button" data-growth="1" aria-pressed="false" title="Plant on exposed soil or turf">grass</button>
-    <button type="button" data-growth="2" aria-pressed="false" title="Drop a stone pillar above the ground">pillar</button>
   </div>
   <div id="vessel-set" hidden>
     <div class="row" title="fixed vessel shape"><span class="lbl">form</span><button type="button" data-vessel-shape="0" class="on">ring</button><button type="button" data-vessel-shape="1">box</button><button type="button" data-vessel-shape="2">cup</button></div>
