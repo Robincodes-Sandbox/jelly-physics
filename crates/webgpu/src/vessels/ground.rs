@@ -345,11 +345,7 @@ impl Ground {
     }
 
     pub fn material(&self, x: i32, y: i32) -> u16 {
-        if x >= 0 && y >= 0 && x < self.w && y < self.h {
-            self.solid[self.index(x, y)]
-        } else {
-            0
-        }
+        if x >= 0 && y >= 0 && x < self.w && y < self.h { self.solid[self.index(x, y)] } else { 0 }
     }
 
     pub fn label(&self, pixel: usize) -> Option<usize> {

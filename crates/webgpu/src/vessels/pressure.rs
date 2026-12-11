@@ -127,7 +127,9 @@ impl Vessels {
         let can_fill = self.needs_particles(world.sim, world.live.particles());
         let revision = world.sim.world.revision();
         let terrain_changed = self.last_ground_revision.replace(revision) != Some(revision);
-        if !can_fill && self.peak_stress == 0.0 && self.damage.len() == self.cracked_vis.len()
+        if !can_fill
+            && self.peak_stress == 0.0
+            && self.damage.len() == self.cracked_vis.len()
             && self.bodies.damage.is_empty()
             && (!terrain_changed || self.damage.is_empty())
         {
@@ -137,11 +139,7 @@ impl Vessels {
         if can_fill && copy_tick <= self.last_copy_tick {
             return;
         }
-        let tick_dt = if can_fill && self.last_copy_tick > 0.0 {
-            ((copy_tick - self.last_copy_tick) as f32 * dt).clamp(dt, 0.25)
-        } else {
-            dt
-        };
+        let tick_dt = if can_fill && self.last_copy_tick > 0.0 { ((copy_tick - self.last_copy_tick) as f32 * dt).clamp(dt, 0.25) } else { dt };
         if can_fill {
             self.last_copy_tick = copy_tick;
             if !self.ground.cavities.is_empty() {
@@ -279,10 +277,7 @@ impl Vessels {
                 // snaps all active sibling cracks (>= 0.45) together so the ring shatters in ALL directions!
                 // In ductile steel/wood, only cracks that individually reached >= 0.92 tear open.
                 let sibling_thresh = if dom_ws.brittle { 0.35 } else { 0.92 };
-                let faults: Vec<_> = fault_dmgs
-                    .into_iter()
-                    .filter_map(|(fault, damage)| (damage >= sibling_thresh).then_some(fault))
-                    .collect();
+                let faults: Vec<_> = fault_dmgs.into_iter().filter_map(|(fault, damage)| (damage >= sibling_thresh).then_some(fault)).collect();
                 if !faults.is_empty() {
                     burst_plans.push(BurstPlan { cx: cav.cx, cy: cav.cy, p_eff: pressure, brittle: dom_ws.brittle, faults });
                 }
@@ -355,10 +350,8 @@ impl Vessels {
                         if pixels.is_empty() {
                             continue;
                         }
-                        let debris_list: Vec<_> = pixels
-                            .iter()
-                            .map(|&(qx, qy)| (qx, qy, world.props(world.ground_material(qx, qy)).and_then(|p| p.debris)))
-                            .collect();
+                        let debris_list: Vec<_> =
+                            pixels.iter().map(|&(qx, qy)| (qx, qy, world.props(world.ground_material(qx, qy)).and_then(|p| p.debris))).collect();
                         world.break_cell(cell_key, &pixels);
                         self.ruptured_cells += 1;
                         any_broken = true;
@@ -461,5 +454,4 @@ impl Vessels {
             self.fx.drain(..cut);
         }
     }
-
 }

@@ -4,10 +4,10 @@
 //! other stages of brief 4.4 slot in as their solvers arrive.
 
 mod command;
+pub mod growth;
 mod hold;
 mod save;
 mod settle;
-pub mod growth;
 pub mod shape;
 mod snapshot;
 

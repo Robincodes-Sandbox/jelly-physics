@@ -5,7 +5,10 @@ use jp_play::Matter;
 use jp_sim::PixelRect;
 
 use super::{MAX_VESSEL_RADIUS, Vessels, ground::DIRS};
-use crate::{explosives::FX_SPALL, strike::{self, World}};
+use crate::{
+    explosives::FX_SPALL,
+    strike::{self, World},
+};
 
 /// Keep shard work proportional to the largest vessel the tool can stamp (scaled by density^2 at runtime).
 const BASE_MAX_SHARD_PX: usize = 2_800;
@@ -40,15 +43,7 @@ impl Vessels {
     /// Inspects fixed-ground wall sections bordering freshly broken cracks: whenever cracks split a vessel into
     /// 2+ disconnected pieces (or break an upper arc free from a floor-anchored base), converts each
     /// unanchored shard into a real falling, colliding `jp-bodies` rigid body kicked radially outward!
-    pub(super) fn detach_fractured_shards(
-        &mut self,
-        world: &mut World<'_>,
-        breach_pixels: &[(i32, i32)],
-        cx: f32,
-        cy: f32,
-        p_eff: f32,
-        brittle: bool,
-    ) {
+    pub(super) fn detach_fractured_shards(&mut self, world: &mut World<'_>, breach_pixels: &[(i32, i32)], cx: f32, cy: f32, p_eff: f32, brittle: bool) {
         let w = self.w;
         let h = self.h;
         let d = Self::density(world.sim);
@@ -216,13 +211,7 @@ impl Vessels {
             if want_body {
                 let bw = x1 - x0;
                 let bh = y1 - y0;
-                let mut mask = Mask {
-                    w: bw,
-                    h: bh,
-                    material: vec![0; (bw * bh) as usize],
-                    seed: vec![0; (bw * bh) as usize],
-                    units: None,
-                };
+                let mut mask = Mask { w: bw, h: bh, material: vec![0; (bw * bh) as usize], seed: vec![0; (bw * bh) as usize], units: None };
                 for &(x, y, mat, seed) in &snapshot {
                     let i = ((y - y0) * bw + (x - x0)) as usize;
                     mask.material[i] = mat;

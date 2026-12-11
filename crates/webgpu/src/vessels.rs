@@ -109,16 +109,8 @@ pub(crate) struct Vessels {
 impl Vessels {
     pub(crate) fn new(table: &jp_materials::Table) -> Vessels {
         let grain = (0..=table.len()).map(|id| table.family(MaterialId(id as u16)) == Some(Family::Granular)).collect();
-        let strengths = (0..=table.len())
-            .map(|id| wall_strength(table.get(MaterialId(id as u16)).map_or("", |m| m.name.as_str())))
-            .collect();
-        Vessels {
-            ground: ground::Ground::new(table),
-            grain,
-            strengths,
-            rng: 0x9e37_79b9_7f4a_7c15,
-            ..Vessels::default()
-        }
+        let strengths = (0..=table.len()).map(|id| wall_strength(table.get(MaterialId(id as u16)).map_or("", |m| m.name.as_str()))).collect();
+        Vessels { ground: ground::Ground::new(table), grain, strengths, rng: 0x9e37_79b9_7f4a_7c15, ..Vessels::default() }
     }
 
     fn strength_of(&self, mat_id: u16) -> WallStrength {
@@ -227,15 +219,7 @@ impl Vessels {
     /// Stamps a hollow fixed-ground Ring (`shape=0`), Box (`shape=1`), or open-top Cup (`shape=2`)
     /// centred at world pixel `(cx, cy)` with outer radius `radius_px` and wall thickness `wall_px`.
     /// Returns the number of solid wall pixels painted.
-    pub(crate) fn paint_vessel(
-        &mut self,
-        world: &mut World<'_>,
-        shape: u32,
-        material: u16,
-        (cx, cy): (i32, i32),
-        radius_px: i32,
-        wall_px: i32,
-    ) -> u32 {
+    pub(crate) fn paint_vessel(&mut self, world: &mut World<'_>, shape: u32, material: u16, (cx, cy): (i32, i32), radius_px: i32, wall_px: i32) -> u32 {
         let m = MaterialId(material);
         if world.sim.table.family(m) != Some(Family::Solid) {
             return 0;

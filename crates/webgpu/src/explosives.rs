@@ -293,11 +293,7 @@ impl Explosives {
     }
 
     pub(crate) fn has_active_work(&self) -> bool {
-        !self.sparks.is_empty()
-            || !self.pulses.is_empty()
-            || !self.heaves.is_empty()
-            || !self.burning_gp.is_empty()
-            || !self.burning_th.is_empty()
+        !self.sparks.is_empty() || !self.pulses.is_empty() || !self.heaves.is_empty() || !self.burning_gp.is_empty() || !self.burning_th.is_empty()
     }
 
     pub(crate) fn busy(&self) -> bool {
@@ -306,11 +302,7 @@ impl Explosives {
 
     #[inline]
     fn idx(&self, x: i32, y: i32) -> Option<usize> {
-        if x >= 0 && y >= 0 && x < self.w && y < self.h {
-            Some((y * self.w + x) as usize)
-        } else {
-            None
-        }
+        if x >= 0 && y >= 0 && x < self.w && y < self.h { Some((y * self.w + x) as usize) } else { None }
     }
 
     fn next_f32(&mut self) -> f32 {
@@ -610,10 +602,7 @@ impl Explosives {
         let cy = sy / n;
 
         // Stray 1-2 px droplets or pixels inside a very recent blast's core just flash & vanish cleanly without re-blasting.
-        let too_recent = self
-            .recent_blasts
-            .iter()
-            .any(|&(bx, by, bt)| tick.saturating_sub(bt) < 12 && (bx - cx).hypot(by - cy) < 18.0);
+        let too_recent = self.recent_blasts.iter().any(|&(bx, by, bt)| tick.saturating_sub(bt) < 12 && (bx - cx).hypot(by - cy) < 18.0);
         if pixels.len() < 3 || too_recent {
             self.fx.extend_from_slice(&[FX_FUSE_SPARK, cx, cy, 4.0, 1.0, 0.0]);
             return;
@@ -798,10 +787,8 @@ impl Explosives {
                                 })
                                 .collect();
                             if !pixels.is_empty() {
-                                let debris: Vec<_> = pixels
-                                    .iter()
-                                    .map(|&(px, py)| (px, py, world.props(world.at(px, py).material).and_then(|p| p.debris)))
-                                    .collect();
+                                let debris: Vec<_> =
+                                    pixels.iter().map(|&(px, py)| (px, py, world.props(world.at(px, py).material).and_then(|p| p.debris))).collect();
                                 world.break_cell(key, &pixels);
                                 let v = v_base * 0.6 * falloff;
                                 for (px, py, dmat) in debris {
@@ -964,9 +951,7 @@ impl Explosives {
                     continue;
                 }
                 // Rigid body slam check.
-                let hit_body = fast_bodies
-                    .iter()
-                    .any(|&(bx, by, br)| (px as f32 - bx).hypot(py as f32 - by) <= br);
+                let hit_body = fast_bodies.iter().any(|&(bx, by, br)| (px as f32 - bx).hypot(py as f32 - by) <= br);
                 if hit_body {
                     nitro_seeds.push((px, py));
                     continue;
@@ -1209,7 +1194,13 @@ impl Explosives {
                         if dist2 <= 9 {
                             let c = world.at(nx, ny);
                             if c.kind == Kind::Ground {
-                                let gravity_bias = if dy < 0 { 2.4 } else if dy == 0 { 1.0 } else { 0.4 };
+                                let gravity_bias = if dy < 0 {
+                                    2.4
+                                } else if dy == 0 {
+                                    1.0
+                                } else {
+                                    0.4
+                                };
                                 let flux = dt * gravity_bias / (dist2 as f32).sqrt();
                                 *self.melt_dose.entry((nx, ny)).or_insert(0.0) += flux;
                             }
@@ -1260,10 +1251,8 @@ impl Explosives {
                 if !melted_cells.insert(key) {
                     continue;
                 }
-                let pixels: Vec<(i32, i32)> = (0..4)
-                    .map(|k| (key.0 + k % 2, key.1 + k / 2))
-                    .filter(|&(px, py)| world.at(px, py).kind == Kind::Ground)
-                    .collect();
+                let pixels: Vec<(i32, i32)> =
+                    (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(px, py)| world.at(px, py).kind == Kind::Ground).collect();
                 if pixels.is_empty() {
                     continue;
                 }

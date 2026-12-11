@@ -49,11 +49,7 @@ impl World<'_> {
     /// The ground record is authoritative, including loose material laid as held terrain.
     pub(crate) fn ground_material(&self, x: i32, y: i32) -> u16 {
         let p = self.sim.world.pixel(x, y);
-        if self.sim.table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0 {
-            p.material.0
-        } else {
-            0
-        }
+        if self.sim.table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0 { p.material.0 } else { 0 }
     }
 
     pub(crate) fn vacate_material(&mut self, x: i32, y: i32, material: u16) {

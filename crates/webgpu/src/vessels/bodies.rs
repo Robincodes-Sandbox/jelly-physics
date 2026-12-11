@@ -147,14 +147,7 @@ impl BodyVessels {
 
     /// Evaluates over-compressed matter inside rigid-body sealed cavities, grows body-local radial cracks,
     /// appends world-transformed stress/crack overlay points, and splits ruptured bodies via `Bodies::edit`.
-    pub(super) fn step(
-        vessels: &mut Vessels,
-        world: &mut World<'_>,
-        can_fill: bool,
-        tick_dt: f32,
-        peak: &mut f32,
-        stress_points: &mut Vec<[f32; 4]>,
-    ) {
+    pub(super) fn step(vessels: &mut Vessels, world: &mut World<'_>, can_fill: bool, tick_dt: f32, peak: &mut f32, stress_points: &mut Vec<[f32; 4]>) {
         let s = world.sim.settings.pixel_size_m;
         if s <= 0.0 {
             return;
@@ -268,10 +261,7 @@ impl BodyVessels {
                     let corner_k = if solid_n >= 3 { 1.30 } else { 1.0 };
                     let ratio = (pressure / cap) * corner_k;
                     *peak = peak.max(ratio);
-                    active_stress
-                        .entry((ab.id, gx, gy))
-                        .and_modify(|s| *s = s.max(ratio.min(1.5)))
-                        .or_insert(ratio.min(1.5));
+                    active_stress.entry((ab.id, gx, gy)).and_modify(|s| *s = s.max(ratio.min(1.5))).or_insert(ratio.min(1.5));
 
                     if ratio >= 0.42 {
                         let angle = (gy as f32 - cav.cy).atan2(gx as f32 - cav.cx);
@@ -332,10 +322,7 @@ impl BodyVessels {
                                 newly_cracked_world = Some(local_to_world(ab.ox_px, ab.oy_px, ab.pose, cx_p as f32 + 0.5, cy_p as f32 + 0.5));
                             }
                         }
-                        active_stress
-                            .entry((ab.id, cx_p, cy_p))
-                            .and_modify(|s| *s = s.max(fault.ratio.min(1.5)))
-                            .or_insert(fault.ratio.min(1.5));
+                        active_stress.entry((ab.id, cx_p, cy_p)).and_modify(|s| *s = s.max(fault.ratio.min(1.5))).or_insert(fault.ratio.min(1.5));
                     }
 
                     if next >= 1.0 {
@@ -346,10 +333,7 @@ impl BodyVessels {
 
                 if any_reached_failure && burst_plans.len() < MAX_BODY_BURSTS_PER_TICK {
                     let sibling_thresh = if dom_ws.brittle { 0.35 } else { 0.92 };
-                    let faults: Vec<_> = fault_dmgs
-                        .into_iter()
-                        .filter_map(|(fault, damage)| (damage >= sibling_thresh).then_some(fault))
-                        .collect();
+                    let faults: Vec<_> = fault_dmgs.into_iter().filter_map(|(fault, damage)| (damage >= sibling_thresh).then_some(fault)).collect();
                     if !faults.is_empty() {
                         burst_plans.push(BodyBurstPlan {
                             body_id: ab.id,
@@ -427,14 +411,7 @@ impl BodyVessels {
                     let wny = nx * pose.sin + ny * pose.cos;
                     jet_sites.push(((wbx, wby), [wnx, wny]));
                     let variant = if plan.brittle { 1.0 } else { 0.0 };
-                    vessels.fx.extend_from_slice(&[
-                        FX_VESSEL_BURST,
-                        wbx,
-                        wby,
-                        (5.0 + plan.p_eff * 4.0).min(12.0),
-                        variant,
-                        f32::from(mat_id),
-                    ]);
+                    vessels.fx.extend_from_slice(&[FX_VESSEL_BURST, wbx, wby, (5.0 + plan.p_eff * 4.0).min(12.0), variant, f32::from(mat_id)]);
                 }
             }
 
@@ -823,14 +800,7 @@ fn measure_body_pressure(ab: &ActiveBody, cached: &BodyCache, cid: usize) -> Opt
     (pressure > 0.03).then_some((pressure, granular))
 }
 
-fn body_wall_thickness(
-    mask: &Mask,
-    damage: &HashMap<(u32, i32, i32), f32>,
-    body_id: u32,
-    (gx, gy): (i32, i32),
-    (nx, ny): (f32, f32),
-    max_steps: i32,
-) -> i32 {
+fn body_wall_thickness(mask: &Mask, damage: &HashMap<(u32, i32, i32), f32>, body_id: u32, (gx, gy): (i32, i32), (nx, ny): (f32, f32), max_steps: i32) -> i32 {
     let mut t_px = 1i32;
     for step in 1..=max_steps {
         let sx = gx + (nx * step as f32).round() as i32;
@@ -851,8 +821,7 @@ fn local_to_world(ox_px: f32, oy_px: f32, pose: Pose, lx: f32, ly: f32) -> (f32,
 
 fn body_aabb(ox_px: f32, oy_px: f32, w: i32, h: i32, cos: f32, sin: f32) -> [f32; 4] {
     let (fw, fh) = (w as f32, h as f32);
-    let corners = [(0.0, 0.0), (fw, 0.0), (0.0, fh), (fw, fh)]
-        .map(|(u, v)| (ox_px + u * cos - v * sin, oy_px + u * sin + v * cos));
+    let corners = [(0.0, 0.0), (fw, 0.0), (0.0, fh), (fw, fh)].map(|(u, v)| (ox_px + u * cos - v * sin, oy_px + u * sin + v * cos));
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for (x, y) in corners {
         x0 = x0.min(x);
@@ -896,15 +865,7 @@ fn spawn_removed_debris(vessels: &mut Vessels, world: &mut World<'_>, removed: &
     }
 }
 
-fn launch_split_pieces(
-    vessels: &mut Vessels,
-    world: &mut World<'_>,
-    pieces: &[(u32, jp_bodies::Piece)],
-    wcx: f32,
-    wcy: f32,
-    launch_spd: f32,
-    density: i32,
-) {
+fn launch_split_pieces(vessels: &mut Vessels, world: &mut World<'_>, pieces: &[(u32, jp_bodies::Piece)], wcx: f32, wcy: f32, launch_spd: f32, density: i32) {
     let s = world.sim.settings.pixel_size_m;
     let d2 = (density.max(1) as usize).saturating_mul(density.max(1) as usize);
     let body_min = (world.sim.settings.hold.body_min_px as usize).max(8 * d2);

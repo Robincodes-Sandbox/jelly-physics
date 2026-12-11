@@ -157,11 +157,7 @@ fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
     }
 
     // Dynamic / rigid bodies (skipping puppets and driven machines).
-    let bodies: Vec<_> = sim
-        .bodies
-        .iter()
-        .filter(|(b, _)| !b.driven() && !sim.bodies.is_puppet(b.id) && b.mask.w > 0 && b.mask.h > 0)
-        .collect();
+    let bodies: Vec<_> = sim.bodies.iter().filter(|(b, _)| !b.driven() && !sim.bodies.is_puppet(b.id) && b.mask.w > 0 && b.mask.h > 0).collect();
     push_u32(&mut out, bodies.len() as u32);
     for (b, pose) in bodies {
         push_f32(&mut out, pose.x_m);
@@ -274,7 +270,8 @@ impl GpuView {
         }
         let mut names: Vec<String> = Vec::new();
         for (id, &on) in used.iter().enumerate() {
-            if on && id > 0
+            if on
+                && id > 0
                 && let Some(row) = self.sim.table.get(MaterialId(id as u16))
             {
                 names.push(json_escape(&row.name));

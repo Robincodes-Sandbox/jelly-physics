@@ -344,7 +344,7 @@ impl GpuView {
     }
 
     pub(super) fn load_growth(&mut self, bytes: &[u8]) {
-        for b in bytes.chunks_exact(SNAP_RECORD).take(LIMIT) {
+        for b in bytes.as_chunks::<SNAP_RECORD>().0.iter().take(LIMIT) {
             let kind = match b[0] {
                 0 => Plant::Tree,
                 1 => Plant::Grass,

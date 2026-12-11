@@ -173,11 +173,8 @@ pub fn sandbox_sized(table: &Table, settings: &Settings, inner_w: i32, inner_h: 
     let iw = (inner_w.clamp(SANDBOX_MIN, SANDBOX_MAX) / 2) * 2;
     let ih = (inner_h.clamp(SANDBOX_MIN, SANDBOX_MAX) / 2) * 2;
     let (w, h, wall) = (iw * d, ih * d, WALL * d);
-    let commands = vec![
-        fill(rock, rect(0, 0, w + 2 * wall, wall)),
-        fill(rock, rect(0, wall, wall, wall + h)),
-        fill(rock, rect(w + wall, wall, w + 2 * wall, wall + h)),
-    ];
+    let commands =
+        vec![fill(rock, rect(0, 0, w + 2 * wall, wall)), fill(rock, rect(0, wall, wall, wall + h)), fill(rock, rect(w + wall, wall, w + 2 * wall, wall + h))];
     let view = View { x0: 0, y0: 0, w: (w + 2 * wall) as usize, h: (h + wall) as usize };
     Scene { id: SceneId::Sandbox, commands, duration_s: f64::INFINITY, view }
 }
