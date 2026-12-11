@@ -168,12 +168,20 @@ try {
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 740 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true });
   watch(phone);
+  let customListReady;
+  const customList = new Promise((resolve) => { customListReady = resolve; });
+  await phone.route('**/notes/setups.php', async (route) => {
+    await customList;
+    await route.fulfill({ contentType: 'text/plain', body: 'local fixture' });
+  });
   await phone.goto(new URL('?start=empty&quality=low', base).href);
   await phone.waitForFunction(() => document.body.classList.contains('phone') && globalThis.jpDebug?.view()?.entities_supported());
   const skipPhone = phone.getByRole('button', { name: /skip tour|play now/i });
   if (await skipPhone.isVisible()) await skipPhone.tap();
   await phone.locator('#setups-btn').tap();
+  await phone.locator('#setups-list [data-id="@platforms"]').waitFor({ timeout: 5000 });
   assert.equal(await phone.locator('#setups-list [data-preset]').count(), 3);
+  customListReady();
   await phone.locator('#setups-list [data-id="@platforms"] button').tap();
   await phone.waitForFunction(() => document.querySelector('#setups-btn .now').textContent === 'Platforms');
   await phone.locator('#mob-blob').tap();

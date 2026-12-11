@@ -354,14 +354,15 @@ export function init(callbacks) {
   const cancelBtn = $('setup-cancel');
   if (!btn || !list || !saveBtn || !pop || !input) return;
 
-  btn.onclick = async (e) => {
+  btn.onclick = (e) => {
     e.stopPropagation();
     const opening = list.hidden;
     closePopover();
     if (opening) {
-      await refresh();
+      renderList();
       list.hidden = false;
       btn.setAttribute('aria-expanded', 'true');
+      refresh().catch((error) => ctx.onError(error));
     } else {
       closeMenu();
     }
