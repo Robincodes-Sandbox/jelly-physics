@@ -258,10 +258,32 @@ try {
       ctx.drawImage(canvas, 0, 0);
       const pixel = (x, y) => [...ctx.getImageData(x, canvas.height - y - 1, 1, 1).data];
       const core = pixel(96, 78), head = pixel(96, 97), edge = pixel(73, 78);
-      optics[name] = { core, head, edge };
+      const detail = y => {
+        const line = Array.from({ length: 31 }, (_, i) => pixel(81 + i, y));
+        return Math.max(...line.slice(4, -4).map((rgb, i) =>
+          rgb.slice(0, 3).reduce((sum, c, channel) => sum + Math.abs(c - (line[i][channel] + line[i + 8][channel]) / 2), 0)));
+      };
+      optics[name] = { core, head, edge, detail: detail(78), airDetail: detail(97) };
       await globalThis.still?.(`fill-${name}`);
     }
-    return { refused, fills, ids: { water: ids.water, jelly: ids.jelly, honey: ids.honey }, sealed, tilt, least, rebound, landed, before, loaded, pressed, after, particles, releasedMaterials, hoseDx, sizes, loadedLarge, beforeFluid, loadedFluid, legacyFluid, pairDistance, pairStrain, pairTilt, cover, fixedBefore, fixedAfter, pinned, pinnedOnLoad, excavated, optics };
+    view.reset();
+    view.clear_air(false);
+    view.erase(6, 4, 183, 138);
+    view.paint(ids.rock, 6, 5, 183, 16);
+    if (view.spawn_gelatin(98, 43, ids.lava) == null) throw new Error('Could not place the lava rupture fixture');
+    await step(32);
+    await globalThis.still?.('lava-sealed');
+    for (let y = 70; y >= 34 && !inspect().broke; y--) {
+      view.paint(ids.rock, 66, y, 134, y + 1);
+      await step(3);
+    }
+    await step(25);
+    const lavaSpill = { ...inspect(), fluid: fluid().length, mask: view.gelatin_outlines().length, lava: 0 };
+    for (let i = 4, copy = view.copy(); i < copy.length; i += 5) {
+      if (copy[i] === ids.lava) lavaSpill.lava++;
+    }
+    await globalThis.still?.('lava-released');
+    return { refused, fills, ids: { water: ids.water, jelly: ids.jelly, honey: ids.honey }, sealed, tilt, least, rebound, landed, before, loaded, pressed, after, particles, releasedMaterials, hoseDx, sizes, loadedLarge, beforeFluid, loadedFluid, legacyFluid, pairDistance, pairStrain, pairTilt, cover, fixedBefore, fixedAfter, pinned, pinnedOnLoad, excavated, optics, lavaSpill };
   }, base.href);
   console.log(JSON.stringify({ ...physics, fixedBefore: undefined, fixedAfter: undefined, landed: undefined, before: undefined, loaded: undefined, pressed: undefined, loadedLarge: undefined }));
   assert.ok(physics.refused && physics.sealed, 'placement rejects solid fills and occupied space, and the intact fill remains sealed');
@@ -304,6 +326,15 @@ try {
   assert.ok(water.core[3] < honey.core[3] && honey.core[3] < mercury.core[3]);
   assert.ok(mercury.core[3] > 235 && mercury.edge[3] < mercury.core[3] - 40);
   assert.ok(mercury.head[3] < 75 && lava.core[3] > 235 && lava.core[0] > lava.core[2] * 2);
+  assert.ok(honey.detail > 10 && lava.detail > 20 && lava.detail > water.detail, 'sealed honey and lava have visible internal variation');
+  for (const fill of Object.values(physics.optics)) {
+    assert.deepEqual(fill.head, water.head, 'the air above the surface is independent of the fill');
+    assert.equal(fill.airDetail, water.airDetail, 'the fill pattern stops at the liquid surface');
+  }
+  assert.equal(physics.lavaSpill.broke, 1);
+  assert.equal(physics.lavaSpill.released, packed);
+  assert.equal(physics.lavaSpill.fluid + physics.lavaSpill.mask, 0, 'the sealed texture mask disappears on rupture');
+  assert.ok(physics.lavaSpill.lava > 0, 'the released material is ordinary lava');
   await page.close();
 
   for (const mobile of [false, true]) {

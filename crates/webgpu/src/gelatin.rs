@@ -213,9 +213,10 @@ impl Gelatin {
             let [dr, dg, db] = row.deep_rgb.unwrap_or(row.colour_rgb).map(|c| f32::from(c) / 255.);
             let path = (0.045 + 0.047 * cube.side_px as f32 * pixel_m).min(0.11);
             let hot = ((row.temperature_c - 120.) / 600.).clamp(0., 0.97);
+            let streak = row.viscosity_pa_s / (row.viscosity_pa_s + 0.5);
             look[cube.slot as usize] = GelatinLook {
                 surface: [x, y, width, slope],
-                wave: [bow, path, density.max(1.), 0.],
+                wave: [bow, path, density.max(1.), streak],
                 near: [r, g, b, row.absorption_per_m],
                 deep: [dr, dg, db, hot],
             };

@@ -45,6 +45,7 @@ pub const GELATIN_SLOTS: usize = 4;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct GelatinLook {
     pub surface: [f32; 4],
+    /// Bow in world pixels, optical path in metres, world pixels per play pixel, and the viscosity-driven stretch.
     pub wave: [f32; 4],
     pub near: [f32; 4],
     pub deep: [f32; 4],

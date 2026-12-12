@@ -53,6 +53,41 @@ fn rgb(c: u32) -> vec4<f32> {
     return vec4<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32((c >> 16u) & 255u), 255.0) / 255.0;
 }
 
+fn gelatin_mottle(cell: vec2<i32>) -> f32 {
+    let p = bitcast<vec2<u32>>(cell);
+    let h = 1103515245u * (p.x ^ (p.y * 2654435761u));
+    let mixed = (h ^ (h >> 16u)) * 2246822519u;
+    return f32((mixed ^ (mixed >> 13u)) >> 8u) / 16777216.0;
+}
+
+fn gelatin_noise(p: vec2<f32>) -> f32 {
+    let cell = vec2<i32>(floor(p));
+    let f = fract(p);
+    let t = f * f * (3.0 - 2.0 * f);
+    let lo = mix(gelatin_mottle(cell), gelatin_mottle(cell + vec2<i32>(1, 0)), t.x);
+    let hi = mix(gelatin_mottle(cell + vec2<i32>(0, 1)), gelatin_mottle(cell + vec2<i32>(1, 1)), t.x);
+    return mix(lo, hi, t.y);
+}
+
+// Sample in play pixels relative to the moving liquid surface. The wave carries the pattern with it.
+// The mask owns this detail, so released particles use the regular material renderer.
+fn gelatin_texture(gel: GelatinLook, x: f32, below: f32, rim: f32, attenuation: f32, dye: vec3<f32>) -> vec3<f32> {
+    let density = gel.wave.z;
+    let strength = smoothstep(0.0, 0.68, rim) * smoothstep(0.65, 2.8, below / density);
+    if (strength <= 0.0) { return dye; }
+    let side = x - gel.surface.x + gel.surface.w * below * 0.38 + 0.22 * gel.wave.x;
+    let p = vec2<f32>(side * mix(1.0, 0.68, gel.wave.w), below * mix(1.0, 1.26, gel.wave.w)) / density;
+    let folds = gelatin_noise(p * 0.13);
+    let flecks = gelatin_noise(p * 0.29 + vec2<f32>(3.6, 5.1) + 0.8 * folds);
+    let mottle = mix(folds, flecks, 0.37) - 0.5;
+    let variation = mix(0.14, 0.47, attenuation);
+    let embers = smoothstep(0.42, 0.85, 0.62 * folds + 0.38 * flecks);
+    let hot = gel.deep.w;
+    let mottled = dye * (1.0 + variation * mottle - 0.055 * hot);
+    let glow = mix(mottled, vec3<f32>(1.0, 0.74, 0.29), 0.42 * embers * hot);
+    return mix(dye, glow, strength);
+}
+
 fn gelatin_pixel(gel: GelatinLook, skin: u32, depth: u32, at_px: u32, clear: bool) -> vec4<f32> {
     let x = f32(i32(at_px % ctl.vw) + ctl.vx0) + 0.5;
     let y = f32(i32(at_px / ctl.vw) + ctl.vy0) + 0.5;
@@ -65,7 +100,7 @@ fn gelatin_pixel(gel: GelatinLook, skin: u32, depth: u32, at_px: u32, clear: boo
     let attenuation = 1.0 - exp(-max(gel.near.w, 0.7) * path);
     let liquid_depth = clamp(below / max(gel.surface.z * 1.55, 1.0), 0.0, 1.0);
     let dye = mix(gel.near.rgb, gel.deep.rgb, attenuation * (0.1 + 0.77 * liquid_depth));
-    let lit_dye = dye * (1.04 - 0.10 * liquid_depth - 0.03 * u);
+    let lit_dye = gelatin_texture(gel, x, below, rim, attenuation, dye) * (1.04 - 0.10 * liquid_depth - 0.03 * u);
     let liquid_alpha = wet * max(attenuation, gel.deep.w * smoothstep(0.0, 0.7, rim));
     let glaze = rgb(skin).rg;
     let meniscus = wet * (1.0 - smoothstep(0.22, 1.7 * gel.wave.z, abs(below))) * smoothstep(0.0, 0.5, rim);

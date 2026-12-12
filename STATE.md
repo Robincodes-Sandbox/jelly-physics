@@ -1,5 +1,6 @@
 # Gelatin membrane cube, 12 Dec
 
+- The sealed liquid now has subtle depth texture that follows the slosh. Lava shows brighter pockets and the released liquid uses its ordinary appearance. #360.
 - New cubes have a visible liquid surface that sloshes with acceleration and spin. The fill uses each liquid's colour and absorption, with clearer edges. Existing full-cube saves load intact. #358.
 - Fixed material can pin a chamber until it is cleared. Liquid and granular covers still load the membrane through the matter solver. #359.
 - In Blob options, choose Gelatin cube, its size and a liquid fill. The original square is Small. Medium and Large flex more and wobble longer after a hit, while the translucent skin refracts the backdrop. #355.
