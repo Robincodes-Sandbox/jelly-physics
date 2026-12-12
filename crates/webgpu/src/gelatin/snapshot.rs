@@ -81,11 +81,15 @@ impl GpuView {
             }
             let Some(slot) = self.gelatin.free_slot() else { break };
             let mut cube = Cube::new(mesh, side, wall, fill, slot);
-            cube.fill_rows = if legacy { cube.inner() } else { i32::from(u16_at(LEGACY_RECORD)) };
-            if !(1..=cube.inner()).contains(&cube.fill_rows) {
-                continue;
-            }
             if !legacy {
+                let saved_rows = i32::from(u16_at(LEGACY_RECORD));
+                if !(1..=cube.inner()).contains(&saved_rows) {
+                    continue;
+                }
+                // A tear may already have released some of its parcels. Only intact chambers are topped up.
+                if edge < NODES {
+                    cube.fill_rows = saved_rows;
+                }
                 let floats = bytes[LEGACY_RECORD + 2..].as_chunks::<4>().0;
                 cube.slosh = Slosh::restore(std::array::from_fn(|i| f32::from_le_bytes(floats[i])));
             }

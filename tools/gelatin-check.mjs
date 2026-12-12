@@ -114,6 +114,16 @@ try {
     view.reset();
     view.load_setup_snapshot(legacy);
     const legacyFluid = fluid();
+    const previousFill = bytes.slice();
+    new DataView(previousFill.buffer, previousFill.byteOffset).setUint16(end - 18, 36, true);
+    view.reset();
+    view.load_setup_snapshot(previousFill);
+    const toppedUp = fluid();
+    previousFill[tag + 8 + 6] = 3;
+    view.reset();
+    view.load_setup_snapshot(previousFill);
+    await step(24);
+    const resumedSpill = inspect().released;
     view.reset();
     view.load_setup_snapshot(bytes);
     const loaded = inspect();
@@ -187,7 +197,7 @@ try {
         peak = Math.max(peak, v);
         tail += v * v;
       });
-      sizes.push({ rest: beforeImpact.rest, peak, tail, largestCorner, minSlope, maxSlope });
+      sizes.push({ rest: beforeImpact.rest, fraction: fluid()[5], peak, tail, largestCorner, minSlope, maxSlope });
     }
     view.reset();
     view.erase(6, 4, 183, 138);
@@ -257,13 +267,13 @@ try {
       ctx.clearRect(0, 0, copy.width, copy.height);
       ctx.drawImage(canvas, 0, 0);
       const pixel = (x, y) => [...ctx.getImageData(x, canvas.height - y - 1, 1, 1).data];
-      const core = pixel(96, 78), head = pixel(96, 97), edge = pixel(73, 78);
+      const core = pixel(96, 78), top = pixel(96, 97), edge = pixel(73, 78), outside = pixel(96, 106);
       const detail = y => {
         const line = Array.from({ length: 31 }, (_, i) => pixel(81 + i, y));
         return Math.max(...line.slice(4, -4).map((rgb, i) =>
           rgb.slice(0, 3).reduce((sum, c, channel) => sum + Math.abs(c - (line[i][channel] + line[i + 8][channel]) / 2), 0)));
       };
-      optics[name] = { core, head, edge, detail: detail(78), airDetail: detail(97) };
+      optics[name] = { core, top, edge, outside, detail: detail(78) };
       await globalThis.still?.(`fill-${name}`);
     }
     view.reset();
@@ -283,7 +293,7 @@ try {
       if (copy[i] === ids.lava) lavaSpill.lava++;
     }
     await globalThis.still?.('lava-released');
-    return { refused, fills, ids: { water: ids.water, jelly: ids.jelly, honey: ids.honey }, sealed, tilt, least, rebound, landed, before, loaded, pressed, after, particles, releasedMaterials, hoseDx, sizes, loadedLarge, beforeFluid, loadedFluid, legacyFluid, pairDistance, pairStrain, pairTilt, cover, fixedBefore, fixedAfter, pinned, pinnedOnLoad, excavated, optics, lavaSpill };
+    return { refused, fills, ids: { water: ids.water, jelly: ids.jelly, honey: ids.honey }, sealed, tilt, least, rebound, landed, before, loaded, pressed, after, particles, releasedMaterials, hoseDx, sizes, loadedLarge, beforeFluid, loadedFluid, legacyFluid, toppedUp, resumedSpill, pairDistance, pairStrain, pairTilt, cover, fixedBefore, fixedAfter, pinned, pinnedOnLoad, excavated, optics, lavaSpill };
   }, base.href);
   console.log(JSON.stringify({ ...physics, fixedBefore: undefined, fixedAfter: undefined, landed: undefined, before: undefined, loaded: undefined, pressed: undefined, loadedLarge: undefined }));
   assert.ok(physics.refused && physics.sealed, 'placement rejects solid fills and occupied space, and the intact fill remains sealed');
@@ -296,7 +306,7 @@ try {
   const outlineX = physics.pressed.outline.filter((_, i) => i % 2 === 0);
   assert.ok(Math.max(...outlineX) - Math.min(...outlineX) > Math.sqrt(physics.pressed.rest) * 1.12, 'the sides bulge to preserve the fill volume');
   assert.equal(physics.after.broke, 1);
-  const core = 44 * Math.round(0.82 * 44);
+  const core = 44 ** 2;
   const packed = core + 48 ** 2 - 44 ** 2;
   assert.equal(physics.after.released, packed, 'the shell and liquid become ordinary particles, preserving the amount of each');
   assert.equal(physics.particles, packed);
@@ -310,8 +320,11 @@ try {
   assert.ok(physics.sizes[2].largestCorner < 0.24, 'the visible side curves smoothly through its midpoint during flex and recovery');
   assert.deepEqual(physics.loadedFluid, physics.beforeFluid);
   assert.equal(physics.legacyFluid[5], 1, 'GEL1 keeps its original completely full chamber');
-  assert.ok(physics.beforeFluid[5] > 0.8 && physics.beforeFluid[5] < 0.84);
-  assert.ok(physics.sizes.every(s => s.minSlope < -0.04 && s.maxSlope > 0.04), 'a jet tilts the fill and it sloshes back after impact');
+  assert.equal(physics.toppedUp[5], 1, 'intact GEL2 saves with headspace are filled to the membrane');
+  assert.equal(physics.resumedSpill, 44 * 36 + 48 ** 2 - 44 ** 2, 'an earlier ruptured cube retains its saved inventory');
+  assert.equal(physics.beforeFluid[5], 1, 'a new chamber uses its full liquid inventory');
+  assert.ok(physics.sizes.every(size => size.fraction === 1), 'all three sizes stay full through impact');
+  assert.ok(physics.sizes.every(s => s.minSlope < -0.04 && s.maxSlope > 0.04), 'a jet shifts the liquid texture both ways inside the full chamber');
   assert.ok(physics.cover.every(c => c.particles > 2000 && c.maxTravel <= 5.76), 'loose cover stays in the simulation without launching the cube');
   assert.ok(physics.pairDistance > 39 && physics.pairStrain > 0.025 && physics.pairTilt > 0.1, 'an offset drop deforms the stack and rotates the falling chamber without clipping through');
   assert.ok(physics.cover.every(c => c.maxStrain > 0.003), 'loose cover deforms the membrane');
@@ -325,12 +338,11 @@ try {
   const { water, honey, mercury, lava } = physics.optics;
   assert.ok(water.core[3] < honey.core[3] && honey.core[3] < mercury.core[3]);
   assert.ok(mercury.core[3] > 235 && mercury.edge[3] < mercury.core[3] - 40);
-  assert.ok(mercury.head[3] < 75 && lava.core[3] > 235 && lava.core[0] > lava.core[2] * 2);
+  assert.ok(lava.core[3] > 235 && lava.core[0] > lava.core[2] * 2);
+  assert.ok(mercury.top[3] > 215 && lava.top[3] > 215, 'opaque fills reach the upper membrane');
+  assert.ok(water.top[3] > 30 && water.top[3] < honey.top[3] && honey.top[3] < mercury.top[3], 'clear and viscous fills also reach the upper membrane');
   assert.ok(honey.detail > 10 && lava.detail > 20 && lava.detail > water.detail, 'sealed honey and lava have visible internal variation');
-  for (const fill of Object.values(physics.optics)) {
-    assert.deepEqual(fill.head, water.head, 'the air above the surface is independent of the fill');
-    assert.equal(fill.airDetail, water.airDetail, 'the fill pattern stops at the liquid surface');
-  }
+  assert.ok(Object.values(physics.optics).every(fill => fill.outside[3] === 0), 'the fill stops at the membrane');
   assert.equal(physics.lavaSpill.broke, 1);
   assert.equal(physics.lavaSpill.released, packed);
   assert.equal(physics.lavaSpill.fluid + physics.lavaSpill.mask, 0, 'the sealed texture mask disappears on rupture');

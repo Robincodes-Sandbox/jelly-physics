@@ -3,7 +3,7 @@
 mod outline;
 mod slosh;
 pub use outline::{OUTLINE_POINTS, POINTS_PER_NODE, RimPoint, contour};
-pub use slosh::{LiquidSurface, Slosh};
+pub use slosh::{LiquidFlow, Slosh};
 
 pub type Point = [f32; 2];
 pub const NODES: usize = 8;

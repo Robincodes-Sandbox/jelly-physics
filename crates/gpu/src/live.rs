@@ -40,11 +40,12 @@ use std::sync::{Arc, Mutex};
 
 pub const GELATIN_SLOTS: usize = 4;
 
-/// Parameters of the liquid surface and its optical path, indexed by the body stamp.
+/// Parameters of the internal flow and its optical path, indexed by the body stamp.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct GelatinLook {
-    pub surface: [f32; 4],
+    /// Chamber centre x, top y and half-width in world pixels, followed by flow tilt.
+    pub flow: [f32; 4],
     /// Bow in world pixels, optical path in metres, world pixels per play pixel, and the viscosity-driven stretch.
     pub wave: [f32; 4],
     pub near: [f32; 4],

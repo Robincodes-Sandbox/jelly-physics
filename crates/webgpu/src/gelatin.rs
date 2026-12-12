@@ -11,7 +11,7 @@ use jp_gpu::{BodyForces, GELATIN_SLOTS, GelatinLook, Input};
 use jp_materials::{Family, MaterialId};
 use jp_play::Matter;
 use jp_play::gelatin::{
-    LiquidSurface, Membrane, NODES, OUTLINE_POINTS, Point, Slosh, Wall, add, average, bounded, contour, cross, dot, length, mix, mul, sub, unit,
+    LiquidFlow, Membrane, NODES, OUTLINE_POINTS, Point, Slosh, Wall, add, average, bounded, contour, cross, dot, length, mix, mul, sub, unit,
 };
 use jp_sim::PixelRect;
 use std::{cell::RefCell, collections::BTreeSet};
@@ -42,7 +42,7 @@ struct Cube {
     fill_rows: i32,
     slot: u8,
     slosh: Slosh,
-    surface: Option<LiquidSurface>,
+    flow: Option<LiquidFlow>,
     side_px: i32,
     wall_px: i32,
     // Rest-space cells are owned exactly once. After a tear, next is the first still held.
@@ -72,9 +72,9 @@ impl Cube {
             side_px,
             wall_px,
             slot,
-            fill_rows: (82 * inner + 50) / 100,
+            fill_rows: inner,
             slosh: Slosh::default(),
-            surface: None,
+            flow: None,
             ids: [0; SIDES],
             tear: None,
             next: 0,
@@ -96,8 +96,8 @@ impl Cube {
         self.cells() - (self.inner() * (self.inner() - self.fill_rows)) as u32
     }
 
-    fn update_surface(&mut self) {
-        self.surface = Some(self.slosh.surface(&contour(&self.last_raster), self.fraction()));
+    fn update_flow(&mut self) {
+        self.flow = Some(self.slosh.flow(&contour(&self.last_raster)));
     }
 
     fn fixed_cover(&self, ground: &jp_world::World, table: &jp_materials::Table) -> bool {
@@ -150,7 +150,7 @@ impl Cube {
             sim.bodies.set_gelatin_slot(id, self.slot);
         }
         self.last_raster = points;
-        self.update_surface();
+        self.update_flow();
         self.publish_motion(sim, mats);
         true
     }
@@ -207,15 +207,15 @@ impl Gelatin {
     pub(crate) fn update_look(&self, live: &mut jp_gpu::Live, table: &jp_materials::Table, pixel_m: f32, density: f32) {
         let mut look = [GelatinLook::default(); LIMIT];
         for cube in self.cubes.iter().filter(|c| c.tear.is_none()) {
-            let (Some(surface), Some(row)) = (cube.surface, table.get(MaterialId(cube.fill))) else { continue };
-            let [x, y, width, slope, bow] = [surface.x_px, surface.level_px, surface.half_width_px, surface.slope, surface.bow_px];
+            let (Some(flow), Some(row)) = (cube.flow, table.get(MaterialId(cube.fill))) else { continue };
+            let [x, y, width, slope, bow] = [flow.x_px, flow.top_px, flow.half_width_px, flow.slope, flow.bow_px];
             let [r, g, b] = row.colour_rgb.map(|c| f32::from(c) / 255.);
             let [dr, dg, db] = row.deep_rgb.unwrap_or(row.colour_rgb).map(|c| f32::from(c) / 255.);
             let path = (0.045 + 0.047 * cube.side_px as f32 * pixel_m).min(0.11);
             let hot = ((row.temperature_c - 120.) / 600.).clamp(0., 0.97);
             let streak = row.viscosity_pa_s / (row.viscosity_pa_s + 0.5);
             look[cube.slot as usize] = GelatinLook {
-                surface: [x, y, width, slope],
+                flow: [x, y, width, slope],
                 wave: [bow, path, density.max(1.), streak],
                 near: [r, g, b, row.absorption_per_m],
                 deep: [dr, dg, db, hot],
@@ -291,12 +291,12 @@ impl GpuView {
         out
     }
 
-    /// Per intact cube: surface centre x and y, half-width, slope, curvature, fill fraction, and whether fixed terrain pins it.
+    /// Per intact cube: chamber centre x, top y, half-width, internal flow tilt and bow, fill fraction, and whether fixed terrain pins it.
     pub fn gelatin_fluid_state(&self) -> Vec<f32> {
         let mut out = Vec::new();
         for c in self.gelatin.cubes.iter().filter(|c| c.tear.is_none()) {
-            if let Some(s) = c.surface {
-                out.extend([s.x_px, s.level_px, s.half_width_px, s.slope, s.bow_px, c.fraction(), u8::from(c.buried) as f32]);
+            if let Some(s) = c.flow {
+                out.extend([s.x_px, s.top_px, s.half_width_px, s.slope, s.bow_px, c.fraction(), u8::from(c.buried) as f32]);
             }
         }
         out
@@ -439,10 +439,10 @@ impl GpuView {
                         (angular + cross(r, v), radial + dot(r, r))
                     });
                     let previous = cube.slosh;
-                    cube.slosh.step(dt, gravity_m_s2, cube.side_px as f32 * s, cube.fraction(), mats.viscosity_m2_s, acceleration, angular / radial.max(1.));
+                    cube.slosh.step(dt, gravity_m_s2, cube.side_px as f32 * s, mats.viscosity_m2_s, acceleration, angular / radial.max(1.));
                     let moved = cube.publish(world.sim, mats);
                     if moved || cube.slosh != previous {
-                        cube.update_surface();
+                        cube.update_flow();
                     }
                     if moved {
                         cube.ground_revision = None;
