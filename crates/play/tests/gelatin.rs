@@ -1,6 +1,6 @@
 //! ADR 0130: a closed squared membrane keeps its fill volume until the strain tears it.
 
-use jp_play::gelatin::{Membrane, NODES, Point, Wall, dot, length, sub};
+use jp_play::gelatin::{Membrane, NODES, POINTS_PER_NODE, Point, Wall, contour, dot, length, sub, unit};
 
 const DT: f32 = 1.0 / 60.0;
 const GRAVITY: f32 = 9.81 / 0.015;
@@ -12,8 +12,9 @@ fn test_wall() -> Wall {
 }
 
 fn height(m: &Membrane) -> f32 {
-    let lo = m.points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
-    let hi = m.points.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max);
+    let rim = contour(&m.points);
+    let lo = rim.iter().map(|p| p.at[1]).fold(f32::INFINITY, f32::min);
+    let hi = rim.iter().map(|p| p.at[1]).fold(f32::NEG_INFINITY, f32::max);
     hi - lo
 }
 
@@ -28,9 +29,9 @@ fn drop_compresses_rebounds_and_recovers() {
         flat = flat.min(height(&m));
         low = low.min(m.centre()[1]);
         rebound = rebound.max(m.centre()[1] - low);
-        assert!(m.points.iter().all(|p| p[1] >= FLOOR - 0.6));
+        assert!(contour(&m.points).iter().all(|p| p.at[1] >= FLOOR - 0.6));
     }
-    assert!(low < 32. && flat < 47.8 && rebound > 1., "low={low:.3}, height={flat:.3}, rebound={rebound:.3}");
+    assert!(low < 32. && flat < 47.9 && rebound > 1., "low={low:.3}, height={flat:.3}, rebound={rebound:.3}");
     assert!((m.area() / 2304. - 1.).abs() < 0.05);
     assert!(height(&m) > flat + 0.15);
 }
@@ -111,4 +112,25 @@ fn larger_walls_bend_farther_and_keep_oscillating_after_a_side_impact() {
     let large = response(48., 2.);
     assert!(small.0 > 0.025 && large.0 > small.0 * 1.2, "{small:?} vs {large:?}");
     assert!(large.1 > small.1 * 2. && large.2 >= 2, "{small:?} vs {large:?}");
+}
+
+#[test]
+fn rounded_corners_and_a_bent_side_have_continuous_tangents() {
+    let mut m = Membrane::square([80., 80.], 24., 1.);
+    let rest = contour(&m.points);
+    let middle = POINTS_PER_NODE / 2;
+    let corner = rest[middle].at;
+    assert!(corner[0] > 57.5 && corner[1] > 57.5, "the contact contour rounds off the corner");
+    assert_eq!(rest[POINTS_PER_NODE - 1].normal, [0., -1.]);
+    assert_eq!(rest[POINTS_PER_NODE].normal, [0., -1.]);
+
+    m.points[3][0] -= 10.;
+    let bent = contour(&m.points);
+    let crest = 3 * POINTS_PER_NODE + middle;
+    let at = bent[crest].at;
+    let incoming = unit(sub(at, bent[crest - 1].at));
+    let outgoing = unit(sub(bent[crest + 1].at, at));
+    assert_eq!(at, m.points[3], "the curve keeps the full deflection under load");
+    assert!(dot(incoming, outgoing) > 0.92, "the side should curve through the former hinge");
+    assert!((bent[crest].normal[0] - 1.).abs() < 1e-5);
 }

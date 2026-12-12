@@ -1,5 +1,8 @@
 //! The elastic perimeter of a liquid-filled square (ADR 0130). Positions are world pixels, y up.
 
+mod outline;
+pub use outline::{OUTLINE_POINTS, POINTS_PER_NODE, RimPoint, contour};
+
 pub type Point = [f32; 2];
 pub const NODES: usize = 8;
 const REST: [Point; NODES] = [[-1., -1.], [0., -1.], [1., -1.], [1., 0.], [1., 1.], [0., 1.], [-1., 1.], [-1., 0.]];
@@ -146,45 +149,49 @@ impl Membrane {
             }
             self.restore_area(dt_s, &mut area_lambda);
 
-            for i in 0..NODES {
-                let j = (i + 1) % NODES;
-                let samples = (length(sub(self.points[j], self.points[i])) / SAMPLE_PX).ceil().clamp(1., 48.) as usize;
-                for k in 0..samples {
-                    let t = k as f32 / samples as f32;
-                    let from = mix(before[i], before[j], t);
-                    let to = mix(self.points[i], self.points[j], t);
-                    let Some((rest, hit, normal)) = sweep(from, to, &wall) else { continue };
-                    let restitution = dmath::sqrt(MEMBRANE_RESTITUTION * hit.restitution.max(0.));
-                    let closing = -dot(sub(incoming_centre, hit.velocity_px_s), normal);
-                    if closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE && bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
-                        let target = dot(hit.velocity_px_s, normal) + closing * restitution;
-                        bulk_rebound = Some((normal, target, closing));
-                    }
-                    if pass == ITERATIONS - 1 && k == 0 && wall(rest).is_some() {
-                        blocked += 1;
-                    }
-                    let displacement = sub(rest, to);
-                    let keep = 1.0 - t;
-                    let w = keep * keep + t * t;
-                    self.points[i] = add(self.points[i], mul(displacement, keep / w));
-                    self.points[j] = add(self.points[j], mul(displacement, t / w));
-                    for (vertex, share) in [(i, keep), (j, t)] {
-                        if share > 0.05 {
-                            normals[vertex] = add(normals[vertex], mul(normal, share));
-                            friction[vertex] = friction[vertex].max(hit.grip * share);
-                            let incoming = dot(sub(velocity[vertex], hit.velocity_px_s), normal);
-                            if incoming < -max_speed_px_s * BOUNCE_MIN_SPEED_SHARE {
-                                let rebound = -incoming * restitution * share;
-                                if rebound > bounce[vertex] {
-                                    bounce[vertex] = rebound;
-                                    wall_velocity[vertex] = hit.velocity_px_s;
+            for (i, reported) in reported.iter_mut().enumerate() {
+                for segment in 0..=outline::ARC_STEPS {
+                    let a = outline::support(i, segment, 0.).at(&self.points);
+                    let b = outline::support(i, segment, 1.).at(&self.points);
+                    let samples = (length(sub(b, a)) / SAMPLE_PX).ceil().clamp(1., 48.) as usize;
+                    for k in 0..samples {
+                        let t = k as f32 / samples as f32;
+                        // Sweep points on the same sampled arcs that are stamped into the matter grid.
+                        let point = outline::support(i, segment, t);
+                        let from = point.at(&before);
+                        let to = point.at(&self.points);
+                        let Some((rest, hit, normal)) = sweep(from, to, &wall) else { continue };
+                        let restitution = dmath::sqrt(MEMBRANE_RESTITUTION * hit.restitution.max(0.));
+                        let closing = -dot(sub(incoming_centre, hit.velocity_px_s), normal);
+                        if closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE && bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
+                            let target = dot(hit.velocity_px_s, normal) + closing * restitution;
+                            bulk_rebound = Some((normal, target, closing));
+                        }
+                        if pass == ITERATIONS - 1 && segment == outline::ARC_STEPS / 2 && k == 0 && wall(rest).is_some() {
+                            blocked += 1;
+                        }
+                        let displacement = sub(rest, to);
+                        let vertices = point.vertices();
+                        let weight: f32 = vertices.iter().map(|(_, share)| share * share).sum();
+                        for (vertex, share) in vertices {
+                            self.points[vertex] = add(self.points[vertex], mul(displacement, share / weight));
+                            if share > 0.05 {
+                                normals[vertex] = add(normals[vertex], mul(normal, share));
+                                friction[vertex] = friction[vertex].max(hit.grip * share);
+                                let incoming = dot(sub(velocity[vertex], hit.velocity_px_s), normal);
+                                if incoming < -max_speed_px_s * BOUNCE_MIN_SPEED_SHARE {
+                                    let rebound = -incoming * restitution * share;
+                                    if rebound > bounce[vertex] {
+                                        bounce[vertex] = rebound;
+                                        wall_velocity[vertex] = hit.velocity_px_s;
+                                    }
                                 }
                             }
                         }
-                    }
-                    if hit.body != 0 && !reported[i] {
-                        reported[i] = true;
-                        react(Contact { at: rest, incoming_px_s: sub(mix(velocity[i], velocity[j], t), hit.velocity_px_s), normal, body: hit.body });
+                        if hit.body != 0 && !*reported {
+                            *reported = true;
+                            react(Contact { at: rest, incoming_px_s: sub(point.at(&velocity), hit.velocity_px_s), normal, body: hit.body });
+                        }
                     }
                 }
             }

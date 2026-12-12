@@ -144,23 +144,32 @@ try {
         view.load_setup_snapshot(largeBytes);
         loadedLarge = inspect();
       }
-      let peak = 0, tail = 0;
+      let peak = 0, tail = 0, later = 0, largestCorner = 0;
       const bend = () => {
         const r = inspect();
         if (r.broke) throw new Error('A short water jet tore the sealed cube');
-        const p = r.outline;
-        const x = p[14] - (p[0] + p[12]) * 0.5;
-        const y = p[15] - (p[1] + p[13]) * 0.5;
+        const [count, ...rim] = view.gelatin_outlines();
+        const perNode = count / 8;
+        const point = j => rim.slice(2 * j, 2 * j + 2);
+        const mid = node => point(node * perNode + Math.floor(perNode / 2));
+        const [a, b, c] = [mid(6), mid(7), mid(0)];
+        const x = b[0] - (a[0] + c[0]) * 0.5;
+        const y = b[1] - (a[1] + c[1]) * 0.5;
+        const cusp = 7 * perNode + Math.floor(perNode / 2);
+        const inP = point(cusp - 1), outP = point(cusp + 1);
+        const angle = Math.atan2(outP[1] - b[1], outP[0] - b[0]) - Math.atan2(b[1] - inP[1], b[0] - inP[0]);
+        largestCorner = Math.max(largestCorner, Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))));
         return Math.hypot(x, y);
       };
       await step(20, () => { peak = Math.max(peak, bend()); }, [104 - side * 0.5 - 28, 16 + side * 0.5]);
       if (size === 2) await globalThis.still?.('large-impact');
-      await step(38, () => {
+      await step(38, async () => {
         const v = bend();
+        if (size === 2 && [5, 11, 17].includes(++later)) await globalThis.still?.(`large-recovery-${later}`);
         peak = Math.max(peak, v);
         tail += v * v;
       });
-      sizes.push({ rest: beforeImpact.rest, peak, tail });
+      sizes.push({ rest: beforeImpact.rest, peak, tail, largestCorner });
     }
     return { refused, fills, ids: { water: ids.water, jelly: ids.jelly, honey: ids.honey }, sealed, tilt, least, rebound, landed, before, loaded, pressed, after, particles, releasedMaterials, hoseDx, sizes, loadedLarge };
   }, base.href);
@@ -184,6 +193,7 @@ try {
   assert.equal(physics.loadedLarge.rest, 96 ** 2);
   assert.ok(physics.sizes[2].peak > physics.sizes[0].peak * 1.15, 'Large flexes visibly farther than Small when hit by the same material');
   assert.ok(physics.sizes[2].tail > physics.sizes[0].tail * 1.25, 'Large keeps wobbling after the hose stops');
+  assert.ok(physics.sizes[2].largestCorner < 0.24, 'the visible side curves smoothly through its midpoint during flex and recovery');
   await page.close();
 
   for (const mobile of [false, true]) {

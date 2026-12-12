@@ -235,8 +235,9 @@ export function refract(view, x0, y0, w, h) {
   lens.outline = outline;
   lens.g.clearRect(0, 0, st.W, st.H);
   lens.g.imageSmoothingEnabled = true;
-  for (let i = 0; i < outline.length; i += 16) {
-    const points = Array.from({ length: 8 }, (_, j) => [
+  const count = outline[0];
+  for (let i = 1; i < outline.length; i += 2 * count) {
+    const points = Array.from({ length: count }, (_, j) => [
       (outline[i + 2 * j] - x0) * st.W / w,
       (h + y0 - outline[i + 2 * j + 1]) * st.H / h,
     ]);
@@ -245,11 +246,13 @@ export function refract(view, x0, y0, w, h) {
 }
 
 function drawLens(g, source, points) {
-  const cx = points.reduce((sum, p) => sum + p[0], 0) / 8;
-  const cy = points.reduce((sum, p) => sum + p[1], 0) / 8;
-  const [dx, dy] = points[3].map((v, k) => v - points[7][k]);
+  const cx = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+  const cy = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+  const perNode = points.length / 8;
+  const mid = node => points[node * perNode + Math.floor(perNode / 2)];
+  const [dx, dy] = mid(3).map((v, k) => v - mid(7)[k]);
   const span = Math.hypot(dx, dy);
-  const height = Math.hypot(points[5][0] - points[1][0], points[5][1] - points[1][1]);
+  const height = Math.hypot(...mid(5).map((v, k) => v - mid(1)[k]));
   if (span < 1 || height < 1) return;
   const tilt = Math.atan2(dy, dx);
   const flex = clamp((span - height) / (span + height), -0.4, 0.4);

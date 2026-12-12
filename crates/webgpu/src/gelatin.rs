@@ -10,7 +10,7 @@ use jp_bodies::PuppetMatter;
 use jp_gpu::{BodyForces, Input};
 use jp_materials::{Family, MaterialId};
 use jp_play::Matter;
-use jp_play::gelatin::{Membrane, NODES, Point, Wall, add, average, bounded, cross, dot, length, mix, mul, sub, unit};
+use jp_play::gelatin::{Membrane, NODES, OUTLINE_POINTS, Point, Wall, add, average, bounded, contour, cross, dot, length, mix, mul, sub, unit};
 use jp_sim::PixelRect;
 use std::{cell::RefCell, collections::BTreeSet};
 use wasm_bindgen::prelude::*;
@@ -195,9 +195,16 @@ impl GpuView {
         Some(id)
     }
 
-    /// Outlines in world pixels, eight points per sealed cube, for the viewer's backdrop lens.
+    /// The backdrop lens takes the same rounded outline as the matter stamp, in world pixels.
+    /// The first value is the number of points per cube, followed by the packed outlines.
     pub fn gelatin_outlines(&self) -> Vec<f32> {
-        self.gelatin.cubes.iter().filter(|c| c.tear.is_none()).flat_map(|c| c.last_raster.into_iter().flatten()).collect()
+        let mut cubes = self.gelatin.cubes.iter().filter(|c| c.tear.is_none()).peekable();
+        if cubes.peek().is_none() {
+            return Vec::new();
+        }
+        let mut out = vec![OUTLINE_POINTS as f32];
+        out.extend(cubes.flat_map(|c| contour(&c.last_raster).into_iter().flat_map(|p| p.at)));
+        out
     }
 
     /// Probe: a row per intact cube (centre, area and rest area, strain, fill and outline), then burst counters.
@@ -226,11 +233,10 @@ impl GpuView {
             if c.tear.is_some() {
                 return true;
             }
-            let cut = raster::bounds(&c.mesh.points);
-            let centre = c.mesh.centre();
-            let touched = (rect.y0.max(cut[1])..rect.y1.min(cut[3])).any(|y| {
-                (rect.x0.max(cut[0])..rect.x1.min(cut[2])).any(|x| raster::sector([x as f32 + 0.5, y as f32 + 0.5], centre, &c.mesh.points).is_some())
-            });
+            let outline = contour(&c.last_raster);
+            let cut = raster::bounds(outline.iter().map(|p| p.at));
+            let touched = (rect.y0.max(cut[1])..rect.y1.min(cut[3]))
+                .any(|y| (rect.x0.max(cut[0])..rect.x1.min(cut[2])).any(|x| raster::contains([x as f32 + 0.5, y as f32 + 0.5], &outline)));
             if !touched {
                 return true;
             }
@@ -305,7 +311,7 @@ impl GpuView {
                     let taken = world.sim.bodies.impulse_at_bounded(c.body, mul(c.at, s), impulse, s, max_speed * s);
                     self.props.note_contact(c.body, taken * length(impulse) / dt);
                 }
-                let [x0, _, x1, y1] = raster::bounds(&cube.mesh.points);
+                let [x0, _, x1, y1] = raster::bounds(cube.mesh.points);
                 if y1 < 0 || x1 < 0 || x0 > world.sensed.w {
                     cube.remove_masks(world.sim);
                     return false;
