@@ -3,21 +3,23 @@
 mod raster;
 mod snapshot;
 
-pub(crate) use snapshot::MAGIC as SNAPSHOT_MAGIC;
+pub(crate) use snapshot::{LEGACY_MAGIC as LEGACY_SNAPSHOT_MAGIC, MAGIC as SNAPSHOT_MAGIC};
 
 use crate::{GpuView, character::covers, entities::surface_skipping, strike::World};
 use jp_bodies::PuppetMatter;
-use jp_gpu::{BodyForces, Input};
+use jp_gpu::{BodyForces, GELATIN_SLOTS, GelatinLook, Input};
 use jp_materials::{Family, MaterialId};
 use jp_play::Matter;
-use jp_play::gelatin::{Membrane, NODES, OUTLINE_POINTS, Point, Wall, add, average, bounded, contour, cross, dot, length, mix, mul, sub, unit};
+use jp_play::gelatin::{
+    LiquidSurface, Membrane, NODES, OUTLINE_POINTS, Point, Slosh, Wall, add, average, bounded, contour, cross, dot, length, mix, mul, sub, unit,
+};
 use jp_sim::PixelRect;
 use std::{cell::RefCell, collections::BTreeSet};
 use wasm_bindgen::prelude::*;
 
 pub(crate) const BACKING: &str = "gelatin membrane";
 const LIQUID: &str = "jelly";
-const LIMIT: usize = 4;
+const LIMIT: usize = GELATIN_SLOTS;
 const SIDES_PLAY_PX: [i32; 3] = [48, 72, 96];
 const WALL_PLAY_PX: i32 = 2;
 const MAX_DENSITY: i32 = 4;
@@ -37,27 +39,77 @@ struct Cube {
     mesh: Membrane,
     ids: [u32; SIDES],
     fill: u16,
+    fill_rows: i32,
+    slot: u8,
+    slosh: Slosh,
+    surface: Option<LiquidSurface>,
     side_px: i32,
     wall_px: i32,
     // Rest-space cells are owned exactly once. After a tear, next is the first still held.
     tear: Option<usize>,
     next: u32,
     last_raster: [Point; NODES],
-    ground_revision: u64,
+    ground_revision: Option<u64>,
+    buried: bool,
 }
 
 #[derive(Clone, Copy)]
 struct Materials {
     backing: u16,
     shell: u16,
-    colour: [u8; 3],
+    viscosity_m2_s: f32,
     kg: f32,
     pixel_m: f32,
 }
 
 impl Cube {
-    fn new(mesh: Membrane, side_px: i32, wall_px: i32, fill: u16) -> Self {
-        Self { mesh, fill, side_px, wall_px, ids: [0; SIDES], tear: None, next: 0, last_raster: [[0.; 2]; NODES], ground_revision: 0 }
+    fn new(mesh: Membrane, side_px: i32, wall_px: i32, fill: u16, slot: u8) -> Self {
+        let inner = side_px - 2 * wall_px;
+        let last_raster = raster::snapped(mesh.points);
+        Self {
+            mesh,
+            fill,
+            side_px,
+            wall_px,
+            slot,
+            fill_rows: (82 * inner + 50) / 100,
+            slosh: Slosh::default(),
+            surface: None,
+            ids: [0; SIDES],
+            tear: None,
+            next: 0,
+            last_raster,
+            ground_revision: None,
+            buried: false,
+        }
+    }
+
+    fn inner(&self) -> i32 {
+        self.side_px - 2 * self.wall_px
+    }
+
+    fn fraction(&self) -> f32 {
+        self.fill_rows as f32 / self.inner() as f32
+    }
+
+    fn parcels(&self) -> u32 {
+        self.cells() - (self.inner() * (self.inner() - self.fill_rows)) as u32
+    }
+
+    fn update_surface(&mut self) {
+        self.surface = Some(self.slosh.surface(&contour(&self.last_raster), self.fraction()));
+    }
+
+    fn fixed_cover(&self, ground: &jp_world::World, table: &jp_materials::Table) -> bool {
+        let mut count = 0;
+        for y in -2..=2 {
+            for x in -2..=2 {
+                let [x, y] = self.mesh.map([x as f32 * 0.36, y as f32 * 0.36]).map(|p| p.floor() as i32);
+                let p = ground.pixel(x, y);
+                count += usize::from(table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0);
+            }
+        }
+        count >= 15 || (self.buried && count >= 10)
     }
 
     fn cells(&self) -> u32 {
@@ -73,9 +125,9 @@ impl Cube {
         }
         let fill_kg = live.particle_kg(self.fill)?.0;
         let shell_kg = live.particle_kg(shell)?.0;
-        let core = f64::from((self.side_px - self.wall_px * 2).pow(2));
-        let kg = (core * fill_kg + (f64::from(self.cells()) - core) * shell_kg) as f32;
-        Some(Materials { backing, shell, colour: row.colour_rgb, kg, pixel_m })
+        let core = f64::from(self.inner() * self.fill_rows);
+        let kg = (core * fill_kg + (f64::from(self.parcels()) - core) * shell_kg) as f32;
+        Some(Materials { backing, shell, viscosity_m2_s: row.viscosity_pa_s / row.density_kg_m3, kg, pixel_m })
     }
 
     fn remove_masks(&mut self, sim: &mut jp_sim::Sim) {
@@ -89,15 +141,16 @@ impl Cube {
             return false;
         }
         let points = raster::snapped(self.mesh.points);
-        for (side, (mask, colours, origin)) in raster::stamps(points, self.wall_px, mats, &sim.world, self.mesh.strain).into_iter().enumerate() {
+        for (side, (mask, colours, origin)) in raster::stamps(points, self.wall_px, mats, self.mesh.strain).into_iter().enumerate() {
             let Some(id) = sim.bodies.add_puppet(&sim.table, &sim.settings, mask, colours, origin, mats.kg * SPEED_M_S / SIDES as f32) else {
                 self.remove_masks(sim);
                 return false;
             };
             self.ids[side] = id;
+            sim.bodies.set_gelatin_slot(id, self.slot);
         }
         self.last_raster = points;
-        self.ground_revision = sim.world.revision();
+        self.update_surface();
         self.publish_motion(sim, mats);
         true
     }
@@ -116,29 +169,58 @@ impl Cube {
         }
     }
 
-    fn publish(&mut self, sim: &mut jp_sim::Sim, mats: Materials) {
+    fn publish(&mut self, sim: &mut jp_sim::Sim, mats: Materials) -> bool {
         let points = raster::snapped(self.mesh.points);
-        if points != self.last_raster || sim.world.revision() != self.ground_revision {
-            for (side, (mask, colours, origin)) in raster::stamps(points, self.wall_px, mats, &sim.world, self.mesh.strain).into_iter().enumerate() {
+        let moved = points != self.last_raster;
+        if moved {
+            for (side, (mask, colours, origin)) in raster::stamps(points, self.wall_px, mats, self.mesh.strain).into_iter().enumerate() {
                 let id = self.ids[side];
                 let v = mul(self.mesh.side_velocity(side), mats.pixel_m);
                 let on = sim.bodies.pose_puppet(&sim.table, &sim.settings, id, mask, colours, origin, v);
                 sim.bodies.set_puppet_visible(id, on);
             }
-            self.ground_revision = sim.world.revision();
             self.last_raster = points;
         }
         self.publish_motion(sim, mats);
+        moved
     }
 
-    fn parcel(&self, mats: Materials) -> (Point, u16) {
+    fn parcel(&self, mats: Materials) -> Option<(Point, u16)> {
         let side = self.side_px as u32;
         // Emit interleaved diagonal rows so the first solver tick sees both fill and torn membrane.
         let y = (self.next % side) as i32;
         let x = ((self.next / side + 7 * y as u32) % side) as i32;
         let f = |p| 2. * (p as f32 + 0.5) / self.side_px as f32 - 1.;
         let shell = [x, y].into_iter().any(|p| p < self.wall_px || p >= self.side_px - self.wall_px);
-        (self.mesh.map([f(x), f(y)]), if shell { mats.shell } else { self.fill })
+        if !shell && y >= self.wall_px + self.fill_rows {
+            return None;
+        }
+        Some((self.mesh.map([f(x), f(y)]), if shell { mats.shell } else { self.fill }))
+    }
+}
+
+impl Gelatin {
+    fn free_slot(&self) -> Option<u8> {
+        (0..LIMIT as u8).find(|&slot| self.cubes.iter().all(|cube| cube.slot != slot))
+    }
+
+    pub(crate) fn update_look(&self, live: &mut jp_gpu::Live, table: &jp_materials::Table, pixel_m: f32, density: f32) {
+        let mut look = [GelatinLook::default(); LIMIT];
+        for cube in self.cubes.iter().filter(|c| c.tear.is_none()) {
+            let (Some(surface), Some(row)) = (cube.surface, table.get(MaterialId(cube.fill))) else { continue };
+            let [x, y, width, slope, bow] = [surface.x_px, surface.level_px, surface.half_width_px, surface.slope, surface.bow_px];
+            let [r, g, b] = row.colour_rgb.map(|c| f32::from(c) / 255.);
+            let [dr, dg, db] = row.deep_rgb.unwrap_or(row.colour_rgb).map(|c| f32::from(c) / 255.);
+            let path = (0.045 + 0.047 * cube.side_px as f32 * pixel_m).min(0.11);
+            let hot = ((row.temperature_c - 120.) / 600.).clamp(0., 0.97);
+            look[cube.slot as usize] = GelatinLook {
+                surface: [x, y, width, slope],
+                wave: [bow, path, density.max(1.), 0.],
+                near: [r, g, b, row.absorption_per_m],
+                deep: [dr, dg, db, hot],
+            };
+        }
+        live.set_gelatin_look(look);
     }
 }
 
@@ -162,7 +244,7 @@ impl GpuView {
     /// As `spawn_gelatin`, with a small, medium or large square (size 0, 1 or 2).
     pub fn spawn_gelatin_sized(&mut self, x: f32, y: f32, fill: u16, size: u8) -> Option<u32> {
         let play_side = *SIDES_PLAY_PX.get(usize::from(size))?;
-        if !self.entities_supported() || self.gelatin.cubes.len() >= LIMIT || !(x.is_finite() && y.is_finite()) {
+        if !self.entities_supported() || !(x.is_finite() && y.is_finite()) {
             return None;
         }
         let s = self.sim.settings.pixel_size_m;
@@ -183,10 +265,11 @@ impl GpuView {
                 }
             }
         }
+        let slot = self.gelatin.free_slot()?;
         let ratio = play_side as f32 / SIDES_PLAY_PX[0] as f32;
-        let mut cube = Cube::new(Membrane::square([cx as f32, cy as f32], half as f32, ratio), side, WALL_PLAY_PX * density, fill);
+        let mut cube = Cube::new(Membrane::square([cx as f32, cy as f32], half as f32, ratio), side, WALL_PLAY_PX * density, fill, slot);
         let mats = cube.materials(&world.sim.table, world.live, s)?;
-        if !world.live.can_place_particles(cube.cells() as usize) || !cube.register(world.sim, mats) {
+        if !world.live.can_place_particles(cube.parcels() as usize) || !cube.register(world.sim, mats) {
             return None;
         }
         let id = cube.ids[0];
@@ -204,6 +287,17 @@ impl GpuView {
         }
         let mut out = vec![OUTLINE_POINTS as f32];
         out.extend(cubes.flat_map(|c| contour(&c.last_raster).into_iter().flat_map(|p| p.at)));
+        out
+    }
+
+    /// Per intact cube: surface centre x and y, half-width, slope, curvature, fill fraction, and whether fixed terrain pins it.
+    pub fn gelatin_fluid_state(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        for c in self.gelatin.cubes.iter().filter(|c| c.tear.is_none()) {
+            if let Some(s) = c.surface {
+                out.extend([s.x_px, s.level_px, s.half_width_px, s.slope, s.bow_px, c.fraction(), u8::from(c.buried) as f32]);
+            }
+        }
         out
     }
 
@@ -227,10 +321,10 @@ impl GpuView {
         self.gelatin = Gelatin::default();
     }
 
-    pub(crate) fn erase_gelatin(&mut self, rect: PixelRect) {
+    pub(crate) fn erase_gelatin(&mut self, rect: PixelRect) -> Vec<u32> {
         let before = self.gelatin.cubes.len();
         self.gelatin.cubes.retain_mut(|c| {
-            if c.tear.is_some() {
+            if c.tear.is_some() || c.buried || (c.ground_revision != Some(self.sim.world.revision()) && c.fixed_cover(&self.sim.world, &self.sim.table)) {
                 return true;
             }
             let outline = contour(&c.last_raster);
@@ -246,6 +340,7 @@ impl GpuView {
         if self.gelatin.cubes.len() != before {
             self.bodies.tick_with_forces(&mut self.sim, &mut self.live, 0., Vec::new());
         }
+        self.gelatin.cubes.iter().flat_map(|c| c.ids).filter(|&id| id != 0).collect()
     }
 
     pub(crate) fn step_gelatin(&mut self, input: &Input, forces: &[BodyForces]) {
@@ -253,7 +348,8 @@ impl GpuView {
             return;
         }
         let s = self.sim.settings.pixel_size_m;
-        let gravity = self.sim.settings.gravity_m_s2 / s;
+        let gravity_m_s2 = self.sim.settings.gravity_m_s2;
+        let gravity = gravity_m_s2 / s;
         let dt = self.tick_s;
         let scale = jp_play::world_scale_of(self.sim.settings.play_pixel_m);
         let max_speed = (SPEED_M_S * scale.sqrt() / s).min(5. / dt);
@@ -270,6 +366,20 @@ impl GpuView {
             };
             let mut world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             if cube.tear.is_none() {
+                let revision = world.sim.world.revision();
+                if cube.ground_revision != Some(revision) {
+                    cube.buried = cube.fixed_cover(&world.sim.world, &world.sim.table);
+                    cube.ground_revision = Some(revision);
+                }
+                if cube.buried {
+                    for id in cube.ids {
+                        world.sim.bodies.take_puppet(id);
+                    }
+                    cube.mesh.velocity = [[0.; 2]; NODES];
+                    cube.publish_motion(world.sim, mats);
+                    return true;
+                }
+                let velocity_before = average(&cube.mesh.velocity);
                 let mut dv = [[0.; 2]; NODES];
                 for (side, id) in cube.ids.into_iter().enumerate() {
                     let mut ns = world.sim.bodies.take_puppet(id).unwrap_or([0.; 2]);
@@ -304,6 +414,7 @@ impl GpuView {
                     let [x, y] = p.map(|f| f.floor() as i32);
                     *cells.borrow_mut().entry((x, y)).or_insert_with(|| solid_at(&world, p, &cube.ids))
                 };
+                let dv = dv.map(|dv| bounded(dv, 0.65 * max_speed));
                 cube.tear = cube.mesh.step(dt, gravity, max_speed, dv, wall, |c| reaction.borrow_mut().push(c));
                 for c in reaction.into_inner() {
                     let inward = dot(c.incoming_px_s, c.normal).min(0.);
@@ -320,7 +431,21 @@ impl GpuView {
                     cube.remove_masks(world.sim);
                     *bursts += 1;
                 } else {
-                    cube.publish(world.sim, mats);
+                    let acceleration = mul(sub(average(&cube.mesh.velocity), velocity_before), s / dt);
+                    let centre = cube.mesh.centre();
+                    let (angular, radial) = cube.mesh.points.iter().zip(cube.mesh.velocity).fold((0., 0.), |(angular, radial), (&point, v)| {
+                        let r = sub(point, centre);
+                        (angular + cross(r, v), radial + dot(r, r))
+                    });
+                    let previous = cube.slosh;
+                    cube.slosh.step(dt, gravity_m_s2, cube.side_px as f32 * s, cube.fraction(), mats.viscosity_m2_s, acceleration, angular / radial.max(1.));
+                    let moved = cube.publish(world.sim, mats);
+                    if moved || cube.slosh != previous {
+                        cube.update_surface();
+                    }
+                    if moved {
+                        cube.ground_revision = None;
+                    }
                 }
             }
             if let Some(edge) = cube.tear {
@@ -337,7 +462,7 @@ impl GpuView {
 
 fn solid_at(world: &World<'_>, p: Point, skip: &[u32]) -> Option<Wall> {
     let [x, y] = p.map(|v| v.floor() as i32);
-    surface_skipping(world, x, y, skip).filter(|s| !s.support_only).map(|s| {
+    surface_skipping(world, x, y, skip, false).map(|s| {
         let (body, velocity_px_s) = s.rigid.map_or((0, [0.; 2]), |r| {
             let arm = sub(p, r.centre_px);
             let linear = mul(r.velocity_m_s, 1. / world.sim.settings.pixel_size_m);
@@ -358,7 +483,11 @@ fn spill(c: &mut Cube, world: &mut World<'_>, mats: Materials, edge: usize, max_
     let mut placed = 0;
     let bounds = (world.sensed.w as f32, world.sensed.h as f32);
     while c.next < c.cells() && *room > 0 && world.live.can_place_particles(1) {
-        let (target, material) = c.parcel(mats);
+        let Some((target, material)) = c.parcel(mats) else {
+            c.next += 1;
+            *room -= 1;
+            continue;
+        };
         if target[0] < 0. || target[0] >= bounds.0 || target[1] < 0. {
             c.next += 1;
             *room -= 1;

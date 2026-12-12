@@ -1,9 +1,11 @@
-//! Optional length-delimited GEL1 extension of the sandbox setup format.
-use super::{Cube, Gelatin, LIMIT, MAX_DENSITY, Membrane, NODES, SIDES_PLAY_PX, WALL_PLAY_PX};
+//! Optional length-delimited gelatin extension of the sandbox setup format.
+use super::{Cube, Gelatin, LIMIT, MAX_DENSITY, Membrane, NODES, SIDES_PLAY_PX, Slosh, WALL_PLAY_PX};
 use crate::GpuView;
 
-pub(crate) const MAGIC: &[u8; 4] = b"GEL1";
-const RECORD: usize = 12 + (NODES * 4 + 2) * 4;
+pub(crate) const LEGACY_MAGIC: &[u8; 4] = b"GEL1";
+pub(crate) const MAGIC: &[u8; 4] = b"GEL2";
+const LEGACY_RECORD: usize = 12 + (NODES * 4 + 2) * 4;
+const RECORD: usize = LEGACY_RECORD + 18;
 
 impl Gelatin {
     pub(crate) fn snapshot(&self, out: &mut Vec<u8>) {
@@ -21,17 +23,22 @@ impl Gelatin {
             for value in c.mesh.points.iter().chain(&c.mesh.velocity).flatten().copied().chain([c.mesh.damage, c.mesh.strain]) {
                 out.extend_from_slice(&value.to_le_bytes());
             }
+            out.extend_from_slice(&(c.fill_rows as u16).to_le_bytes());
+            for value in c.slosh.record() {
+                out.extend_from_slice(&value.to_le_bytes());
+            }
         }
     }
 }
 
 impl GpuView {
-    pub(crate) fn load_gelatin(&mut self, data: &[u8], materials: &[u16]) {
+    pub(crate) fn load_gelatin(&mut self, data: &[u8], materials: &[u16], legacy: bool) {
         if !self.entities_supported() {
             return;
         }
         let s = self.sim.settings.pixel_size_m;
-        for bytes in data.as_chunks::<RECORD>().0.iter().take(LIMIT) {
+        let record = if legacy { LEGACY_RECORD } else { RECORD };
+        for bytes in data.chunks_exact(record).take(LIMIT) {
             let u16_at = |i: usize| u16::from_le_bytes([bytes[i], bytes[i + 1]]);
             let Some(&fill) = materials.get(u16_at(0) as usize) else { continue };
             let side = i32::from(u16_at(2));
@@ -48,7 +55,7 @@ impl GpuView {
             {
                 continue;
             }
-            let mut fields = bytes[12..].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b));
+            let mut fields = bytes[12..LEGACY_RECORD].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b));
             let ratio = (side / density) as f32 / SIDES_PLAY_PX[0] as f32;
             let mut mesh = Membrane::square([0.; 2], side as f32 / 2., ratio);
             for v in mesh.points.iter_mut().chain(&mut mesh.velocity).flatten() {
@@ -72,13 +79,28 @@ impl GpuView {
             {
                 continue;
             }
-            let mut cube = Cube::new(mesh, side, wall, fill);
+            let Some(slot) = self.gelatin.free_slot() else { break };
+            let mut cube = Cube::new(mesh, side, wall, fill, slot);
+            cube.fill_rows = if legacy { cube.inner() } else { i32::from(u16_at(LEGACY_RECORD)) };
+            if !(1..=cube.inner()).contains(&cube.fill_rows) {
+                continue;
+            }
+            if !legacy {
+                let floats = bytes[LEGACY_RECORD + 2..].as_chunks::<4>().0;
+                cube.slosh = Slosh::restore(std::array::from_fn(|i| f32::from_le_bytes(floats[i])));
+            }
             let Some(mats) = cube.materials(&self.sim.table, &self.live, s) else { continue };
             if edge < NODES {
                 cube.tear = Some(edge);
                 cube.next = next;
-            } else if !cube.register(&mut self.sim, mats) {
-                continue;
+            } else {
+                cube.buried = cube.fixed_cover(&self.sim.world, &self.sim.table);
+                if cube.buried {
+                    cube.mesh.velocity = [[0.; 2]; NODES];
+                }
+                if !cube.register(&mut self.sim, mats) {
+                    continue;
+                }
             }
             self.gelatin.cubes.push(cube);
         }

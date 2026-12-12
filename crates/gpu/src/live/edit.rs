@@ -60,7 +60,9 @@ impl Live {
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {
         let solid: Vec<bool> = colours.iter().map(Option::is_some).collect();
-        self.matter.set_ground(x0, y0, w, h, &solid);
+        if self.matter.set_ground(x0, y0, w, h, &solid) {
+            self.stamps.ground_changed([x0, y0, x0 + w as i32, y0 + h as i32]);
+        }
         let s = self.matter.p.s;
         self.matter.sleep.wake([x0 as f32 * s, y0 as f32 * s, (x0 + w as i32) as f32 * s, (y0 + h as i32) as f32 * s]);
         let lk = &mut self.look;
@@ -82,7 +84,9 @@ impl Live {
                 (lo, hi) = (lo.min(lx as usize), hi.max(lx as usize + 1));
             }
             if lo < hi {
-                let words: Vec<u32> = lk.terrain[row + lo..row + hi].iter().map(|&c| terrain_word(c)).collect();
+                let words: Vec<u32> = (row + lo..row + hi)
+                    .map(|pixel| lk.terrain[pixel].map_or_else(|| self.stamps.colour_at(pixel), |c| terrain_word(Some(c))))
+                    .collect();
                 self.matter.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lo) as u64, bytemuck::cast_slice(&words));
             }
         }
@@ -317,7 +321,7 @@ impl Live {
             for x in x0..x1 {
                 let g = &self.matter.ground;
                 let (bx, by) = (x - ox, y - oy);
-                if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
+                if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.at((by * g.w as i32 + bx) as usize) != 0 {
                     continue;
                 }
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));

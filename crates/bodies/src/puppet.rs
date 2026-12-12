@@ -19,6 +19,7 @@ pub(crate) struct Puppet {
     room_ns: f32,
     v_m_s: [f32; 2],
     matter: Option<PuppetMatter>,
+    gelatin_slot: Option<u8>,
     pub(crate) visible: bool,
 }
 
@@ -52,7 +53,7 @@ impl Bodies {
             self.world.remove_collider(c);
         }
         let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
-        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None, visible: true });
+        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None, gelatin_slot: None, visible: true });
         Some(id)
     }
 
@@ -132,6 +133,16 @@ impl Bodies {
         }
         let p = self.puppets.get_mut(&id)?;
         Some(std::mem::take(&mut p.received_ns))
+    }
+
+    pub fn set_gelatin_slot(&mut self, id: u32, slot: u8) {
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.gelatin_slot = Some(slot);
+        }
+    }
+
+    pub fn gelatin_slot(&self, id: u32) -> Option<u8> {
+        self.puppets.get(&id)?.gelatin_slot
     }
 
     pub fn is_puppet(&self, id: u32) -> bool {

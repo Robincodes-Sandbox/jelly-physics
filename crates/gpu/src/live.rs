@@ -38,6 +38,18 @@ use jp_world::World;
 use picture::{draw_pipeline, draw_to};
 use std::sync::{Arc, Mutex};
 
+pub const GELATIN_SLOTS: usize = 4;
+
+/// Parameters of the liquid surface and its optical path, indexed by the body stamp.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct GelatinLook {
+    pub surface: [f32; 4],
+    pub wave: [f32; 4],
+    pub near: [f32; 4],
+    pub deep: [f32; 4],
+}
+
 /// Mirrors `Ctl` in view.wgsl and draw.wgsl.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -103,6 +115,7 @@ struct Ctl {
     pad: [u32; 1],
     /// Water asleep laps (ADR 0116, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
     lap: [f32; 4],
+    gelatin: [GelatinLook; GELATIN_SLOTS],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -587,6 +600,14 @@ impl Live {
     /// Particles made by pours, the hose and placing since the start, some perhaps still waiting their turn.
     pub fn spawned(&self) -> u64 {
         self.spawned
+    }
+
+    /// Updates the chambers’ draw parameters without restamping their collision masks.
+    pub fn set_gelatin_look(&mut self, look: [GelatinLook; GELATIN_SLOTS]) {
+        if self.ctl.gelatin != look {
+            self.ctl.gelatin = look;
+            self.matter.gpu.queue.write_buffer(&self.ctl_buf, std::mem::offset_of!(Ctl, gelatin) as u64, bytemuck::cast_slice(&look));
+        }
     }
 
     /// The particles as they stand, splatted and drawn to the surface.

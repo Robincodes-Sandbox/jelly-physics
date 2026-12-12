@@ -33,7 +33,7 @@ impl Ground {
     }
 
     /// Ground, else the body there, else 0.
-    fn at(&self, k: usize) -> u32 {
+    pub(crate) fn at(&self, k: usize) -> u32 {
         if self.px[k] != 0 { 1 } else { self.body[k] }
     }
 

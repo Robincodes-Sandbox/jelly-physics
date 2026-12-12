@@ -1,7 +1,6 @@
 use super::{Materials, SIDES};
 use jp_bodies::{KG_PER_UNIT, Mask};
 use jp_play::gelatin::{NODES, OUTLINE_POINTS, POINTS_PER_NODE, Point, RimPoint, average, contour, cross, dot, mix, sub};
-use jp_world::World;
 
 type Stamp = (Mask, Vec<Option<[u8; 3]>>, Point);
 
@@ -41,7 +40,7 @@ fn side_of(segment: usize) -> usize {
     if node.is_multiple_of(2) && part < POINTS_PER_NODE / 2 { (node / 2 + SIDES - 1) % SIDES } else { node / 2 }
 }
 
-pub(super) fn stamps(points: [Point; NODES], wall_px: i32, mats: Materials, ground: &World, strain: f32) -> [Stamp; SIDES] {
+pub(super) fn stamps(points: [Point; NODES], wall_px: i32, mats: Materials, strain: f32) -> [Stamp; SIDES] {
     let centre = average(&points);
     let outline = contour(&points);
     let [x0, y0, x1, y1] = bounds(outline.iter().map(|p| p.at));
@@ -70,7 +69,7 @@ pub(super) fn stamps(points: [Point; NODES], wall_px: i32, mats: Materials, grou
                 let Some((lo, hi)) = scanline(tri, py) else { continue };
                 for x in lo.max(x0)..hi.min(x1) {
                     let k = ((y - y0) * w + x - x0) as usize;
-                    if material[k] != 0 || ground.pixel(x, y).material.0 != 0 {
+                    if material[k] != 0 {
                         continue;
                     }
                     let d = sub([x as f32 + 0.5, py], centre);
@@ -81,7 +80,7 @@ pub(super) fn stamps(points: [Point; NODES], wall_px: i32, mats: Materials, grou
                     let normal = mix(a.normal, b.normal, along);
                     let dist = dot(sub(mix(ar, br, along), d), normal).max(0.);
                     material[k] = mats.backing;
-                    colours[k] = Some(gel_colour(mats.colour, d, span, bevel, dist, normal, strain));
+                    colours[k] = Some(gel_colour(d, span, bevel, dist, normal, strain));
                     count += 1;
                 }
             }
@@ -116,7 +115,7 @@ fn scanline([a, b, c]: [Point; 3], y: f32) -> Option<(i32, i32)> {
     Some((pixel(x0.min(x1)), pixel(x0.max(x1))))
 }
 
-fn gel_colour(fill: [u8; 3], d: Point, span: f32, bevel: f32, dist: f32, normal: Point, strain: f32) -> [u8; 3] {
+fn gel_colour(d: Point, span: f32, bevel: f32, dist: f32, normal: Point, strain: f32) -> [u8; 3] {
     let thickness = (dist / bevel).clamp(0., 1.);
     let light = dot(d, [-0.46, 0.89]) / span;
     let facing = dot(normal, [-0.46, 0.89]).clamp(-1., 1.);
@@ -127,10 +126,6 @@ fn gel_colour(fill: [u8; 3], d: Point, span: f32, bevel: f32, dist: f32, normal:
     let bounce = 0.27 * (-facing).max(0.) * rim.powi(3);
     let gloss = ((strain - 0.15) * 2.).clamp(0., 0.26) * fresnel;
     let glint = (1. - ((thickness - 0.13) / 0.11).abs()).max(0.) * facing.max(0.).powi(4);
-    std::array::from_fn(|j| {
-        let transmission = fill[j] as f32 * (0.76 + 0.24 * light + 0.10 * rim) + [11., 18., 19.][j];
-        let glaze = [197., 239., 228.][j] * (0.77 + 0.23 * facing);
-        let reflection = (0.45 * fresnel + 0.48 * sheen + bounce + gloss).min(0.86);
-        (transmission + (glaze - transmission) * reflection + glint * [46., 53., 55.][j]).clamp(0., 255.) as u8
-    })
+    let reflection = (0.11 * fresnel + 0.55 * sheen + bounce + gloss + glint).min(1.);
+    [(255. * thickness) as u8, (255. * reflection) as u8, (255. * (0.65 + 0.35 * light + 0.12 * facing).clamp(0., 1.)) as u8]
 }

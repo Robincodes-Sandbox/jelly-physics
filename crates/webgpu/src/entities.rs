@@ -363,16 +363,16 @@ fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {
 }
 
 fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
-    surface_skipping(world, x, y, &[])
+    surface_skipping(world, x, y, &[], true)
 }
 
-pub(crate) fn surface_skipping(world: &World<'_>, x: i32, y: i32, skip: &[u32]) -> Option<Surface> {
+pub(crate) fn surface_skipping(world: &World<'_>, x: i32, y: i32, skip: &[u32], grains: bool) -> Option<Surface> {
     let (w, h) = world.size();
     if x < 0 || y < 0 || x >= w || y >= h {
         return None;
     }
     let pixel = world.at(x, y);
-    if pixel.kind.solid() {
+    if pixel.kind.solid() && (grains || pixel.kind != CellKind::Grains) {
         return Some(material_surface(world, pixel.material, pixel.kind == CellKind::Grains));
     }
     let s = world.pixel_m();

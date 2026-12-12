@@ -111,7 +111,7 @@ fn a_body_that_requests_grip_gets_the_same_wall_law_as_the_global_setting() {
             id: 1,
             revision: 0,
             grain_grip: skin,
-            translucent: false,
+            gelatin_slot: None,
             w: 56,
             h: 4,
             colours: &colours,

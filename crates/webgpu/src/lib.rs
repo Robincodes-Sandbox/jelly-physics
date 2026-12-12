@@ -367,6 +367,8 @@ impl GpuView {
     pub fn present(&mut self) -> Result<(), JsError> {
         self.warming = None;
         self.lighting = None;
+        let s = self.sim.settings.pixel_size_m;
+        self.gelatin.update_look(&mut self.live, &self.sim.table, s, self.sim.settings.play_pixel_m / s);
         self.live.present().map_err(|e| JsError::new(&e))
     }
 
@@ -583,8 +585,9 @@ impl GpuView {
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         self.erase_growth(PixelRect { x0, y0, x1, y1 });
-        self.erase_gelatin(PixelRect { x0, y0, x1, y1 });
-        self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
+        let rect = PixelRect { x0, y0, x1, y1 };
+        let keep_bodies = self.erase_gelatin(rect);
+        self.sim.erase(rect, &keep_bodies);
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
         self.vessels.clear_rect(x0, y0, x1, y1);

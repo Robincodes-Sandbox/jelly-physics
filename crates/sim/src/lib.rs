@@ -150,6 +150,15 @@ impl Sim {
         r
     }
 
+    /// Erases the region, with body ids to preserve for callers that manage their own erasing.
+    pub fn erase(&mut self, rect: PixelRect, keep_bodies: &[u32]) {
+        self.erase_ground(rect);
+        let s = self.settings.pixel_size_m;
+        let [x0, y0, x1, y1] = [rect.x0, rect.y0, rect.x1, rect.y1].map(|v| v as f32 * s);
+        self.world.particles.retain(|p, k| !(p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1));
+        self.bodies.remove_in_except(x0, y0, x1, y1, keep_bodies);
+    }
+
     /// Removes fixed terrain and its held-pixel metadata, leaving bodies and loose particles in place.
     pub fn erase_ground(&mut self, rect: PixelRect) {
         self.hung.clear(rect.x0, rect.y0, rect.x1, rect.y1);

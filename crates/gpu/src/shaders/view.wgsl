@@ -298,7 +298,7 @@ fn splat_near(x: i32, y: i32) -> u32 {
 
 // Each column from the top: depth counts liquid pixels from the surface and carries across a gap, and the material is
 // the last splat's, carried down to pixels no particle reached; nothing is drawn above the column's first. A body's
-// pixel (tags 0xfd and 0xfe, look.rs) counts as depth, so water under a floating body shades as deep as it lies; fixed ground
+// pixel (tags below 0xff, look.rs) counts as depth, so water under a floating body shades as deep as it lies; fixed ground
 // restarts it, as the CPU renderer does. The terrain goes over the top. A hidden pixel keeps its colour; through the
 // front flat the column notes its solid top, the row below which it drew no background, for `hidden` next frame.
 //
@@ -407,7 +407,7 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         }
         if (draw) {
             // The downstream light and air passes still see a solid body. The final pass applies translucency.
-            let solid = select(t, (t & 0xffffffu) | 0xfe000000u, (t >> 24u) == 0xfdu);
+            let solid = select(t, (t & 0xffffffu) | 0xfe000000u, (t >> 24u) < 0xfeu);
             var out = select(col, solid, t != 0u);
             // A page with its own backdrop (`clear`, the plain view only) gets the air as clear, premultiplied: zero.
             if (clear && t == 0u && col == bg) { out = 0u; }

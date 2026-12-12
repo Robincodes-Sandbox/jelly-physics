@@ -248,10 +248,7 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
             return Some(PixelRect { x0: mask.x0, y0: mask.y0, x1: mask.x0 + mask.w, y1: mask.y0 + mask.h });
         }
         Command::Erase { rect } => {
-            sim.erase_ground(rect);
-            let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
-            sim.world.particles.retain(|p, k| !(p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1));
-            sim.bodies.remove_in(x0, y0, x1, y1);
+            sim.erase(rect, &[]);
             return Some(rect);
         }
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {

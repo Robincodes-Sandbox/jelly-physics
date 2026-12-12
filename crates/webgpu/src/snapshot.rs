@@ -371,12 +371,16 @@ impl GpuView {
         let states_bytes = r.take(slen).map_err(|e| JsError::new(&e))?;
 
         let mut tail = &bytes[r.at..];
-        let gelatin = if let Some(extension) = tail.strip_prefix(crate::gelatin::SNAPSHOT_MAGIC) {
+        let gelatin_section = tail
+            .strip_prefix(crate::gelatin::SNAPSHOT_MAGIC)
+            .map(|s| (s, false))
+            .or_else(|| tail.strip_prefix(crate::gelatin::LEGACY_SNAPSHOT_MAGIC).map(|s| (s, true)));
+        let gelatin = if let Some((extension, legacy)) = gelatin_section {
             let mut section = Reader::new(extension);
             let len = section.u32().map_err(|e| JsError::new(&e))? as usize;
             let data = section.take(len).map_err(|e| JsError::new(&e))?;
             tail = &extension[section.at..];
-            Some(data)
+            Some((data, legacy))
         } else {
             None
         };
@@ -447,8 +451,8 @@ impl GpuView {
             self.explosives.arm_if_energetic(m);
         }
 
-        if let Some(data) = gelatin {
-            self.load_gelatin(data, &mat_remap);
+        if let Some((data, legacy)) = gelatin {
+            self.load_gelatin(data, &mat_remap, legacy);
         }
         if let Some(growth) = tail.strip_prefix(GROWTH_MAGIC) {
             self.load_growth(growth);
@@ -456,7 +460,7 @@ impl GpuView {
 
         // Sync rigid bodies and present immediately so the restored state renders even when paused.
         self.bodies.tick(&mut self.sim, &mut self.live, 0.0);
-        let _ = self.live.present();
+        let _ = self.present();
 
         Ok(format!(r#"{{"particles":{loaded_np},"bodies":{restored_bodies},"ground_px":{ground_px}}}"#))
     }

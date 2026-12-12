@@ -22,7 +22,6 @@ const HISTORY: usize = 8;
 /// What is kept per body.
 struct Shape {
     colours: Vec<Option<[u8; 3]>>,
-    translucent: bool,
     mass_kg: f32,
     inertia_kg_m2: f32,
     /// The body's edit count the colours were drawn at (`jp_bodies::Body::edits`).
@@ -112,7 +111,6 @@ impl Coupling {
         }
         self.shapes.retain(|id, _| sim.bodies.get(*id).is_some());
         self.puppet_ns.retain(|id, _| sim.bodies.is_puppet(*id));
-        let membrane = sim.table.id("gelatin membrane");
         for (b, _) in sim.bodies.iter() {
             if self.shapes.get(&b.id).is_some_and(|shape| shape.edits == b.edits) {
                 continue;
@@ -127,12 +125,11 @@ impl Coupling {
                     .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)))
                     .collect(),
             };
-            let translucent = sim.bodies.is_puppet(b.id) && membrane.is_some_and(|id| m.material.contains(&id.0));
             // A driven body is infinitely heavy to the matter: no mass, no inertia, and the push is not applied.
             let (mass_kg, inertia_kg_m2) = if b.driven() { (0.0, 0.0) } else { (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32) };
             // An edited body keeps its contact history: it is the same body, less what left it.
             let contact = self.shapes.remove(&b.id).map(|shape| shape.contact).unwrap_or_default();
-            self.shapes.insert(b.id, Shape { colours, translucent, mass_kg, inertia_kg_m2, edits: b.edits, contact });
+            self.shapes.insert(b.id, Shape { colours, mass_kg, inertia_kg_m2, edits: b.edits, contact });
         }
         let stamps: Vec<BodyStamp> = sim
             .bodies
@@ -157,7 +154,7 @@ impl Coupling {
                     id: b.id,
                     revision: b.edits,
                     grain_grip: sim.bodies.puppet_matter(b.id).is_some(),
-                    translucent: shape.translucent,
+                    gelatin_slot: sim.bodies.gelatin_slot(b.id),
                     w: b.mask.w.max(0) as usize,
                     h: b.mask.h.max(0) as usize,
                     colours: &shape.colours,

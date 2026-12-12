@@ -314,9 +314,13 @@ impl Bodies {
 
     /// Removes each exposed body whose centre of mass lies in x0..x1 by y0..y1, metres.
     pub fn remove_in(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
+        self.remove_in_except(x0, y0, x1, y1, &[]);
+    }
+
+    pub fn remove_in_except(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, keep: &[u32]) {
         let world = &mut self.world;
         self.bodies.retain(|b| {
-            if self.puppets.get(&b.id).is_some_and(|p| !p.visible) {
+            if keep.contains(&b.id) || self.puppets.get(&b.id).is_some_and(|p| !p.visible) {
                 return true;
             }
             let inside = world.bodies.get(b.handle).is_some_and(|rb| {

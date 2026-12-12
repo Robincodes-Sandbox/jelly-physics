@@ -1,7 +1,9 @@
 //! The elastic perimeter of a liquid-filled square (ADR 0130). Positions are world pixels, y up.
 
 mod outline;
+mod slosh;
 pub use outline::{OUTLINE_POINTS, POINTS_PER_NODE, RimPoint, contour};
+pub use slosh::{LiquidSurface, Slosh};
 
 pub type Point = [f32; 2];
 pub const NODES: usize = 8;
@@ -160,10 +162,10 @@ impl Membrane {
                         let point = outline::support(i, segment, t);
                         let from = point.at(&before);
                         let to = point.at(&self.points);
-                        let Some((rest, hit, normal)) = sweep(from, to, &wall) else { continue };
+                        let Some((rest, hit, normal, embedded)) = sweep(from, to, &wall) else { continue };
                         let restitution = dmath::sqrt(MEMBRANE_RESTITUTION * hit.restitution.max(0.));
                         let closing = -dot(sub(incoming_centre, hit.velocity_px_s), normal);
-                        if closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE && bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
+                        if !embedded && closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE && bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
                             let target = dot(hit.velocity_px_s, normal) + closing * restitution;
                             bulk_rebound = Some((normal, target, closing));
                         }
@@ -179,7 +181,7 @@ impl Membrane {
                                 normals[vertex] = add(normals[vertex], mul(normal, share));
                                 friction[vertex] = friction[vertex].max(hit.grip * share);
                                 let incoming = dot(sub(velocity[vertex], hit.velocity_px_s), normal);
-                                if incoming < -max_speed_px_s * BOUNCE_MIN_SPEED_SHARE {
+                                if !embedded && incoming < -max_speed_px_s * BOUNCE_MIN_SPEED_SHARE {
                                     let rebound = -incoming * restitution * share;
                                     if rebound > bounce[vertex] {
                                         bounce[vertex] = rebound;
@@ -188,13 +190,18 @@ impl Membrane {
                                 }
                             }
                         }
-                        if hit.body != 0 && !*reported {
+                        if !embedded && hit.body != 0 && !*reported {
                             *reported = true;
                             react(Contact { at: rest, incoming_px_s: sub(point.at(&velocity), hit.velocity_px_s), normal, body: hit.body });
                         }
                     }
                 }
             }
+        }
+        let travel = sub(self.centre(), average(&before));
+        let correction = sub(bounded(travel, max_speed_px_s * dt_s + 0.75), travel);
+        for p in &mut self.points {
+            *p = add(*p, correction);
         }
         for i in 0..NODES {
             let normal = unit(normals[i]);
@@ -267,7 +274,7 @@ impl Membrane {
     }
 }
 
-fn sweep(from: Point, to: Point, wall: &impl Fn(Point) -> Option<Wall>) -> Option<(Point, Wall, Point)> {
+fn sweep(from: Point, to: Point, wall: &impl Fn(Point) -> Option<Wall>) -> Option<(Point, Wall, Point, bool)> {
     let path = sub(to, from);
     if let Some(hit) = wall(from) {
         let out = unit(path);
@@ -275,11 +282,11 @@ fn sweep(from: Point, to: Point, wall: &impl Fn(Point) -> Option<Wall>) -> Optio
             for direction in [out, [0., 1.], [-1., 0.], [1., 0.], [0., -1.]] {
                 let escape = add(from, mul(direction, distance));
                 if wall(escape).is_none() {
-                    return Some((escape, hit, direction));
+                    return Some((escape, hit, direction, true));
                 }
             }
         }
-        return Some((from, hit, mul(out, -1.)));
+        return Some((from, hit, mul(out, -1.), true));
     }
     let steps = (length(path) / 0.7).ceil().clamp(1., 16.) as usize;
     let mut low = from;
@@ -305,7 +312,7 @@ fn sweep(from: Point, to: Point, wall: &impl Fn(Point) -> Option<Wall>) -> Optio
             (false, true) => [0., -path[1].signum()],
             _ => mul(unit(path), -1.),
         };
-        return Some((low, hit, normal));
+        return Some((low, hit, normal, false));
     }
     None
 }

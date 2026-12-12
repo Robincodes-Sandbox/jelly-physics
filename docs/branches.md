@@ -10,7 +10,7 @@ Built-in playgrounds, breakable props, liquid-filled gelatin cubes, varied jelly
 
 - Load Levels, Platforms, or Landscape alongside your saved setups. Use Erase or Load → Remove walls to open the boundary and watch entities fall through.
 - Press J and use the placement options to drop a crate or barrel, or choose a circle, cube, triangle or pentagon blob. Hard impacts split crates into moving boards. ADR 0129, #348–#351.
-- In Blob options, choose Gelatin cube, a size and a liquid fill. Hit a Large cube with the hose to see the rounded membrane flex smoothly and distort the backdrop. A stronger squeeze tears it and releases its fill. Pour Jelly from the material palette. ADR 0130, #354–#355 and #357.
+- In Blob options, choose Gelatin cube, a size and a liquid fill. Hit a Large cube with the hose to see the rounded membrane flex smoothly and distort the backdrop. Compare clear water with honey or mercury as the fill sloshes. Cover a cube in sand or snow, or enclose it in rock and excavate it. A stronger squeeze still tears the chamber and releases its fill. ADR 0130, #354–#355 and #357–#359.
 - Growth placement controls are disabled. Setups with existing growth still load. #352.
 - Choose Blob on desktop or phone, or press J, then place one in open space. It lands on rock and sand, rolls, squashes and hops. ADR 0125, #343.
 - Spray the blob with the hose to roll it away, place it underwater to watch it swim, or light it with Spark. Hot lava also heats and pushes it. ADR 0126, #344.

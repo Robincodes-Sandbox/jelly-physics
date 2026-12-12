@@ -18,8 +18,8 @@ pub struct BodyStamp<'a> {
     pub revision: u32,
     /// Use the granular wall coupling when the global setting is off.
     pub grain_grip: bool,
-    /// Composites the tint over the backdrop without changing the body stamp used by matter.
-    pub translucent: bool,
+    /// Optical slot for gelatin masks. Their RGB bytes carry rim depth, reflection and light.
+    pub gelatin_slot: Option<u8>,
     pub w: usize,
     pub h: usize,
     pub colours: &'a [Option<[u8; 3]>],
@@ -87,6 +87,19 @@ pub(super) struct Stamps {
 impl Stamps {
     pub(super) fn new() -> Stamps {
         Stamps { slots: Vec::new(), colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
+    }
+
+    pub(super) fn ground_changed(&mut self, [x0, y0, x1, y1]: [i32; 4]) {
+        for stamp in &mut self.slots {
+            let [left, bottom, right, top] = stamp.rect;
+            if left < x1 && right > x0 && bottom < y1 && top > y0 {
+                stamp.pose = [f32::NAN; 4];
+            }
+        }
+    }
+
+    pub(super) fn colour_at(&self, pixel: usize) -> u32 {
+        self.colours.get(pixel).copied().unwrap_or_default()
     }
 
     /// Forgets what was stamped, so the next `set_bodies` draws every body again: for a picture rebuilt from its
@@ -209,7 +222,7 @@ impl Live {
                         slot.pixels.push(i);
                     }
                     if let Some(c) = look_index(lk, x, y) {
-                        st.colours[c] = body_word(colour, b.translucent);
+                        st.colours[c] = body_word(colour, b.gelatin_slot);
                         slot.looked.push(c);
                     }
                 }

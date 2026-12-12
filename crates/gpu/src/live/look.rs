@@ -92,10 +92,12 @@ pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
     c.map_or(0, rgba)
 }
 
-/// Body pixel in the terrain table. The high byte distinguishes opaque and translucent bodies from fixed ground.
-pub(super) fn body_word(colour: [u8; 3], translucent: bool) -> u32 {
-    let mark = if translucent { 0xfdff_ffff } else { 0xfeff_ffff };
-    rgba(colour) & mark
+/// The high byte marks fixed ground (255), rigid bodies (254) or a gelatin slot and its optical depth.
+pub(super) fn body_word(colour: [u8; 3], gelatin_slot: Option<u8>) -> u32 {
+    let Some(slot) = gelatin_slot else { return rgba(colour) & 0xfeff_ffff };
+    let [depth, gloss, light] = colour;
+    let tag = 96 + u32::from(slot) * 32 + u32::from(depth >> 3);
+    (rgba([light, gloss, 200]) & 0xffffff) | (tag << 24)
 }
 
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its

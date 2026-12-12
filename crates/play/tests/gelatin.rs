@@ -134,3 +134,56 @@ fn rounded_corners_and_a_bent_side_have_continuous_tangents() {
     assert!(dot(incoming, outgoing) > 0.92, "the side should curve through the former hinge");
     assert!((bent[crest].normal[0] - 1.).abs() < 1e-5);
 }
+
+#[test]
+fn water_slops_back_after_acceleration_and_honey_damps_faster() {
+    use jp_play::gelatin::Slosh;
+    let mut water = Slosh::default();
+    let mut honey = Slosh::default();
+    let mut tail = [0.; 2];
+    let mut lowest = 0.0f32;
+    let mut highest = 0.0f32;
+    for tick in 0..140 {
+        let push = if tick < 12 { 14. } else { 0. };
+        for (i, (wave, viscosity)) in [(&mut water, 0.000001), (&mut honey, 0.023)].into_iter().enumerate() {
+            wave.step(DT, 9.81, 0.72, 0.82, viscosity, [push, 0.], 0.);
+            if tick >= 35 {
+                tail[i] += wave.record()[0].powi(2);
+            }
+        }
+        lowest = lowest.min(water.record()[0]);
+        highest = highest.max(water.record()[0]);
+    }
+    assert!(lowest < -0.25 && highest > 0.08, "{lowest} to {highest}");
+    assert!(tail[0] > 2. * tail[1], "{tail:?}");
+    assert_eq!(Slosh::restore(water.record()), water);
+}
+
+#[test]
+fn a_rolling_wave_preserves_fill_area() {
+    use jp_play::gelatin::Slosh;
+    let mut m = Membrane::square([52., 63.], 24., 1.);
+    m.points = m.points.map(|[x, y]| {
+        let (x, y) = (x - 52., y - 63.);
+        [52. + 0.8 * x - 0.6 * y, 63. + 0.6 * x + 0.8 * y]
+    });
+    let rim = contour(&m.points);
+    let wave = Slosh::restore([-0.6, 3., 0., 0.]);
+    let surface = wave.surface(&rim, 0.82);
+    let rests = wave.surface(&rim, 1.);
+    let mut wet = 0;
+    let mut area = 0;
+    for yi in 112..392 {
+        for xi in 72..352 {
+            let p = [xi as f32 * 0.25, yi as f32 * 0.25];
+            let inside = rim.iter().zip(rim.iter().cycle().skip(1)).all(|(a, b)| jp_play::gelatin::cross(sub(b.at, a.at), sub(p, a.at)) >= -0.001);
+            if inside {
+                area += 1;
+                wet += u32::from(p[1] < surface.at(p[0]));
+                assert!(p[1] < rests.at(p[0]));
+            }
+        }
+    }
+    let fraction = wet as f32 / area as f32;
+    assert!((fraction - 0.82).abs() < 0.015, "{fraction}");
+}
