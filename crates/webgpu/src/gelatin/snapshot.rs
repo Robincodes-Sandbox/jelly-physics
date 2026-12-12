@@ -1,0 +1,83 @@
+//! Optional length-delimited GEL1 extension of the sandbox setup format.
+use super::{Cube, Gelatin, LIMIT, Membrane, NODES, SIDE_PLAY_PX, WALL_PLAY_PX};
+use crate::GpuView;
+
+pub(crate) const MAGIC: &[u8; 4] = b"GEL1";
+const RECORD: usize = 12 + (NODES * 4 + 2) * 4;
+
+impl Gelatin {
+    pub(crate) fn snapshot(&self, out: &mut Vec<u8>) {
+        if self.cubes.is_empty() {
+            return;
+        }
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&((self.cubes.len() * RECORD) as u32).to_le_bytes());
+        for c in &self.cubes {
+            out.extend_from_slice(&c.fill.to_le_bytes());
+            out.extend_from_slice(&(c.side_px as u16).to_le_bytes());
+            out.extend_from_slice(&(c.wall_px as u16).to_le_bytes());
+            out.extend_from_slice(&[c.tear.map_or(u8::MAX, |e| e as u8), 0]);
+            out.extend_from_slice(&c.next.to_le_bytes());
+            for value in c.mesh.points.iter().chain(&c.mesh.velocity).flatten().copied().chain([c.mesh.damage, c.mesh.strain]) {
+                out.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+    }
+}
+
+impl GpuView {
+    pub(crate) fn load_gelatin(&mut self, data: &[u8], materials: &[u16]) {
+        if !self.entities_supported() {
+            return;
+        }
+        let s = self.sim.settings.pixel_size_m;
+        for bytes in data.as_chunks::<RECORD>().0.iter().take(LIMIT) {
+            let u16_at = |i: usize| u16::from_le_bytes([bytes[i], bytes[i + 1]]);
+            let Some(&fill) = materials.get(u16_at(0) as usize) else { continue };
+            let side = i32::from(u16_at(2));
+            let wall = i32::from(u16_at(4));
+            let next = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+            let edge = usize::from(bytes[6]);
+            if !(SIDE_PLAY_PX..=SIDE_PLAY_PX * 4).contains(&side)
+                || side % SIDE_PLAY_PX != 0
+                || wall != WALL_PLAY_PX * side / SIDE_PLAY_PX
+                || next >= (side * side) as u32
+                || (edge >= NODES && (edge != u8::MAX as usize || next != 0))
+            {
+                continue;
+            }
+            let mut fields = bytes[12..].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b));
+            let mut mesh = Membrane::square([0.; 2], side as f32 / 2.);
+            for v in mesh.points.iter_mut().chain(&mut mesh.velocity).flatten() {
+                *v = fields.next().unwrap_or_default();
+            }
+            mesh.damage = fields.next().unwrap_or_default();
+            mesh.strain = fields.next().unwrap_or_default();
+            let centre = mesh.centre();
+            let area = mesh.area();
+            let span = side as f32;
+            if !mesh.points.iter().all(|p| {
+                p.iter().enumerate().all(|(k, v)| v.is_finite() && (v - centre[k]).abs() < span * 2.)
+                    && p[0] > -span * 2.
+                    && p[0] < self.sensed.w as f32 + span * 2.
+                    && p[1] > -span * 2.
+                    && p[1] < self.sensed.h as f32 + span * 2.
+            }) || !mesh.velocity.iter().flatten().all(|v| v.is_finite() && v.abs() <= 100_000.)
+                || !mesh.damage.is_finite()
+                || !mesh.strain.is_finite()
+                || (edge == u8::MAX as usize && !(0.45 * span * span..1.6 * span * span).contains(&area))
+            {
+                continue;
+            }
+            let mut cube = Cube::new(mesh, side, wall, fill);
+            let Some(mats) = cube.materials(&self.sim.table, &self.live, s) else { continue };
+            if edge < NODES {
+                cube.tear = Some(edge);
+                cube.next = next;
+            } else if !cube.register(&mut self.sim, mats) {
+                continue;
+            }
+            self.gelatin.cubes.push(cube);
+        }
+    }
+}

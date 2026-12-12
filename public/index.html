@@ -385,7 +385,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"><span class="m-lbl">fixed</span></button>
     <button id="m-fall" hidden data-icon="fall" data-px="28" title="draw falling (V)" aria-label="draw falling"><span class="m-lbl">fall</span></button>
     <button id="m-vessel" data-icon="ring" data-px="28" title="ring / vessel (C): place fixed ring, box, or cup that cracks under overpressure" aria-label="ring vessel"><span class="m-lbl">ring</span></button>
-    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place a blob, crate, or barrel (J)" aria-label="place an entity"><span class="m-lbl">blob</span></button>
+    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place an entity (J)" aria-label="place an entity"><span class="m-lbl">blob</span></button>
     <button id="m-spark" data-icon="spark" data-px="28" title="spark / ignite (F): light fuses, thermite, or detonate C4" aria-label="spark"><span class="m-lbl">spark</span></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"><span class="m-lbl">erase</span></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
@@ -398,7 +398,8 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <select id="brush" hidden></select>
   <div id="blob-options" class="blob-options" hidden aria-label="Blob options">
-    <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option></select></label>
+    <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option><option value="gelatin">Gelatin cube</option></select></label>
+    <label data-gelatin-only hidden>Fill <select data-gelatin-fill></select></label>
     <label data-blob-only>Shape <select data-blob-shape><option value="0">Circle</option><option value="1">Cube</option><option value="2">Triangle</option><option value="3">Pentagon</option></select></label>
     <label data-blob-only>Size <select data-blob-size><option value="0">Small</option><option value="1" selected>Medium</option><option value="2">Large</option></select></label>
     <label data-blob-only><input type="checkbox" data-blob-colour checked> Random colour</label>

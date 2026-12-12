@@ -1,3 +1,8 @@
+# Gelatin membrane cube, 12 Dec
+
+- In Blob options, choose Gelatin cube and a liquid fill. The large square falls, rebounds, tumbles, and widens under compression. If the membrane tears, the selected liquid and the jelly shell become ordinary particles. Jelly also pours from the palette.
+- ADR 0130 and #354 cover the physical model. Run `cargo test --release -p jp-play --test gelatin` and `node tools/gelatin-check.mjs`.
+
 # Growth placement controls, 11 Dec
 
 - `feat/rendering` (#352) removes the Growth button, tree/grass/pillar picker, and U shortcut on desktop and phone.

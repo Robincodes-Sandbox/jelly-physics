@@ -363,6 +363,10 @@ fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {
 }
 
 fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
+    surface_skipping(world, x, y, &[])
+}
+
+pub(crate) fn surface_skipping(world: &World<'_>, x: i32, y: i32, skip: &[u32]) -> Option<Surface> {
     let (w, h) = world.size();
     if x < 0 || y < 0 || x >= w || y >= h {
         return None;
@@ -374,14 +378,19 @@ fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
     let s = world.pixel_m();
     let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
     for (body, pose) in world.sim.bodies.iter() {
-        if world.sim.bodies.is_puppet(body.id) || !covers(&pose, &body.mask, s, wx, wy) {
+        if skip.contains(&body.id) || !world.sim.bodies.mask_visible(body.id) || !covers(&pose, &body.mask, s, wx, wy) {
             continue;
         }
         let (dx, dy) = (wx - pose.x_m, wy - pose.y_m);
         let u = ((dx * pose.cos + dy * pose.sin) / s).floor() as i32;
         let v = ((-dx * pose.sin + dy * pose.cos) / s).floor() as i32;
-        let mut surface = material_surface(world, body.mask.at(u, v), false);
-        if !body.driven() {
+        let material = body.mask.at(u, v);
+        let gelatin = world.sim.bodies.is_puppet(body.id) && world.sim.table.id(crate::gelatin::BACKING).is_some_and(|m| m.0 == material);
+        if world.sim.bodies.is_puppet(body.id) && !gelatin {
+            continue;
+        }
+        let mut surface = material_surface(world, material, false);
+        if !body.driven() || gelatin {
             let [cx, cy] = body.mass.com_m.map(|x| x as f32);
             surface.rigid = Some(RigidSurface {
                 id: body.id,

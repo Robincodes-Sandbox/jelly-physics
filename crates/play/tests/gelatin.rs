@@ -1,0 +1,78 @@
+//! ADR 0130: a closed squared membrane keeps its fill volume until the strain tears it.
+
+use jp_play::gelatin::{Membrane, NODES, Point, Wall, dot, length, sub};
+
+const DT: f32 = 1.0 / 60.0;
+const GRAVITY: f32 = 9.81 / 0.015;
+const MAX_SPEED: f32 = 300.0;
+const FLOOR: f32 = 8.0;
+
+fn test_wall() -> Wall {
+    Wall { body: 0, grip: 0.55, restitution: 0.5, velocity_px_s: [0.; 2] }
+}
+
+fn height(m: &Membrane) -> f32 {
+    let lo = m.points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+    let hi = m.points.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max);
+    hi - lo
+}
+
+#[test]
+fn drop_compresses_rebounds_and_recovers() {
+    let mut m = Membrane::square([64., 63.], 24.);
+    let mut low = 63.0f32;
+    let mut flat = 48.0f32;
+    let mut rebound = 0.0f32;
+    for _ in 0..160 {
+        assert!(m.step(DT, GRAVITY, MAX_SPEED, [[0.; 2]; NODES], |p| (p[1] < FLOOR).then(test_wall), |_| {}).is_none());
+        flat = flat.min(height(&m));
+        low = low.min(m.centre()[1]);
+        rebound = rebound.max(m.centre()[1] - low);
+        assert!(m.points.iter().all(|p| p[1] >= FLOOR - 0.6));
+    }
+    assert!(low < 32. && flat < 47.8 && rebound > 1., "low={low:.3}, height={flat:.3}, rebound={rebound:.3}");
+    assert!((m.area() / 2304. - 1.).abs() < 0.05);
+    assert!(height(&m) > flat + 0.15);
+}
+
+#[test]
+fn moderate_compression_widens_the_cube_and_a_hard_squeeze_tears_it() {
+    let mut m = Membrane::square([64., 38.], 24.);
+    let mut max_width = 48.0f32;
+    let mut torn_at = None;
+    for tick in 0..110 {
+        let ceiling = 62. - 0.6 * tick as f32;
+        let torn = m.step(DT, GRAVITY, MAX_SPEED, [[0.; 2]; NODES], |p| (p[1] < FLOOR || p[1] >= ceiling).then(test_wall), |_| {});
+        let width = m.points.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max) - m.points.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
+        if tick < 22 {
+            assert!(torn.is_none(), "moderate compression at {tick}, strain {}", m.strain);
+            assert!(m.area() > 0.88 * 2304., "area {:.3} at tick {tick}", m.area());
+            max_width = max_width.max(width);
+        }
+        if torn.is_some() {
+            torn_at = Some(tick);
+            break;
+        }
+    }
+    assert!(max_width > 51., "width {max_width}");
+    assert!(torn_at.is_some_and(|t| (22..86).contains(&t)), "tore at {torn_at:?}");
+}
+
+#[test]
+fn corner_contact_rotates_the_membrane_off_a_ledge() {
+    let mut m = Membrane::square([88., 85.], 24.);
+    m.velocity.fill([25., 0.]);
+    let ledge_x = 74.;
+    let ledge_y = 45.;
+    let wall = |p: Point| (p[1] < FLOOR || (p[0] < ledge_x && p[1] < ledge_y)).then(test_wall);
+    let mut tilt = 0.0f32;
+    let mut right = 88.0f32;
+    for _ in 0..110 {
+        assert!(m.step(DT, GRAVITY, MAX_SPEED, [[0.; 2]; NODES], wall, |_| {}).is_none());
+        let edge = sub(m.points[2], m.points[0]);
+        tilt = tilt.max(dot(edge, [0., 1.]).abs() / length(edge).max(1.));
+        right = right.max(m.centre()[0]);
+    }
+    assert!(tilt > 0.55 && right > ledge_x + m.half_px, "rotation sine {tilt}, rightmost x {right}");
+    assert!(m.centre()[1] < ledge_y, "the centre fell below the ledge after tipping");
+}

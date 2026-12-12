@@ -19,6 +19,7 @@ mod explosives;
 mod figure_world;
 mod game_loop;
 mod game_probe;
+mod gelatin;
 mod growth;
 mod laser;
 mod machine;
@@ -76,6 +77,7 @@ pub struct GpuView {
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
     entities: entities::Cast,
+    gelatin: gelatin::Gelatin,
     props: props::Props,
     /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
     sprays: sprayer::Sprays,
@@ -86,7 +88,7 @@ pub struct GpuView {
     growth: growth::Growth,
     /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
     snapshot_prefix: Option<Vec<u8>>,
-    snapshot_growth: Vec<u8>,
+    snapshot_extensions: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -412,13 +414,14 @@ impl GpuView {
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
             entities: entities::Cast::new()?,
+            gelatin: Default::default(),
             props: props::Props::new()?,
             sprays: Default::default(),
             explosives,
             vessels,
             growth: Default::default(),
             snapshot_prefix: None,
-            snapshot_growth: Vec::new(),
+            snapshot_extensions: Vec::new(),
         })
     }
 
@@ -580,6 +583,7 @@ impl GpuView {
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         self.erase_growth(PixelRect { x0, y0, x1, y1 });
+        self.erase_gelatin(PixelRect { x0, y0, x1, y1 });
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
@@ -626,6 +630,7 @@ impl GpuView {
         self.props.take_pressure(&forces);
         if !self.live.hold_matter {
             self.step_entities(&input, &forces);
+            self.step_gelatin(&input, &forces);
         }
         let body_dt = if self.live.hold_matter { 0.0 } else { self.tick_s };
         self.bodies.tick_with_forces(&mut self.sim, &mut self.live, body_dt, forces);
@@ -651,6 +656,7 @@ impl GpuView {
 
     pub fn reset(&mut self) {
         self.clear_growth();
+        self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.clear_entities();

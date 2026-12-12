@@ -1020,3 +1020,35 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 25.0e6
 source = "Sandbox barrel staves. Pine properties with a slightly springier curved shell and a dark stained finish."
+
+[[material]]
+name = "jelly"
+family = "liquid"
+density_kg_m3 = 1060.0
+viscosity_pa_s = 85.0
+viscosity_sheared_pa_s = 4.0
+shear_rate_critical_per_s = 12.0
+shear_exponent = 2
+colour_rgb = [117, 205, 109]
+deep_rgb = [30, 96, 60]
+absorption_per_m = 22.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 3800.0
+conductivity_w_m_k = 0.52
+emissivity = 0.96
+temperature_c = 20.0
+source = "Pourable jelly (ADR 0130). Density and thermal properties approximate a water-rich syrup. Shear-thinning viscosity is tuned for the sandbox."
+
+[[material]]
+name = "gelatin membrane"
+family = "solid"
+density_kg_m3 = 1060.0
+friction_angle_deg = 27.0
+restitution = 0.22
+colour_rgb = [126, 211, 146]
+colour_spread = 0.0
+specific_heat_j_kg_k = 3800.0
+conductivity_w_m_k = 0.52
+emissivity = 0.96
+temperature_c = 20.0
+source = "Contact and colour backing for the gelatin membrane. Compliance, strain and rupture belong to the membrane solver (ADR 0130)."

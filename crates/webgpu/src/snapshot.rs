@@ -198,10 +198,16 @@ impl GpuView {
         // The latest presentation count can lag placement, especially while matter is held. Even a zero-count
         // request reads the real GPU tally. Save the ground and poses at submission, while they match the copy.
         self.snapshot_prefix = Some(encode_snapshot_prefix(&self.sim, self.sensed.w, self.sensed.h));
-        let mut growth = std::mem::take(&mut self.snapshot_growth);
-        growth.clear();
-        self.growth_snapshot(&mut growth);
-        self.snapshot_growth = growth;
+        let mut extensions = std::mem::take(&mut self.snapshot_extensions);
+        extensions.clear();
+        self.gelatin.snapshot(&mut extensions);
+        let start = extensions.len();
+        extensions.extend_from_slice(GROWTH_MAGIC);
+        self.growth_snapshot(&mut extensions);
+        if extensions.len() == start + GROWTH_MAGIC.len() {
+            extensions.truncate(start);
+        }
+        self.snapshot_extensions = extensions;
         true
     }
 
@@ -221,10 +227,7 @@ impl GpuView {
         out.extend_from_slice(&parts);
         push_u32(&mut out, states.len() as u32);
         out.extend_from_slice(&states);
-        if !self.snapshot_growth.is_empty() {
-            out.extend_from_slice(GROWTH_MAGIC);
-            out.extend_from_slice(&self.snapshot_growth);
-        }
+        out.extend_from_slice(&self.snapshot_extensions);
         Some(out)
     }
 
@@ -367,6 +370,17 @@ impl GpuView {
         let slen = r.u32().map_err(|e| JsError::new(&e))? as usize;
         let states_bytes = r.take(slen).map_err(|e| JsError::new(&e))?;
 
+        let mut tail = &bytes[r.at..];
+        let gelatin = if let Some(extension) = tail.strip_prefix(crate::gelatin::SNAPSHOT_MAGIC) {
+            let mut section = Reader::new(extension);
+            let len = section.u32().map_err(|e| JsError::new(&e))? as usize;
+            let data = section.take(len).map_err(|e| JsError::new(&e))?;
+            tail = &extension[section.at..];
+            Some(data)
+        } else {
+            None
+        };
+
         let (w, h) = (self.sensed.w, self.sensed.h);
 
         // 1. Clear existing terrain chunks and restore saved terrain runs.
@@ -405,6 +419,7 @@ impl GpuView {
 
         // 2. Replace dynamic rigid bodies and the optional living structures.
         self.clear_growth();
+        self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.clear_entities();
         self.props.clear();
@@ -432,7 +447,10 @@ impl GpuView {
             self.explosives.arm_if_energetic(m);
         }
 
-        if let Some(growth) = bytes[r.at..].strip_prefix(GROWTH_MAGIC) {
+        if let Some(data) = gelatin {
+            self.load_gelatin(data, &mat_remap);
+        }
+        if let Some(growth) = tail.strip_prefix(GROWTH_MAGIC) {
             self.load_growth(growth);
         }
 

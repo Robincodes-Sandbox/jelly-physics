@@ -88,6 +88,11 @@ export function wrap(view, log) {
       if (id != null) log.event('prop', [kind, x, y]);
       return id;
     },
+    spawn_gelatin(x, y, fill) {
+      const id = view.spawn_gelatin(x, y, fill);
+      if (id != null) log.event('gelatin', [x, y, fill]);
+      return id;
+    },
     remove_walls() { log.event('walls_open', []); return view.remove_walls(); },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
@@ -170,6 +175,7 @@ export class Replay {
     else if (op === 'blob_variant') view.spawn_blob_variant(...a);
     else if (op === 'blob_shape') view.spawn_blob_shape(...a);
     else if (op === 'prop') view.spawn_prop(...a);
+    else if (op === 'gelatin') view.spawn_gelatin(...a);
     else if (op === 'walls_open') view.remove_walls();
     else if (op === 'erase') view.erase(...a);
     else if (op === 'warm') view.warm(...a);

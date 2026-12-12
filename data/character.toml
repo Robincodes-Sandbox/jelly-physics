@@ -593,3 +593,8 @@ body = [74, 82, 104]
 far = [52, 58, 76]
 rim = [128, 138, 162]
 eye = [236, 228, 200]
+
+[[sole]]
+material = "gelatin membrane"
+mu = 0.52
+source = "Wet elastic membrane. Uses the cube skin's 27 degree contact friction angle (ADR 0130)."

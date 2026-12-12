@@ -15,6 +15,7 @@ pub mod entities;
 pub mod flight;
 pub mod game;
 mod game_json;
+pub mod gelatin;
 pub mod guns;
 pub mod heave;
 pub mod hits;

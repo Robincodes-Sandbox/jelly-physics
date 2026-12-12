@@ -111,12 +111,16 @@ const blobSize = blobOptions.querySelector('[data-blob-size]');
 const blobColour = blobOptions.querySelector('[data-blob-colour]');
 const blobShape = blobOptions.querySelector('[data-blob-shape]');
 const entityKind = blobOptions.querySelector('[data-entity-kind]');
+const gelatinFill = blobOptions.querySelector('[data-gelatin-fill]');
+let gelatinLiquid = saved.blob?.fill ?? 'jelly';
+gelatinFill.onchange = () => { gelatinLiquid = gelatinFill.value; };
 blobSize.value = String(saved.blob?.size ?? 1);
 blobColour.checked = saved.blob?.random ?? true;
 blobShape.value = String(saved.blob?.shape ?? 0);
 entityKind.value = saved.blob?.kind ?? 'blob';
 function showEntityOptions(panel, kind) {
   for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
+  panel.querySelector('[data-gelatin-only]').hidden = kind !== 'gelatin';
 }
 entityKind.onchange = () => showEntityOptions(blobOptions, entityKind.value);
 showEntityOptions(blobOptions, entityKind.value);
@@ -128,11 +132,13 @@ function mobileBlobOptions() {
   for (const [selector, original, field] of [
     ['[data-blob-size]', blobSize, 'value'], ['[data-blob-shape]', blobShape, 'value'],
     ['[data-blob-colour]', blobColour, 'checked'], ['[data-entity-kind]', entityKind, 'value'],
+    ['[data-gelatin-fill]', gelatinFill, 'value'],
   ]) {
     const input = options.querySelector(selector);
     input[field] = original[field];
     input.onchange = () => {
       original[field] = input[field];
+      if (original === gelatinFill) gelatinFill.onchange();
       showEntityOptions(options, entityKind.value);
       showEntityOptions(blobOptions, entityKind.value);
     };
@@ -169,7 +175,7 @@ function materialName(h, id) {
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them;
 // creamed corn and coffee (#204) are Twin Peaks' and have no places in the game's palette.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam', 'gunpowder', 'nitroglycerin', 'c4', 'thermite'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam', 'gunpowder', 'nitroglycerin', 'c4', 'thermite', 'jelly'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml.
@@ -196,6 +202,7 @@ const PLACES = [
   ['molten glass', '1800 C, glowing, very slow'], ['glass', 'pale green grains, melts at 1700 C'], ['oobleck', 'cornflour and water, runs slowly, stiffens when struck'],
   ['loam', 'dark, rich, soaks slowly'], ['orange juice', 'runs like water, stains what it soaks'],
   ['packed soil', 'fixed soil bed for planting'],
+  ['jelly', 'thick at rest, flows more easily when stirred'],
 ];
 // The list's short name and two facts for each place, the numbers from data/materials.toml. A place missing here
 // shows its full name and its line from PLACES.
@@ -265,7 +272,7 @@ prefs.fix((t) => {
 // Every tool takes a solid: the GPU hose cannot pour one, so picking one there takes the pencil (choose).
 function offered(h, id, gpuPath) {
   const name = materialName(h, id);
-  if (['sandbox boundary', 'crate boards', 'barrel staves'].includes(name)) return false;
+  if (['sandbox boundary', 'crate boards', 'barrel staves', 'gelatin membrane'].includes(name)) return false;
   return !gpuPath || GPU_LIQUIDS.includes(name) || jp.jp_material_family(h, id) === 0;
 }
 function materialId(h, name) {
@@ -662,9 +669,10 @@ async function start(bytes, playground) {
     if (mode === 'blob' && view && !replay && !erase && !push) {
       const x = pointer.x + 0.5, y = pointer.y + 0.5;
       const kind = entityKind.value;
-      const id = kind === 'blob'
-        ? view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value))
-        : view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
+      let id;
+      if (kind === 'gelatin') id = view.spawn_gelatin(x, y, materialId(h, gelatinFill.value));
+      else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value));
+      else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
       $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
       needPresent = true;
       return;
@@ -743,6 +751,9 @@ async function start(bytes, playground) {
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
+  const liquidNames = view ? Array.from(view.gelatin_liquids(), id => materialName(h, id)).sort() : [];
+  gelatinFill.replaceChildren(...liquidNames.map(name => new Option(name, name)));
+  gelatinFill.value = liquidNames.includes(gelatinLiquid) ? gelatinLiquid : 'jelly';
   wetSlider();
   showWet();
   showTemp();
@@ -1580,7 +1591,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
-  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value },
+  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

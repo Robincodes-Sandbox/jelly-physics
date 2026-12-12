@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| liquid-filled gelatin membrane (ADR 0130, #354) | elastic side masks, liquid release and setup state | membrane step shared in jp-play | bind side masks and forces, swept contacts and liquid placement |
 | blob material interaction (ADR 0126, #344) | finite-mass pressure coupling and thermal exchange | motion, swimming and skin state shared in jp-play | bind fluid impulses and temperature exchange to the native entity controls |
 | sandbox entities and jelly blob (ADR 0125, #343) | native game step, single-flat WebGPU binding | terrain contact and behaviour in jp-play | bind terrain occupancy, the entity tick, and a pose publisher in the CPU viewer |
 | growing trees and grass, root cohesion and stone pillars (ADR 0123, #339) | living masks and local apparent cohesion | growth geometry and root profile shared | wire placement, driven bodies and the root field into the CPU granular bound |
