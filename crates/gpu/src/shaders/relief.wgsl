@@ -189,7 +189,7 @@ fn tint(t: f32, x: f32, cell: vec2<f32>, d: f32) -> u32 {
     let c = (u32(f32(f) * ctl.fstride) + h - 1u - dy) * ctl.vw + j % ctl.vw;
     let p = img[c];
     let t3 = terrain(c);
-    if (!shown(p) || (t3 != 0u && (t3 >> 24u) != 0xfeu)) { return top; }
+    if (!shown(p) || (t3 != 0u && (t3 >> 24u) == 0xffu)) { return top; }
     return p & 0xffffffu;
 }
 

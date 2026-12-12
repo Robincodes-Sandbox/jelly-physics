@@ -18,6 +18,8 @@ pub struct BodyStamp<'a> {
     pub revision: u32,
     /// Use the granular wall coupling when the global setting is off.
     pub grain_grip: bool,
+    /// Composites the tint over the backdrop without changing the body stamp used by matter.
+    pub translucent: bool,
     pub w: usize,
     pub h: usize,
     pub colours: &'a [Option<[u8; 3]>],
@@ -70,7 +72,7 @@ pub type BodyForces = (u64, Vec<(u32, [f32; 4])>);
 pub(super) struct Stamps {
     slots: Vec<Stamped>,
     /// Over the look, rows from the bottom: a body's colour where one stands.
-    colours: Vec<Option<[u8; 3]>>,
+    colours: Vec<u32>,
     ring: Vec<Copy>,
     /// Each slot's entries in the pressure solve (couple.wgsl), first and count, and the entries in all.
     spans: Vec<(u32, u32)>,
@@ -152,7 +154,7 @@ impl Live {
         let m = &mut self.matter;
         let st = &mut self.stamps;
         let lk = &self.look;
-        st.colours.resize(lk.w * lk.h, None);
+        st.colours.resize(lk.w * lk.h, 0);
         let g = &mut m.ground;
         let mut dirty: Vec<[i32; 4]> = Vec::new();
         // Every moved slot's old pixels first, so a body that moved into another's old place keeps its new ones.
@@ -165,7 +167,7 @@ impl Live {
                 g.kg[i] = 0.0;
             }
             for &c in &s.looked {
-                st.colours[c] = None;
+                st.colours[c] = 0;
             }
             dirty.push(s.rect);
             s.pixels.clear();
@@ -207,7 +209,7 @@ impl Live {
                         slot.pixels.push(i);
                     }
                     if let Some(c) = look_index(lk, x, y) {
-                        st.colours[c] = Some(colour);
+                        st.colours[c] = body_word(colour, b.translucent);
                         slot.looked.push(c);
                     }
                 }
@@ -228,7 +230,7 @@ impl Live {
                 }
                 let row = ly as usize * lk.w;
                 let words: Vec<u32> =
-                    (lx0..lx1).map(|x| lk.terrain[row + x].map_or_else(|| body_word(st.colours[row + x]), |c| terrain_word(Some(c)))).collect();
+                    (lx0..lx1).map(|x| lk.terrain[row + x].map_or(st.colours[row + x], |c| terrain_word(Some(c)))).collect();
                 m.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lx0) as u64, bytemuck::cast_slice(&words));
             }
         }

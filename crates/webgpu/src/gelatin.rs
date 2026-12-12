@@ -18,8 +18,9 @@ use wasm_bindgen::prelude::*;
 pub(crate) const BACKING: &str = "gelatin membrane";
 const LIQUID: &str = "jelly";
 const LIMIT: usize = 4;
-const SIDE_PLAY_PX: i32 = 48;
+const SIDES_PLAY_PX: [i32; 3] = [48, 72, 96];
 const WALL_PLAY_PX: i32 = 2;
+const MAX_DENSITY: i32 = 4;
 const SIDES: usize = 4;
 const SPILL_PER_TICK: u32 = 768;
 const SPEED_M_S: f32 = 7.0;
@@ -155,12 +156,18 @@ impl GpuView {
 
     /// Place a sealed, liquid-filled square in open space, world pixels with y up.
     pub fn spawn_gelatin(&mut self, x: f32, y: f32, fill: u16) -> Option<u32> {
+        self.spawn_gelatin_sized(x, y, fill, 0)
+    }
+
+    /// As `spawn_gelatin`, with a small, medium or large square (size 0, 1 or 2).
+    pub fn spawn_gelatin_sized(&mut self, x: f32, y: f32, fill: u16, size: u8) -> Option<u32> {
+        let play_side = *SIDES_PLAY_PX.get(usize::from(size))?;
         if !self.entities_supported() || self.gelatin.cubes.len() >= LIMIT || !(x.is_finite() && y.is_finite()) {
             return None;
         }
         let s = self.sim.settings.pixel_size_m;
-        let density = jp_scene::scenes::sandbox_density_at(s, self.sim.settings.play_pixel_m).clamp(1, 4);
-        let side = SIDE_PLAY_PX * density;
+        let density = jp_scene::scenes::sandbox_density_at(s, self.sim.settings.play_pixel_m).clamp(1, MAX_DENSITY);
+        let side = play_side * density;
         let half = side / 2;
         let (cx, cy) = (x.round() as i32, y.round() as i32);
         if !(half..self.sensed.w - half).contains(&cx) || !(half..self.sensed.h - half).contains(&cy) {
@@ -176,7 +183,8 @@ impl GpuView {
                 }
             }
         }
-        let mut cube = Cube::new(Membrane::square([cx as f32, cy as f32], half as f32), side, WALL_PLAY_PX * density, fill);
+        let ratio = play_side as f32 / SIDES_PLAY_PX[0] as f32;
+        let mut cube = Cube::new(Membrane::square([cx as f32, cy as f32], half as f32, ratio), side, WALL_PLAY_PX * density, fill);
         let mats = cube.materials(&world.sim.table, world.live, s)?;
         if !world.live.can_place_particles(cube.cells() as usize) || !cube.register(world.sim, mats) {
             return None;
@@ -185,6 +193,11 @@ impl GpuView {
         self.gelatin.cubes.push(cube);
         self.bodies.tick_with_forces(&mut self.sim, &mut self.live, 0., Vec::new());
         Some(id)
+    }
+
+    /// Outlines in world pixels, eight points per sealed cube, for the viewer's backdrop lens.
+    pub fn gelatin_outlines(&self) -> Vec<f32> {
+        self.gelatin.cubes.iter().filter(|c| c.tear.is_none()).flat_map(|c| c.last_raster.into_iter().flatten()).collect()
     }
 
     /// Probe: a row per intact cube (centre, area and rest area, strain, fill and outline), then burst counters.

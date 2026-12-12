@@ -112,6 +112,8 @@ const blobColour = blobOptions.querySelector('[data-blob-colour]');
 const blobShape = blobOptions.querySelector('[data-blob-shape]');
 const entityKind = blobOptions.querySelector('[data-entity-kind]');
 const gelatinFill = blobOptions.querySelector('[data-gelatin-fill]');
+const gelatinSize = blobOptions.querySelector('[data-gelatin-size]');
+gelatinSize.value = String(saved.blob?.gelatinSize ?? 0);
 let gelatinLiquid = saved.blob?.fill ?? 'jelly';
 gelatinFill.onchange = () => { gelatinLiquid = gelatinFill.value; };
 blobSize.value = String(saved.blob?.size ?? 1);
@@ -120,7 +122,7 @@ blobShape.value = String(saved.blob?.shape ?? 0);
 entityKind.value = saved.blob?.kind ?? 'blob';
 function showEntityOptions(panel, kind) {
   for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
-  panel.querySelector('[data-gelatin-only]').hidden = kind !== 'gelatin';
+  for (const row of panel.querySelectorAll('[data-gelatin-only]')) row.hidden = kind !== 'gelatin';
 }
 entityKind.onchange = () => showEntityOptions(blobOptions, entityKind.value);
 showEntityOptions(blobOptions, entityKind.value);
@@ -132,7 +134,7 @@ function mobileBlobOptions() {
   for (const [selector, original, field] of [
     ['[data-blob-size]', blobSize, 'value'], ['[data-blob-shape]', blobShape, 'value'],
     ['[data-blob-colour]', blobColour, 'checked'], ['[data-entity-kind]', entityKind, 'value'],
-    ['[data-gelatin-fill]', gelatinFill, 'value'],
+    ['[data-gelatin-fill]', gelatinFill, 'value'], ['[data-gelatin-size]', gelatinSize, 'value'],
   ]) {
     const input = options.querySelector(selector);
     input[field] = original[field];
@@ -670,7 +672,7 @@ async function start(bytes, playground) {
       const x = pointer.x + 0.5, y = pointer.y + 0.5;
       const kind = entityKind.value;
       let id;
-      if (kind === 'gelatin') id = view.spawn_gelatin(x, y, materialId(h, gelatinFill.value));
+      if (kind === 'gelatin') id = view.spawn_gelatin_sized(x, y, materialId(h, gelatinFill.value), Number(gelatinSize.value));
       else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value));
       else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
       $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
@@ -1237,7 +1239,10 @@ function frame(now) {
   phone.show(fps, tps);
   if (pane?.view) {
     gpuFrame(real, gap);
-    backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
+    if (pane?.view && backdrop.on()) {
+      backdrop.refract(pane.view, jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht);
+      backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
+    }
   } else if (!paused && pane) {
     owed += real;
     const t0 = performance.now();
@@ -1591,7 +1596,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
-  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid },
+  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid, gelatinSize: Number(gelatinSize.value) },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

@@ -103,7 +103,7 @@ fn hung(base: u32, x: u32, ly: u32) -> u32 {
         if (base + y >= ctl.vh) { continue; }
         let c = (base + y) * ctl.vw + x;
         let t = terrain(c);
-        if (t != 0u && (t >> 24u) != 0xfeu) { return 0u; }
+        if (t != 0u && (t >> 24u) == 0xffu) { return 0u; }
         // Air, a drop or a sliver of liquid; not matter that stands in flight, which in a crater under a pour is the heap.
         let st = stands(c);
         if (wide(c, x) || (st == 0.0 && loose(c, x, st))) {
@@ -168,7 +168,7 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
         if (base + ly >= ctl.vh || ly >= below) { continue; }
         let t = terrain(c);
         let p = img[c];
-        let ground = t != 0u && (t >> 24u) != 0xfeu;
+        let ground = t != 0u && (t >> 24u) == 0xffu;
         let st = stands(c);
         // A liquid that stands is matter, as a grain is.
         let wet = (flags[c] & LIQUID) != 0u && st == 0.0;

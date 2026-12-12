@@ -19,7 +19,7 @@ fn height(m: &Membrane) -> f32 {
 
 #[test]
 fn drop_compresses_rebounds_and_recovers() {
-    let mut m = Membrane::square([64., 63.], 24.);
+    let mut m = Membrane::square([64., 63.], 24., 1.);
     let mut low = 63.0f32;
     let mut flat = 48.0f32;
     let mut rebound = 0.0f32;
@@ -37,7 +37,7 @@ fn drop_compresses_rebounds_and_recovers() {
 
 #[test]
 fn moderate_compression_widens_the_cube_and_a_hard_squeeze_tears_it() {
-    let mut m = Membrane::square([64., 38.], 24.);
+    let mut m = Membrane::square([64., 38.], 24., 1.);
     let mut max_width = 48.0f32;
     let mut torn_at = None;
     for tick in 0..110 {
@@ -60,7 +60,7 @@ fn moderate_compression_widens_the_cube_and_a_hard_squeeze_tears_it() {
 
 #[test]
 fn corner_contact_rotates_the_membrane_off_a_ledge() {
-    let mut m = Membrane::square([88., 85.], 24.);
+    let mut m = Membrane::square([88., 85.], 24., 1.);
     m.velocity.fill([25., 0.]);
     let ledge_x = 74.;
     let ledge_y = 45.;
@@ -75,4 +75,40 @@ fn corner_contact_rotates_the_membrane_off_a_ledge() {
     }
     assert!(tilt > 0.55 && right > ledge_x + m.half_px, "rotation sine {tilt}, rightmost x {right}");
     assert!(m.centre()[1] < ledge_y, "the centre fell below the ledge after tipping");
+}
+
+#[test]
+fn larger_walls_bend_farther_and_keep_oscillating_after_a_side_impact() {
+    let response = |half_px: f32, ratio: f32| {
+        let mut m = Membrane::square([160., 160.], half_px, ratio);
+        let mut impulse = [[0.; 2]; NODES];
+        Membrane::side_kick(&mut impulse, 1, [-270., 0.]);
+        let mut peak_bend = 0.0f32;
+        let mut late_energy = 0.;
+        let mut crossings = 0;
+        let mut previous = 0.0f32;
+        for tick in 0..100 {
+            assert!(m.step(DT, 0., MAX_SPEED, impulse, |_| None, |_| {}).is_none());
+            impulse.fill([0.; 2]);
+            let edge = sub(m.points[4], m.points[2]);
+            let to_mid = sub(m.points[3], m.points[2]);
+            let bend = jp_play::gelatin::cross(edge, to_mid) / length(edge) / half_px;
+            peak_bend = peak_bend.max(bend.abs());
+            if tick >= 18 {
+                late_energy += bend * bend;
+            }
+            if bend.abs() > 0.01 {
+                if previous * bend < 0. {
+                    crossings += 1;
+                }
+                previous = bend;
+            }
+            assert!((m.area() / (4. * half_px * half_px) - 1.).abs() < 0.06);
+        }
+        (peak_bend, late_energy, crossings)
+    };
+    let small = response(24., 1.);
+    let large = response(48., 2.);
+    assert!(small.0 > 0.025 && large.0 > small.0 * 1.2, "{small:?} vs {large:?}");
+    assert!(large.1 > small.1 * 2. && large.2 >= 2, "{small:?} vs {large:?}");
 }

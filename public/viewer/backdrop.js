@@ -76,7 +76,11 @@ function tick(now) {
   pos.x += (target.x - pos.x) * k; pos.y += (target.y - pos.y) * k;
   if (Math.abs(target.x - pos.x) < 1e-4 && Math.abs(target.y - pos.y) < 1e-4) { pos.x = target.x; pos.y = target.y; }
   const t = now / 1000;
-  for (const l of st.layers) if (l.anim) l.anim(t, dt, pos);
+  for (const l of st.layers) {
+    if (!l.anim) continue;
+    l.anim(t, dt, pos);
+    st.revision++;
+  }
   place(t);
   const s = globalThis.jpBackdrop.series;
   s.push([+now.toFixed(1), +target.x.toFixed(4), +target.y.toFixed(4), +pos.x.toFixed(4), +pos.y.toFixed(4), st.shift.map(([x]) => x), +(performance.now() - c0).toFixed(3)]);
@@ -101,6 +105,7 @@ function place(t) {
     st.shift[i] = [x, y];
     if (els[i].dataset.at === key) return;
     els[i].dataset.at = key;
+    st.revision++;
     els[i].style.transform = `translate(${x}px, ${y}px)`;
   });
 }
@@ -137,7 +142,7 @@ export function attach(canvas, view, W, H, pxM = PLAY_M) {
   for (const l of layers) l.anim?.(m ? performance.now() / 1000 : 0, 0, pos);
   const els = layers.map((l) => { const e = element(l); box.append(e); return e; });
   holder.prepend(box);
-  st = { box, view: canvas, layers, els, W, H, k: 1, dpr: 1, shift: layers.map(() => [0, 0]), motion: m, live: m && layers.some((l) => l.drift || l.bob || l.anim) };
+  st = { box, view: canvas, layers, els, W, H, k: 1, dpr: 1, revision: 0, lens: null, shift: layers.map(() => [0, 0]), motion: m, live: m && layers.some((l) => l.drift || l.bob || l.anim) };
   st.ms = performance.now() - t0;
   const fit = () => {
     if (!st || st.box !== box) return;
@@ -184,18 +189,90 @@ export function use(name) {
   if (args) attach(...args);
 }
 
-// Paints the backdrop as it stands into `g`, w x h over the view, for a still that shows what was on screen; the
-// old air colour when there is none.
-export function under(g, w, h) {
-  if (!st) return;
-  const s = w / st.W, k = st.k || 1;
+function paintLayers(g, w, h) {
+  const sx = w / st.W, sy = h / st.H, k = st.k || 1;
   g.save();
   g.imageSmoothingEnabled = false;
   st.layers.forEach((l, i) => {
     const ls = l.s ?? 1;
-    g.drawImage(l.c, (st.shift[i][0] / k + (l.x ?? -MARGIN)) * s, (st.shift[i][1] / k + (l.y ?? -MARGIN)) * s, l.c.width * ls * s, l.c.height * ls * s);
+    g.drawImage(l.c, (st.shift[i][0] / k + (l.x ?? -MARGIN)) * sx, (st.shift[i][1] / k + (l.y ?? -MARGIN)) * sy, l.c.width * ls * sx, l.c.height * ls * sy);
   });
   g.restore();
+}
+
+function lensCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = st.W;
+  canvas.height = st.H;
+  return canvas;
+}
+
+// Sample the parallax layers once at play-pixel resolution. The deformed square sets both the aperture and the
+// strength and direction of the distortion. The GPU paints the tinted membrane and foreground matter over this.
+export function refract(view, x0, y0, w, h) {
+  if (!st) return;
+  const outline = view.gelatin_outlines();
+  if (!outline.length) {
+    st.lens?.canvas.remove();
+    st.lens = null;
+    return;
+  }
+  if (!st.lens) {
+    const canvas = lensCanvas(), source = lensCanvas();
+    canvas.className = 'over gelatin-refraction';
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated';
+    st.box.append(canvas);
+    st.lens = { canvas, source, g: canvas.getContext('2d'), sample: source.getContext('2d'), outline: [], revision: -1 };
+  }
+  const lens = st.lens;
+  const backdropChanged = lens.revision !== st.revision;
+  if (!backdropChanged && outline.length === lens.outline.length && outline.every((v, i) => v === lens.outline[i])) return;
+  if (backdropChanged) {
+    lens.sample.clearRect(0, 0, st.W, st.H);
+    paintLayers(lens.sample, st.W, st.H);
+    lens.revision = st.revision;
+  }
+  lens.outline = outline;
+  lens.g.clearRect(0, 0, st.W, st.H);
+  lens.g.imageSmoothingEnabled = true;
+  for (let i = 0; i < outline.length; i += 16) {
+    const points = Array.from({ length: 8 }, (_, j) => [
+      (outline[i + 2 * j] - x0) * st.W / w,
+      (h + y0 - outline[i + 2 * j + 1]) * st.H / h,
+    ]);
+    drawLens(lens.g, lens.source, points);
+  }
+}
+
+function drawLens(g, source, points) {
+  const cx = points.reduce((sum, p) => sum + p[0], 0) / 8;
+  const cy = points.reduce((sum, p) => sum + p[1], 0) / 8;
+  const [dx, dy] = points[3].map((v, k) => v - points[7][k]);
+  const span = Math.hypot(dx, dy);
+  const height = Math.hypot(points[5][0] - points[1][0], points[5][1] - points[1][1]);
+  if (span < 1 || height < 1) return;
+  const tilt = Math.atan2(dy, dx);
+  const flex = clamp((span - height) / (span + height), -0.4, 0.4);
+  const focus = 1.13 + 0.003 * Math.min(span, height);
+  const aperture = new Path2D();
+  aperture.moveTo(...points[0]);
+  for (const p of points.slice(1)) aperture.lineTo(...p);
+  aperture.closePath();
+  g.save();
+  g.clip(aperture);
+  g.translate(cx, cy);
+  g.rotate(tilt);
+  g.scale(focus + 0.36 * flex, focus - 0.36 * flex);
+  g.rotate(-tilt);
+  g.drawImage(source, -cx, -cy);
+  g.restore();
+}
+
+// Includes the current lens in stills, below the engine canvas, where it is composited on screen.
+export function under(g, w, h) {
+  if (!st) return;
+  paintLayers(g, w, h);
+  if (st.lens) g.drawImage(st.lens.canvas, 0, 0, w, h);
 }
 
 // Preference changes apply immediately, including stopping an already running weather loop.

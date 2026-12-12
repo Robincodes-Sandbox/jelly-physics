@@ -1,5 +1,5 @@
 //! Optional length-delimited GEL1 extension of the sandbox setup format.
-use super::{Cube, Gelatin, LIMIT, Membrane, NODES, SIDE_PLAY_PX, WALL_PLAY_PX};
+use super::{Cube, Gelatin, LIMIT, MAX_DENSITY, Membrane, NODES, SIDES_PLAY_PX, WALL_PLAY_PX};
 use crate::GpuView;
 
 pub(crate) const MAGIC: &[u8; 4] = b"GEL1";
@@ -38,16 +38,19 @@ impl GpuView {
             let wall = i32::from(u16_at(4));
             let next = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
             let edge = usize::from(bytes[6]);
-            if !(SIDE_PLAY_PX..=SIDE_PLAY_PX * 4).contains(&side)
-                || side % SIDE_PLAY_PX != 0
-                || wall != WALL_PLAY_PX * side / SIDE_PLAY_PX
+            let density = wall / WALL_PLAY_PX;
+            if !(1..=MAX_DENSITY).contains(&density)
+                || wall != WALL_PLAY_PX * density
+                || side % density != 0
+                || !SIDES_PLAY_PX.contains(&(side / density))
                 || next >= (side * side) as u32
                 || (edge >= NODES && (edge != u8::MAX as usize || next != 0))
             {
                 continue;
             }
             let mut fields = bytes[12..].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b));
-            let mut mesh = Membrane::square([0.; 2], side as f32 / 2.);
+            let ratio = (side / density) as f32 / SIDES_PLAY_PX[0] as f32;
+            let mut mesh = Membrane::square([0.; 2], side as f32 / 2., ratio);
             for v in mesh.points.iter_mut().chain(&mut mesh.velocity).flatten() {
                 *v = fields.next().unwrap_or_default();
             }

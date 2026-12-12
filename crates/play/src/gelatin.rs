@@ -31,10 +31,12 @@ const EDGES: [(usize, usize); 24] = [
 ];
 const ITERATIONS: usize = 6;
 // Effective XPBD compliances in s² with equal, normalized node inverse masses.
-const EDGE_COMPLIANCE_S2: f32 = 0.00011;
-const SHEAR_COMPLIANCE_S2: f32 = 0.00095;
+const EDGE_COMPLIANCE_S2: f32 = 0.00020;
+const SHEAR_COMPLIANCE_S2: f32 = 0.0022;
 const AREA_COMPLIANCE_S2: f32 = 0.0000007;
-const DAMPING_PER_S: f32 = 2.3;
+const DRIFT_DAMPING_PER_S: f32 = 2.3;
+const SHAPE_DAMPING_PER_S: f32 = 0.9;
+const SIDE_WEIGHTS: [f32; 3] = [0.16, 0.68, 0.16];
 const SLIDE_PER_S: f32 = 14.0;
 const MEMBRANE_RESTITUTION: f32 = 0.55;
 const BOUNCE_MIN_SPEED_SHARE: f32 = 0.11;
@@ -66,13 +68,14 @@ pub struct Membrane {
     pub points: [Point; NODES],
     pub velocity: [Point; NODES],
     pub half_px: f32,
+    size_ratio: f32,
     pub damage: f32,
     pub strain: f32,
 }
 
 impl Membrane {
-    pub fn square(centre: Point, half_px: f32) -> Self {
-        Self { points: REST.map(|p| add(centre, mul(p, half_px))), velocity: [[0.; 2]; NODES], half_px, damage: 0., strain: 0. }
+    pub fn square(centre: Point, half_px: f32, size_ratio: f32) -> Self {
+        Self { points: REST.map(|p| add(centre, mul(p, half_px))), velocity: [[0.; 2]; NODES], half_px, size_ratio, damage: 0., strain: 0. }
     }
 
     pub fn area(&self) -> f32 {
@@ -84,14 +87,15 @@ impl Membrane {
     }
 
     pub fn side_velocity(&self, side: usize) -> Point {
-        let i = side * 2;
-        mul(add(add(self.velocity[i], self.velocity[(i + 2) % NODES]), mul(self.velocity[i + 1], 2.)), 0.25)
+        let start = side * 2;
+        SIDE_WEIGHTS.into_iter().enumerate().fold([0.; 2], |sum, (i, share)| add(sum, mul(self.velocity[(start + i) % NODES], share)))
     }
 
-    /// Half the external side load acts on its middle, with a quarter at each corner.
+    /// Resolves the side load into a force at midspan and smaller shares at both corners.
     pub fn side_kick(dv: &mut [Point; NODES], side: usize, change: Point) {
-        let i = side * 2;
-        for (j, share) in [(i, 0.25), (i + 1, 0.5), ((i + 2) % NODES, 0.25)] {
+        let start = side * 2;
+        for (i, share) in SIDE_WEIGHTS.into_iter().enumerate() {
+            let j = (start + i) % NODES;
             dv[j] = add(dv[j], mul(change, share));
         }
     }
@@ -123,6 +127,8 @@ impl Membrane {
         let mut area_lambda = 0.;
         let mut reported = [false; NODES];
         let mut blocked = 0;
+        // A longer wall flexes more under transverse load, as a strip of the same thickness would.
+        let wall_span = self.size_ratio.powi(3) / (dt_s * dt_s);
         for pass in 0..ITERATIONS {
             for (k, ((a, b), lambda)) in EDGES.into_iter().zip(&mut edge_lambda).enumerate() {
                 let compliance = if k < NODES { EDGE_COMPLIANCE_S2 } else { SHEAR_COMPLIANCE_S2 };
@@ -130,7 +136,7 @@ impl Membrane {
                 let len = length(edge);
                 if len > 0.001 {
                     let rest = length(sub(REST[b], REST[a])) * self.half_px;
-                    let alpha = compliance / (dt_s * dt_s);
+                    let alpha = compliance * wall_span;
                     let correction = (rest - len - alpha * *lambda) / (2. + alpha);
                     *lambda += correction;
                     let d = mul(edge, correction / len);
@@ -193,7 +199,13 @@ impl Membrane {
             }
             let tangent = sub(v, mul(normal, vn));
             v = sub(v, mul(tangent, (SLIDE_PER_S * friction[i] * dt_s).min(1.)));
-            self.velocity[i] = mul(bounded(v, max_speed_px_s), 1.0 / (1. + DAMPING_PER_S * dt_s));
+            self.velocity[i] = bounded(v, max_speed_px_s);
+        }
+        let bulk = average(&self.velocity);
+        let drift = mul(bulk, 1.0 / (1. + DRIFT_DAMPING_PER_S * dt_s));
+        let shape_decay = 1.0 / (1. + SHAPE_DAMPING_PER_S * dt_s / self.size_ratio);
+        for v in &mut self.velocity {
+            *v = bounded(add(drift, mul(sub(*v, bulk), shape_decay)), max_speed_px_s);
         }
         // Position projection takes penetration out but also dissipates the centre's approach velocity.
         // Resolve the whole membrane's restitution once, preserving relative motion in its vertices.

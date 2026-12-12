@@ -46,7 +46,19 @@ fn rgb(c: u32) -> vec4<f32> {
 
 // The plain view's pixel (i, j), clamped to the image, premultiplied: the air see-through with `clear`.
 fn at(i: i32, j: i32, clear: bool) -> vec4<f32> {
-    let c = img[u32(clamp(j, 0, i32(ctl.vh) - 1)) * ctl.vw + u32(clamp(i, 0, i32(ctl.vw) - 1))];
+    let at_px = u32(clamp(j, 0, i32(ctl.vh) - 1)) * ctl.vw + u32(clamp(i, 0, i32(ctl.vw) - 1));
+    let c = img[at_px];
+    if ((c >> 24u) == 0xfeu && ctl.mode == 0u) {
+        let terrain_at = 1u + ctl.nmat * (257u + ctl.nramp);
+        let skin = look[terrain_at + at_px];
+        if ((skin >> 24u) == 0xfdu) {
+            let rim = smoothstep(0.57, 0.86, dot(rgb(skin).rgb, vec3<f32>(0.24, 0.61, 0.15)));
+            let cover = mix(0.32, 0.76, rim);
+            let colour = rgb(c).rgb;
+            if (clear) { return vec4<f32>(colour * cover, cover); }
+            return vec4<f32>(mix(rgb(look[0]).rgb, colour, cover), 1.0);
+        }
+    }
     if (clear && (c >> 24u) < 0xfeu) { return vec4<f32>(rgb(c).rgb, f32(c >> 24u) / 255.0); }
     return rgb(c);
 }
@@ -345,11 +357,7 @@ fn base(pos: vec4<f32>) -> vec4<f32> {
         if (ctl.aa == 1u) { return smoothed(x, y, clear); }
         if (ctl.aa == 2u) { return slopes(x, y, clear); }
         if (ctl.aa == 3u) { return contours(x, y, clear); }
-        let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
-        let c = img[py * ctl.vw + px];
-        // With `clear`, alpha under 0xfe is the air's, the colour already premultiplied by it (view.wgsl, airview.wgsl).
-        if (clear && (c >> 24u) < 0xfeu) { return vec4<f32>(rgb(c).rgb, f32(c >> 24u) / 255.0); }
-        return rgb(c);
+        return at(i32(x), i32(y), clear);
     }
     if (ctl.cam[0].w != 0.0) { return rgb(deep[u32(y) * ctl.vw + u32(x)]); }
     let cx = 0.5 * f32(ctl.vw);

@@ -44,6 +44,7 @@ export function load() {
     shape: [0, 1, 2, 3].includes(o.blob.shape) ? o.blob.shape : 0,
     kind: ['blob', 'crate', 'barrel', 'gelatin'].includes(o.blob.kind) ? o.blob.kind : 'blob',
     fill: typeof o.blob.fill === 'string' ? o.blob.fill : 'jelly',
+    gelatinSize: [0, 1, 2].includes(o.blob.gelatinSize) ? o.blob.gelatinSize : 0,
   };
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
