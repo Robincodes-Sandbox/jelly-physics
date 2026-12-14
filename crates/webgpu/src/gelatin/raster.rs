@@ -8,6 +8,22 @@ pub(super) fn snapped(points: [Point; NODES]) -> [Point; NODES] {
     points.map(|p| p.map(|v| (v * 4.).round() * 0.25))
 }
 
+// The pressure reply counts active faces. A quiet pocket can stop reporting
+// them while still carrying its water. Before releasing entrained mass, check
+// the actual passages in the same particle snapshot used for player contact.
+pub(super) fn filled_passages(mesh: &jp_play::gelatin::Membrane, sensed: &crate::strike::Sensed) -> bool {
+    let mut occupied = 0;
+    for j in -4..=4 {
+        for i in -4..=4 {
+            let [x, y] = mesh.map([i as f32 * 0.22, j as f32 * 0.22]);
+            if sensed.pixel(x.floor() as i32, y.floor() as i32).is_some_and(|k| sensed.loose[k] != 0) {
+                occupied += 1;
+            }
+        }
+    }
+    occupied >= 12
+}
+
 pub(super) fn bounds(points: impl IntoIterator<Item = Point>) -> [i32; 4] {
     let mut lo = [f32::INFINITY; 2];
     let mut hi = [f32::NEG_INFINITY; 2];

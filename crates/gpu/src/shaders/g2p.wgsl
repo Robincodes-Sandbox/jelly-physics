@@ -177,8 +177,41 @@ fn advance(k: u32) {
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
     let v2 = dot(p.v, p.v);
-    if (P.head_v2 > 0.0 && v2 > P.head_v2) {
-        let head = max(P.head_v2, dot(incoming, incoming));
+    // The pressure solve connects every open cell. A change of chamber
+    // footprint can spend the whole tank's head in one substep. Bound the
+    // speed gained above the incident flow, inlet and local chamber drift.
+    // A fast corner elsewhere does not drive this pool.
+    var allowance = P.head_v2;
+    if (P.chamber_drive >= 0.0 && allowance > 0.0) {
+        let free = incoming - vec2<f32>(0.0, P.g * P.dt);
+        let gain = max(length(free), P.chamber_drive) + 0.20 * abs(P.g) * P.dt;
+        let px = p.x / P.s;
+        var drift = -1.0;
+        var near = 0.0;
+        for (var i=0u; i<4u; i++) {
+            let region = P.chamber_regions[i];
+            let delta = px - region.xy;
+            let r2 = dot(delta, delta);
+            if (r2 < region.z) {
+                drift = max(drift, region.w);
+                // Fade across one to three side lengths. Overlapping chambers
+                // share the same water, so charge the loss only once.
+                near = max(near, 1.0 - smoothstep(0.0625, 0.5625, r2 / region.z));
+            }
+        }
+        if (drift >= 0.0) { allowance = min(allowance, max(gain*gain, drift*drift)); }
+        // Short eddies at a quiet mask otherwise feed their affine spin
+        // back into its next pressure solve. Leave direct jets alone.
+        if (near > 0.0 && P.chamber_drive == 0.0 && !grain && !in_pore) {
+            let quiet = 1.0 - smoothstep(0.25, 0.75, drift);
+            let decay = exp(-12.0 * P.dt * near * quiet);
+            p.v *= decay;
+            p.cu *= decay * decay;
+            p.cv *= decay * decay;
+        }
+    }
+    if (allowance > 0.0 && v2 > allowance) {
+        let head = max(allowance, dot(incoming, incoming));
         let scale = sqrt(min(1.0, head / v2));
         p.v *= scale;
         p.cu *= scale;

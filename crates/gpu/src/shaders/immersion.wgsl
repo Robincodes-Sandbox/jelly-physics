@@ -1,6 +1,45 @@
 
 // ADR 0138. A single physical slice. Only the picture borrows light from the liquid on either side.
 // Real liquid pixels are immutable sources. One left bank owns each open span, so writes never race.
+// Diffuse skylight through the pool instead of projecting every surface
+// irregularity onto the bed. Use immutable path bits, never neighbouring
+// output colours. Air, walls and other liquids contribute no samples.
+fn pool_colour(c: u32, fl: u32, mat: u32) -> u32 {
+    var depth = fl >> PATH_AT;
+    // A column first exposed below the boots can have zero path despite
+    // being deep underwater. Use the flanking depth there from the first row.
+    let under = ctl.runner_x != 0u && abs(i32(c % ctl.vw) - i32(ctl.runner_x-1u)) <= i32(14u*cfg.b);
+    if (depth > 2u * cfg.b || under) {
+        // Interpolate between shared samples. A pointwise moving average
+        // otherwise carries a dark copy of every edge down the column.
+        let x = c % ctl.vw;
+        let pitch = 8u * cfg.b;
+        let base = x - x % pitch;
+        var paths = vec2<u32>(depth);
+        for (var side = 0u; side < 2u; side++) {
+            let centre = i32(base + side*pitch);
+            var sum = 0u;
+            var n = 0u;
+            for (var k = -3; k <= 3; k++) {
+                let u = centre + k * i32(4u * cfg.b);
+                if (u < 0 || u >= i32(ctl.vw)) { continue; }
+                let other = atomicLoad(&flags[c-x+u32(u)]);
+                if (((other >> LMAT_AT) & 63u) != mat) { continue; }
+                let path = other >> PATH_AT;
+                let weight = 4u - u32(abs(k));
+                sum += weight * path;
+                n += weight;
+            }
+            if (n > 0u) { paths[side] = (sum+n/2u)/n; }
+        }
+        let filtered = mix(f32(paths.x), f32(paths.y), f32(x-base)/f32(pitch));
+        let local = select(f32(depth), max(f32(depth), filtered), under);
+        let f = smoothstep(2.0, 16.0, local/f32(cfg.b));
+        depth = u32(round(mix(f32(depth), filtered, f)));
+    }
+    return look[1u + ctl.nmat + slot(mat)*ctl.nramp + min(depth,ctl.nramp-1u)];
+}
+
 fn liquid_at(c: u32) -> u32 {
     if ((atomicLoad(&dens[edge_at() + c]) & EDGE_LIQUID) == 0u) { return 0u; }
     return (atomicLoad(&flags[c]) >> LMAT_AT) & 63u;
@@ -46,8 +85,8 @@ fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
     }
 }
 
-// Even when a submerged bed spans the entire tank, a layer above it covers the grains.
-// Only the bottom pixel of a pool owns this column down to the first break in the bed.
+// A submerged grain sees only a local fringe of its neighbouring pool.
+// Sample from immutable liquid colours. A pore cannot tint a whole column.
 const BED_COVER: u32 = 0x40000u;
 fn grain_opacity(c: u32, opacity: f32) -> f32 {
     // Follow the particle seed to keep a continuous sample of the grains visible in opaque liquid.
@@ -61,23 +100,26 @@ fn grain_at(c: u32) -> bool {
 }
 
 fn cover_bed(c: u32) {
-    if (c < ctl.vw || !grain_at(c-ctl.vw)) { return; }
-    let m = liquid_at(c);
-    if (m == 0u || c+ctl.vw >= npix() || liquid_at(c+ctl.vw) != m) { return; }
-    // A pair of trapped drops in wet sand must not paint an entire column blue.
-    let pool = c + 3u * cfg.b * ctl.vw;
-    let margin = 2u * cfg.b;
+    if (!grain_at(c) || terrain(c) != 0u) { return; }
     let x = c % ctl.vw;
-    if (pool >= npix() || x < margin || x + margin >= ctl.vw ||
-        liquid_at(pool) != m || liquid_at(pool-margin) != m || liquid_at(pool+margin) != m) { return; }
-    let opacity = 1.0 - exp(-0.65 * extinction(m));
-    let tint = bytes_rgb(img[c]);
-    for (var j = 1u; j <= 192u; j++) {
-        if (j > min(64u * cfg.b, c / ctl.vw)) { break; }
-        let q = c-j*ctl.vw;
-        if (!grain_at(q) || terrain(q) != 0u) { break; }
-        front_layer(q, c, tint, grain_opacity(q, select(opacity, 1.0, opacity>0.94)));
-        atomicOr(&dens[edge_at()+q], BED_COVER);
+    let spread = 2u * cfg.b;
+    if (x < spread || x + spread >= ctl.vw) { return; }
+    for (var j = 1u; j <= 36u; j++) {
+        if (j > 12u * cfg.b) { break; }
+        let q = c + j * ctl.vw;
+        let above = q + 3u * cfg.b * ctl.vw;
+        if (above >= npix() || terrain(q) != 0u) { break; }
+        if (grain_at(q)) { continue; }
+        let m = liquid_at(q);
+        if (m == 0u || liquid_at(above) != m || liquid_at(above-spread) != m || liquid_at(above+spread) != m) { break; }
+        // A shallow optical path attenuates into packed matter. Choose a
+        // nearby sample along the interface, keeping the sky rays local.
+        let fade = 1.0 - smoothstep(1.0, 12.0, f32(j-1u) / f32(cfg.b));
+        let opacity = 1.0 - exp(-0.65 * extinction(m));
+        let tint = (bytes_rgb(img[above-spread]) + 2.0*bytes_rgb(img[q]) + bytes_rgb(img[above+spread])) * 0.25;
+        front_layer(c, q, tint, fade * grain_opacity(c, select(opacity, 1.0, opacity>0.94)));
+        atomicOr(&dens[edge_at()+c], BED_COVER);
+        break;
     }
 }
 
@@ -93,7 +135,9 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
         let q = c + k * ctl.vw;
         if (q >= npix() || k > 40u * cfg.b) { break; }
         if (body_at(q)) {
-            if ((terrain(q) >> 24u) != (terrain(c) >> 24u)) { break; }
+            let a = terrain(c) >> 24u;
+            let b = terrain(q) >> 24u;
+            if (a != b && (a >= 224u || (a >> 5u) != (b >> 5u))) { break; }
             gap_px = 0u; continue;
         }
         if (terrain(q) != 0u || ((atomicLoad(&flags[q]) >> GRAIN_AT) & 63u) != 0u) { break; }
@@ -156,12 +200,21 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     // A detached sheet cannot wet an island across a dry gap on either flank.
-    if (!wake && (solids == 0u || longest > 2u * cfg.b)) { return; }
+    let centre = terrain(mid) >> 24u;
+    let chamber = centre >= 96u && centre < 224u;
+    // A thin air slit or a few grains against a chamber should not remove
+    // a whole row of foreground. Require a pool on both sides of the slit.
+    let lift = 4u * cfg.b * ctl.vw;
+    let submerged = chamber && b + lift < npix() && liquid_at(a+lift) == m && liquid_at(b+lift) == m;
+    if (!wake && (solids == 0u || longest > select(2u,6u,submerged) * cfg.b)) { return; }
     let left = bytes_rgb(img[a]);
     let right = bytes_rgb(img[b]);
     // Beer-Lambert opacity for a foreground path of 0.65 m. Treat optically thick pools as opaque.
     let opacity = 1.0 - exp(-0.65 * extinction(m));
     let opaque = opacity > 0.94;
+    let margin = 2u * cfg.b;
+    let flanked = a % ctl.vw >= margin && b % ctl.vw + margin < ctl.vw &&
+        liquid_at(a-margin) == m && liquid_at(b+margin) == m;
     for (var j = 1u; j <= 384u; j++) {
         if (j >= span) { break; }
         let c = a+j;
@@ -169,9 +222,11 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         let grain_here = grain_at(c);
         var alpha = select(opacity, 1.0, opaque);
         if (grain_here) {
-            if ((atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
+            if (!flanked || (atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
+            let reach = f32(min(j, span-j)) / f32(cfg.b);
+            if (reach >= 18.0) { continue; }
             atomicOr(&dens[edge_at()+c], BED_COVER);
-            alpha = grain_opacity(c, alpha);
+            alpha = grain_opacity(c, alpha) * (1.0 - smoothstep(10.0, 18.0, reach));
         } else if (terrain(c) == 0u) {
             // Preserve enclosed cavities. Round off small open dimples, leaving a dark, shallow wake.
             if (!opaque) {
@@ -261,7 +316,16 @@ fn bury(@builtin(global_invocation_id) id: vec3<u32>) {
     let sample_x = i32(src) + select(-1, 1, src < c) * i32(offset);
     if (grain_at(u32(sample_x))) { src = u32(sample_x); }
     let colour = clamp(bytes_rgb(img[src]) * (1.0 + 0.06 * noise), vec3<f32>(0.0), vec3<f32>(1.0));
-    front_layer(c, src, colour, alpha);
+    // Patches of sparse sediment settle in front of the wet chamber.
+    // Keep the liquid underneath instead of replacing it with a weak tint.
+    if (t != 253u && (atomicLoad(&dens[edge_at()+c]) & 0x20000u) != 0u) {
+        let water = unpack4x8unorm(atomicLoad(&dens[c]));
+        let opacity = alpha + (1.0-alpha)*water.a;
+        let combined = mix(water.rgb, colour, alpha/max(0.001,opacity));
+        front_layer(c, src, combined, opacity);
+    } else {
+        front_layer(c, src, colour, alpha);
+    }
 }
 
 // Resolve one row across the whole sprite, including the space between boots.

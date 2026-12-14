@@ -86,7 +86,7 @@ pub(super) fn read(tail: &mut &[u8], bodies: &[(Pose, Mask)], view: &GpuView) ->
         let slot = r.u8()?;
         let [x, y, u, v, hp, burn, air, temp, wet] = fields(&mut r)?;
         if frame >= 12
-            || !(1..=3).contains(&slot)
+            || !(1..=5).contains(&slot)
             || u.abs().max(v.abs()) > MAX_SPEED + 0.5
             || !(-128.0..=view.sensed.w as f32 + 128.).contains(&x)
             || !(-128.0..=view.sensed.h as f32 + 512.).contains(&y)

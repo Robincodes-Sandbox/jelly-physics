@@ -622,7 +622,7 @@ impl GpuView {
 
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
-        let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        let mut input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
         if pour {
             self.explosives.arm_if_energetic(material);
         }
@@ -650,6 +650,13 @@ impl GpuView {
         self.props.take_pressure(&forces);
         if !self.live.hold_matter {
             self.step_player(&forces);
+            if !pour
+                && !push
+                && let Some(stream) = self.player_stream()
+            {
+                input = stream;
+                self.explosives.arm_if_energetic(input.material);
+            }
             self.step_carried();
             self.step_entities(&input, &forces);
             self.step_gelatin(&input, &forces);

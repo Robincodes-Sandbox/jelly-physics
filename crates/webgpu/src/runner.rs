@@ -19,6 +19,7 @@ pub(crate) struct Player {
     kick_s: f32,
     interval_s: f32,
     trigger: bool,
+    hose: u16,
     aim: [f32; 2],
 }
 
@@ -58,14 +59,27 @@ impl GpuView {
             .iter()
             .filter(|(b, p)| {
                 let reach = (b.mask.w + b.mask.h) as f32 + 48. * d;
-                b.id != id && self.sim.bodies.mask_visible(b.id) && (p.x_m / s - r.at[0]).abs() <= reach && (p.y_m / s - r.at[1]).abs() <= reach
+                b.id != id
+                    && b.mask.w.max(b.mask.h) > 2 * d as i32
+                    && self.sim.bodies.mask_visible(b.id)
+                    && (p.x_m / s - r.at[0]).abs() <= reach
+                    && (p.y_m / s - r.at[1]).abs() <= reach
             })
             .collect();
         let water = self.sim.table.id("water").map_or(0, |m| m.0);
         let lava = self.sim.table.id("lava").map_or(0, |m| m.0);
         move |x, y| {
             let Some(i) = self.sensed.pixel(x, y) else { return Cell::default() };
-            if self.sim.world.material_at(x, y).0 != 0 {
+            // Require an attached run in at least one direction. Keep narrow
+            // beams and walls solid, but let the sprite pass isolated chips.
+            let solid = |x, y| self.sim.world.material_at(x, y).0 != 0;
+            if solid(x, y)
+                && [[0, 1], [1, 0], [1, 1], [1, -1]].into_iter().any(|[dx, dy]| {
+                    let span = 2 * d as i32;
+                    let run = |sign: i32| (1..=span).take_while(|&i| solid(x + sign * dx * i, y + sign * dy * i)).count();
+                    run(1) + run(-1) >= span as usize
+                })
+            {
                 return Cell { hard: true, ..Cell::default() };
             }
             let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
@@ -157,6 +171,7 @@ impl GpuView {
         let w = crate::strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
         player.grip = Grip::pose(&w, id, r, player.slot, player.aim);
         if player.trigger
+            && player.slot != 5
             && player.cooldown == 0.
             && let Some(shot) = launch(&mut self.play, &mut self.carried.flight, r, player.slot, player.grip, s)
         {
@@ -167,6 +182,25 @@ impl GpuView {
             self.sim.bodies.set_puppet_velocity(&self.sim.settings, id, r.v);
         }
         self.player = Some(player);
+    }
+
+    pub(crate) fn player_stream(&self) -> Option<jp_gpu::Input> {
+        let p = self.player.as_ref()?;
+        if p.slot != 5 || !p.trigger || p.state.trapped || p.state.health <= 0. || !p.grip.clear {
+            return None;
+        }
+        let [u, v] = p.grip.tip;
+        let (x, y) = self.live.screen_at(u, v);
+        Some(jp_gpu::Input {
+            x,
+            y,
+            pour: true,
+            width_px: 4 * self.play_density() as u32,
+            material: p.hose,
+            aim_rad: p.grip.angle + std::f32::consts::FRAC_PI_2,
+            pressure_pa: 6000.,
+            ..Default::default()
+        })
     }
 
     pub(crate) fn put_player(&mut self, r: Runner, slot: u8) -> Option<u32> {
@@ -198,7 +232,8 @@ impl GpuView {
         let aim = [r.at[0] + dir * 80. * self.play_density() as f32, r.at[1] + 17. * self.play_density() as f32];
         let grip = Grip::pose(&self.world().0, id, &r, slot, aim);
         self.live.locate_under_liquid(Some(id));
-        self.player = Some(Player { id, state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
+        let hose = self.sim.table.id("water").map_or(0, |m| m.0);
+        self.player = Some(Player { id, hose, state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
         Some(id)
     }
 }
@@ -219,6 +254,24 @@ impl GpuView {
         Some(id)
     }
 
+    pub fn runner_swim(&mut self, held: bool) {
+        if let Some(p) = &mut self.player {
+            p.state.input.swim_held = held;
+        }
+    }
+
+    pub fn runner_pourable(&self, material: u16) -> bool {
+        self.live.particle_kg(material).is_some()
+    }
+
+    pub fn runner_hose(&mut self, material: u16) {
+        if self.runner_pourable(material)
+            && let Some(p) = &mut self.player
+        {
+            p.hose = material;
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn runner_input(&mut self, axis: f32, jump: bool, duck: bool, x: f32, y: f32, trigger: bool, slot: u8) {
         let Some(p) = &mut self.player else { return };
@@ -231,7 +284,7 @@ impl GpuView {
         p.state.input.face = if x < p.state.at[0] { -1. } else { 1. };
         p.aim = [x, y];
         p.trigger = trigger;
-        p.slot = slot.clamp(1, 3);
+        p.slot = slot.clamp(1, 5);
     }
     /// Cover the separate foreground artwork at the same height as the banks either side
     /// of the sprite. Reuse the last contact sample, without another readback.

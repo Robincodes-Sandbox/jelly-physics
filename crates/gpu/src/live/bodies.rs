@@ -174,7 +174,11 @@ impl Live {
                 let rim = b.w.max(b.h) as f32 * m.p.s;
                 let (cv, cw) = bounded(b.v_m_s, b.spin_rad_s, rim);
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
-                let (im, ii) = (inv(b.mass_kg), inv(b.inertia_kg_m2));
+                // A pressure face moves the sealed fill. Predict its motion
+                // with the mass of all four sides acting along this edge.
+                // The stamped share of the bed load remains unchanged.
+                let share = if b.gelatin_slot.is_some() { 0.25 } else { 1.0 };
+                let (im, ii) = (share * inv(b.mass_kg), share * inv(b.inertia_kg_m2));
                 BodyRow {
                     com: b.com_m,
                     v: cv,

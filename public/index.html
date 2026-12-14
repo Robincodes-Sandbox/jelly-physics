@@ -345,7 +345,10 @@ body:not(.phone):has(#blob-options:not([hidden])) #mat-win:has(#palette:empty){d
 #runner-hud:not(.playing) :is(#slots,.move-hint,.touch-motion){display:none}
 #slots button.on{box-shadow:inset 0 -3px #ffc05c;position:relative}
 #slots button.on:after{content:"";position:absolute;bottom:0;right:0;height:3px;width:var(--wait,0%);background:#845434}
-#slots{display:flex;gap:3px}#slots button.on,#launch{background:#ffd274;color:#1a1b20;border-color:#ffd274}
+#slots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+#runner-material{max-width:138px;border:1px solid #596372;background:#141922;color:#b9efff;border-radius:6px;font:inherit;padding:5px}
+#runner-hud:not(.playing) #runner-material{display:none}
+#slots button.on,#launch{background:#ffd274;color:#1a1b20;border-color:#ffd274}
 #hp-track{width:64px;background:#4d4044;margin-top:3px;height:3px}#hp-fill{height:100%}
 .move-hint,[data-help]{color:#b4bdcf;font-size:11px;line-height:1.45}
 .touch-motion{display:none}
@@ -411,8 +414,9 @@ body.phone #work-light{right:82px}
 <div id="runner-hud" class="work-hud" hidden>
   <div><strong id="hp">HP</strong><div id="hp-track"><div id="hp-fill"></div></div></div>
   <div id="slots"></div>
-  <span class="move-hint">A D move · W jump · S crouch · Click fire</span>
-  <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump</button><button data-motion="KeyS">Duck</button></div>
+  <select id="runner-material" aria-label="Hose material" hidden></select>
+  <span class="move-hint">A D move · Hold W to swim up and jump out · S duck / dive · Click to use</span>
+  <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump / swim</button><button data-motion="KeyS">Duck / dive</button></div>
   <button id="play-toggle">Play</button>
 </div>
 <div id="joint-hud" class="work-hud" hidden>

@@ -36,6 +36,21 @@ footer{display:flex;gap:18px;margin-top:20px}
 </style>
 <header><h1>Jelly Physics / Workshop</h1><a href="../../?setup=@workshop">Play Workshop</a></header>
 <main>
+<section id="motion">
+<h2>Swimming and pouring</h2>
+<p>Hold W, Up or Space to swim to the surface and jump out. Release before the next jump. Hold S or Down to dive.</p>
+<figure>
+<img class="depth" src="motion.png" width="736" style="height:auto" alt="The worker swims up, reaches the surface and jumps clear. A water stream, a sand stream and a submerged chamber appear below.">
+<figcaption>Choose <strong>5 Hose</strong> and pick a material. Hold the pointer down to pour from the worker’s hands. Switch to <strong>4 Auto</strong> for rapid fire. Esc returns to building.</figcaption>
+</figure>
+</section>
+<section id="bed">
+<h2>Where the water stops</h2>
+<figure>
+<img class="depth" src="bed.png" width="736" style="height:auto" alt="Blue tint through all the sand in the earlier build on the left. Only the upper grains are tinted on the right.">
+<figcaption>The same 60-pixel sand bed before and after the fix. The lit water now colours only the grains nearest the pool.</figcaption>
+</figure>
+</section>
 <section id="inflow">
 <h2>Where the water goes</h2>
 <p>Two tanks receive the same 1.8-second pour. On the left, all the water stays in the slice. On the right, some spreads in front of and behind the slice after it lands.</p>

@@ -23,7 +23,9 @@ impl BodyDepth {
         match self {
             Self::Full => true,
             Self::HalfWide => x % 8 >= 2 && y % 6 >= 2,
-            Self::HalfTall => x % 6 >= 2 && y % 8 >= 2,
+            // Centre the horizontal opening on the tile seam. This shares
+            // the shallowest crossing between adjacent rows of cores.
+            Self::HalfTall => x % 6 >= 2 && (1..7).contains(&(y % 8)),
         }
     }
 }

@@ -12,7 +12,7 @@ const notes = {
   hammer: 'Click to place a motor and hammer. Leave room to turn.',
   catapult: 'Load the left cup with gravel. Press Launch to throw it.',
 };
-const buttons = ['Pistol','Shotgun','Grenade launcher'];
+const buttons = ['Pistol','Shotgun','Grenade launcher','Auto','Hose'];
 const $ = id => document.getElementById(id);
 const keys = new Set();
 const line = (el, text) => { if(el.textContent !== text) el.textContent = text; };
@@ -39,6 +39,10 @@ export function install(v, surface, width, height, x0, y0, density) {
   $('work-player').hidden=!v?.entities_supported();
   $('work-light').hidden=!v;
   if(!v) return;
+  const picker=$('runner-material');
+  const available=JSON.parse(v.materials()).filter(m=>v.runner_pourable(m.id));
+  picker.replaceChildren(...available.map(m=>new Option(m.name,m.id,false,m.name==='water')));
+  picker.onchange=()=>picker.blur();
   layer=document.createElement('canvas');
   layer.width=width; layer.height=height;
   layer.className='over workshop';
@@ -79,6 +83,7 @@ function drive(cycle=false) {
 }
 function switchSlot(n) {
   slot=n;
+  $('runner-material').hidden=slot!==5;
   for (const btn of $('slots').children) btn.classList.toggle('on',Number(btn.value)===slot);
 }
 for(const [i, name] of buttons.entries()) {
@@ -113,7 +118,7 @@ for(const b of document.querySelectorAll('[data-motion]')){
   b.onlostpointercapture=()=>keys.delete(b.dataset.motion);
 }
 window.addEventListener('blur',()=>{fire=jump=pending=false;keys.clear();});
-const controls=['KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','Space','Escape','Digit1','Digit2','Digit3'];
+const controls=['KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','Space','Escape','Digit1','Digit2','Digit3','Digit4','Digit5'];
 addEventListener('keydown',e=>{
   if(!playing||(e.code==='Space' && $('pause').getAttribute('aria-pressed')==='true')||!controls.includes(e.code)||e.metaKey||e.ctrlKey||e.altKey||modals()||e.target.closest?.('input,textarea,select'))return;
   e.preventDefault();e.stopImmediatePropagation();
@@ -139,6 +144,8 @@ export function input(pointer,ticks) {
   }
   const held=(a,b)=>keys.has(a)||keys.has(b);
   const axis=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'));
+  view.runner_swim(playing && (held('KeyW','ArrowUp')||keys.has('Space')));
+  if(slot===5)view.runner_hose(Number($('runner-material').value));
   view.runner_input(axis,jump,held('KeyS','ArrowDown'),...aim,playing && (fire||pending),slot);
   if(ticks)jump=pending=false;
 }

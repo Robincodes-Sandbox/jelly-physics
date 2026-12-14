@@ -37,6 +37,28 @@ const tools=[
     '.......04010..0100......',
     '......044000..000.......',
     '......000...............',
+  ],
+  [
+    '...........00000.........',
+    '..........03aaa20........',
+    '.....00000000000000000000',
+    '0000032221a1a1a1333322220',
+    '02110111110a0a01111111110',
+    '0110000440000000a0a000000',
+    '000...040.02210.000......',
+    '......00..01110..........',
+    '..........00000..........',
+  ],
+  [
+    '.........00000..........',
+    '........03aaa20....0000.',
+    '......000222220000062200',
+    '.....0321111112222165330',
+    '.....01aaaaaaa1111165220',
+    '.....0011111110000062200',
+    '....0a004000010....0000.',
+    '...0a0.00...00..........',
+    '...0a0..................',
   ]
 ].map((rows,i)=>{
   if(!rows)return null;
@@ -45,7 +67,7 @@ const tools=[
   const g=c.getContext('2d');
   rows.forEach((row,y)=>[...row].forEach((v,x)=>{
     if(v==='.')return;
-    g.fillStyle=v==='a'?['','#5edcf6','#ffac38','#cb94ff'][i]:metal[+v];
+    g.fillStyle=v==='a'?['','#5edcf6','#ffac38','#cb94ff','#ff6864','#34e1db'][i]:metal[+v];
     g.fillRect(x,y,1,1);
   }));
   return c;
@@ -61,7 +83,7 @@ export function drawHeld(g,a,d,origin) {
   const reach=Math.hypot(tx-sx,ty-sy)/d;
   const t=1-kick/.18;
   const snap=kick>0 ? Math.sin(Math.min(1,t*6)*Math.PI/2)*Math.pow(1-t,2) : 0;
-  const tilt=Math.atan2(-Math.sin(angle),Math.abs(Math.cos(angle)))-snap*[0,.14,.19,.11][slot];
+  const tilt=Math.atan2(-Math.sin(angle),Math.abs(Math.cos(angle)))-snap*[0,.14,.19,.11,.08,0][slot];
   const shift=Math.max(-tool.width+4,reach-tool.width)-snap*(slot===1?2:3);
   const wrist=(x,y)=>[(shift+x)*Math.cos(tilt)-y*Math.sin(tilt),(shift+x)*Math.sin(tilt)+y*Math.cos(tilt)];
   const rear=wrist(7,3), front=wrist(slot===1?9:16,3);

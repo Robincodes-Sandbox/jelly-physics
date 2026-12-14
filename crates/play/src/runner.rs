@@ -8,6 +8,7 @@ pub const MAX_SPEED: f32 = 8.;
 pub struct Input {
     pub axis: f32,
     pub jump: bool,
+    pub swim_held: bool,
     pub duck: bool,
     pub face: f32,
 }
@@ -86,6 +87,8 @@ pub struct Runner {
     pub wet: f32,
     pub temp_k: f32,
     pub input: Input,
+    breached: bool,
+    kick_s: f32,
     phase: f32,
     d: i32,
     frames: [Frame; 12],
@@ -106,6 +109,8 @@ impl Runner {
             wet: 0.,
             temp_k: 293.,
             input: Input::default(),
+            breached: false,
+            kick_s: 0.,
             phase: 0.,
             d,
             frames: std::array::from_fn(|i| Frame::new(i, d)),
@@ -172,13 +177,24 @@ impl Runner {
         self.wet = wet as f32 / self.shape().edges.len().max(1) as f32;
         let drag = packed as f32 / self.shape().edges.len().max(1) as f32;
         let height = if self.frame % 6 == 5 { 29 } else { 36 };
+        // Water pulled away from the mask leaves intermittent dry edge cells.
+        // Probe both banks at play scale. A stray drop cannot make a stroke.
+        let wet_row = |v: i32| {
+            let row = y + v * d;
+            [-1, 1].into_iter().all(|side| (10..=16).any(|u| get(x + side * u * d, row).wet))
+        };
+        let head_wet = wet_row(height - 3);
+        let rows = [3, 9, 15, 21, 27].map(wet_row);
+        let immersed = rows.iter().filter(|&&wet| wet).count();
+        let swimming = immersed >= 2 && self.wet > 0.08;
+        let near_surface = swimming && rows[0] && !rows[3] && !rows[4] && !head_wet;
         for i in -4..=4 {
             if (0..4).any(|j| get(x + 2 * i * d, y + (height + 1 + 2 * j) * d).grain) {
                 covered += 1;
             }
         }
         self.trapped = embedded || (covered >= 5 && drag > 0.18) || drag > 0.65;
-        self.air_s = if self.trapped || self.wet > 0.83 { self.air_s + dt } else { (self.air_s - 3. * dt).max(0.) };
+        self.air_s = if self.trapped || self.wet > 0.83 || (swimming && head_wet) { self.air_s + dt } else { (self.air_s - 3. * dt).max(0.) };
         if self.wet > 0.38 {
             self.burning = 0.;
         } else if hot || self.temp_k > 345. {
@@ -208,16 +224,15 @@ impl Runner {
                     support = Some(c);
                     break;
                 }
-                if c.grain {
+                if c.grain
+                    && (1..=2 * d).all(|j| {
+                        let below = get(x + u, y + v - i - j);
+                        below.grain || below.hard
+                    })
+                {
                     grains += 1;
-                    // The cohesive term of the bearing capacity, with the frictionless lower
-                    // bound Nc = pi + 2. Count only grains backed by a continuous layer.
-                    if c.cohesion_pa > 0.
-                        && (1..=2 * d).all(|j| {
-                            let below = get(x + u, y + v - i - j);
-                            below.grain || below.hard
-                        })
-                    {
+                    // The cohesive term of the bearing capacity, with the frictionless lower bound Nc = pi + 2.
+                    if c.cohesion_pa > 0. {
                         bearing_n += (std::f32::consts::PI + 2.) * c.cohesion_pa * s * s;
                     }
                     break;
@@ -251,9 +266,34 @@ impl Runner {
             let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
             self.v[1] = self.v[1].max(-0.04 * walk * yield_share);
         }
-        if controls.jump && (self.grounded || self.wet > 0.3) {
-            self.v[1] = (2. * g * scale * if self.grounded { 29. } else { 6. }).sqrt().min(MAX_SPEED);
+        if !self.input.swim_held {
+            self.breached = false;
+        }
+        if swimming && !self.trapped {
+            self.v[1] += g * dt * 0.72 * immersed as f32 / 5.;
+            if controls.duck {
+                self.v[1] -= g * dt;
+            } else if (controls.swim_held || controls.jump) && !self.breached {
+                if near_surface {
+                    self.v[1] = self.v[1].max((2. * g * scale * 46.).sqrt());
+                    self.breached = true;
+                    self.kick_s = 0.085;
+                } else {
+                    self.v[1] += (1.55 * walk - self.v[1]).clamp(0., g * dt * 2.4);
+                }
+                self.grounded = false;
+            }
+        } else if controls.jump && self.grounded {
+            self.v[1] = (2. * g * scale * 29.).sqrt().min(MAX_SPEED);
             self.grounded = false;
+        }
+        // Finish the last kick while the feet still drag through water.
+        // Fine grids have a lower sweep limit, so spread the impulse over time.
+        if self.kick_s > 0. && controls.swim_held && !controls.duck && self.wet > 0.04 && self.v[1] > 0. {
+            self.v[1] += (2.7 - self.v[1]).clamp(0., g * dt * 1.4);
+            self.kick_s -= dt;
+        } else {
+            self.kick_s = 0.;
         }
         self.input.jump = false;
         if self.trapped {
@@ -319,6 +359,34 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn loose_row_cannot_support_a_runner_but_a_pile_can() {
+        for d in [1, 2, 3] {
+            for backed in [false, true] {
+                let mut r = Runner::new([0., 0.], d);
+                r.step(1. / 60., 0.015 / d as f32, 9.81, [0.; 2], |_, y| Cell { grain: y == -1 || (backed && y < 0), ..Cell::default() }, |_, _, _| {});
+                assert_eq!(r.grounded, backed);
+            }
+        }
+    }
+    #[test]
+    fn swim_honours_a_roof_and_dive_reverses_the_stroke() {
+        let water = |_: i32, y: i32| Cell { wet: y < 50, hard: y >= 50, ..Cell::default() };
+        let mut r = Runner::new([0., 0.], 1);
+        r.input.swim_held = true;
+        let step = |r: &mut Runner| r.step(1. / 60., 0.015, 9.81, [0.; 2], water, |_, _, _| {});
+        for _ in 0..30 {
+            step(&mut r);
+        }
+        let crown = r.shape().pixels.iter().map(|v| v[1]).max().expect("sprite");
+        assert_eq!(r.at[1].round() as i32 + crown, 49);
+        assert!(!r.grounded);
+        r.input.duck = true;
+        for _ in 0..15 {
+            step(&mut r);
+        }
+        assert!(r.v[1] < 0. && r.at[1] < 0.);
+    }
     #[test]
     fn rising_mask_lifts_the_soles_but_a_low_ceiling_blocks_them() {
         for roof in [35, 50] {

@@ -86,6 +86,9 @@ struct Params {
     ceil: f32,
     kd: f32,
     head_v2: f32,
+    chamber_regions: [[f32; 4]; GELATIN_SLOTS],
+    chamber_drive: f32,
+    _reserve: [f32; 3],
 }
 
 #[repr(C)]
@@ -317,6 +320,9 @@ impl GpuMatter {
             // Newton drag on a sphere a pixel across: 3 cd rho_air / (4 rho s) |v| v.
             kd: 0.75 * m.slip_drag_coefficient * settings.air.density_kg_m3 / (rho_ref * s),
             head_v2: 0.0,
+            chamber_regions: [[0.0; 4]; GELATIN_SLOTS],
+            chamber_drive: -1.0,
+            _reserve: [0.0; 3],
         };
         let params = gpu.storage_uniform(&p);
 

@@ -38,6 +38,8 @@ const LMAT_AT: u32 = 14u;
 // in flight, so not a heap's surface to the 3D look where its matter stands. The pour leaves the nozzle at 0.3 m/s or
 // more and gathers speed; grains sliding down a heap's face move a few tenths of that, mostly across.
 const FALLING: u32 = 0x100000u;
+// Bits 21..31 retain the optical path for a same-liquid filter in drops.
+const PATH_AT: u32 = 21u;
 const FALL_M_S: f32 = 0.5;
 
 // A particle's material and colour seed (taken.rs `word`).
@@ -404,7 +406,8 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
                 if (draw) {
                     let fall = select(0u, FALLING, k != 0u && parts[min((k >> 6u) - 1u, P.np - 1u)].v.y < -FALL_M_S);
                     col = look[1u + ctl.nmat + slot(mat) * ctl.nramp + min(depth, ctl.nramp - 1u)];
-                    atomicOr(&flags[c], (mat << LMAT_AT) | fall);
+                    let path = select(0u, min(depth, 2047u) << PATH_AT, cfg.c != 0u);
+                    atomicOr(&flags[c], (mat << LMAT_AT) | fall | path);
                 }
                 depth += 1u;
             }
@@ -440,7 +443,12 @@ fn column_sum(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var i = 0; i < i32(SEG); i++) {
         let y = y0 - i;
         if (y < 0) { break; }
-        if ((atomicLoad(&flags[u32(y) * ctl.vw + x]) & LIQUID) != 0u) { top = u32(y) + 1u; break; }
+        let c = u32(y) * ctl.vw + x;
+        if ((atomicLoad(&flags[c]) & LIQUID) == 0u) { continue; }
+        // Spray far above the pool must not become the rim of a trough.
+        if (cfg.c != 0u && y >= i32(4u*cfg.b) &&
+             ((atomicLoad(&flags[c - 2u*cfg.b*ctl.vw]) & atomicLoad(&flags[c - 4u*cfg.b*ctl.vw]) & LIQUID) == 0u)) { continue; }
+        top = u32(y) + 1u; break;
     }
     atomicStore(&dens[top_at(s, x)], top);
 }
@@ -611,10 +619,14 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
         img[c] = look[1u + slot(t & 63u)];
         atomicOr(&flags[c], SPRAY);
     }
-    // Grains after drops, as the CPU draws them; an empty pixel inside matter takes its nearest grain's or liquid's
-    // look. A liquid pixel is never written here, so the colour copied is the one `column` drew.
+    // Grains after drops. Read the same optical path for a filled pore.
     let fd = filled(c);
-    if (fd.x == WET) { img[c] = img[fd.y]; }
+    if (cfg.c != 0u && t == 0u && fd.x != GRAIN) {
+        let q = select(c, fd.y, fd.x == WET);
+        let fl = atomicLoad(&flags[q]);
+        let m = (fl >> LMAT_AT) & 63u;
+        if (m != 0u) { img[c] = pool_colour(q, fl, m); }
+    } else if (fd.x == WET) { img[c] = img[fd.y]; }
     let gf = select(0u, fd.y, fd.x == GRAIN);
     let g = gf & ~FLY;
     if (g != 0u) {

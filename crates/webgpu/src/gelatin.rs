@@ -51,6 +51,8 @@ struct Cube {
     last_raster: [Point; NODES],
     ground_revision: Option<u64>,
     buried: bool,
+    wet: f32,
+    pressure: [Point; NODES],
 }
 
 #[derive(Clone, Copy)]
@@ -81,6 +83,8 @@ impl Cube {
             last_raster,
             ground_revision: None,
             buried: false,
+            wet: 0.,
+            pressure: [[0.; 2]; NODES],
         }
     }
 
@@ -170,7 +174,18 @@ impl Cube {
     }
 
     fn publish(&mut self, sim: &mut jp_sim::Sim, mats: Materials) -> bool {
-        let points = raster::snapped(self.mesh.points);
+        let mut points = raster::snapped(self.mesh.points);
+        // Hysteresis across a quarter-pixel boundary prevents an almost
+        // stationary edge from displacing the same grid cells every tick.
+        if self.wet > 0.5 {
+            for (i, p) in points.iter_mut().enumerate() {
+                for (k, v) in p.iter_mut().enumerate() {
+                    if (self.mesh.points[i][k] - self.last_raster[i][k]).abs() < 0.25 {
+                        *v = self.last_raster[i][k];
+                    }
+                }
+            }
+        }
         let moved = points != self.last_raster;
         if moved {
             for (side, (mask, colours, origin)) in raster::stamps(points, self.wall_px, mats, self.mesh.strain).into_iter().enumerate() {
@@ -345,10 +360,18 @@ impl GpuView {
     }
 
     pub(crate) fn step_gelatin(&mut self, input: &Input, forces: &[BodyForces]) {
+        let s = self.sim.settings.pixel_size_m;
+        let mut regions = [[0.; 4]; GELATIN_SLOTS];
+        for c in &self.gelatin.cubes {
+            if c.wet > 0.6 && c.tear.is_none() && !c.buried {
+                let [x, y] = c.mesh.centre();
+                regions[c.slot as usize] = [x, y, (4. * c.side_px as f32).powi(2), length(average(&c.mesh.velocity)) * s];
+            }
+        }
+        self.live.set_chamber_regions(regions);
         if self.gelatin.cubes.is_empty() {
             return;
         }
-        let s = self.sim.settings.pixel_size_m;
         let gravity_m_s2 = self.sim.settings.gravity_m_s2;
         let gravity = gravity_m_s2 / s;
         let dt = self.tick_s;
@@ -377,13 +400,20 @@ impl GpuView {
                         world.sim.bodies.take_puppet(id);
                     }
                     cube.mesh.velocity = [[0.; 2]; NODES];
+                    cube.pressure = [[0.; 2]; NODES];
+                    cube.wet = 0.;
                     cube.publish_motion(world.sim, mats);
                     return true;
                 }
                 let velocity_before = average(&cube.mesh.velocity);
                 let mut dv = [[0.; 2]; NODES];
+                let mut push = [[0.; 2]; NODES];
+                let mut wet_faces = [0.0f32; SIDES];
                 for (side, id) in cube.ids.into_iter().enumerate() {
-                    let mut ns = world.sim.bodies.take_puppet(id).unwrap_or([0.; 2]);
+                    let hit = world.sim.bodies.take_puppet(id).unwrap_or([0.; 2]);
+                    let factor = NODES as f32 / (mats.kg * s);
+                    Membrane::side_kick(&mut push, side, bounded(mul(hit, factor), max_speed));
+                    let mut ns = [0.; 2];
                     let mut torque = 0.;
                     for (_, rows) in forces {
                         if let Some((_, f)) = rows.iter().find(|(k, _)| *k == id)
@@ -391,9 +421,10 @@ impl GpuView {
                         {
                             ns = add(ns, mul([f[0], f[1]], dt));
                             torque += f[2] * dt;
+                            wet_faces[side] += f[3];
                         }
                     }
-                    let change = mul(ns, NODES as f32 / (mats.kg * s));
+                    let change = mul(ns, factor);
                     Membrane::side_kick(&mut dv, side, bounded(change, max_speed));
                     let a = side * 2;
                     let b = (a + 2) % NODES;
@@ -403,7 +434,7 @@ impl GpuView {
                     dv[b] = add(dv[b], bounded(couple, max_speed));
                 }
                 if let Some((p, r)) = brush {
-                    for (dv, point) in dv.iter_mut().zip(cube.mesh.points) {
+                    for (dv, point) in push.iter_mut().zip(cube.mesh.points) {
                         let away = sub(point, p);
                         let falloff = (1. - length(away) / r.max(1.)).max(0.);
                         *dv = add(*dv, mul(unit(away), falloff * BRUSH_ACCEL_M_S2 * dt / s));
@@ -418,8 +449,49 @@ impl GpuView {
                     let [x, y] = p.map(|f| f.floor() as i32);
                     *cells.borrow_mut().entry((x, y)).or_insert_with(|| solid_at(&world, p, others.iter().copied()))
                 };
-                let dv = dv.map(|dv| bounded(dv, 0.65 * max_speed));
-                cube.tear = cube.mesh.step(dt, gravity, max_speed, dv, wall, |c| reaction.borrow_mut().push(c));
+                // Pressure comes back one or more ticks late. A wet chamber
+                // accelerates the fluid around it too. Apply the same added
+                // inertia to weight and load to preserve static balance.
+                let span = cube.side_px as f32 * forces.len().max(1) as f32;
+                let contact = wet_faces.iter().sum::<f32>() / span;
+                if !forces.is_empty() {
+                    let opposing = wet_faces[0].min(wet_faces[2]) + wet_faces[1].min(wet_faces[3]);
+                    // A shallow bank can wet the lower corners without
+                    // entraining the bulk of a pool. Keep its crossing open.
+                    let immersed = cube.wet > 0.6 && raster::filled_passages(&cube.mesh, world.sensed);
+                    let target = if immersed || contact > 2.5 || wet_faces.iter().all(|&n| n > 0.03 * span) {
+                        1.
+                    } else if opposing > 0.03 * span || contact > 0.48 {
+                        0.5
+                    } else {
+                        0.
+                    };
+                    cube.wet += (target - cube.wet).clamp(-2. * dt, 0.65 * dt);
+                }
+                let wet = cube.wet.powi(3);
+                let displaced = 1000. * s.powi(3) * cube.cells() as f32 * wet;
+                let response = mats.kg / (mats.kg + displaced);
+                // Implicit drag acts on this tick's incoming load too.
+                // Weight and pressure share the same centre-of-mass factor.
+                let pooled = wet * wet;
+                let drag = 1. / (1. + dt * (65. * wet + 535. * pooled));
+                let loss = 1. / (1. + dt * (78. * wet + 720. * pooled));
+                // Spread each pressure reply over the entrained water's
+                // response time. Retain the remainder. Direct hits bypass it.
+                let share = dt / (dt + 0.15 * wet);
+                for (change, pending) in dv.iter_mut().zip(&mut cube.pressure) {
+                    let total = add(*pending, *change);
+                    *change = mul(total, share);
+                    *pending = sub(total, *change);
+                }
+                let mean = average(&dv);
+                let translation = add(mul(mean, response * drag), mul(velocity_before, drag - 1.));
+                let dv = std::array::from_fn(|i| {
+                    let relative = sub(cube.mesh.velocity[i], velocity_before);
+                    let flex = add(mul(sub(dv[i], mean), response * loss), mul(relative, loss - 1.));
+                    bounded(add(push[i], add(translation, flex)), 0.65 * max_speed)
+                });
+                cube.tear = cube.mesh.step(dt, gravity * response * drag, max_speed, dv, wall, |c| reaction.borrow_mut().push(c));
                 for c in reaction.into_inner() {
                     let inward = dot(c.incoming_px_s, c.normal).min(0.);
                     let impulse = mul(c.normal, inward * s * mats.kg / NODES as f32);

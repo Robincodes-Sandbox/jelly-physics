@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/workshop-motion
+
+Hold W to swim up and jump out. S dives. Try 4 Auto or 5 Hose, choose a material and hold the pointer down. Compare the swim, stream and flooded chamber at viewer/workshop/#motion.
+
 ## feat/depth-validation
 
 Compare equal pours at viewer/workshop/#inflow. The stream lands at full speed. Water spreads into depth more readily than honey or sand. Check the waterline, boots and helmet at viewer/workshop/#coverage.
@@ -19,7 +23,7 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 
 ## feat/rendering
 
-Load Workshop to try the player, motorised arms and liquid depth in one plane.
+Load Workshop. Hold W to swim and jump out, S to dive. Choose 4 Auto or 5 Hose and select a material. The swim and depth checks are at viewer/workshop/#motion.
 
 - Hold the water tap over a tank. Water spreads in depth after landing. Try honey and sand next. See viewer/workshop/#inflow for equal pours and #coverage for close-ups of the waterline and wet sand.
 

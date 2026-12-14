@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Workshop motion (0141) | Local bed cover, diffuse paths, wave decay, chamber drag and player tools | Shared runner rules only | Feed play-scale banks and supported contacts to the runner, route the hose through the CPU tap, retain optical paths per pixel and pressure loads per face. |
 | Pour depth and coverage (0140) | Supported pointer inflow, per-material outflow, silhouette and bank corrections | Fallback unchanged | Route new pointer particles at admission, carry contact through compaction, count depth exits and shade each visible row from its outside banks. |
 | Partial depth (0139) | Pressure passages, bank shading and hand cover | Depth masks shared, fallback unchanged | Sample the same mask in the CPU grid and particle sweep. Keep full footprints for editing. Read grain banks after wet tint. |
 | Flatland depth (0138) | Local wave loss, footing reactions and foreground liquid | Shared sole rule, reference solver unchanged | Port the supported bearing test and pressure history, then composite after lighting |

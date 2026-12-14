@@ -29,7 +29,11 @@ impl Grip {
         let shoulder = [r.at[0] + 3. * d * facing, r.at[1] + height * d];
         let angle = (aim[1] - shoulder[1]).atan2((aim[0] - shoulder[0]).abs().max(0.1) * facing);
         let (sin, cos) = angle.sin_cos();
-        let len = SLOTS[slot.clamp(1, 3) as usize - 1].1;
+        let len = match slot {
+            4 => 25.,
+            5 => 24.,
+            _ => SLOTS[slot.clamp(1, 3) as usize - 1].1,
+        };
         let mut tip = shoulder;
         let mut clear = false;
         let (w, h) = m.size();
@@ -58,6 +62,8 @@ pub struct Launch {
 }
 
 pub fn launch(play: &mut Play, f: &mut Flight, r: &mut Runner, slot: u8, grip: Grip, s: f32) -> Option<Launch> {
+    let auto = slot == 4;
+    let slot = if auto { 1 } else { slot };
     let key = SLOTS.get(slot.checked_sub(1)? as usize)?.0;
     let (i, g) = play.guns.iter().enumerate().find(|(_, g)| g.name == key)?;
     if !grip.clear || r.trapped || r.health <= 0. || f.rounds.len() + f.nades.len() + g.pellets as usize > MAX_ACTIVE {
@@ -86,7 +92,7 @@ pub fn launch(play: &mut Play, f: &mut Flight, r: &mut Runner, slot: u8, grip: G
     for (v, j) in r.v.iter_mut().zip(recoil_ns) {
         *v = (*v + j / kg).clamp(-MAX_SPEED, MAX_SPEED);
     }
-    Some(Launch { cooldown_s: g.rate_hz.recip(), recoil_ns, count: g.pellets })
+    Some(Launch { cooldown_s: if auto { 0.09 } else { g.rate_hz.recip() }, recoil_ns, count: g.pellets })
 }
 
 #[cfg(test)]
@@ -94,7 +100,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_active_object_has_mass_and_shares_the_sprites_motion() {
-        for slot in 1..=3 {
+        for slot in 1..=4 {
             let mut p = Play::new(7).expect("rows");
             let mut f = Flight::default();
             let mut r = Runner::new([0.; 2], 1);

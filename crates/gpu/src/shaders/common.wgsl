@@ -8,6 +8,8 @@ struct Params {
     omega: f32, mgk: f32, flip: f32, cd: f32,
     grow: u32, gk: f32, anchor: f32, pour_sub: u32,
     top: f32, ceil: f32, kd: f32, head_v2: f32,
+    chamber_regions: array<vec4<f32>, 4>,
+    chamber_drive: f32,
 }
 
 // Per dispatch: the grid level's size and a few kernel-specific words.

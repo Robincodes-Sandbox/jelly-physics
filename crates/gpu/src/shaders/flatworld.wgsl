@@ -209,8 +209,8 @@ fn damp(@builtin(global_invocation_id) id: vec3<u32>) {
     if (frozen(p.m, rest[c]) || !pressed(c)) { return; }
     let bx = i32(u32(g.x) / BC);
     let by = i32(u32(g.y) / BC);
-    let st = state[at(bx, by)];
-    if (st.x < st.y || st.x >= half_depth()) { return; }
+    let b = at(bx, by);
+    let st = state[b];
     // A body moving through the liquid carries its own flow, the body's speed (intensive) and its drag; the slab is
     // already the body's slice, so the law leaves it. Its waves, once clear of it, are spread like any other.
     for (var dy = -NEAR; dy <= NEAR; dy++) {
@@ -218,6 +218,21 @@ fn damp(@builtin(global_invocation_id) id: vec3<u32>) {
             if (inside(bx + dx, by + dy) && speed[at(bx + dx, by + dy)].z > 0.0) { return; }
         }
     }
+    // Dissipate the slow reflected motion left behind by a wave, even after
+    // its source has gone. Exclude impact blocks and moving body contacts.
+    let block = speed[b];
+    let u = sqrt(P.g * P.h);
+    let quiet = 1.0 - smoothstep(0.6 * u, 2.7 * u, max(block.x, length(p.v)));
+    if (quiet > 0.0 && clock[1] == 0.0 && (st.x < 0.0 || st.z > 0.2)) {
+        // Scale with the cell's gravity time. A large-scale shallow
+        // pool needs longer to level before its reflections fade.
+        let rate = min(1.0, 0.056 * u / P.h);
+        let decay = exp(-rate * quiet * clock[0]);
+        parts[k].v = p.v * decay;
+        parts[k].cu = p.cu * decay;
+        parts[k].cv = p.cv * decay;
+    }
+    if (st.x < st.y || st.x >= half_depth()) { return; }
     let r = st.x;
     let r0 = max(st.y, 0.5 * block_m());
     // The deep-water group speed of the wave a source of width 2 r0 makes, its length taken as twice that width.
@@ -231,6 +246,6 @@ fn damp(@builtin(global_invocation_id) id: vec3<u32>) {
     // keeps its speed. Depth from the pressure: one cell of hydrostatic head is g dt of phi.
     if (phi[c] > P.g * P.dt * 2.0 * r0 / P.h) { return; }
     let f = exp(-2.0 * (cg / r) * clock[0]);
-    parts[k].v.y = p.v.y * f;
-    parts[k].cv = p.cv * f;
+    parts[k].v.y *= f;
+    parts[k].cv *= f;
 }

@@ -35,6 +35,24 @@ try {
         assert.equal(await page.locator('#blob-options [data-entity-kind]').inputValue(), 'player');
         await page.mouse.click(width * .52, height * .70);
         await page.waitForFunction(() => jpDebug.view().runner_state()[9]);
+        // Use the real play surface so a competing paint gesture cannot
+        // silently swallow the held control or spray the default material.
+        await page.keyboard.press('5');
+        await page.locator('#runner-material').selectOption({label:'sand'});
+        await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===5);
+        await page.mouse.move(width*.68,height*.55);
+        await page.mouse.down();
+        await page.waitForFunction(()=>jpDebug.view().particles()>24);
+        await page.mouse.up();
+        await page.waitForFunction(()=>jpDebug.view().copy().length>120);
+        const stream=await page.evaluate(()=>{
+          const v=jpDebug.view(), p=v.copy();
+          const id=JSON.parse(v.materials()).find(m=>m.name==='sand').id;
+          let sand=0;
+          for(let k=4;k<p.length;k+=5)if(p[k]===id)sand++;
+          return sand;
+        });
+        assert.ok(stream>12,'play pointer must emit selected sand');
         await page.keyboard.press('Escape');
         await page.locator('#setups-btn').click();
         await page.locator('[data-id="@workshop"] button').click();
@@ -53,6 +71,19 @@ try {
       assert.ok(result.hp >= 99 && result.grounded && result.particles > 0 && !result.failed && result.peak < 30);
       assert.ok(result.mounts >= 1 && (mobile || result.cube > 2));
       if (output) await page.screenshot({path: output + '-' + name + '.png'});
+      const picker=page.locator('#runner-material');
+      await page.getByRole('button',{name:'5 Hose'}).click();
+      await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===5);
+      assert.ok(await picker.isVisible());
+      assert.equal(await picker.locator('option:checked').textContent(),'water');
+      await picker.selectOption({label:'sand'});
+      const bounds=await picker.boundingBox();
+      assert.ok(bounds.x>=0 && bounds.x+bounds.width<=width && bounds.y+bounds.height<=height);
+      if(output)await page.screenshot({path:output+'-'+name+'-hose.png'});
+      if(mobile)await page.getByRole('button',{name:'4 Auto'}).click();
+      else await page.keyboard.press('4');
+      await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===4);
+      assert.ok(await picker.isHidden());
       await light.click();
       assert.equal(await light.textContent(), 'Light off');
       await light.click();
