@@ -6,6 +6,9 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Player sprite (0134) | Six opaque masks, ground and liquid response, injury and arcade effects | Shared jp-play motion | Supply cell, pressure and heat sampling and the colour mask |
+| Workshop (0135) | Pin, pivot, motor, hammer, catapult and WKS1 saves | Shared rigid drive and fracture | Stamp fixed mounts as ground, connect controls, arm damage and saves |
+| Material lighting (0136) | RGB bounce, softer sun and attenuated light from flames, sparks, lava and filled chambers | Unlit oracle | Gather emission and tile opacity in the picture pass, then apply the same bounded rays |
 | vented rings and chamber loads (ADR 0133, #369–#373) | pressure regions, submerged fire, terrain-safe ejection, sealed shading | compliant contacts shared | classify narrow outlets on edit, pass side velocities, check solvent and ejection paths |
 | overlapping sandbox walls (ADR 0132, #366, #367) | vented displacement routes and support for loaded gelatin sides | contact refinement shared | move live and queued matter through the new wall footprint before replacing terrain, then use the previous membrane load during projection |
 | crowded matter (ADR 0131, #362, #363) | live travel limits, pressure coupling, active friction rows | rigid sweep shared | keep the CPU reference cadence and port the pressure guards if the live path is backported |

@@ -6,7 +6,12 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/rendering
 
-Vented rings, steadier gelatin stacks, sharper liquid fills and water that puts out flames.
+Playable sprite, breakable motorised arms, removable pins and light that spreads from hot materials.
+
+- Press J for Place. Choose Player and click in open space. A and D walk, W jumps or swims, S crouches. Aim and click. Keys 1–3 switch between pistol, shotgun and grenade launcher. Esc returns to building. Click Play to take control again.
+- Load Platforms. Use Unpin on a white pin or cut the beam beside it. New platforms fall unless you tick Pin at centre. Pause to put a pivot or motor through a loose beam.
+- Drop a Hammer into sand. Watch its speed, load and heat. Drop a Catapult, pour gravel into the left cup and press Launch. A jam can shatter the arm. Select the coloured hub with Place to reopen the controls.
+- Compare light on and off beside lava, water and a concrete wall. The workshop filmstrip at viewer/workshop/ shows both on one paused frame.
 
 - Cut a narrow opening in the side of a concrete ring. A trickle drains out. Push in water faster than it escapes and watch the wall crack. Widen the outlet to relieve the pressure.
 - Drop a Medium lava cube across two others. Pour water around the stack and watch it settle. Try loose lava and tar over the cubes, then look for dark basalt where the lava cooled.

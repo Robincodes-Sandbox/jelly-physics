@@ -1,3 +1,10 @@
+# Sprite, workshop and light transport, 14 Dec
+
+- #374–#378 on feat/sandbox-runner for feat/rendering, ADR 0134–0136. Press J for Place. Player, Platform, Pin, Pivot, Unpin, Motor, Hammer and Catapult share the sandbox. One player and one mount per rigid piece. Pins and player state round-trip in WKS1. An opted-in puppet exposes its actual mask to the other actors.
+- A fixed pin stamps ground pressure contact, including for another edit before the next tick. The loaded Platforms regression kept all 51,766 particles with 0.112 m/s late p99 in the final run. Run `node tools/workshop-check.mjs URL` for the 13 small cases including double density. The browser control test is `node tools/workshop-view-check.mjs URL`. Filmstrip and light comparison at `viewer/workshop/`.
+- #379 follow-up. The separate blob float probe reached 30 of 60 late ticks once in the full serial run against a minimum of 45. It reached 60 on 10bf318f and 60 on both standalone reruns here. Capture GPU readback age and waterline samples together under load.
+- #365 still needs an idle Metal run. At 88% background GPU load, mix used 6.25 ms of 10 and 1,694 dispatches. Air 0.39/0.15, heat 0.14/0.13 and view 0.38/0.27 ms were OVER. #368 sealed painted pocket and #94 stiff-liquid buoyancy remain open.
+
 # Vented rings and loaded gelatin, 14 Dec
 
 - #369–#373, ADR 0133. A tight outlet can drain and still build pressure. Moving and fixed masks share the rule. Gelatin uses continuous side velocities and local rebound on another chamber. Ejection respects thin fixed floors. Water quenches flame and spark pixels. Hot fills have sharper moving seams.

@@ -3,33 +3,6 @@
 // flats front to back, each further one smaller, raised and fogged (`live/flats.rs`), and the first that is not
 // background there is what it shows. In the 3D look the frame is `relief.wgsl`'s, shown as it is. With `clear` and one
 // flat the air goes out see-through, for a page's backdrop behind the canvas.
-struct GelatinLook {
-    flow: vec4<f32>,
-    wave: vec4<f32>,
-    near: vec4<f32>,
-    deep: vec4<f32>,
-}
-struct Ctl {
-    vw: u32, vh: u32, vx0: i32, vy0: i32,
-    bk: f32, bx: f32, by: f32, bvx: f32,
-    bvy: f32, br: f32, sw: f32, sh: f32,
-    scale: f32, offx: f32, offy: f32, wpx: f32,
-    wpy: f32, vref: f32, thr: f32, nramp: u32,
-    nmat: u32, gmask: u32, mode: u32, full: u32,
-    fh: f32, nflat: u32, fstride: f32, pick: u32,
-    fl: array<vec4<f32>, 5>,
-    cam: array<vec4<f32>, 2>,
-    prov: u32,
-    clear: u32,
-    light: u32,
-    clock: f32,
-    aa: u32,
-    gmask_hi: u32,
-    hdr: u32,
-    pad: u32,
-    lap: vec4<f32>,
-    gelatin: array<GelatinLook, 4>,
-}
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
 @group(0) @binding(2) var<storage, read> look: array<u32>;

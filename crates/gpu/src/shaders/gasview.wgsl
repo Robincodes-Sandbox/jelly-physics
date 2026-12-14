@@ -7,13 +7,28 @@ struct Gas { x: vec2<f32>, v: vec2<f32>, age: f32, life: f32, kind: u32, seed: u
 @group(0) @binding(3) var<storage, read_write> ctl: Ctl;
 @group(0) @binding(4) var<storage, read_write> gas: array<Gas>;
 // The view's density buffer, for the emission past the picture's white (emit.wgsl, pixel-game-4#195).
-@group(0) @binding(5) var<storage, read_write> dens: array<u32>;
+@group(0) @binding(5) var<storage, read_write> dens: array<atomic<u32>>;
 
 // A flame's core and a spark at their birth over white: look numbers, fading with age to nothing at the red tips.
 const FLAME_GAIN: f32 = 1.6;
 const SPARK_GAIN: f32 = 2.4;
 // Added, not mixed: two slots on one pixel may race and drop one's share, which only dims it a frame.
-fn emit_add(c: u32, e: vec3<f32>) { dens[emit_at() + c] = pack9e5(unpack9e5(dens[emit_at() + c]) + e); }
+fn emit_add(c: u32, e: vec3<f32>) { let a = emit_at() + c; atomicStore(&dens[a], pack9e5(unpack9e5(atomicLoad(&dens[a])) + e)); }
+
+// Before transport, sum the energy of live flame and spark slots into the third tile plane.
+@compute @workgroup_size(256)
+fn fire_light(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= arrayLength(&gas) || ctl.mode != 0u || ctl.light == 0u) { return; }
+    let g = gas[k];
+    if (g.kind != 1u && g.kind != 3u) { return; }
+    let p = vec2<i32>(floor(g.x / P.s)) - vec2<i32>(ctl.vx0, ctl.vy0);
+    if (any(p < vec2<i32>(0)) || p.x >= i32(ctl.vw) || p.y >= i32(ctl.vh)) { return; }
+    let n = (vec2<u32>(ctl.vw, ctl.vh) + 7u) / 8u;
+    let i = u32(p.y) / 8u * n.x + u32(p.x) / 8u;
+    let life = 1.0 - clamp(g.age / max(g.life, 1e-3), 0.0, 1.0);
+    atomicAdd(&dens[2u * n.x * n.y + i], u32(life * select(1300.0, 4700.0, g.kind == 1u)));
+}
 
 @compute @workgroup_size(256)
 fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {

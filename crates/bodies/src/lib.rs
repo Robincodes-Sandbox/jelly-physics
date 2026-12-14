@@ -21,6 +21,8 @@ mod machine_tilt;
 mod machine_tyre;
 mod mask;
 mod parting;
+mod pins;
+pub use pins::{JointMode, Pin};
 mod puppet;
 #[cfg(test)]
 mod rolling_tests;
@@ -139,6 +141,7 @@ pub struct Bodies {
     tyres: HashMap<ColliderHandle, f32>,
     /// Bodies a character poses (puppet.rs).
     puppets: BTreeMap<u32, puppet::Puppet>,
+    pins: BTreeMap<u32, pins::Binding>,
 }
 
 impl Default for Bodies {
@@ -160,6 +163,7 @@ impl Default for Bodies {
             lay_to: HashMap::new(),
             tyres: HashMap::new(),
             puppets: BTreeMap::new(),
+            pins: BTreeMap::new(),
         }
     }
 }
@@ -351,6 +355,7 @@ impl Bodies {
     }
 
     fn reindex(&mut self) {
+        self.prune_pins();
         self.index = self.bodies.iter().enumerate().map(|(i, b)| (b.handle, i)).collect();
     }
 
@@ -408,10 +413,10 @@ impl Bodies {
         if dt_s <= 0.0 {
             return;
         }
-        let Some(from) = self.world.bodies.get(b.handle).map(|rb| *rb.position()) else { return };
+        let Some(from) = self.world.bodies.get(b.handle).filter(|rb| !rb.is_fixed()).map(|rb| *rb.position()) else { return };
         // The late move, swept against the ground (late.rs): the turn about the centre of mass, the frame's origin
         // turning with the body around it, then the shift.
-        let pose = (late_s > 0.0).then(|| {
+        let pose = (late_s > 0.0 && !self.pins.contains_key(&id)).then(|| {
             let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
             let r1 = Rotation::new(from.rotation.angle() + dw * late_s);
             let turned = rapier2d::math::Pose::from_parts(from.translation + from.rotation * com - r1 * com, r1);
@@ -493,6 +498,7 @@ impl Bodies {
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
+        self.drive_pins(dt, s, settings.gravity_m_s2);
         self.drive_machines(dt);
         self.drive_vehicles(dt);
         for b in &mut self.bodies {

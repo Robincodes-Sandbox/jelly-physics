@@ -179,6 +179,7 @@ impl Coupling {
                 Some(BodyStamp {
                     id: b.id,
                     revision: b.edits,
+                    fixed: sim.bodies.pinned_fixed(b.id),
                     grain_grip: sim.bodies.puppet_matter(b.id).is_some(),
                     gelatin_slot: sim.bodies.gelatin_slot(b.id),
                     w: b.mask.w.max(0) as usize,

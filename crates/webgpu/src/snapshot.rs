@@ -11,6 +11,8 @@
 //! - GPU particles: `np: u32, parts_len: u32, parts_bytes, states_len: u32, states_bytes`
 
 use jp_bodies::{Mask, Pose};
+
+mod workshop;
 use jp_materials::MaterialId;
 use jp_sim::PixelRect;
 use jp_world::{CHUNK_SIZE, Pixel};
@@ -98,6 +100,10 @@ fn json_escape(s: &str) -> String {
     out
 }
 
+fn saved_bodies(sim: &jp_sim::Sim) -> impl Iterator<Item = (&jp_bodies::Body, Pose)> {
+    sim.bodies.iter().filter(|(b, _)| !b.driven() && !sim.bodies.is_puppet(b.id) && b.mask.w > 0 && b.mask.h > 0)
+}
+
 fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
     let mut out = Vec::with_capacity(4096);
     out.extend_from_slice(MAGIC);
@@ -157,7 +163,7 @@ fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
     }
 
     // Dynamic / rigid bodies (skipping puppets and driven machines).
-    let bodies: Vec<_> = sim.bodies.iter().filter(|(b, _)| !b.driven() && !sim.bodies.is_puppet(b.id) && b.mask.w > 0 && b.mask.h > 0).collect();
+    let bodies: Vec<_> = saved_bodies(sim).collect();
     push_u32(&mut out, bodies.len() as u32);
     for (b, pose) in bodies {
         push_f32(&mut out, pose.x_m);
@@ -201,6 +207,7 @@ impl GpuView {
         let mut extensions = std::mem::take(&mut self.snapshot_extensions);
         extensions.clear();
         self.gelatin.snapshot(&mut extensions);
+        workshop::write(self, &mut extensions);
         let start = extensions.len();
         extensions.extend_from_slice(GROWTH_MAGIC);
         self.growth_snapshot(&mut extensions);
@@ -385,6 +392,7 @@ impl GpuView {
             None
         };
 
+        let workshop = workshop::read(&mut tail, &body_records, self).map_err(|e| JsError::new(&e))?;
         let (w, h) = (self.sensed.w, self.sensed.h);
 
         // 1. Clear existing terrain chunks and restore saved terrain runs.
@@ -426,14 +434,18 @@ impl GpuView {
         self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.clear_entities();
+        self.player = None;
+        self.pulses = Default::default();
         self.props.clear();
         let mut restored_bodies = 0u32;
-        for (pose, mask) in body_records {
+        let mut restored_ids = vec![None; body_records.len()];
+        for (i, (pose, mask)) in body_records.into_iter().enumerate() {
             let id = self.sim.bodies.next_id();
             if self.sim.bodies.restore(&self.sim.table, &self.sim.settings, id, mask, pose).is_some() {
                 if let Some((body, _)) = self.sim.bodies.get(id) {
                     self.props.restore(id, &body.mask, &self.sim.table);
                 }
+                restored_ids[i] = Some(id);
                 restored_bodies += 1;
             }
         }
@@ -454,6 +466,7 @@ impl GpuView {
         if let Some((data, legacy)) = gelatin {
             self.load_gelatin(data, &mat_remap, legacy);
         }
+        workshop.restore(self, &restored_ids);
         if let Some(growth) = tail.strip_prefix(GROWTH_MAGIC) {
             self.load_growth(growth);
         }

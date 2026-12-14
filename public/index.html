@@ -329,6 +329,29 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 #radial text.key{font-size:10px;fill:#8b8e96}
 #radial .hole{fill:#121316;stroke:#33363c}
 #radial text{fill:#c9cbd0;font:12px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+body:not(.phone):has(#m-blob.on) #pause-sign:not(.guard){top:auto;bottom:18px;transform:translateX(-50%);padding:4px 16px}
+body:not(.phone):has(#m-blob.on) #pause-sign:not(.guard) #pause-title{font-size:14px}
+#work-light[aria-pressed=true]{color:#ffdc8b;border-color:#99805a}
+.work-hud{position:fixed;z-index:10;display:flex;align-items:center;gap:7px;background:#131821f2;border:1px solid #4b5667;box-shadow:3px 3px #07090e9e;padding:7px;font:11px ui-monospace,monospace;color:var(--ink)}
+.work-hud[hidden],.work-hud [hidden]{display:none!important}
+#joint-hud{top:calc(var(--bar,40px) + 10px);right:12px;flex-wrap:wrap;max-width:298px}
+#joint-hud #drive-row,[data-drive-row]{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#joint-hud input{width:78px;accent-color:#ffca74}#joint-hud meter{width:82px;height:10px}
+body:not(.phone):has(#runner-hud.playing:not([hidden])) :is(#hint-win,#intro-card,#mat-win,#joint-hud,#tool-win){display:none}
+body:not(.phone):has(#blob-options:not([hidden])) #mat-win:has(#palette:empty){display:none}
+#runner-hud{top:58px;left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;width:max-content;max-width:94vw}
+#runner-hud:not(.playing) :is(#slots,.move-hint,.touch-motion){display:none}
+#slots{display:flex;gap:3px}#slots button.on,#launch{background:#ffd274;color:#1a1b20;border-color:#ffd274}
+#hp-track{width:64px;background:#4d4044;margin-top:3px;height:3px}#hp-fill{height:100%}
+.move-hint,[data-help]{color:#b4bdcf;font-size:11px;line-height:1.45}
+.touch-motion{display:none}
+body.phone #runner-hud{top:auto;bottom:18vh;width:91vw}
+body.phone .touch-motion{display:flex;gap:8px;touch-action:none}
+body.phone .touch-motion button{min-width:40px;height:34px}
+body.phone .move-hint{display:none}
+body.phone #joint-hud{top:12vh}
+body.phone #work-light{display:none}
+.workshop{width:100%;height:100%;image-rendering:pixelated}
 </style>
 <div id="app">
 <header>
@@ -352,6 +375,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="25"><span class="nm">x25</span><small>37.5 cm</small></button>
     </div>
   </div>
+  <button id="work-light" hidden aria-pressed="true" title="Material lighting">light</button>
   <button id="smooth" class="ico" data-icon="smooth" title="smooth edges: the stepped edges of matter and ground smoothed on screen (WebGPU only)" aria-label="smooth edges" aria-pressed="true"></button>
   <div class="drop" id="scn" title="what the sandbox starts with">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>
@@ -377,6 +401,19 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   <span class="pad-hint">start: menu</span>
   <button id="info-btn" class="ico" data-icon="info" data-key="I" title="info (I)" aria-label="info" aria-pressed="false"></button>
 </header>
+<div id="runner-hud" class="work-hud" hidden>
+  <div><strong id="hp">HP</strong><div id="hp-track"><div id="hp-fill"></div></div></div>
+  <div id="slots"></div>
+  <span class="move-hint">A D move · W jump · S crouch · Click fire</span>
+  <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump</button><button data-motion="KeyS">Duck</button></div>
+  <button id="play-toggle">Play</button>
+</div>
+<div id="joint-hud" class="work-hud" hidden>
+  <strong id="pin-name"></strong><span id="work-reading"></span><button id="joint-close" aria-label="Close joint controls">×</button>
+  <meter id="work-heat" low=".45" high=".75" optimum="0" max="1" title="Motor heat"></meter>
+  <div id="drive-row"><label>Speed <input type="range" id="work-speed" min="-1" max="1" step=".05" value="1"></label><label>Power <input type="range" id="work-power" min=".2" max="3" step=".1" value="1"></label></div>
+  <button id="launch">Launch</button>
+</div>
 <div id="stage">
 <aside id="tools">
 <section class="win" id="tool-win">
@@ -385,7 +422,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"><span class="m-lbl">fixed</span></button>
     <button id="m-fall" hidden data-icon="fall" data-px="28" title="draw falling (V)" aria-label="draw falling"><span class="m-lbl">fall</span></button>
     <button id="m-vessel" data-icon="ring" data-px="28" title="ring / vessel (C): place fixed ring, box, or cup that cracks under overpressure" aria-label="ring vessel"><span class="m-lbl">ring</span></button>
-    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place an entity (J)" aria-label="place an entity"><span class="m-lbl">blob</span></button>
+    <button id="m-blob" hidden data-icon="blob" data-px="28" title="place an entity (J)" aria-label="place an entity"><span class="m-lbl">place</span></button>
     <button id="m-spark" data-icon="spark" data-px="28" title="spark / ignite (F): light fuses, thermite, or detonate C4" aria-label="spark"><span class="m-lbl">spark</span></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"><span class="m-lbl">erase</span></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
@@ -398,7 +435,14 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <select id="brush" hidden></select>
   <div id="blob-options" class="blob-options" hidden aria-label="Blob options">
-    <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option><option value="gelatin">Gelatin cube</option></select></label>
+    <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option><option value="gelatin">Gelatin cube</option>
+      <option value="player">Player</option><optgroup label="Workshop">
+      <option value="platform">Platform</option><option value="pin">Pin</option><option value="pivot">Pivot</option><option value="release">Unpin</option>
+      <option value="motor">Motor</option><option value="hammer">Hammer</option><option value="catapult">Catapult</option></optgroup></select></label>
+    <label data-start-pin hidden><input type="checkbox" data-pinned> Pin at centre</label>
+    <div data-drive-row hidden><label>Turn <select data-spin><option value="1">Left</option><option value="-1">Right</option><option value="0">Off</option></select></label>
+      <label>Torque <select data-strength><option value=".4">Low</option><option value="1" selected>Normal</option><option value="2">High</option></select></label></div>
+    <span data-help hidden></span>
     <label data-gelatin-only hidden>Size <select data-gelatin-size><option value="0">Small</option><option value="1">Medium</option><option value="2">Large</option></select></label>
     <label data-gelatin-only hidden>Fill <select data-gelatin-fill></select></label>
     <label data-blob-only>Shape <select data-blob-shape><option value="0">Circle</option><option value="1">Cube</option><option value="2">Triangle</option><option value="3">Pentagon</option></select></label>

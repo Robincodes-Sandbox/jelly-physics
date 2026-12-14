@@ -7,11 +7,18 @@ impl Live {
     fn view_kernels(&self) -> impl Iterator<Item = crate::kernels::Op> + '_ {
         let len = self.view_ops.len() - usize::from(!self.matter.heat.on);
         let groups = crate::kernels::groups(self.rb.bound);
-        self.view_ops[..len].iter().copied().enumerate().map(move |(i, mut op)| {
+        let gas = self.matter.heat.on;
+        let glow = self.ctl.mode == 0 && (gas || self.ctl.gelatin.iter().any(|q| q.deep[3] > 0.0));
+        let overlay = glow || self.ctl.mode != 0;
+        let [sum, fire, transport, tint] = super::look::GLOW_PASSES;
+        self.view_ops[..len].iter().copied().enumerate().filter_map(move |(i, mut op)| {
+            if ((i == sum || i == transport) && !glow) || (i == fire && (!glow || !gas || self.ctl.light == 0)) || (i == tint && !overlay) {
+                return None;
+            }
             if super::look::PARTICLE_PASSES.contains(&i) {
                 op.groups = groups;
             }
-            op
+            Some(op)
         })
     }
 
@@ -186,7 +193,7 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
 /// colour tables (for the background around it), the flats' surfaces (the 3D look), the view's density buffer (the
 /// edge field and the emission) and the exposure (`hdr.rs`).
 pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let src = format!("{}{}", include_str!("../shaders/draw.wgsl"), super::look::EMIT);
+    let src = format!("{}{}{}", include_str!("../shaders/ctl.wgsl"), include_str!("../shaders/draw.wgsl"), super::look::EMIT);
     fitted(device, format, "draw", &src, 6)
 }
 

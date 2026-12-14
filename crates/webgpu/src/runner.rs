@@ -1,0 +1,238 @@
+//! Sprite player in the sandbox. One visible puppet, one set of opaque cells for all contact.
+use crate::{GpuView, character::covers};
+use jp_bodies::{Mask, PuppetMatter};
+use jp_gpu::{BodyForces, EnvironmentRequest};
+use jp_materials::{Family, MaterialId};
+use jp_play::runner::{Cell, MAX_SPEED, Runner};
+use wasm_bindgen::prelude::*;
+
+const THERMAL: u32 = 1 << 30;
+const HEAT_PERIOD: u64 = 4;
+
+pub(crate) struct Player {
+    pub id: u32,
+    pub state: Runner,
+    pub slot: u8,
+    cooldown: f32,
+    trigger: bool,
+    aim: [f32; 2],
+}
+
+impl Player {
+    pub fn absorb(&mut self, r: &EnvironmentRequest) -> bool {
+        if r.id != (self.id | THERMAL) {
+            return false;
+        }
+        if r.reply[1] > 485. && self.state.wet < 0.38 {
+            self.state.burning = 2.;
+        }
+        let delta = r.reply[0] / r.capacity_j_k.max(0.01);
+        if delta.is_finite() {
+            self.state.temp_k = (self.state.temp_k + delta).clamp(150., 1500.);
+        }
+        true
+    }
+}
+
+fn mask(r: &Runner, backing: u16) -> Mask {
+    let f = r.shape();
+    let material = f.colours.iter().map(|c| if c.is_some() { backing } else { 0 }).collect();
+    Mask { w: f.w, h: f.h, material, seed: vec![0; f.colours.len()], units: None }
+}
+
+impl GpuView {
+    pub(crate) fn play_density(&self) -> i32 {
+        jp_scene::scenes::sandbox_density_at(self.sim.settings.pixel_size_m, self.sim.settings.play_pixel_m).clamp(1, 3)
+    }
+
+    fn surroundings(&self, r: &Runner, id: u32) -> impl Fn(i32, i32) -> Cell + '_ {
+        let s = self.sim.settings.pixel_size_m;
+        let d = self.play_density() as f32;
+        let around: Vec<_> = self
+            .sim
+            .bodies
+            .iter()
+            .filter(|(b, p)| {
+                let reach = (b.mask.w + b.mask.h) as f32 + 48. * d;
+                b.id != id && self.sim.bodies.mask_visible(b.id) && (p.x_m / s - r.at[0]).abs() <= reach && (p.y_m / s - r.at[1]).abs() <= reach
+            })
+            .collect();
+        let water = self.sim.table.id("water").map_or(0, |m| m.0);
+        let lava = self.sim.table.id("lava").map_or(0, |m| m.0);
+        move |x, y| {
+            let Some(i) = self.sensed.pixel(x, y) else { return Cell::default() };
+            if self.sim.world.material_at(x, y).0 != 0 {
+                return Cell { hard: true, ..Cell::default() };
+            }
+            let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
+            for (b, p) in &around {
+                if covers(p, &b.mask, s, wx, wy) {
+                    let [cx, cy] = b.mass.com_m.map(|v| v as f32);
+                    let rx = wx - p.x_m - cx * p.cos + cy * p.sin;
+                    let ry = wy - p.y_m - cy * p.cos - cx * p.sin;
+                    let velocity = self.sim.bodies.puppet_velocity(b.id).unwrap_or([p.vx_m_s - ry * p.spin_rad_s, p.vy_m_s + rx * p.spin_rad_s]);
+                    return Cell { hard: true, body: b.id + 1, velocity, ..Cell::default() };
+                }
+            }
+            let m = self.sensed.loose[i];
+            Cell {
+                grain: m != 0 && self.sim.table.family(MaterialId(m)) == Some(Family::Granular),
+                wet: m != 0 && m == water,
+                hot: m != 0 && m == lava,
+                ..Cell::default()
+            }
+        }
+    }
+
+    pub(crate) fn step_player(&mut self, forces: &[BodyForces]) {
+        let Some(mut player) = self.player.take() else { return };
+        let id = player.id;
+        let Some(mut impulse) = self.sim.bodies.take_puppet(id) else { return };
+        let s = self.sim.settings.pixel_size_m;
+        let d = self.play_density() as f32;
+        let dt = self.tick_s;
+        let r = &mut player.state;
+        let last = (r.frame, r.origin());
+        let kg = r.mass(s);
+        let knock = impulse[0].hypot(impulse[1]) / kg;
+        r.health = (r.health - (knock - 3.5).max(0.) * 6.).max(0.);
+        for (_, rows) in forces {
+            if let Some((_, f)) = rows.iter().find(|(k, _)| *k == id)
+                && f[0].is_finite()
+                && f[1].is_finite()
+            {
+                impulse[0] += f[0] * dt;
+                impulse[1] += f[1] * dt;
+            }
+        }
+        let mut contacts = Vec::new();
+        let get = self.surroundings(r, id);
+        r.step(dt, s, self.sim.settings.gravity_m_s2, impulse, &get, |c, p, j| contacts.push((c.body - 1, p, j)));
+        drop(get);
+        for (target, at, j) in contacts {
+            self.sim.bodies.impulse_at_bounded(target, at.map(|v| v * s), j, s, MAX_SPEED);
+            self.props.note_contact(target, j[0].hypot(j[1]) / dt);
+        }
+        let [x, y] = r.at;
+        if y + 36. * d < 0. || x + 13. * d < 0. || x - 13. * d > self.sensed.w as f32 {
+            self.sim.bodies.remove(id);
+            return;
+        }
+        if last != (r.frame, r.origin()) {
+            if let Some(mat) = self.sim.table.id("wood") {
+                self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, id, mask(r, mat.0), r.shape().colours.clone(), r.origin().map(|p| p * s), r.v);
+            }
+        } else {
+            self.sim.bodies.set_puppet_velocity(&self.sim.settings, id, r.v);
+        }
+        if r.burning > 0. && r.health > 0. {
+            self.live.light_world(x, y + 30. * d, 10. * d);
+        }
+        if self.live.heat_active() && !self.live.environment_busy() && self.ticks % HEAT_PERIOD == 2 {
+            let area = 100. * d * s * s;
+            let sample_s = dt * HEAT_PERIOD as f32;
+            self.live.queue_environment(&[EnvironmentRequest {
+                id: id | THERMAL,
+                x_m: x * s,
+                y_m: (y + 18. * d) * s,
+                cos: 1.,
+                sin: 0.,
+                half_length_m: 12. * d * s,
+                half_width_m: 19. * d * s,
+                casing_k: r.temp_k,
+                capacity_j_k: area * 150.,
+                conductance_dt_j_k: area * 90. * sample_s,
+                surface_area_dt_m2_s: area * sample_s,
+                reply: [0.; 5],
+            }]);
+        }
+        player.cooldown = (player.cooldown - dt).max(0.);
+        if player.trigger && player.cooldown == 0. && r.health > 0. && !r.trapped {
+            let origin = [x, y + if r.frame % 6 == 5 { 10. * d } else { 14. * d }];
+            let a = (player.aim[1] - origin[1]).atan2(player.aim[0] - x);
+            player.cooldown = self.pulses.emit(origin, a, player.slot, d);
+            r.v[0] -= 0.25 * a.cos();
+            r.v[1] -= 0.25 * a.sin();
+        }
+        self.player = Some(player);
+    }
+
+    pub(crate) fn put_player(&mut self, r: Runner, slot: u8) -> Option<u32> {
+        let s = self.sim.settings.pixel_size_m;
+        let backing = self.sim.table.id("wood")?.0;
+        let kg = r.mass(s);
+        let id = self.sim.bodies.add_puppet(
+            &self.sim.table,
+            &self.sim.settings,
+            mask(&r, backing),
+            r.shape().colours.clone(),
+            r.origin().map(|v| v * s),
+            kg * MAX_SPEED,
+        )?;
+        self.sim.bodies.expose_surface(id);
+        self.sim.bodies.set_puppet_matter(id, PuppetMatter { mass_kg: kg, inertia_kg_m2: kg * (12. * self.play_density() as f32 * s).powi(2), spin_rad_s: 0. });
+        if let Some(old) = self.player.take() {
+            self.sim.bodies.remove(old.id);
+        }
+        self.player = Some(Player { id, state: r, slot, cooldown: 0., trigger: false, aim: [0.; 2] });
+        Some(id)
+    }
+}
+
+#[wasm_bindgen]
+impl GpuView {
+    pub fn spawn_runner(&mut self, x: f32, y: f32) -> Option<u32> {
+        let d = self.play_density();
+        if !self.entities_supported() || !(0.0..self.sensed.w as f32).contains(&x) || !(0.0..self.sensed.h as f32).contains(&y) {
+            return None;
+        }
+        let r = Runner::new([x, y - 18. * d as f32], d);
+        if r.at[1] < 0. || r.shape().hit(r.at, &self.surroundings(&r, self.player.as_ref().map_or(u32::MAX, |p| p.id))).is_some() {
+            return None;
+        }
+        let id = self.put_player(r, 1)?;
+        self.refresh_stamps();
+        Some(id)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn runner_input(&mut self, axis: f32, jump: bool, duck: bool, x: f32, y: f32, trigger: bool, slot: u8) {
+        let Some(p) = &mut self.player else { return };
+        if ![axis, x, y].iter().all(|v| v.is_finite()) {
+            return;
+        }
+        p.state.input.axis = axis.clamp(-1., 1.);
+        p.state.input.jump |= jump;
+        p.state.input.duck = duck;
+        p.state.input.face = if axis != 0. && !trigger {
+            axis
+        } else if x < p.state.at[0] {
+            -1.
+        } else {
+            1.
+        };
+        p.aim = [x, y];
+        p.trigger = trigger;
+        p.slot = slot.clamp(1, 3);
+    }
+    pub fn runner_state(&self) -> Vec<f32> {
+        let Some(p) = &self.player else { return vec![] };
+        let r = &p.state;
+        vec![
+            r.at[0],
+            r.at[1],
+            r.v[0],
+            r.v[1],
+            r.frame as f32,
+            r.health,
+            r.burning,
+            r.air_s,
+            r.trapped as u8 as f32,
+            r.grounded as u8 as f32,
+            r.wet,
+            p.slot as f32,
+            p.cooldown,
+            r.shape().pixels.len() as f32,
+        ]
+    }
+}

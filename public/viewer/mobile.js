@@ -256,7 +256,7 @@ body.simple.phone #info {
     ['draw', 'fixed', 'fixed'],
     ['fall', 'fall', 'fall'],
     ['vessel', 'ring', 'ring'],
-    ['blob', 'blob', 'blob'],
+    ['blob', 'blob', 'place'],
     ['spark', 'spark', 'spark'],
     ['erase', 'eraser', 'erase'],
   ];
@@ -303,7 +303,7 @@ body.simple.phone #info {
     e.stopPropagation();
     if (api.brushState().mode === 'blob') {
       closeTune();
-      modal.openModal({ id: 'mob-blob-options', title: 'Blob options', body: api.blobOptions() });
+      modal.openModal({ id: 'mob-blob-options', title: 'Place options', body: api.blobOptions() });
     } else {
       toggleTune();
     }
@@ -578,8 +578,8 @@ export function sync() {
     matBtn.setAttribute('aria-label', st.materialName ? `materials: ${st.materialName}` : 'materials');
   }
   const placingBlob = st.mode === 'blob';
-  if (tuneBtn) tuneBtn.setAttribute('aria-label', placingBlob ? 'Blob options' : 'size, strength, temperature and direction');
-  if (tuneLabel) tuneLabel.data = placingBlob ? 'blob options' : 'size/aim';
+  if (tuneBtn) tuneBtn.setAttribute('aria-label', placingBlob ? 'Place options' : 'size, strength, temperature and direction');
+  if (tuneLabel) tuneLabel.data = placingBlob ? 'place options' : 'size/aim';
   if (tuneSizeBadge) tuneSizeBadge.hidden = placingBlob;
   if (placingBlob) closeTune();
   if (tuneSizeBadge) tuneSizeBadge.textContent = `${st.px}px`;

@@ -21,6 +21,7 @@ pub(crate) struct Puppet {
     matter: Option<PuppetMatter>,
     gelatin_slot: Option<u8>,
     pub(crate) visible: bool,
+    contact_surface: bool,
 }
 
 /// The finite mobility of a puppet driven by its owner through the matter pressure solve.
@@ -53,7 +54,10 @@ impl Bodies {
             self.world.remove_collider(c);
         }
         let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
-        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None, gelatin_slot: None, visible: true });
+        self.puppets.insert(
+            id,
+            Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0], matter: None, gelatin_slot: None, visible: true, contact_surface: false },
+        );
         Some(id)
     }
 
@@ -147,6 +151,16 @@ impl Bodies {
 
     pub fn is_puppet(&self, id: u32) -> bool {
         self.puppets.contains_key(&id)
+    }
+
+    /// Opt in when the mask itself is the contact surface for other actors.
+    pub fn expose_surface(&mut self, id: u32) {
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.contact_surface = true;
+        }
+    }
+    pub fn exposed_surface(&self, id: u32) -> bool {
+        self.puppets.get(&id).is_some_and(|p| p.contact_surface || p.gelatin_slot.is_some())
     }
 
     /// A hidden puppet keeps its id while terrain encloses it, without adding a second solid mask.

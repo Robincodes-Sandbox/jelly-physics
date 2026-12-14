@@ -1,0 +1,347 @@
+//! A single playable sprite. The same sampled cells supply the contact queries and the matter mask (ADR 0134).
+const ATLAS: &[u8; 6 * 26 * 36 * 4] = include_bytes!("../../../data/runner/cells.rgba");
+const STRIDE: [usize; 4] = [1, 2, 3, 0];
+const SUFFOCATE_S: f32 = 2.;
+pub const MAX_SPEED: f32 = 8.;
+
+#[derive(Clone, Copy, Default)]
+pub struct Input {
+    pub axis: f32,
+    pub jump: bool,
+    pub duck: bool,
+    pub face: f32,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Cell {
+    pub hard: bool,
+    pub body: u32,
+    pub velocity: [f32; 2],
+    pub grain: bool,
+    pub wet: bool,
+    pub hot: bool,
+}
+
+pub struct Frame {
+    pub w: i32,
+    pub h: i32,
+    pub colours: Vec<Option<[u8; 3]>>,
+    pub pixels: Vec<[i32; 2]>,
+    soles: Vec<[i32; 2]>,
+    edges: Vec<[i32; 2]>,
+}
+
+impl Frame {
+    fn new(n: usize, d: i32) -> Self {
+        let (w, h) = (26 * d, 36 * d);
+        let mut f = Self { w, h, colours: Vec::with_capacity((w * h) as usize), pixels: vec![], soles: vec![], edges: vec![] };
+        for y in 0..h {
+            for x in 0..w {
+                let u = if n >= 6 { 25 - x / d } else { x / d };
+                let i = 4 * ((n % 6) * 936 + (y / d * 26 + u) as usize);
+                let colour = (ATLAS[i + 3] > 0).then(|| [ATLAS[i], ATLAS[i + 1], ATLAS[i + 2]]);
+                f.colours.push(colour);
+                if colour.is_some() {
+                    f.pixels.push([x - w / 2, y]);
+                }
+            }
+        }
+        for x in 0..w {
+            if let Some(y) = (0..h).find(|&y| f.colours[(y * w + x) as usize].is_some())
+                && y < 5 * d
+            {
+                f.soles.push([x - w / 2, y]);
+            }
+        }
+        // Sample the exterior at a constant play-pixel spacing, including gaps between limbs.
+        for &[x, y] in &f.pixels {
+            for [a, b] in [[-1, 0], [1, 0], [0, 1], [0, -1]] {
+                let (u, v) = (x + w / 2 + a, y + b);
+                if (if a == 0 { x } else { y }) % d == 0 && (u < 0 || u >= w || v < 0 || v >= h || f.colours[(v * w + u) as usize].is_none()) {
+                    f.edges.push([x + a * 2 * d, y + b * 2 * d]);
+                }
+            }
+        }
+        f
+    }
+    pub fn hit(&self, at: [f32; 2], get: &impl Fn(i32, i32) -> Cell) -> Option<Cell> {
+        let [x, y] = at.map(|p| p.round() as i32);
+        self.pixels.iter().find_map(|&[u, v]| {
+            let c = get(x + u, y + v);
+            c.hard.then_some(c)
+        })
+    }
+}
+
+pub struct Runner {
+    pub at: [f32; 2],
+    pub v: [f32; 2],
+    pub frame: usize,
+    pub health: f32,
+    pub burning: f32,
+    pub trapped: bool,
+    pub air_s: f32,
+    pub grounded: bool,
+    pub wet: f32,
+    pub temp_k: f32,
+    pub input: Input,
+    phase: f32,
+    d: i32,
+    frames: [Frame; 12],
+}
+
+impl Runner {
+    pub fn new(at: [f32; 2], density: i32) -> Self {
+        let d = density.clamp(1, 3);
+        Self {
+            at,
+            v: [0.; 2],
+            frame: 0,
+            health: 100.,
+            burning: 0.,
+            trapped: false,
+            air_s: 0.,
+            grounded: false,
+            wet: 0.,
+            temp_k: 293.,
+            input: Input::default(),
+            phase: 0.,
+            d,
+            frames: std::array::from_fn(|i| Frame::new(i, d)),
+        }
+    }
+    pub fn shape(&self) -> &Frame {
+        &self.frames[self.frame]
+    }
+    pub fn origin(&self) -> [f32; 2] {
+        [self.at[0].round() - self.shape().w as f32 * 0.5, self.at[1].round()]
+    }
+    pub fn mass(&self, s: f32) -> f32 {
+        // The same mass in every pose, one simulation pixel deep.
+        self.frames[0].pixels.len() as f32 * 1060. * s.powi(3)
+    }
+    pub fn ignite(&mut self, at: [f32; 2], r: f32) {
+        if self.wet < 0.45 && self.shape().pixels.iter().any(|&[u, v]| (self.at[0] + u as f32 - at[0]).hypot(self.at[1] + v as f32 - at[1]) <= r) {
+            self.burning = 2.;
+        }
+    }
+    pub fn step(&mut self, dt: f32, s: f32, g: f32, impulse: [f32; 2], get: impl Fn(i32, i32) -> Cell, mut contact: impl FnMut(Cell, [f32; 2], [f32; 2])) {
+        // A moving mask can enter this frame between sweeps. Follow its local
+        // velocity at most one tick. A blocked escape is a crush, never a search
+        // for a free point on the other side of the body.
+        let mut embedded = false;
+        if let Some(c) = self.shape().hit(self.at, &get) {
+            let speed = c.velocity[0].hypot(c.velocity[1]);
+            embedded = true;
+            if c.body != 0 && speed.is_finite() && speed > 0.01 {
+                let n = c.velocity.map(|a| a / speed);
+                let closing = (speed - self.v[0] * n[0] - self.v[1] * n[1]).clamp(0., MAX_SPEED);
+                let limit = ((speed * dt / s).ceil() as i32 + 1).min(6);
+                for i in 1..=limit {
+                    let next = [self.at[0] + i as f32 * n[0], self.at[1] + i as f32 * n[1]];
+                    if let Some(w) = self.shape().hit(next, &get) {
+                        if w.body != c.body {
+                            break;
+                        }
+                    } else {
+                        self.at = next;
+                        embedded = false;
+                        break;
+                    }
+                }
+                contact(c, self.at, n.map(|a| -a * closing * self.mass(s)));
+                self.v = [self.v[0] + closing * n[0], self.v[1] + closing * n[1]];
+                self.health = (self.health - 5. * (closing - 3.5).max(0.) - if embedded { 40. * dt } else { 0. }).max(0.);
+            }
+        }
+        let [x, y] = self.at.map(|p| p.round() as i32);
+        let d = self.d;
+        let scale = d as f32 * s;
+        let kg = self.mass(s);
+        let mut wet = 0;
+        let mut packed = 0;
+        let mut covered = 0;
+        let mut hot = false;
+        for &[u, v] in &self.shape().edges {
+            let c = get(x + u, y + v);
+            wet += usize::from(c.wet);
+            packed += usize::from(c.grain);
+            hot |= c.hot;
+        }
+        self.wet = wet as f32 / self.shape().edges.len().max(1) as f32;
+        let drag = packed as f32 / self.shape().edges.len().max(1) as f32;
+        let height = if self.frame % 6 == 5 { 29 } else { 36 };
+        for i in -4..=4 {
+            if (0..4).any(|j| get(x + 2 * i * d, y + (height + 1 + 2 * j) * d).grain) {
+                covered += 1;
+            }
+        }
+        self.trapped = embedded || (covered >= 5 && drag > 0.18) || drag > 0.65;
+        self.air_s = if self.trapped || self.wet > 0.83 { self.air_s + dt } else { (self.air_s - 3. * dt).max(0.) };
+        if self.wet > 0.38 {
+            self.burning = 0.;
+        } else if hot || self.temp_k > 345. {
+            self.burning = 2.;
+        }
+        self.burning = (self.burning - dt).max(0.);
+        let harm = if hot {
+            65.
+        } else if self.burning > 0. {
+            22.
+        } else {
+            0.
+        };
+        self.health = (self.health - dt * (harm + if self.air_s > SUFFOCATE_S { 14. } else { 0. })).max(0.);
+        if embedded {
+            self.v = [0., 0.];
+            self.input.jump = false;
+            return;
+        }
+        let mut support = None;
+        let mut grains = 0;
+        for &[u, v] in &self.shape().soles {
+            for i in 1..=2 * d {
+                let c = get(x + u, y + v - i);
+                if c.hard {
+                    support = Some(c);
+                    break;
+                }
+                if c.grain {
+                    grains += 1;
+                    break;
+                }
+            }
+        }
+        let on_sand = grains * 5 >= self.shape().soles.len().max(1);
+        self.grounded = (support.is_some() || on_sand) && self.v[1] <= 0.25;
+        let alive = self.health > 0.;
+        let controls = if alive && !self.trapped { self.input } else { Input::default() };
+        let walk = (g * scale * 9.).sqrt();
+        let under = support.unwrap_or_default();
+        let grip = if self.grounded {
+            1.
+        } else if self.wet > 0.25 {
+            0.38
+        } else {
+            0.12
+        };
+        let speed = walk * if controls.duck { 0.42 } else { 1. } * (1. - drag).max(0.08);
+        let target = controls.axis * speed + under.velocity[0];
+        let accel = grip * g * 2.4 * dt;
+        self.v[0] += (target - self.v[0]).clamp(-accel, accel);
+        self.v[1] -= g * dt;
+        for (v, j) in self.v.iter_mut().zip(impulse) {
+            *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
+        }
+        if on_sand && self.grounded {
+            self.v[1] = self.v[1].max(-0.04 * walk);
+        }
+        if controls.jump && (self.grounded || self.wet > 0.3) {
+            self.v[1] = (2. * g * scale * if self.grounded { 29. } else { 6. }).sqrt().min(MAX_SPEED);
+            self.grounded = false;
+        }
+        self.input.jump = false;
+        if self.trapped {
+            self.v[0] *= 0.14;
+            self.v[1] = self.v[1].min(0.) * 0.14;
+        }
+        let limit = MAX_SPEED.min(6. * s / dt);
+        self.v = self.v.map(|v| v.clamp(-limit, limit));
+        let steps = ((self.v[0].abs().max(self.v[1].abs()) * dt / s).ceil() as usize).clamp(1, 6);
+        let before = self.at;
+        for _ in 0..steps {
+            for axis in 0..2 {
+                if self.v[axis] == 0. {
+                    continue;
+                }
+                let mut next = self.at;
+                next[axis] += self.v[axis] * dt / (s * steps as f32);
+                if let Some(c) = self.shape().hit(next, &get) {
+                    if axis == 0
+                        && self.grounded
+                        && !self.trapped
+                        && let Some(rise) = (1..=d * 2).find(|&i| self.shape().hit([next[0], next[1] + i as f32], &get).is_none())
+                    {
+                        self.at = [next[0], next[1] + rise as f32];
+                        continue;
+                    }
+                    let dv = self.v[axis] - c.velocity[axis];
+                    if axis == 1 && dv < 0. {
+                        self.grounded = true;
+                    }
+                    if dv.abs() > 5.5 {
+                        self.health = (self.health - 6. * (dv.abs() - 5.5)).max(0.);
+                    }
+                    if c.body != 0 {
+                        let mut j = [0.; 2];
+                        j[axis] = kg * dv;
+                        contact(c, self.at, j);
+                    }
+                    self.v[axis] = c.velocity[axis].clamp(-limit, limit);
+                } else {
+                    self.at = next;
+                }
+            }
+        }
+        self.phase = (self.phase + (self.at[0] - before[0]).abs() / (4.5 * d as f32)) % 4.;
+        let pose = if controls.duck || !alive {
+            5
+        } else if !self.grounded {
+            4
+        } else if controls.axis != 0. {
+            STRIDE[self.phase as usize]
+        } else {
+            0
+        };
+        let facing = if controls.face == 0. { self.frame >= 6 } else { controls.face < 0. };
+        let next = pose + usize::from(facing) * 6;
+        if next != self.frame && self.frames[next].hit(self.at, &get).is_none() {
+            self.frame = next;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rising_mask_lifts_the_soles_but_a_low_ceiling_blocks_them() {
+        for roof in [35, 50] {
+            let mut a = Runner::new([20., 0.], 1);
+            let mut reaction = 0.;
+            a.step(
+                1. / 60.,
+                0.03,
+                9.81,
+                [0.; 2],
+                |_, y| {
+                    if y < 1 { Cell { hard: true, body: 1, velocity: [0., 1.], ..Cell::default() } } else { Cell { hard: y >= roof, ..Cell::default() } }
+                },
+                |_, _, j| reaction += j[1],
+            );
+            assert!(reaction < 0.);
+            assert_eq!(a.trapped, roof == 35);
+            if a.trapped {
+                assert!(a.health < 100.);
+                assert_eq!(a.at[1], 0.);
+            } else {
+                assert!((1.0..=2.).contains(&a.at[1]));
+            }
+        }
+    }
+    #[test]
+    fn alpha_drives_contact_and_a_low_roof_blocks_standing() {
+        let mut a = Runner::new([20., 0.], 1);
+        let f = a.shape();
+        let test = |u, v| f.hit(a.at, &|x, y| Cell { hard: x == 20 + u && y == v, ..Cell::default() }).is_some();
+        assert!(test(0, 22));
+        assert!(!test(-12, 35));
+        assert!(!test(-1, 1));
+        a.input.duck = true;
+        a.step(1. / 60., 0.03, 9.81, [0.; 2], |_, y| Cell { hard: y < 0, ..Cell::default() }, |_, _, _| {});
+        assert_eq!(a.frame, 5);
+        a.input.duck = false;
+        a.step(1. / 60., 0.03, 9.81, [0.; 2], |_, y| Cell { hard: !(0..30).contains(&y), ..Cell::default() }, |_, _, _| {});
+        assert_eq!(a.frame, 5);
+    }
+}

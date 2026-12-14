@@ -7,6 +7,12 @@
 // `prov` 1 has the 3D look write what it drew where (ADR 0059, prov.wgsl); `clear` 1 writes the air with alpha 0 for a
 // page's backdrop behind the canvas, smoke and steam over it premultiplied (`look.rs` `set_clear_air`); `hdr` the picture's
 // tonemap, 0 off, 1 ACES, 2 AgX, with emission written beside the picture while it is on (`emit.wgsl`, pixel-game-4#195).
+struct GelatinLook {
+    flow: vec4<f32>,
+    wave: vec4<f32>,
+    near: vec4<f32>,
+    deep: vec4<f32>,
+}
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
@@ -26,4 +32,5 @@ struct Ctl {
     hdr: u32,
     pad1: u32,
     lap: vec4<f32>,
+    gelatin: array<GelatinLook, 4>,
 }

@@ -236,6 +236,7 @@ impl Bodies {
             }
             poses.push(piece_pose(p, old.com_m, piece.offset_px, mass.com_m, s));
         }
+        let pin = self.unpin(id);
         self.take(id).expect("validated edit handle");
         let mut pieces = Vec::new();
         for (i, (piece, pose)) in edit.pieces.into_iter().zip(poses).enumerate() {
@@ -253,6 +254,9 @@ impl Bodies {
                 b.edits = edits;
             }
             pieces.push((next, piece));
+        }
+        if let Some(pin) = pin {
+            self.reattach(pin, &pieces, s);
         }
         Ok(BodyEdit { removed: edit.removed, old_pose: p, pieces })
     }

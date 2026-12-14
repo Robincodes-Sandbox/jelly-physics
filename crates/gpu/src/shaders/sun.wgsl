@@ -2,7 +2,7 @@
 // after `column`, `spray` and `drops` have drawn it and before the overlay tints it. Each pixel's light is the sun's
 // transmittance to it, exp(-tau), tau summed along its ray from where the ray enters the view; a little reaches into a
 // body, so its lit side shades into it, and a solid casts a shadow down and to the left. Bounce light is the lit matter
-// nearby, from blocks of BLOCK pixels; the ambient floor AMBIENT keeps the inside of anything from going black; inside
+// nearby, from blocks of BLOCK pixels; the ambient floor SKY keeps the inside of anything from going black; inside
 // a liquid the sun's shimmer runs along the rays. Off (`ctl.light` 0) every kernel returns at once and the picture is
 // the CPU renderer's.
 @group(0) @binding(2) var<storage, read_write> img: array<u32>;
@@ -32,8 +32,9 @@ const WALL: u32 = 12u;
 const SEG: u32 = 32u;
 const BLOCK: u32 = 8u;
 // The darkest anything gets, and how much of the nearby lit matter fills in the shadow.
-const AMBIENT: f32 = 0.55;
-const BOUNCE: f32 = 0.55;
+const SKY = vec3<f32>(0.37, 0.42, 0.54);
+const SUN = vec3<f32>(0.66, 0.59, 0.44);
+const BOUNCE: f32 = 0.42;
 // The lit edge facing the sun, and the shimmer's strength and the liquid depth it fades over.
 const RIM: f32 = 0.18;
 const SHIMMER: f32 = 0.55;
@@ -139,24 +140,30 @@ fn sun_bounce(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = id.x + id.y * 65535u * 64u;
     if (!on() || b >= bw() * bh()) { return; }
     let x0 = (b % bw()) * BLOCK; let y0 = (b / bw()) * BLOCK;
-    var sum = 0.0;
+    var sum = vec3<f32>(0.0);
     for (var j = 0u; j < BLOCK * BLOCK; j++) {
         let x = x0 + j % BLOCK; let y = y0 + j / BLOCK;
         if (x >= ctl.vw || y >= ctl.vh) { continue; }
         let c = y * ctl.vw + x;
         let px = img[c];
-        if (!air(px)) { sum += lit[2u * c] * (0.35 + lum(px)); }
+        if (!air(px)) { sum += lit[2u * c] * (0.22 + mix(vec3<f32>(lum(px)), bytes_rgb(px), 0.83)); }
     }
-    lit[2u * npix() + b] = sum / f32(BLOCK * BLOCK);
+    let o = 2u * npix() + 3u * b;
+    let bounced = sum / f32(BLOCK * BLOCK);
+    lit[o] = bounced.r;
+    lit[o + 1u] = bounced.g;
+    lit[o + 2u] = bounced.b;
 }
 
 // Block (a, b), clamped to the grid.
-fn block(a: i32, b: i32) -> f32 {
-    return lit[2u * npix() + u32(clamp(b, 0, i32(bh()) - 1)) * bw() + u32(clamp(a, 0, i32(bw()) - 1))];
+fn block(a: i32, b: i32) -> vec3<f32> {
+    let i = u32(clamp(b, 0, i32(bh()) - 1)) * bw() + u32(clamp(a, 0, i32(bw()) - 1));
+    let o = 2u * npix() + 3u * i;
+    return vec3<f32>(lit[o], lit[o + 1u], lit[o + 2u]);
 }
 
 // The blocks bilinear between their centres at (x, y) in block units.
-fn blocks_at(p: vec2<f32>) -> f32 {
+fn blocks_at(p: vec2<f32>) -> vec3<f32> {
     let q = p - 0.5;
     let i = vec2<i32>(floor(q));
     let f = q - floor(q);
@@ -164,7 +171,7 @@ fn blocks_at(p: vec2<f32>) -> f32 {
 }
 
 // The bounce at a pixel: the blocks around it, five bilinear taps a block and a half apart, so no block edge shows.
-fn bounce_at(x: u32, y: u32) -> f32 {
+fn bounce_at(x: u32, y: u32) -> vec3<f32> {
     let p = (vec2<f32>(f32(x), f32(y)) + 0.5) / f32(BLOCK);
     let d = 1.5;
     return (2.0 * blocks_at(p) + blocks_at(p + vec2<f32>(d, d)) + blocks_at(p + vec2<f32>(-d, d)) + blocks_at(p + vec2<f32>(d, -d))
@@ -189,8 +196,12 @@ fn sun_shade(@builtin(global_invocation_id) id: vec3<u32>) {
     let px = img[c];
     if (air(px)) { return; }
     let x = c % ctl.vw; let y = c / ctl.vw;
-    let sun = lit[2u * c];
-    var f = AMBIENT + (1.0 - AMBIENT) * min(1.0, sun + BOUNCE * bounce_at(x, y));
+    // Average neighbouring parallel rays across the shadow boundary.
+    let a = min(x, 3u);
+    let b = min(ctl.vw - x - 1u, 3u);
+    let sun = lit[2u * c] * 0.5 + 0.18 * (lit[2u * (c - min(a, 1u))] + lit[2u * (c + min(b, 1u))])
+        + 0.07 * (lit[2u * (c - a)] + lit[2u * (c + b)]);
+    var f = SKY + SUN * sun + BOUNCE * bounce_at(x, y) * (1.0 - 0.86 * sun);
     // The edge the sun meets: its neighbour towards the sun is air.
     if (x + 1u < ctl.vw && y + 1u < ctl.vh && air(img[c + ctl.vw + 1u])) { f += RIM * sun; }
     let fl = atomicLoad(&flags[c]);
@@ -198,7 +209,7 @@ fn sun_shade(@builtin(global_invocation_id) id: vec3<u32>) {
         f += SHIMMER * sun * exp(-lit[2u * c + 1u] / SHIMMER_FADE) * shimmer(x, y);
     }
     let rgb = min(vec3<f32>(f32(px & 255u), f32((px >> 8u) & 255u), f32((px >> 16u) & 255u)) * f + 0.5, vec3<f32>(255.0));
-    if (ctl.hdr != 0u) { glint(c, x, y, bytes_rgb(px), f, sun); }
+    if (ctl.hdr != 0u) { glint(c, x, y, bytes_rgb(px), dot(f, vec3<f32>(0.3, 0.6, 0.1)), sun); }
     var out = (px & 0xff000000u) | u32(rgb.x) | (u32(rgb.y) << 8u) | (u32(rgb.z) << 16u);
     // Never the background's colour, which would read as a hole (ADR 0073).
     if ((out & 0xffffffu) == (look[0] & 0xffffffu)) { out += 1u; }

@@ -27,6 +27,8 @@ mod materials;
 mod objects;
 mod platforms;
 mod props;
+mod pulses;
+mod runner;
 mod settle;
 mod shapes;
 mod snapshot;
@@ -34,6 +36,7 @@ mod sprayer;
 mod strike;
 mod tank;
 mod vessels;
+mod workshop;
 
 #[wasm_bindgen]
 extern "C" {
@@ -76,6 +79,8 @@ pub struct GpuView {
     game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
+    player: Option<runner::Player>,
+    pulses: pulses::Pulses,
     entities: entities::Cast,
     gelatin: gelatin::Gelatin,
     props: props::Props,
@@ -415,6 +420,8 @@ impl GpuView {
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
+            player: None,
+            pulses: Default::default(),
             entities: entities::Cast::new()?,
             gelatin: Default::default(),
             props: props::Props::new()?,
@@ -586,7 +593,8 @@ impl GpuView {
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         self.erase_growth(PixelRect { x0, y0, x1, y1 });
         let rect = PixelRect { x0, y0, x1, y1 };
-        let keep_bodies = self.erase_gelatin(rect);
+        let mut keep_bodies = self.erase_gelatin(rect);
+        self.cut_mounts(rect, &mut keep_bodies);
         self.sim.erase(rect, &keep_bodies);
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
@@ -632,6 +640,8 @@ impl GpuView {
         let forces = self.live.body_forces();
         self.props.take_pressure(&forces);
         if !self.live.hold_matter {
+            self.step_player(&forces);
+            self.step_pulses();
             self.step_entities(&input, &forces);
             self.step_gelatin(&input, &forces);
         }
@@ -639,6 +649,7 @@ impl GpuView {
         self.bodies.tick_with_forces(&mut self.sim, &mut self.live, body_dt, forces);
         if body_dt > 0.0 {
             self.step_props();
+            self.fatigue();
         }
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
@@ -662,6 +673,8 @@ impl GpuView {
         self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
+        self.player = None;
+        self.pulses = Default::default();
         self.clear_entities();
         self.props.clear();
         self.snapshot_prefix = None;

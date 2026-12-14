@@ -16,6 +16,8 @@ pub struct BodyStamp<'a> {
     pub id: u32,
     /// Revision of the mask or its colours, independent of position.
     pub revision: u32,
+    /// A background pin takes all the reaction. Use the ground boundary in the pressure solve.
+    pub fixed: bool,
     /// Use the granular wall coupling when the global setting is off.
     pub grain_grip: bool,
     /// Optical slot for gelatin masks. Their RGB bytes carry rim depth, reflection and light.
@@ -41,6 +43,7 @@ pub struct BodyStamp<'a> {
 struct Stamped {
     id: u32,
     revision: u32,
+    fixed: bool,
     pose: [f32; 4],
     /// Box pixels it holds, look pixels it coloured, and the world pixel rectangle x0, y0, x1, y1 they lie in.
     pixels: Vec<usize>,
@@ -126,7 +129,7 @@ impl Live {
         let st = &self.stamps;
         let moved: Vec<bool> = (0..bodies.len().max(st.slots.len()))
             .map(|k| match (bodies.get(k), st.slots.get(k)) {
-                (Some(b), Some(s)) => s.id != b.id || s.revision != b.revision || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
+                (Some(b), Some(s)) => s.id != b.id || s.fixed != b.fixed || s.revision != b.revision || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
                 _ => true,
             })
             .collect();
@@ -227,6 +230,7 @@ impl Live {
                 continue;
             }
             let slot = &mut st.slots[k];
+            slot.fixed = b.fixed;
             (slot.id, slot.revision, slot.pose) = (b.id, b.revision, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
             // Cut to the box and the look: a body thrown far away would otherwise walk billions of pixels here.
             let r = bounds(b, s_m);
@@ -249,8 +253,8 @@ impl Live {
                     let (bx, by) = (x - ox, y - oy);
                     if bx >= 0 && by >= 0 && bx < pw && by < ph && g.px[(by * pw + bx) as usize] == 0 {
                         let i = (by * pw + bx) as usize;
-                        g.body[i] = k as u32 + 2;
-                        g.kg[i] = per_px;
+                        g.body[i] = if b.fixed { 1 } else { k as u32 + 2 };
+                        g.kg[i] = if b.fixed { 0.0 } else { per_px };
                         slot.pixels.push(i);
                     }
                     if let Some(c) = look_index(lk, x, y) {

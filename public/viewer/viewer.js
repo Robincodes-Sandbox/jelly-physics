@@ -3,6 +3,7 @@
 // tick is skipped. The three-size comparison lives in the report. The GPU solver runs the scenes it takes when the
 // browser has WebGPU (gpu.js); everything else runs the CPU reference in wasm.
 
+import * as workshop from './workshop.js';
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay, download } from './tools.js';
@@ -121,6 +122,7 @@ blobColour.checked = saved.blob?.random ?? true;
 blobShape.value = String(saved.blob?.shape ?? 0);
 entityKind.value = saved.blob?.kind ?? 'blob';
 function showEntityOptions(panel, kind) {
+  workshop.options(panel,kind);
   for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
   for (const row of panel.querySelectorAll('[data-gelatin-only]')) row.hidden = kind !== 'gelatin';
 }
@@ -132,6 +134,7 @@ function mobileBlobOptions() {
   options.removeAttribute('id');
   options.hidden = false;
   for (const [selector, original, field] of [
+    ...['spin','strength','pinned'].map(k=>['[data-'+k+']',blobOptions.querySelector('[data-'+k+']'),k==='pinned'?'checked':'value']),
     ['[data-blob-size]', blobSize, 'value'], ['[data-blob-shape]', blobShape, 'value'],
     ['[data-blob-colour]', blobColour, 'checked'], ['[data-entity-kind]', entityKind, 'value'],
     ['[data-gelatin-fill]', gelatinFill, 'value'], ['[data-gelatin-size]', gelatinSize, 'value'],
@@ -517,6 +520,7 @@ async function start(bytes, playground) {
   DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1;
   SCALE = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(scale) : 1; SIZE = PLAY_M * SCALE / DENSITY;
   const run = ++starting;
+  if (pane?.view) workshop.install(null);
   pane?.view?.free();
   pane = null;
   jp.jp_reset();
@@ -672,6 +676,7 @@ async function start(bytes, playground) {
       const x = pointer.x + 0.5, y = pointer.y + 0.5;
       const kind = entityKind.value;
       let id;
+      if (workshop.place(kind,x,y,materialId(h,'wood'))) { needPresent = dirty = true; return; }
       if (kind === 'gelatin') id = view.spawn_gelatin_sized(x, y, materialId(h, gelatinFill.value), Number(gelatinSize.value));
       else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value));
       else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
@@ -690,6 +695,10 @@ async function start(bytes, playground) {
   canvas.onpointerdown = (e) => {
     if (!e.isPrimary) { stroke?.clear(); pointer.down = false; pointer.erase = false; dirty = true; return; }
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
+    if (view && !replay && e.button === 0) {
+      at(e);
+      if (workshop.takePointer(e,pointer.x,pointer.y,mode,entityKind.value)) return;
+    }
     // The turret tool puts a gun on what is under the pointer, facing the box's middle, and the player takes it.
     if (mode === 'gun' && view && !replay && e.button === 0) { at(e); placeTurret(pointer.x, pointer.y); return; }
     // The ring / vessel tool stamps a fixed-ground hollow Ring, Box, or Cup that cracks under overpressure.
@@ -753,6 +762,7 @@ async function start(bytes, playground) {
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
+  workshop.install(replay ? null : view, canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), DENSITY);
   const liquidNames = view ? Array.from(view.gelatin_liquids(), id => materialName(h, id)).sort() : [];
   gelatinFill.replaceChildren(...liquidNames.map(name => new Option(name, name)));
   gelatinFill.value = liquidNames.includes(gelatinLiquid) ? gelatinLiquid : 'jelly';
@@ -952,6 +962,7 @@ function activate(t) {
 // Each tool keeps its own size (pixel-game-4#82): the brush select holds the current tool's, swapped on a change.
 const toolSize = { ...saved.sizes };
 function setMode(m) {
+  workshop.setPlaying(false);
   if (simple.ON && !simple.MODES.includes(m)) m = 'drop';
   if (!simple.ON && m === 'fall') m = 'draw';
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
@@ -1133,7 +1144,7 @@ function overlay() {
   dirty = false;
   const r = brushPx();
   hose.gauge(pane.view, mode === 'drop', r, material);
-  const at = pointer.inside && !pointer.rect && (mode !== 'blob' || pointer.erase) ? [pointer.x, pointer.y] : null;
+  const at = pointer.inside && !workshop.isPlaying() && !pointer.rect && (mode !== 'blob' || pointer.erase) ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
   const ctx = over.getContext('2d');
@@ -1275,7 +1286,8 @@ function frame(now) {
   // Paused, the stroke and the eraser still follow the pointer.
   if (pane && !pane.view && paused && (mode === 'draw' || mode === 'fall' || pointer.erase)) tool(pane.h);
   if (pane?.guns) pane.guns.draw(true);
-  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving(), pointer.down, pointer.erase, heatSign);
+  if (pane?.view && !pane.replay) workshop.draw();
+  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving() && !workshop.isPlaying(), pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
 }
 
@@ -1322,6 +1334,7 @@ function gpuFrame(real, gap) {
         p.view.spark(pointer.cx, pointer.cy, r);
       }
     }
+    if (!p.replay) workshop.input(pointer,ticks);
     const expBusy = !p.replay && (!paused || ticks > 0) && (p.view.explosives_busy() || p.view.vessels_busy());
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a

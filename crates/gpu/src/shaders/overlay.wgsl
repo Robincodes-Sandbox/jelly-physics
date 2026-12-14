@@ -50,11 +50,10 @@ fn pressure_at(k: u32) -> f32 {
 // cherry and orange to yellow at 1200 C, and lights what is near it. Matter that came into the world hot (lava) is a
 // dark crust once it cools below the glow; anything else heated that far keeps its colour under the glow. The light:
 // `glow_sum` totals each GLOW_TILE px tile's glow into the view's density buffer, free once `column` is done with it;
-// `overlay` gathers the tiles within GLOW_REACH of a pixel, falling off over GLOW_SIGMA px, and lights matter by it
+// fixed-length rays gather light through the intervening tiles (ADR 0136), lighting matter
 // and the air over a page's backdrop with it, premultiplied, so it adds. Look numbers, on the Draper point.
 const GLOW_TILE: u32 = 8u;
-const GLOW_REACH: i32 = 3;
-const GLOW_SIGMA: f32 = 13.0;
+const GLOW_REACH: i32 = 8;
 const GLOW_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.48, 0.16);
 
 // Temperature C of drawn particle k (1-based), and that of its material at spawn.
@@ -104,41 +103,70 @@ fn glow_sum(@builtin(global_invocation_id) id: vec3<u32>, @builtin(local_invocat
         let y = (tile / n.x) * GLOW_TILE + px / GLOW_TILE;
         if (x < ctl.vw && y < ctl.vh) {
             let c = y * ctl.vw + x;
-            let k = select(0u, drawn(c), terrain(c) == 0u);
-            if (k != 0u && k <= P.np) {
-                let t = temp_c(k);
-                let g = glow_of(t.x);
-                if (g > 0.0) { atomicAdd(&glow_acc[li / (GLOW_TILE * GLOW_TILE)], u32(g * 1024.0)); }
-                if (g > 0.0 || glow_of(t.y) > 0.5 || vapour_share(k) > 0.0) { atomicOr(&glow_busy[li / (GLOW_TILE * GLOW_TILE)], 1u); }
+            let tslot = li / (GLOW_TILE * GLOW_TILE);
+            let solid = terrain(c);
+            if (solid != 0u) {
+                let skin = solid >> 24u;
+                if (skin >= 96u && skin < 224u) {
+                    let hot = ctl.gelatin[(skin - 96u) >> 5u].deep.w;
+                    atomicAdd(&glow_acc[tslot], (2u << 17u) + u32(hot * 880.0));
+                } else {
+                    atomicAdd(&glow_acc[tslot], 18u << 17u);
+                }
+            } else {
+                let k = drawn(c);
+                if (k != 0u && k <= P.np) {
+                    let wet = (atomicLoad(&flags[c]) & LIQUID) != 0u;
+                    let t = temp_c(k);
+                    let g = glow_of(t.x);
+                    atomicAdd(&glow_acc[tslot], (select(6u, 1u, wet) << 17u) + u32(g * 1024.0));
+                    if (g > 0.0 || glow_of(t.y) > 0.5 || vapour_share(k) > 0.0) { atomicOr(&glow_busy[tslot], 1u); }
+                }
             }
         }
     }
     workgroupBarrier();
-    if (on && i % (GLOW_TILE * GLOW_TILE) == 0u) { 
-        atomicStore(&dens[tile], atomicLoad(&glow_acc[li / (GLOW_TILE * GLOW_TILE)]) | (atomicLoad(&glow_busy[li / (GLOW_TILE * GLOW_TILE)]) << 31u));
+    if (on && i % (GLOW_TILE * GLOW_TILE) == 0u) {
+        let slot = li / (GLOW_TILE * GLOW_TILE);
+        // Low 17 bits are thermal emission, the next 14 optical thickness, the top bit bubbles.
+        atomicStore(&dens[tile], atomicLoad(&glow_acc[slot]) | (atomicLoad(&glow_busy[slot]) << 31u));
+        atomicStore(&dens[2u * n.x * n.y + tile], 0u);
     }
 }
 
-// Each tile's light, after glow_sum: the tiles' glow around it, each falling off with its distance, stored after the
-// tiles as 1024ths. One thread a tile, so the gather costs tiles x 49 rather than pixels x 49.
+fn energy(q: u32, count: u32, i: u32) -> f32 {
+    let flame = atomicLoad(&dens[2u * count + i]);
+    return min(1.8, (f32(q & 131071u) + f32(flame)) / 65536.0);
+}
+
+// Gather from sixteen directions. Read each emitter before attenuating the ray through
+// that tile. Finite range and the angular integral's distance weight bound the work.
 @compute @workgroup_size(256)
-fn glow_blur(@builtin(global_invocation_id) id: vec3<u32>) {
+fn glow_transport(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     let n = glow_tiles();
-    if (i >= n.x * n.y || ctl.mode != 0u) { return; }
-    let t = vec2<i32>(i32(i % n.x), i32(i / n.x));
-    var l = 0.0;
-    for (var dy = -GLOW_REACH; dy <= GLOW_REACH; dy += 1) {
-        for (var dx = -GLOW_REACH; dx <= GLOW_REACH; dx += 1) {
-            let q = t + vec2<i32>(dx, dy);
-            if (q.x < 0 || q.y < 0 || q.x >= i32(n.x) || q.y >= i32(n.y)) { continue; }
-            let e = f32(atomicLoad(&dens[u32(q.y) * n.x + u32(q.x)]) & 0x7fffffffu) / (1024.0 * f32(GLOW_TILE * GLOW_TILE));
-            let d = vec2<f32>(f32(dx), f32(dy)) * f32(GLOW_TILE);
-            l += e * exp(-dot(d, d) / (2.0 * GLOW_SIGMA * GLOW_SIGMA));
+    let count = n.x * n.y;
+    if (i >= count || ctl.mode != 0u) { return; }
+    var light = 0.0;
+    if (ctl.light != 0u) {
+        let pos = vec2<i32>(i32(i % n.x), i32(i / n.x));
+        light = 0.56 * energy(atomicLoad(&dens[i]), count, i);
+        for (var a = 0; a < 16; a++) {
+            let angle = 0.39269908 * f32(a);
+            let dir = vec2<f32>(cos(angle), sin(angle));
+            var transmission = 1.0;
+            for (var r = 1; r <= GLOW_REACH; r++) {
+                let p = pos + vec2<i32>(round(dir * f32(r)));
+                if (any(p < vec2<i32>(0)) || any(p >= vec2<i32>(n))) { break; }
+                let j = u32(p.y) * n.x + u32(p.x);
+                let q = atomicLoad(&dens[j]);
+                light += transmission * energy(q, count, j) * (0.165 / (0.4 + f32(r)));
+                transmission *= 0.83 * exp2(-f32((q >> 17u) & 16383u) / 280.0);
+                if (transmission < 0.008) { break; }
+            }
         }
     }
-    // A wide field of glow sums to about 2 pi sigma^2 / tile^2 (16.6); a fifth of that is full light.
-    atomicStore(&dens[n.x * n.y + i], u32(min(l / 3.3, 1.5) * 1024.0));
+    atomicStore(&dens[count + i], u32((1.5 - 1.5 * exp(-light * 0.93)) * 1024.0));
 }
 
 // The glow's light at pixel c, 0 to 1.5: the four nearest tiles' light, bilinear between their centres.
@@ -202,9 +230,9 @@ fn glow(c: u32, l: f32) {
     let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
     if (see) {
         // Over the backdrop: added light, premultiplied, the alpha left as it is.
-        put_rgb(c, own + GLOW_LIGHT * l * 0.4);
+        put_rgb(c, own + GLOW_LIGHT * l * 0.48);
     } else {
-        put_rgb(c, own + own * GLOW_LIGHT * l * 0.9 + GLOW_LIGHT * l * 0.04);
+        put_rgb(c, own + own * GLOW_LIGHT * l * 1.1 + GLOW_LIGHT * l * 0.13);
     }
 }
 

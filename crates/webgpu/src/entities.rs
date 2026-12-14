@@ -215,6 +215,9 @@ impl GpuView {
     }
 
     pub(crate) fn ignite_entities_world(&mut self, [x, y]: [f32; 2], tool_radius_px: f32) {
+        if let Some(p) = &mut self.player {
+            p.state.ignite([x, y], tool_radius_px);
+        }
         let space = self.entity_space();
         for slot in &mut self.entities.slots {
             let reach = tool_radius_px + slot.spec.radius_px(space);
@@ -234,7 +237,7 @@ impl GpuView {
     }
 
     pub fn entities_active(&self) -> bool {
-        !self.entities.slots.is_empty()
+        self.player.is_some() || !self.entities.slots.is_empty()
     }
 
     /// Put a blob's centre in empty space at world pixel (x, y), with y up. None if occupied or at capacity.
@@ -391,12 +394,12 @@ pub(crate) fn surface_among<'a>(
         if material == 0 || !world.sim.bodies.mask_visible(body.id) {
             continue;
         }
-        let gelatin = world.sim.bodies.is_puppet(body.id) && world.sim.table.id(crate::gelatin::BACKING).is_some_and(|m| m.0 == material);
-        if world.sim.bodies.is_puppet(body.id) && !gelatin {
+        let exposed = world.sim.bodies.exposed_surface(body.id);
+        if world.sim.bodies.is_puppet(body.id) && !exposed {
             continue;
         }
         let mut surface = material_surface(world, material, false);
-        if !body.driven() || gelatin {
+        if (!body.driven() || exposed) && !world.sim.bodies.pinned_fixed(body.id) {
             let [cx, cy] = body.mass.com_m.map(|x| x as f32);
             surface.rigid = Some(RigidSurface {
                 id: body.id,

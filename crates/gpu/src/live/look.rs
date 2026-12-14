@@ -163,6 +163,7 @@ impl Overlay {
 }
 
 // These two entries dispatch over particles. Everything else in the view walks pixels or tiles.
+pub(super) const GLOW_PASSES: [usize; 4] = [14, 15, 16, 17];
 pub(super) const PARTICLE_PASSES: [usize; 2] = [1, 7];
 
 /// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
@@ -211,8 +212,9 @@ pub(super) fn build(
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
-    let src = format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
-        + include_str!("../shaders/settle.wgsl");
+    let src =
+        format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
+            + include_str!("../shaders/settle.wgsl");
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
@@ -233,17 +235,24 @@ pub(super) fn build(
     let sm = g.module("sun", &format!("{CTL}{EMIT}{}", include_str!("../shaders/sun.wgsl")), 7);
     let (rays, rsegs) = (w + h - 1, w.min(h).div_ceil(SEG));
     let segs = g.storage("sun segments", 16 * u64::from(rays * rsegs));
-    let lit = g.storage("sun light", 4 * (2 * u64::from(np) + u64::from(w.div_ceil(8) * h.div_ceil(8))));
+    let lit = g.storage("sun light", 4 * (2 * u64::from(np) + 3 * u64::from(w.div_ceil(8) * h.div_ceil(8))));
     let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &segs, &lit, &dens]);
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_sum"), bind: sb, groups: groups(rays * rsegs) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_join"), bind: sb, groups: Dispatch::Direct([rays.div_ceil(64), 1]) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_walk"), bind: sb, groups: groups(rays * rsegs) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_bounce"), bind: sb, groups: Dispatch::Direct([(w.div_ceil(8) * h.div_ceil(8)).div_ceil(64), 1]) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_shade"), bind: sb, groups: groups(np) });
+    let gm = g.module("gas view", &format!("{CTL}{EMIT}{}", include_str!("../shaders/gasview.wgsl")), 4);
+    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas, &dens]);
     // The glow's tiles (ADR 0083) into the density buffer, free since `column`, for the overlay pass to light by.
     view_ops.push(Op { pipe: g.pipe(&m, "glow_sum"), bind: b, groups: groups(64 * w.div_ceil(8) * h.div_ceil(8)) });
-    view_ops.push(Op { pipe: g.pipe(&m, "glow_blur"), bind: b, groups: groups(w.div_ceil(8) * h.div_ceil(8)) });
+    view_ops.push(Op { pipe: g.pipe(&gm, "fire_light"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
+    view_ops.push(Op { pipe: g.pipe(&m, "glow_transport"), bind: b, groups: groups(w.div_ceil(8) * h.div_ceil(8)) });
     view_ops.push(Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) });
+    debug_assert_eq!(
+        GLOW_PASSES.map(|i| g.pipe_names[view_ops[i].pipe].as_str()),
+        ["view.glow_sum", "gas view.fire_light", "view.glow_transport", "view.overlay"]
+    );
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{EMIT}{}", include_str!("../shaders/airview.wgsl")), 5);
     let ab = g.bind(
@@ -253,8 +262,6 @@ pub(super) fn build(
         &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats, &dens],
     );
     // Fire and smoke pixels over that (ADR 0074).
-    let gm = g.module("gas view", &format!("{CTL}{EMIT}{}", include_str!("../shaders/gasview.wgsl")), 4);
-    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas, &dens]);
     // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
     // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
     let flats = ctl.nflat > 1;

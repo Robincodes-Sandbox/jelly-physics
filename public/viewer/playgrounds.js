@@ -1,7 +1,7 @@
 // Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
 export const PLAYGROUNDS = [
   { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
-  { id: '@platforms', name: 'Platforms', description: 'Floating ledges and stepping stones' },
+  { id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
   { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
 ];
 
@@ -11,7 +11,11 @@ export function layPlayground(id, view, worldW, worldH, wall) {
   const ids = Object.fromEntries(JSON.parse(view.materials()).map(({ id, name }) => [name, id]));
   const X = (x) => wall + Math.round(x * innerW);
   const Y = (y) => wall + Math.round(y * innerH);
-  const rect = (material, x, y, right, top) => view.paint(ids[material], X(x), Y(y), X(right), Y(top));
+  const rect = (material, x, y, right, top) => {
+    if (id === '@platforms' && material === 'wood' && view.platform) {
+      view.platform(X(x), Y(y), X(right)-X(x), Y(top)-Y(y), ids.wood, true);
+    } else view.paint(ids[material], X(x), Y(y), X(right), Y(top));
+  };
   if (id === '@levels') {
     rect('brick', 0, 0.16, 0.73, 0.195);
     rect('brick', 0.27, 0.35, 1, 0.385);

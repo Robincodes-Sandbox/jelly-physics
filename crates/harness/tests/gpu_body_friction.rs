@@ -108,6 +108,7 @@ fn a_body_that_requests_grip_gets_the_same_wall_law_as_the_global_setting() {
         let px = |p: f32| p * PIXEL_M;
         let colours = [Some([193, 180, 158]); 56 * 4];
         let body = BodyStamp {
+            fixed: false,
             id: 1,
             revision: 0,
             grain_grip: skin,

@@ -9,7 +9,7 @@ use crate::GpuMatter;
 pub(crate) struct Ground {
     /// Over the box, rows from the bottom: 1 where the pixel is fixed ground.
     pub px: Vec<u32>,
-    /// The same pixels: a body's slot plus 2 where it stands, else 0.
+    /// An immovable pinned mask is 1, other bodies use their slot plus 2, else 0.
     pub body: Vec<u32>,
     /// The same pixels: the mass of the body standing there, kg, else 0 (`body_load`, ADR 0119).
     pub kg: Vec<f32>,
@@ -44,6 +44,9 @@ impl Ground {
         }
         let k = [2 * j * self.w + 2 * i, 2 * j * self.w + 2 * i + 1, (2 * j + 1) * self.w + 2 * i, (2 * j + 1) * self.w + 2 * i + 1];
         let b = k.map(|k| self.body[k]);
+        if b.contains(&1) && k.into_iter().filter(|&i| self.at(i) == 1).count() >= 2 {
+            return 1;
+        }
         if b.iter().filter(|v| **v != 0).count() >= 2 { b.into_iter().max().unwrap_or(0) } else { 0 }
     }
 

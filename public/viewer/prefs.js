@@ -42,7 +42,7 @@ export function load() {
     size: o.blob.size,
     random: o.blob.random,
     shape: [0, 1, 2, 3].includes(o.blob.shape) ? o.blob.shape : 0,
-    kind: ['blob', 'crate', 'barrel', 'gelatin'].includes(o.blob.kind) ? o.blob.kind : 'blob',
+    kind: ['blob', 'crate', 'barrel', 'gelatin', 'player', 'platform', 'pin', 'pivot', 'release', 'motor', 'hammer', 'catapult'].includes(o.blob.kind) ? o.blob.kind : 'blob',
     fill: typeof o.blob.fill === 'string' ? o.blob.fill : 'jelly',
     gelatinSize: [0, 1, 2].includes(o.blob.gelatinSize) ? o.blob.gelatinSize : 0,
   };
