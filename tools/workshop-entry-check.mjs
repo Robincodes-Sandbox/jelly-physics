@@ -79,6 +79,7 @@ try {
       assert.ok(result.robots >= 2 && result.mounts >= 1 && (mobile || result.cube > 2));
       if (output) await page.screenshot({path: output + '-' + name + '.png'});
       const picker=page.locator('#runner-material');
+      await page.locator('#slot-pick').click();
       await page.getByRole('button',{name:'5 Hose'}).click();
       await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===5);
       assert.ok(await picker.isVisible());
@@ -100,15 +101,15 @@ try {
       const bounds=await picker.boundingBox();
       assert.ok(bounds.x>=0 && bounds.x+bounds.width<=width && bounds.y+bounds.height<=height);
       if(output)await page.screenshot({path:output+'-'+name+'-hose.png',animations:'disabled'});
-      if(mobile)await page.getByRole('button',{name:'4 Auto'}).click();
+      if(mobile){await page.locator('#slot-pick').click();await page.getByRole('button',{name:'4 Auto'}).click();}
       else await page.keyboard.press('4');
       await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===4);
       assert.ok(await picker.isHidden() && await pressure.isHidden());
+      await page.locator('#play-toggle').click();
       await light.click();
       assert.equal(await light.textContent(), 'Light off');
       await light.click();
       assert.equal(await light.textContent(), 'Light on');
-      await page.locator('#play-toggle').click();
       await player.click();
       assert.ok(await page.locator('#runner-hud.playing').isVisible());
       assert.deepEqual(errors, []);

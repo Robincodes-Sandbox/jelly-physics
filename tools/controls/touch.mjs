@@ -14,6 +14,7 @@ try {
   await page.waitForFunction(()=>window.jpDebug?.view()?.runner_state().length);
   const skip=page.getByRole('button',{name:/skip tour|play now/i});
   if(await skip.isVisible())await skip.click();
+  if(await page.locator('#slot-pick').isVisible())await page.locator('#slot-pick').tap();
   await page.locator('#slots button').nth(4).tap();
   const right=await page.locator('[data-motion=KeyD]').boundingBox();
   const cd=await page.context().newCDPSession(page);

@@ -17,6 +17,10 @@ pub(super) struct Tuning {
     pub apex_mps: f32,
     pub apex_gravity: f32,
     pub corner_px: i32,
+    pub contact_grace_s: f32,
+    pub spray_threshold_mps: f32,
+    pub spray_hp_per_mps: f32,
+    pub spray_max_hp: f32,
 }
 
 pub(super) fn tuning() -> &'static Tuning {

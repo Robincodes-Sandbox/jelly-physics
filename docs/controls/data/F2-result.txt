@@ -1,0 +1,16 @@
+pass 01 spray affects both robots [99.6799,98.2703]
+pass 02 repeated contact protected and visible {"hits":[140],"blink":59}
+pass 03 safe tutorial [445,100,0]
+pass 04 damage, short stop, bounded motion, audible hit and defeat {"hold":62.52999999999997,"shake":3,"sound":9,"death":true}
+pending 05–16, run FIX for full results
+pass 17 touch targets at least 44 by 44 [44,44]
+pass 18 unambiguous pause key "K"
+pass 19 distinct action, contact and defeat audio with hit stop and shake [610,360,185]
+pass 20 kill bracket and burst after removal true
+pass 21 phone hazard clear [0,true]
+pass 22 single desktop row and clear drone band ["nowrap",14,true]
+pass 23 no HP lost during phone tour 100
+pass 24 amber marks visible over water {"on":12,"hit":0,"amber":12}
+pass 25 handset limitation disclosed "Two-finger release order remains unverified on a real handset. The CDP replay tests simultaneous input and a joint release."
+pass phone HUD coverage and slot selection [0,0]
+pass desktop HUD coverage and slot selection [0,0]

@@ -89,6 +89,14 @@ function sample(){
     const b=rect(e);sizes[e.id||e.dataset.motion||e.textContent]=[b.width,b.height,b.x,b.y];
   }
   const pause=document.querySelector('#pause');
-  return {width,height,covered:fraction(boxes),split,sizes,pause:pause.dataset.key,help:document.querySelector('#play-help-panel')?.innerText,
+  // The authored hot pool ends at y=20. The top strip includes the drone at y=237.
+  const c=document.querySelector('canvas.workshop'),{jp,h}=jpDebug.cpu(),oy=jp.jp_view_y0(h);
+  const band=(y,from=0,to=1)=>{
+    const screen=b.bottom-(y-oy)*b.height/c.height;
+    return screen>=t&&screen<=bottom&&!boxes.some(q=>q[1]<=screen&&q[3]>=screen&&q[0]<b.left+b.width*to&&q[2]>b.left+b.width*from);
+  };
+  const status=document.querySelector('#runner-hud'),text=getComputedStyle(status);
+  return {width,height,covered:fraction(boxes),split,sizes,pause:pause.dataset.key,
+    hazardClear:band(20,.27,.73),droneClear:band(237),font:parseFloat(text.fontSize),wrap:text.flexWrap,help:document.querySelector('#play-help-panel')?.innerText,
     bar:visible(document.querySelector('header')),hose:visible(document.querySelector('#hose-strength')),tools:visible(document.querySelector('#work-player'))};
 }

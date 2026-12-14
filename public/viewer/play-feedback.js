@@ -5,7 +5,7 @@ export function playFeedback(){
   const contacts=new Map();
   // A short hold at the damage position keeps a hit visible after the sprite
   // moves. Use simulation time so pausing also freezes the cue.
-  function update(view){
+  function update(view,effects,frame,d,layer,stream){
     const now=view.ticks();
     if(now===tick)return false;
     if(now<tick){contacts.clear();previous=new Float32Array();}
@@ -18,14 +18,28 @@ export function playFeedback(){
       if(!bots[i+7])continue;
       for(let j=0;j<previous.length;j+=8){
         if(previous[j]===id && previous[j+6]>bots[i+6]){
+          if(!stream||!contacts.has(id))changed=true;
           contacts.set(id,{x:bots[i+2],y:bots[i+3],until:now+style.contactTicks});
-          changed=true;
           break;
         }
       }
     }
+    let defeated=false;
+    for(let i=0;i<previous.length;i+=8){
+      const id=previous[i];
+      let present=false;
+      for(let j=0;j<bots.length;j+=8)if(bots[j]===id){present=true;break;}
+      // A lethal first hit has no surviving row to flash. Exclude robots leaving the room.
+      const x=previous[i+2],y=previous[i+3];
+      if(!present && x>=0 && x<layer.width && y>=0 && y<layer.height){
+        effects.defeat(x,y+style.contactRise*d,tick);
+        contacts.set(id,{x,y,until:tick+style.contactTicks});
+        defeated=true;
+      }
+    }
+    if(changed||defeated)effects.hit(frame,defeated);
     previous=bots;
-    return changed;
+    return changed||defeated;
   }
   function paint(ctx,d,[ox,oy],aim,held){
     function marker(x,y,gap,ink,hit){

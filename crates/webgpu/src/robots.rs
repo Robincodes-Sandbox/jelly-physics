@@ -4,7 +4,7 @@ use jp_bodies::{Mask, PuppetMatter};
 use jp_gpu::BodyForces;
 use jp_play::{
     robots::{Environment, LIMIT, Robot},
-    runner::MAX_SPEED,
+    runner::{MAX_SPEED, spray_damage},
 };
 use wasm_bindgen::prelude::*;
 
@@ -57,6 +57,7 @@ impl GpuView {
             player: self.player.as_ref().filter(|p| p.state.health > 0.).map(|p| (p.id, p.state.at)),
             bounds: [self.sensed.w, self.sensed.h],
         };
+        let spraying = self.player_stream().is_some();
         let mut group = std::mem::take(&mut self.robots);
         group.retain_mut(|e| {
             let id = e.id;
@@ -64,9 +65,10 @@ impl GpuView {
             let r = &mut e.state;
             let last = (r.pose(), r.origin(d));
             let knock = j[0].hypot(j[1]) / r.mass(d, s);
-            // Count direct contacts once. Pressure and fluid drag only contribute motion.
+            // Keep the solver load separate from rigid contact to avoid counting either twice.
             let hits = std::mem::take(&mut e.hits);
             r.hurt(if hits > 0 { 32. * f32::from(hits) } else { (knock - 2.5).max(0.) * 9. });
+            let before = j;
             for (_, rows) in forces {
                 if let Some((_, f)) = rows.iter().find(|(k, _)| *k == id)
                     && f[0].is_finite()
@@ -76,12 +78,14 @@ impl GpuView {
                     j[1] += dt * f[1];
                 }
             }
+            if spraying {
+                r.hurt(spray_damage((j[0] - before[0]).hypot(j[1] - before[1]) / r.mass(d, s)));
+            }
             let hit = r.step(&env, j, self.surroundings(r.at, id));
             if let Some(dir) = hit
                 && let Some(p) = self.player.as_mut()
             {
-                p.state.health = (p.state.health - 4.).max(0.);
-                p.state.v[0] = (p.state.v[0] + dir * 0.7).clamp(-MAX_SPEED, MAX_SPEED);
+                p.state.robot_contact(dir);
             }
             let [x, y] = r.origin(d);
             let [w, h] = r.size();

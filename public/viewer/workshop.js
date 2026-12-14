@@ -1,4 +1,5 @@
 // Sandbox player and background joints. The simulation supplies positions and collision masks.
+import { contactEffects,enableAudio } from './play-contact.js';
 import { playFeedback } from './play-feedback.js';
 import { feedback } from './play-tuning.js';
 import { drawHeld, drawFlight } from './carried.js';
@@ -19,9 +20,35 @@ const notes = {
 const buttons = ['Pistol','Shotgun','Grenade launcher','Auto','Hose'];
 const $ = id => document.getElementById(id);
 const keys = new Set();
+const effects=contactEffects();
+export function heldFrame(menu){
+  if(!player)return false;
+  if(menu || panelOpen() || modals() || document.querySelector('#radial,#mob-tour,.drop-btn[aria-expanded="true"],#setup-pop:not([hidden])')){
+    releaseScene();jump=pending=false;keys.clear();
+    return true;
+  }
+  return effects.holding();
+}
 const line = (el, text) => { if(el.textContent !== text) el.textContent = text; };
 let view, canvas, layer, ctx, d, origin, playing, player, pending, fire, jump, slot=1, selected, lastKind;
 let mounts = [], active = false;
+let relayout,lastSlot;
+const panelOpen=()=>$('slot-pick')&&(!$('slots').hidden||!$('play-help-panel').hidden);
+const panels=[['slot-pick','slots'],['play-help','play-help-panel']];
+function panel(id){
+  if(!$('slot-pick'))return;
+  for(const [button,target] of panels){
+    $(target).hidden=id!==target;
+    $(button).setAttribute('aria-expanded',String(target===id));
+  }
+}
+for(const [button,id] of panels){
+  $(button)?.addEventListener('click',e=>{panel($(id).hidden?id:null);e.currentTarget.blur();});
+}
+$('play-pause')?.addEventListener('click',e=>{$('pause').click();e.currentTarget.blur();});
+addEventListener('pointerdown',e=>{
+  if(panelOpen()&&!e.target.closest?.('#runner-hud')){e.stopPropagation();panel(null);}
+},true);
 let aim=null, scenePointer=null, cues=playFeedback(), pointed=false;
 export function ownsPointer(id){return playing && scenePointer===id;}
 function releaseScene(){
@@ -39,9 +66,10 @@ export function options(panel,kind) {
   line(el, notes[kind] || '');
   if(lastKind!==kind) { setPlaying(false); lastKind=kind; }
 }
-export function install(v, surface, width, height, x0, y0, density) {
+export function install(v, surface, width, height, x0, y0, density, fit) {
+  relayout=null;lastSlot=null;
   setPlaying(false);
-  view=v; canvas=surface; d=density; origin=[x0,y0+height];
+  relayout=fit;view=v; canvas=surface; d=density; origin=[x0,y0+height];
   active=playing=player=fire=jump=pending=false;
   aim=null; prior=selected=null; keys.clear(); mounts=[]; slot=1;
   $('runner-hud').hidden=$('joint-hud').hidden=true;
@@ -76,10 +104,15 @@ export function install(v, surface, width, height, x0, y0, density) {
 export function isPlaying() { return !!playing; }
 export function setPlaying(on) {
   if(on&&!playing){aim=null;pointed=false;cues=playFeedback();}
+  if(!on)effects.clear();
+  const changed=playing!==on;
   playing=on;
+  panel(null);
+  document.body.classList.toggle('play-controls',!!on);
+  if(changed&&relayout)relayout();
   releaseScene();
   jump=pending=false; keys.clear();
-  $('play-toggle').textContent=on?(document.body.classList.contains('phone')?'Tools':'Tools · Esc'):'Play';
+  $('play-toggle').textContent=on?'Tools':'Play';
   $('runner-hud').classList.toggle('playing',!!on);
 }
 export function place(kind,x,y,wood) {
@@ -108,6 +141,14 @@ function drive(cycle=false) {
 }
 function switchSlot(n) {
   slot=n;
+  if(lastSlot===n)return;
+  lastSlot=n;
+  if($('slot-pick')){
+    const label=n===3&&document.body.classList.contains('phone')?'Launcher':buttons[n-1];
+    line($('slot-pick'),n+' '+label+(n===5?'':' ∞')+' ▾');
+    document.body.classList.toggle('hose-controls',n===5);
+    if(playing)relayout?.();
+  }
   $('runner-material').hidden=$('hose-power').hidden=slot!==5;
   for (const btn of $('slots').children) btn.classList.toggle('on',Number(btn.value)===slot);
 }
@@ -115,7 +156,7 @@ for(const [i, name] of buttons.entries()) {
   const b=document.createElement('button');
   b.textContent=(i+1)+' '+name;
   b.value=i+1;
-  b.onclick=()=>{ if(!playing)setPlaying(true);switchSlot(i+1);b.blur(); };
+  b.onclick=()=>{ if(!playing)setPlaying(true);switchSlot(i+1);panel(null);b.blur(); };
   $('slots').append(b);
 }
 $('play-toggle').onclick=()=>{setPlaying(!playing);$('play-toggle').blur();};
@@ -148,8 +189,8 @@ addEventListener('keydown',e=>{
   if(!playing||(e.code==='Space' && $('pause').getAttribute('aria-pressed')==='true')||!controls.includes(e.code)||e.metaKey||e.ctrlKey||e.altKey||modals()||e.target.closest?.('input,textarea,select'))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(e.repeat)return;
-  if(e.code==='Escape')setPlaying(false);
-  else if(e.code.startsWith('Digit'))switchSlot(Number(e.code.at(-1)));
+  if(e.code==='Escape'){if(panelOpen())panel(null);else setPlaying(false);}
+  else if(e.code.startsWith('Digit')){panel(null);switchSlot(Number(e.code.at(-1)));}
   else press(e.code);
 },true);
 addEventListener('keyup',e=>keys.delete(e.code),true);
@@ -157,6 +198,7 @@ export function takePointer(e,x,y,mode,kind) {
   if(!view || e.button!==0 || e.shiftKey || e.altKey)return false;
   if(playing){
     if(scenePointer!==null)return true;
+    enableAudio();
     scenePointer=e.pointerId;
     canvas.setPointerCapture(scenePointer);
     fire=pending=pointed=true;
@@ -237,7 +279,7 @@ export function draw(){
   $('hp-fill').style.backgroundColor=hurt?'#ff7e4e':'#9de668';
   if(!playing)slot=a[11];
   switchSlot(slot);
-  $('slots').style.setProperty('--wait',Math.round(a[21]*100)+'%');
+  $('runner-hud').style.setProperty('--wait',Math.round(a[21]*100)+'%');
   const cover=view.runner_cover();
   if(hp>0){
     // Clip just the hands and carried artwork in bands of equal transmittance.
@@ -255,8 +297,10 @@ export function draw(){
     }
   }
   if(playing && hp>0){
-    cues.update(view);
+    effects.action(a,fire||pending);
+    cues.update(view,effects,canvas.parentElement.parentElement,d,layer,a[11]===5);
     cues.paint(ctx,d,origin,pointed?aim:null,fire||pending);
+    effects.paint(ctx,d,origin,a,view.ticks());
   }
   if((hurt || hp<100) && cover[45]<0.94){
     const u=x-origin[0]-10*d,v=origin[1]-y-40*d;

@@ -172,6 +172,7 @@ body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #panes{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:flex-start;justify-content:center}
 .pane{margin:0}
 .pane .view{position:relative}
+body:has(#runner-hud.playing:not([hidden])) .pane{translate:var(--impact,0px) 0}
 canvas{image-rendering:pixelated;display:block}
 .pane canvas:not(.over){cursor:crosshair;outline:1px solid var(--line)}
 .pane canvas.over{position:absolute;left:0;top:0;pointer-events:none}
@@ -366,12 +367,40 @@ body.phone #joint-hud{top:12vh}
 body.phone :is(#work-light,#work-player){position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));height:30px;font-size:11px}
 body.phone #work-player{right:10px}
 body.phone #work-light{right:82px}
+#play-pad,#runner-hud:not(.playing) :is(#slot-pick,#play-help,#play-pause){display:none}
+body.play-controls{--play-top:56px;--play-bottom:0px}
+body.play-controls :is(header,#tools,#mob-bar,footer,#joint-hud,#intro-card,#info,#hint-win){display:none!important}
+body.play-controls:is(.simple,.phone,body) #panes{position:fixed;max-height:none;aspect-ratio:auto;inset:var(--play-top) 0 var(--play-bottom);height:auto;width:auto;align-items:center;overflow:hidden}
+body.play-controls #runner-hud{box-sizing:border-box;top:0;left:0;bottom:auto;transform:none;width:100%;max-width:none;min-height:var(--play-top);border:0;border-bottom:1px solid #414957;box-shadow:none;background:#12161e;flex-wrap:nowrap;font:14px ui-monospace,monospace;gap:10px;padding:5px}
+body.play-controls #runner-hud button{min-width:38px;height:36px;font:inherit}
+#slot-pick{position:relative;border-color:#f2c363;color:#ffd274;padding:0 12px}
+#slot-pick:after{content:"";position:absolute;bottom:0;left:0;background:#ffd274;width:var(--wait,0%);height:2px}
+#slots,#play-help-panel{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#141923;color:#e6eef7;border:1px solid #556070;padding:9px;width:max-content;max-width:92vw;box-sizing:border-box;box-shadow:0 5px 10px #0006}
+#play-help-panel{width:380px;line-height:1.5;padding:16px;text-align:left}
+#play-help-panel strong{color:#ffcf70}
+#play-help-panel p:last-child{margin-bottom:0}
+body.play-controls #hose-power{font:inherit}
+body.play-controls.phone{--play-top:calc(56px + env(safe-area-inset-top));--play-bottom:calc(58px + env(safe-area-inset-bottom))}
+body.play-controls.phone #play-pad{display:flex;position:fixed;bottom:0;left:0;width:100%;height:var(--play-bottom);box-sizing:border-box;padding:6px 5px calc(6px + env(safe-area-inset-bottom));gap:5px;z-index:9;background:#12161e;border-top:1px solid #414957}
+body.play-controls.phone #play-pad button{flex:1 1 auto;min-width:44px;height:44px;white-space:nowrap;padding:4px;font-size:12px}
+body.play-controls.phone #runner-hud :is(button,select,input){height:44px;min-width:44px;box-sizing:border-box}
+body.play-controls.phone #runner-hud{justify-content:space-evenly;gap:4px;font-size:12px;padding:calc(5px + env(safe-area-inset-top)) 4px 5px}
+body.play-controls.phone #runner-hud button{padding:0 5px}
+body.play-controls.phone #slot-pick{flex:1;max-width:154px}
+body.play-controls.phone #hp-track{width:50px}
+@media(max-width:760px){
+  body.play-controls.hose-controls{--play-top:calc(104px + env(safe-area-inset-top))}
+  body.play-controls.hose-controls #runner-hud{padding-bottom:53px}
+  body.play-controls.hose-controls #runner-material{position:absolute;bottom:4px;left:3%;width:27%}
+  body.play-controls.hose-controls #hose-power{position:absolute;bottom:4px;right:3%;width:65%;height:44px;gap:3px}
+  body.play-controls.hose-controls #hose-strength{flex:1;width:70px}
+}
 .workshop{width:100%;height:100%;image-rendering:pixelated}
 </style>
 <div id="app">
 <header>
   <button id="restart" class="ico" data-icon="restart" data-key="R" title="restart (R)" aria-label="restart"></button>
-  <button id="pause" class="ico" data-icon="pause" data-key="spc" title="pause (space)" aria-label="pause" aria-pressed="false"></button>
+  <button id="pause" class="ico" data-icon="pause" data-key="K" title="pause (K)" aria-label="pause" aria-pressed="false"></button>
   <div class="drop" id="res" data-key="G" title="quality: the sandbox's pixel (G steps through)">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="quality"><span class="now">low</span><i class="caret"></i></button>
     <div role="listbox" aria-label="quality" hidden>
@@ -419,17 +448,26 @@ body.phone #work-light{right:82px}
 </header>
 <div id="runner-hud" class="work-hud" hidden>
   <div><strong id="hp">HP</strong><div id="hp-track"><div id="hp-fill"></div></div></div>
-  <div id="slots"></div>
+  <button id="slot-pick" aria-controls="slots" aria-expanded="false" title="Choose equipment"></button>
+  <div id="slots" hidden></div>
   <select id="runner-material" aria-label="Hose material" hidden></select>
   <label id="hose-power" hidden>Pressure
     <input id="hose-strength" type="range" min="1" max="120" step="1" value="6" aria-label="Hose pressure">
     <output id="hose-reading" for="hose-strength">6 kPa</output>
   </label>
-  <span class="move-hint">A D / ← → move · Space / W jump · Hold to rise or swim · S duck / dive · Mouse aim · Click to use</span>
-  <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump / swim</button><button data-motion="KeyS">Duck / dive</button></div>
-  <span class="touch-hint">Hold to move · Drag on scene to aim and use</span>
+  <button id="play-pause" title="Pause or resume (K)" aria-label="Pause or resume">Ⅱ</button>
+  <button id="play-help" aria-controls="play-help-panel" aria-expanded="false" aria-label="Play controls">?</button>
+  <aside id="play-help-panel" hidden>
+    <strong>Workshop controls</strong>
+    <p>Move with A D or the arrows. Tap Space or W to jump. Hold to jump higher or swim. S ducks or dives.</p>
+    <p>Mouse to aim, click to use. Select equipment with 1–5 or the equipment button. ∞ means unlimited.</p>
+    <p>On touch, hold a direction and drag on the scene with a second finger. Hold Jump to swim.</p>
+    <p>K pauses. Tools or Esc returns to the editor for lighting, setups and construction.</p>
+  </aside>
   <button id="play-toggle">Play</button>
 </div>
+<div id="play-pad" class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump / swim</button><button data-motion="KeyS">Duck / dive</button></div>
+
 <div id="joint-hud" class="work-hud" hidden>
   <strong id="pin-name"></strong><span id="work-reading"></span><button id="joint-close" aria-label="Close joint controls">×</button>
   <meter id="work-heat" low=".45" high=".75" optimum="0" max="1" title="Motor heat"></meter>

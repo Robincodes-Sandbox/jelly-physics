@@ -1,3 +1,7 @@
+# Workshop controls F2, 14 Dec
+
+- Combat and HUD fixes on controls. See docs/receipts/F2.json. Run node tools/controls/check.mjs F2 COMBAT for these checks. Items 5–16 remain before C3.
+
 # Workshop controls C2, 14 Dec
 
 - #414 and #417 on controls. Run tools/controls/touch.mjs and capture.mjs with the local root and a fresh tag. See docs/receipts/C2.json. The native overlay check now renders all modes on the same tick.

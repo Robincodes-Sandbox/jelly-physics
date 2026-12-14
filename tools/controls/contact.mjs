@@ -13,7 +13,7 @@ try{
   await page.addInitScript(()=>{
     window.sounds=[];
     const start=OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start=function(...args){sounds.push([performance.now(),this.context.state]);return start.apply(this,args);};
+    OscillatorNode.prototype.start=function(...args){sounds.push([performance.now(),this.context.state,this.frequency.value]);return start.apply(this,args);};
   });
   await page.goto(new URL('?quality=low&setup=@workshop',base).href);
   const skip=page.getByRole('button',{name:/skip tour|play now/i});
@@ -31,10 +31,11 @@ try{
     function log(){
       if(v.failed()||v.substeps()>=v.substep_cap()||v.vmax()>35)throw Error('guard');
       const a=v.runner_state(),b=c.getBoundingClientRect(),p=ctx.getImageData(0,0,c.width,c.height).data;
-      const cues=[0,0,0];
+      const cues=[0,0,0,0];
       for(let i=0;i<p.length;i+=4){
         if(p[i]===255&&p[i+1]===218&&p[i+2]===109)cues[0]++;
         if(p[i]===255&&p[i+1]===97&&p[i+2]===113)cues[1]++;
+        if(p[i]===255&&p[i+1]===144&&p[i+2]===84)cues[3]++;
         if(p[i]===207&&p[i+1]===186&&p[i+2]===147)cues[2]++;
       }
       recording.rows.push([+performance.now().toFixed(2),v.ticks(),...a.slice(0,4),a[5],[...v.robot_state()],b.x,b.y,last,v.vmax(),v.substeps(),v.substep_cap(),cues]);

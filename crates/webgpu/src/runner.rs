@@ -381,6 +381,7 @@ impl GpuView {
             p.grip.clear as u8 as f32,
             p.cooldown / p.interval_s.max(f32::EPSILON),
             p.hose_pressure_pa,
+            r.contact_grace_s,
         ]
     }
 }

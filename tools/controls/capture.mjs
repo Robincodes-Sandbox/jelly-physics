@@ -27,13 +27,14 @@ try {
       await page.evaluate(n=>{
         const c=document.querySelector('canvas.workshop');
         const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-        let on=0,hit=0;
+        let on=0,hit=0,amber=0;
         for(let i=0;i<a.length;i+=4){
           if(a[i+3]!==255)continue;
           if(a[i]===96&&a[i+1]===246&&a[i+2]===230)on++;
+          if(a[i]===255&&a[i+1]===203&&a[i+2]===72){on++;amber++;}
           if(a[i]===255&&a[i+1]===144&&a[i+2]===84)hit++;
         }
-        (record.pixels??={})[n]={on,hit};
+        (record.pixels??={})[n]={on,hit,amber};
       },n);
       await page.screenshot({path:shots+'/'+tag+'-'+n+'.png',animations:'disabled'});
     };
@@ -69,7 +70,11 @@ try {
       if(phone)await touch('touchEnd',[]);else await page.keyboard.up('Space');
       await wait(32);
       await mark('contact');
-      const pick=async n=>phone?page.locator('#slots button').nth(n-1).tap():page.keyboard.press(String(n));
+      const pick=async n=>{
+        if(!phone)return page.keyboard.press(String(n));
+        if(await page.locator('#slot-pick').isVisible())await page.locator('#slot-pick').tap();
+        await page.locator('#slots button').nth(n-1).tap();
+      };
       await pick(4);
       const aim=await page.evaluate(()=>{
         const v=jpDebug.view(), r=v.runner_state(), bots=v.robot_state(), a=document.querySelector('canvas.workshop'), b=a.getBoundingClientRect();

@@ -83,6 +83,7 @@ pub struct Runner {
     pub v: [f32; 2],
     pub frame: usize,
     pub health: f32,
+    pub contact_grace_s: f32,
     pub burning: f32,
     pub trapped: bool,
     pub air_s: f32,
@@ -98,7 +99,22 @@ pub struct Runner {
     frames: [Frame; 12],
 }
 
+/// Use the fluid component of the measured impulse, never aim or distance.
+pub fn spray_damage(delta_mps: f32) -> f32 {
+    let t = motion::tuning();
+    ((delta_mps - t.spray_threshold_mps) * t.spray_hp_per_mps).clamp(0., t.spray_max_hp)
+}
+
 impl Runner {
+    pub fn robot_contact(&mut self, dir: f32) {
+        if self.contact_grace_s > 0. || self.health <= 0. {
+            return;
+        }
+        self.contact_grace_s = motion::tuning().contact_grace_s;
+        self.health = (self.health - 4.).max(0.);
+        self.v[0] = (self.v[0] + dir * 0.7).clamp(-MAX_SPEED, MAX_SPEED);
+    }
+
     pub fn new(at: [f32; 2], density: i32) -> Self {
         let d = density.clamp(1, 3);
         Self {
@@ -106,6 +122,7 @@ impl Runner {
             v: [0.; 2],
             frame: 0,
             health: 100.,
+            contact_grace_s: 0.,
             burning: 0.,
             trapped: false,
             air_s: 0.,
@@ -137,6 +154,7 @@ impl Runner {
         }
     }
     pub fn step(&mut self, dt: f32, s: f32, g: f32, impulse: [f32; 2], get: impl Fn(i32, i32) -> Cell, mut contact: impl FnMut(Cell, [f32; 2], [f32; 2])) {
+        self.contact_grace_s = (self.contact_grace_s - dt).max(0.);
         // A moving mask can enter this frame between sweeps. Follow its local
         // velocity at most one tick. A blocked escape is a crush, never a search
         // for a free point on the other side of the body.
@@ -413,6 +431,25 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_second_robot_cannot_stack_damage_or_knockback() {
+        let mut r = Runner::new([0., 0.], 1);
+        r.robot_contact(1.);
+        for _ in 0..29 {
+            let previous = r.v;
+            r.robot_contact(-1.);
+            assert_eq!(r.v, previous);
+            assert_eq!(r.health, 96.);
+            r.step(1. / 60., 0.0375, 9.81, [0.; 2], |_, y| Cell { hard: y < 0, ..Cell::default() }, |_, _, _| {});
+        }
+        for _ in 0..2 {
+            r.step(1. / 60., 0.0375, 9.81, [0.; 2], |_, y| Cell { hard: y < 0, ..Cell::default() }, |_, _, _| {});
+        }
+        r.robot_contact(-1.);
+        assert_eq!(r.health, 92.);
+        assert_eq!(spray_damage(0.01), 0.);
+        assert!(spray_damage(1.) > spray_damage(0.3));
+    }
     #[test]
     fn loose_row_cannot_support_a_runner_but_a_pile_can() {
         for d in [1, 2, 3] {

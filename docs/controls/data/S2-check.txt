@@ -1,7 +1,7 @@
 FAIL 01 spray affects both robots [0,0]
 FAIL 02 repeated contact protected and visible {"hits":[140,146],"blink":0}
-FAIL 03 safe tutorial [445,88,223]
-FAIL 04 damage, short stop, bounded motion, audible hit and defeat {"hold":13.980000000000018,"shake":0,"sound":0,"death":false}
+FAIL 03 safe tutorial [445,88,222]
+FAIL 04 damage, short stop, bounded motion, audible hit and defeat {"hold":0,"shake":0,"sound":0,"death":false}
 FAIL 05 walking px per second 48.52266666666667
 FAIL 06 airtime at 60 Hz [40,30.22,15,62]
 FAIL 07 controlled tap and gelatin foothold {"fraction":0.6826604897418928,"reach":false}
@@ -16,5 +16,12 @@ FAIL 15 increasing drop damage, landing feedback {"drops":[0,6.239999999999995,7
 FAIL 16 face movement while idle action points back [101,101]
 FAIL 17 touch targets at least 44 by 44 [44,16]
 FAIL 18 unambiguous pause key "spc"
+FAIL 19 distinct action, contact and defeat audio with hit stop and shake []
+FAIL 20 kill bracket and burst after removal false
+FAIL 21 phone hazard clear [31.67,false]
+FAIL 22 single desktop row and clear drone band ["wrap",11,true]
+FAIL 23 no HP lost during phone tour 88
+FAIL 24 amber marks visible over water {"on":12,"hit":0}
+FAIL 25 handset limitation disclosed null
 FAIL phone HUD coverage and slot selection [27.84,31.67]
 FAIL desktop HUD coverage and slot selection [5.3,9.18]

@@ -18,3 +18,12 @@ apex_mps = 0.48
 apex_gravity = 0.5
 # Allow the side of the helmet to pass a lip, never a whole boot width.
 corner_px = 3
+
+# A shared half-second grace period prevents adjacent attackers stacking contact damage.
+contact_grace_s = 0.5
+# Fluid loading per tick in m/s. Ignore small pressure changes from a quiet pool.
+spray_threshold_mps = 0.045
+# A sustained jet that changes speed by about twelve m/s over several ticks can defeat a robot.
+spray_hp_per_mps = 8.0
+# Leave time to see the robot respond to a sudden load before it breaks.
+spray_max_hp = 12.0

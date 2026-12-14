@@ -1,5 +1,5 @@
 // Gameplay budgets are judged from observed input edges and positions in the real scene.
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 const [tag,phase=tag]=process.argv.slice(2);
 const read=k=>JSON.parse(readFileSync('docs/controls/data/'+tag+'-'+k+'.json'));
 const physics=tag==='C2before'?'C1':tag;
@@ -10,7 +10,7 @@ function check(label,ok,value){
   console.log(ok?'pass':'FAIL',label,JSON.stringify(value));
   if(!ok)process.exitCode=1;
 }
-if(phase==='FIX'){
+if(phase==='FIX'||phase==='COMBAT'){
   shipped();
   process.exit(process.exitCode||0);
 }
@@ -74,9 +74,12 @@ function shipped(){
   const shake=Math.max(...fight.map(r=>Math.abs(r[8]-fight[0][8])));
   const stopped=new Map();
   for(const r of fight)stopped.set(r[1],r[0]-(fight.find(b=>b[1]===r[1])[0]));
-  const hold=Math.max(...stopped.values()),death=fight.some(r=>target(r)<0&&r[14][0]>0);
+  const hold=stopped.get(hit?.[1])??0,death=fight.some(r=>target(r)<0&&r[14][0]>0);
   const sound=f.sounds.filter(r=>r[1]==='running').length;
-  check('04 damage, short stop, bounded motion, audible hit and defeat',hit&&hold>=32&&hold<110&&shake>=1.9&&shake<=4.1&&sound&&death,{hold,shake,sound,death});
+  check('04 damage, short stop, bounded motion, audible hit and defeat',hit&&hold>=32&&hold<86&&shake>=1.9&&shake<=4.1&&sound&&death,{hold,shake,sound,death});
+  if(phase==='FIX')movement();
+  else console.log('pending 05–16, run FIX for full results');
+  function movement(){
   const speed=max(t.stop,7)/scale;
   check('05 walking px per second',speed>=100&&speed<=140,speed);
   const [tap,,,full]=m.jumps;
@@ -101,9 +104,23 @@ function shipped(){
   check('15 increasing drop damage, landing feedback',drops.every((v,i)=>!i||v>=drops[i-1])&&drops[6]>drops[2]&&dust,{drops,dust});
   const moving=t.face.filter(r=>r[7]>1&&r[1]&&!r[4]);
   check('16 face movement while idle action points back',moving.length>15&&moving.every(r=>r[20]<6),[moving.length,moving.filter(r=>r[20]>=6).length]);
+  }
   const phone=Object.values(hud.phone).filter(s=>s.sizes&&s!==hud.phone.editor).flatMap(s=>Object.values(s.sizes));
   check('17 touch targets at least 44 by 44',phone.length>=10&&phone.every(([w,h])=>w>=44&&h>=44),[min(phone,0),min(phone,1)]);
   check('18 unambiguous pause key',!/^spc|space$/i.test(hud.desktop.editor.pause||'')&&!!hud.desktop.editor.pause,hud.desktop.editor.pause);
+  const notes=new Set(f.sounds.filter(r=>r[1]==='running').map(r=>r[2]));
+  check('19 distinct action, contact and defeat audio with hit stop and shake',notes.size>=3&&hold>=32&&hold<86&&shake>=1.9&&shake<=4.1,[...notes]);
+  check('20 kill bracket and burst after removal',fight.some(r=>target(r)<0&&r[14][0]>0&&r[14][3]>0),death);
+  const clear=hud.phone.hose;
+  check('21 phone hazard clear',clear.covered<8&&clear.hazardClear&&hud.phone.start.hazardClear,[clear.covered,clear.hazardClear]);
+  const bar=hud.desktop.hose;
+  check('22 single desktop row and clear drone band',bar.wrap==='nowrap'&&bar.font>=14&&bar.droneClear&&bar.covered<8,[bar.wrap,bar.font,bar.droneClear]);
+  check('23 no HP lost during phone tour',min(intro,6)===100&&intro.length>=30,min(intro,6));
+  const visual=/^S[012]$/.test(tag)?JSON.parse(readFileSync('docs/controls/data/C'+tag[1]+'-desktop.json')):read('desktop');
+  check('24 amber marks visible over water',visual.pixels?.jet?.amber>0&&visual.pixels?.sustained?.amber>0,visual.pixels?.jet);
+  const proof='docs/receipts/'+tag+'.json';
+  const handset=existsSync(proof)?JSON.parse(readFileSync(proof)).handset:null;
+  check('25 handset limitation disclosed',/two-finger release order remains unverified on a real handset/i.test(handset),handset);
   for(const [name,d] of Object.entries(hud)){
     check(name+' HUD coverage and slot selection',d.start.covered<8&&d.hose.covered<8&&!d.start.hose&&d.hose.hose&&!d.start.bar&&d.editor.tools&&!!d.start.sizes['slot-pick']&&!!d.help?.help,[d.start.covered,d.hose.covered]);
   }

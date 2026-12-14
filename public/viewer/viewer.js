@@ -621,7 +621,9 @@ async function start(bytes, playground) {
       return;
     }
     needPresent = true;
-    if (simple.ON) {
+    if (document.body.classList.contains('play-controls')) {
+      zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
+    } else if (simple.ON) {
       zoom = Math.max(vw / w, vh / ht);
     } else {
       const most = Math.max(0.25, Math.min(vw / w, vh / ht));
@@ -775,7 +777,7 @@ async function start(bytes, playground) {
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
-  workshop.install(replay ? null : view, canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), DENSITY);
+  workshop.install(replay ? null : view, canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), DENSITY, fit);
   const liquidNames = view ? Array.from(view.gelatin_liquids(), id => materialName(h, id)).sort() : [];
   gelatinFill.replaceChildren(...liquidNames.map(name => new Option(name, name)));
   gelatinFill.value = liquidNames.includes(gelatinLiquid) ? gelatinLiquid : 'jelly';
@@ -1134,6 +1136,7 @@ addEventListener('keydown', (e) => {
   if (e.shiftKey) return;
   if (e.key === '[') stepTemp(-1);
   if (e.key === ']') stepTemp(1);
+  if (k === 'k' && !e.repeat) $('pause').click();
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'v' && simple.ON) setMode('fall');
@@ -1336,7 +1339,10 @@ document.addEventListener('visibilitychange', () => { hidden = true; });
 function gpuFrame(real, gap) {
   const p = pane;
   let ticks = 0;
-  if (!paused) {
+  if (!p.replay && workshop.heldFrame(modal.isModalOpen() || menu.state().open || !!layeredRadialState().open)) {
+    // Do not accumulate simulation debt while the player cannot act.
+    owed = 0;
+  } else if (!paused) {
     owed += real;
     const maxTicks = (simple.ON && phone.on) || behindFor >= BEHIND_S ? 1 : 2;
     ticks = Math.min(maxTicks, Math.floor(owed / TICK_S));
@@ -1577,7 +1583,8 @@ function setPaused(on) {
   const b = $('pause');
   b.setAttribute('aria-pressed', String(on));
   b.dataset.icon = on ? 'play' : 'pause';
-  b.title = on ? 'resume (space)' : 'pause (space)';
+  b.title = on ? 'resume (K)' : 'pause (K)';
+  $('play-pause').textContent=on?'▶':'Ⅱ';
   b.setAttribute('aria-label', on ? 'resume' : 'pause');
   icons.fill(b.parentElement);
   pauseSign.setPaused(on);
