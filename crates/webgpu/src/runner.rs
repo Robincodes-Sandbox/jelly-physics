@@ -254,7 +254,7 @@ impl GpuView {
                     continue;
                 }
                 match self.sim.table.family(MaterialId(m)) {
-                    Some(Family::Liquid) => {
+                    Some(Family::Liquid) if i <= 12 => {
                         liquid.get_or_insert(m);
                     }
                     Some(Family::Granular) => {

@@ -47,7 +47,7 @@ impl Live {
                 self.pour_steam(((r.x as f32 + 0.5 * r.width as f32) * s, r.y as f32 * s), dt_s)
             }
             None if self.steam_id != 0 && input.material == self.steam_id && input.pour => self.pour_steam(here, dt_s),
-            Some(r) => self.pour_rows(r, dt_s, input.material),
+            Some(r) => self.pour_rows(r, dt_s, input.material, false),
             None if input.pour => self.pour(here, dt_s, &input),
             None => {
                 let placed = std::mem::take(&mut self.placed);
@@ -188,6 +188,7 @@ impl Live {
             let k = STAT_BYTES as usize;
             self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
             let at = (STAT_BYTES + TALLY_BYTES) as usize;
+            self.depth_outflow.copy_from_slice(bytemuck::cast_slice(&range[k + 32..at]));
             self.matter.sleep.last = crate::sleep::SettleReading::from_bytes(&range[at..at + crate::sleep::SUMMARY_BYTES as usize]);
             self.rb.observe(self.np, self.offered_at_stats);
         }

@@ -98,6 +98,10 @@ impl Readback {
 
 impl Live {
     pub(super) fn reset_count_readbacks(&mut self, np: u32) {
+        // Loaded particles belong to the slice. Only new inflow can leave in depth.
+        self.depth_outflow.fill(0);
+        let clear = vec![0u32; self.depth_outflow.len() + np as usize];
+        self.matter.gpu.queue.write_buffer(&self.tally, 32, bytemuck::cast_slice(&clear));
         self.rb.discard();
         self.rb.bound = np;
         if self.in_flight {

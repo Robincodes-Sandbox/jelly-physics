@@ -19,6 +19,8 @@ struct Mat {
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
     gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, spawn_t: u32,
+    depth: array<atomic<u32>, 64>,
+    route: array<u32>,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> count: array<atomic<u32>>;
@@ -39,6 +41,8 @@ struct Count {
 
 const NO_TEMP: u32 = 0x7fc00000u;
 // A drawn shape's grain (shape.rs, ADR 0106) carries this in cu.y and its temperature in cu.x, NaN for the set one.
+const DEPTH_MARK: f32 = 2.0e38;
+const DEPARTED: u32 = 0xffffffffu;
 const SHAPE_MARK: f32 = 3.0e38;
 const AMBIENT_C: f32 = 20.0;
 
@@ -79,6 +83,11 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
         let u = u32(min(floor(clamp(bitcast<f32>(live._w), 0.0, 1.0) * mat._f.y * 8388608.0), room));
         let wet = select(0u, 0x01000000u | u, u > 0u);
         var q = p;
+        live.route[i] = 0u;
+        if (p.cu.y == DEPTH_MARK) {
+            q.cu.y = 0.0;
+            if (wet == 0u) { live.route[i] = p.m & 63u; }
+        }
         q.d += f32(u) / 8388608.0 * mat._f.z;
         parts[i] = q;
         let c = u32(g.y) * P.nx + u32(g.x);
@@ -165,6 +174,40 @@ fn out(p: Part) -> bool {
     return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p);
 }
 
+// One-way flux out of the plane (ADR 0140). A fresh pour first delivers its
+// full momentum. Require sustained support with little vertical motion for 1/12 to 1/6 second.
+// Low six bits are its original material, then ten bits of contact and 16 of age.
+fn spread(k: u32) -> bool {
+    let route = live.route[k];
+    if (route == 0u) { return false; }
+    let p = parts[k];
+    let m = route & 63u;
+    let age = (route >> 16u) + 1u;
+    // Do not drain old beds, transformed material or grains carrying other mass.
+    if (age > cfg.b * 48u || m != (p.m & 0xffffu) || p.b != 0u ||
+        state[k].w != 0u || state[k].s != 0u || state[k].q != 0) {
+        live.route[k] = 0u;
+        return false;
+    }
+    var contact = 0u;
+    let g = vec2<i32>(floor((p.x - vec2<f32>(P.ox, P.oy)) / P.h));
+    let slow = p.v.y * p.v.y + 0.125 * p.v.x * p.v.x < bitcast<f32>(cfg.a);
+    if (slow && g.y >= 1 && g.y < i32(P.ny) && g.x >= 1 && g.x + 1 < i32(P.nx)) {
+        let c = u32(g.y) * P.nx + u32(g.x);
+        let wide = atomicLoad(&count[c-1u]) >= 2u || atomicLoad(&count[c+1u]) >= 2u;
+        if (atomicLoad(&count[c]) >= 2u && ((wide && atomicLoad(&count[c - P.nx]) >= 2u) || in_solid(p.x - vec2<f32>(0.0, P.h)))) {
+            contact = ((route >> 6u) & 1023u) + 1u;
+        }
+    }
+    if (contact >= cfg.b + ((p.m >> 16u) & 255u) % cfg.b) {
+        live.route[k] = DEPARTED;
+        atomicAdd(&live.depth[m], 1u);
+        return true;
+    }
+    live.route[k] = (age << 16u) | (contact << 6u) | m;
+    return false;
+}
+
 @compute @workgroup_size(256)
 fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -223,7 +266,7 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
             parts[k].m = (parts[k].m & ~0x0f000000u) | (max(cur, min(lv, 15u)) << 24u);
         }
     }
-    if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
+    if (out(parts[k]) || spread(k)) { atomicAdd(&live.gone, 1u); }
 }
 
 // The particles stay packed below the new count: each leaver under it is a hole, and as many stayers sit at or
@@ -234,7 +277,7 @@ fn leave_pair(@builtin(global_invocation_id) id: vec3<u32>) {
     let np = atomicLoad(&live.np);
     if (k >= np) { return; }
     let m = np - atomicLoad(&live.gone);
-    let o = out(parts[k]);
+    let o = out(parts[k]) || live.route[k] == DEPARTED;
     if (k < m && o) { moves[atomicAdd(&live.holes, 1u)] = k; }
     if (k >= m && !o) { moves[live.cap + atomicAdd(&live.movers, 1u)] = k; }
 }
@@ -245,6 +288,7 @@ fn leave_move(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= atomicLoad(&live.holes)) { return; }
     parts[moves[k]] = parts[moves[live.cap + k]];
     state[moves[k]] = state[moves[live.cap + k]];
+    live.route[moves[k]] = live.route[moves[live.cap + k]];
 }
 
 @compute @workgroup_size(1)

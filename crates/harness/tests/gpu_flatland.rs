@@ -160,3 +160,41 @@ fn only_the_wet_part_of_a_mask_and_a_sample_of_the_grain_are_hidden() {
         }
     }
 }
+
+// Interleave two sources while the GPU compacts the packed array. Count each
+// material independently so a stale route on a reused slot cannot hide a swap.
+#[test]
+fn depth_flux_accounts_for_each_pour_and_excludes_the_existing_bed() {
+    const S: f32 = 0.015;
+    let (mut sim, sc) = new_sandbox_with(152, 136, S, S, Table::builtin().unwrap()).unwrap();
+    sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default())).unwrap();
+    let water = sim.table.id("water").unwrap().0;
+    let honey = sim.table.id("honey").unwrap().0;
+    let mut live = match Live::headless(160, 140, &sim.world, &sim.table, &sim.settings, 20_000) {
+        Ok(v) => v,
+        Err(e) if e.contains("adapter") => return,
+        Err(e) => panic!("{e}"),
+    };
+    live.dry_start();
+    live.place(4, 4, 156, 14, water);
+    let dt = 1. / sim.settings.tick_hz as f32;
+    for t in 0..348 {
+        let (x, material) = if t % 24 < 12 { (55., water) } else { (105., honey) };
+        let input = Input { x, y: 32., pour: t < 96, width_px: 24, material, ..Input::default() };
+        live.tick(dt, input).unwrap();
+        live.wait().unwrap();
+        assert!(live.vmax < 30. && live.substeps < sim.settings.matter.max_substeps);
+        if t == 12 {
+            assert_eq!(live.depth_outflow(water), 0);
+        }
+    }
+    let particles = live.read_particles_of().unwrap();
+    for (material, initial, limit) in [(water, 1520, 576), (honey, 0, 384)] {
+        let left = particles.iter().filter(|(_, m)| *m == material).count() as u32;
+        let depth = live.depth_outflow(material);
+        assert!((limit / 2..=limit).contains(&depth), "material {material} in depth {depth}");
+        assert_eq!(left + depth, initial + 1152);
+    }
+    live.reset();
+    assert_eq!(live.depth_outflow(water) + live.depth_outflow(honey), 0);
+}

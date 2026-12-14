@@ -27,17 +27,18 @@ const MAX_BACK_STEPS: f32 = 1024.0;
 
 /// The tally (`Count` in pour.wgsl) holding `np` particles, the candidates' buffer, and the kernels before and after
 /// a tick.
-pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, [Op; 4]) {
+pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer, play_pixel_m: f32, tick_hz: u32) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, [Op; 4]) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
-    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, super::edit::NO_SPAWN_TEMP]));
+    let tally = g.storage("tally", super::TALLY_BYTES + 4 * u64::from(cap));
+    g.queue.write_buffer(&tally, 0, bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, super::edit::NO_SPAWN_TEMP]));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
     let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 10);
     let (state, mats) = (&matter.heat.state, &matter.heat.mats);
     let b = g.bind(
         &m,
-        Cfg::default(),
+        Cfg { a: (1.44 * play_pixel_m / TAP_PIXEL_M).to_bits(), b: (tick_hz / 12).clamp(2, 255), ..Cfg::default() },
         &matter.params,
         &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats, &matter.src],
     );
@@ -58,7 +59,7 @@ impl Live {
         if input.pressure_pa <= 0.0 && input.aim_rad == 0.0 {
             let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M * self.world_scale.sqrt() / s).max(1.0 / self.world_scale.sqrt());
             // From the bottom of the round nozzle, as the hose leaves its rim (pixel-game-4#68).
-            return self.pour_rows(Rows { x: x - (width >> 1), y: y - (width >> 1), width, rows_per_s }, dt_s, input.material);
+            return self.pour_rows(Rows { x: x - (width >> 1), y: y - (width >> 1), width, rows_per_s }, dt_s, input.material, true);
         }
         // On a flat behind the front a pixel is `world` times the metres, so the nozzle is that many times fewer pixels
         // wide and the jet that many times slower in pixels a second: the same hose there delivers the same matter at
@@ -134,6 +135,7 @@ impl Live {
                 new.push(Part { x, v: [speed * along.0, speed * along.1], m, d, ..Part::default() });
             }
             self.beans_in(&mut new[start..], material);
+            self.route_depth(&mut new[start..]);
         }
         self.offer(new)
     }
@@ -175,7 +177,7 @@ impl Live {
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
     /// at the row rate, each `width` particles at pixel centres moving down at the row rate, after anything placed.
     /// Returns how many; none of a material the GPU does not take.
-    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32, material: u16) -> u32 {
+    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32, material: u16, pointer: bool) -> u32 {
         let s = self.matter.p.s;
         let mat = self.matter.taken.of(material);
         let speed = r.rows_per_s * s;
@@ -197,9 +199,47 @@ impl Live {
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
             self.beans_in(&mut new[start..], material);
+            if pointer {
+                self.route_depth(&mut new[start..]);
+            }
         }
         self.tap_owed = if step < 1.0 && mat.is_some() { owed } else { 0.0 };
         self.offer(new)
+    }
+
+    /// ADR 0140. Stratify across the pour so a narrow stream cannot alias the
+    /// sampling period. cu.y is a transport tag only, cleared at admission.
+    fn route_depth(&self, row: &mut [Part]) {
+        if !self.pour_depth || !self.matter.flat.on || self.ctl.nflat > 1 {
+            return;
+        }
+        let start = self.spawned - row.len() as u64;
+        for (i, p) in row.iter_mut().enumerate() {
+            if p.b != 0 {
+                continue;
+            }
+            let stride = if self.matter.taken.is_grain(p.m) {
+                4
+            } else if self.matter.taken.is_viscous(p.m) {
+                3
+            } else {
+                2
+            };
+            let n = start + i as u64;
+            if n % stride == u64::from(crate::taken::seed(n / stride)) % stride {
+                p.cu[1] = 2.0e38;
+            }
+        }
+    }
+
+    /// Change how future pointer pours are routed. Existing matter keeps its route.
+    pub fn set_pour_depth(&mut self, on: bool) {
+        self.pour_depth = on;
+    }
+
+    /// Accepted particles that have left through the depth boundary since reset.
+    pub fn depth_outflow(&self, material: u16) -> u32 {
+        self.depth_outflow.get(material as usize).copied().unwrap_or(0)
     }
 
     /// Writes `new` as this tick's candidates, at most `POUR_MAX`; anything over waits for the next tick.

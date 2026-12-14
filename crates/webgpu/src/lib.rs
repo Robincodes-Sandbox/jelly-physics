@@ -611,6 +611,15 @@ impl GpuView {
         self.live.hold_matter = on;
     }
 
+    /// Matched pour controls for the depth regression check.
+    pub fn set_pour_depth(&mut self, on: bool) {
+        self.live.set_pour_depth(on);
+    }
+
+    pub fn depth_outflow(&self, material: u16) -> u32 {
+        self.live.depth_outflow(material)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };

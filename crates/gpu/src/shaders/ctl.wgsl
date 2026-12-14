@@ -30,7 +30,7 @@ struct Ctl {
     aa: u32,
     gmask_hi: u32,
     hdr: u32,
-    pad1: u32,
+    runner_x: u32,
     lap: vec4<f32>,
     gelatin: array<GelatinLook, 4>,
 }

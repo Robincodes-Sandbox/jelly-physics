@@ -267,6 +267,9 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if ((d & 0xffu) == 0u) { return; }
     let u = meets(x, y, 0, 1, REACH_LIQUID, DENSE);
     if ((u & 0xffu) == 0u) { return; }
+    // A body overhanging the surface can give immersion a false bank
+    // one row above the waterline. Preserve the seal under fixed ceilings.
+    if (cfg.c != 0u && (u & WALL) != 0u && (d & WET) != 0u && body_at(c + (u >> 8u) * ctl.vw)) { return; }
     if (seam(d, u) && ((d | u) & WET) != 0u) { atomicOr(&flags[c], LIQUID); return; }
     let l = meets(x, y, -1, 0, REACH_LIQUID, DENSE);
     let r = meets(x, y, 1, 0, REACH_LIQUID, DENSE);
@@ -378,7 +381,8 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         var col = bg;
         let t = terrain(c);
         if (t != 0u && (t >> 24u) < 0xffu) {
-            depth += 1u;
+            // An exposed body above the waterline contributes no optical path.
+            if (cfg.c == 0u || mat != 0u) { depth += 1u; }
         } else if ((fl & LIQUID) == 0u) {
             // Air or gas in the liquid is a gap that depth carries across: the column under an underwater bubble is deep
             // water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column with no liquid
@@ -586,6 +590,11 @@ fn filled(c: u32) -> vec2<u32> {
     if (best.x == GRAIN && (moving & 2u) != 0u) { best.y |= FLY; }
     // The liquid met is in a bed's pores: the empty pixel takes the grain that pixel is drawn as.
     if (best.x == WET) {
+        let overhang = (up.x & WALL) != 0u && best.y / ctl.vw < u32(y) && body_at(c + (up.x >> 8u) * ctl.vw);
+        let flank = ((lf.x & WALL) != 0u && body_at(c - (lf.x >> 8u))) || ((rt.x & WALL) != 0u && body_at(c + (rt.x >> 8u)));
+        if (cfg.c != 0u && (overhang || (near > 2u * cfg.b && flank))) {
+            return vec2<u32>(0u);
+        }
         let g = pore(best.y);
         if (g != 0u) { best = vec2<u32>(GRAIN, g); }
     }

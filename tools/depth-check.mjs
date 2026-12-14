@@ -76,7 +76,7 @@ async function run({ base, name }) {
     } finally {clearTimeout(timer);}
   }
   const s=d===2?0.015:0.0375;
-  const v = await mod.GpuView.create_sandbox(canvas, w - 8*d, h - 4*d, s/d, s, 115000);
+  const v = await mod.GpuView.create_sandbox(canvas, 280, 208, s/d, s, 115000);
   v.game_world(w, h);
   const ids = Object.fromEntries(JSON.parse(v.materials()).map(m => [m.name, m.id]));
   if(name.startsWith('pool-')||name==='sheet'){

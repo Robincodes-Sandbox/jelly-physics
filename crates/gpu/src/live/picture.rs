@@ -15,7 +15,10 @@ impl Live {
             if ((i == sum || i == transport) && !glow) || (i == fire && (!glow || !gas || self.ctl.light == 0)) || (i == tint && !overlay) {
                 return None;
             }
-            if i == super::look::BURIAL_PASS && self.matter.flat.on && self.ctl.nflat <= 1 && !(self.matter.grains && self.matter.has_bodies) {
+            if i == super::look::RUNNER_PASS && self.matter.flat.on && self.ctl.nflat <= 1 && self.ctl.runner_x == 0 {
+                return None;
+            }
+            if i == super::look::BURIAL_PASS && self.matter.flat.on && self.ctl.nflat <= 1 && !self.matter.grains {
                 return None;
             }
             if super::look::PARTICLE_PASSES.contains(&i) {

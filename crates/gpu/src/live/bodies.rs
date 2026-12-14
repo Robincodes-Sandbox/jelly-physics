@@ -295,6 +295,10 @@ impl Live {
             }
         }
         st.slots.truncate(bodies.len());
+        self.ctl.runner_x = st.slots.iter().find(|b| Some(b.id) == st.locator).map_or(0, |slot| {
+            let [l, _, r, _] = slot.rect;
+            ((l + (r - l) / 2 - lk.x0).clamp(0, lk.w as i32 - 1) + 1) as u32
+        });
         let base = terrain_at(lk);
         // Merge overlapping old and new rows before crossing the WebGPU boundary. Bound the staging
         // allocation even when the view and the matter box differ greatly in size or origin.

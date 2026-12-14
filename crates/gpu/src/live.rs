@@ -115,7 +115,8 @@ struct Ctl {
     /// The picture's high dynamic range (pixel-game-4#195, `live/hdr.rs`): 0 off, the picture the CPU renderer draws;
     /// 1 emission and exposure tonemapped by ACES fitted, 2 by AgX.
     hdr: u32,
-    pad: [u32; 1],
+    /// Approximate horizontal centre of the controlled stamp in view pixels, plus one.
+    runner_x: u32,
     /// Water asleep laps (ADR 0116, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
     lap: [f32; 4],
     gelatin: [GelatinLook; GELATIN_SLOTS],
@@ -152,8 +153,8 @@ pub struct Rows {
 
 /// How much velocity the brush hands over per tick at its centre.
 const BRUSH_WEIGHT: f32 = 0.35;
-/// The bytes read back each tick: the solver's stat, then the tally's first four words.
-const TALLY_BYTES: u64 = 16;
+/// Count's fixed header (including per-material depth outflow), excluding particle tags.
+const TALLY_BYTES: u64 = 32 + 4 * crate::taken::MATERIALS as u64;
 const STAT_BYTES: u64 = 16;
 
 pub struct Live {
@@ -178,6 +179,8 @@ pub struct Live {
     /// The particle count, the pour's offers this tick and its limits, the leavers (`Count` in pour.wgsl); the
     /// candidates; the kernels that add particles before a tick and take out those that left after it.
     tally: wgpu::Buffer,
+    depth_outflow: [u32; crate::taken::MATERIALS],
+    pour_depth: bool,
     /// What `set_spawn_temperature` takes, C, and each table row's phase limits (pixel-game-4#198).
     spawn_range_c: (f32, f32),
     spawn_marks: Vec<edit::SpawnMarks>,
@@ -354,7 +357,7 @@ impl Live {
         let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels, hdr_ops, dens: view_dens } =
             look::build(&mut matter, &mut ctl, &ctl_buf, &hdr.expo, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
-        let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
+        let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf, settings.play_pixel_m, settings.tick_hz);
 
         let initial = matter.taken.parts_of(world)?;
         let mut initial_state = crate::heat::states_of(world);
@@ -382,6 +385,8 @@ impl Live {
             initial_state,
             initial_np: n,
             tally,
+            depth_outflow: [0; crate::taken::MATERIALS],
+            pour_depth: true,
             spawn_range_c: (settings.heat.tool_min_c, settings.heat.tool_max_c),
             spawn_marks: spawn_marks(table),
             cand,

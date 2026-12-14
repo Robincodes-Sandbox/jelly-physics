@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/depth-validation
+
+Compare equal pours at viewer/workshop/#inflow. The stream lands at full speed. Water spreads into depth more readily than honey or sand. Check the waterline, boots and helmet at viewer/workshop/#coverage.
+
 ## feat/partial-depth
 
 Pour a shallow pool against the player or a filled gelatin cube. Water travels past them. Pack sand around the player to see the crest and the dashed outline. The comparison is at viewer/workshop/#burial.
@@ -16,6 +20,8 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 ## feat/rendering
 
 Load Workshop to try the player, motorised arms and liquid depth in one plane.
+
+- Hold the water tap over a tank. Water spreads in depth after landing. Try honey and sand next. See viewer/workshop/#inflow for equal pours and #coverage for close-ups of the waterline and wet sand.
 
 - On a platform, pour water on one side of the player or a gelatin cube, below the top. Watch it collect on the far side. Build a sand pile up to the helmet. See viewer/workshop/#burial.
 - Pour water over the player. Water tints the submerged part, while lava leaves a dashed edge. Pour sand into each pool and watch the exposed grains cross the surface. The comparison is at viewer/workshop/#depth.

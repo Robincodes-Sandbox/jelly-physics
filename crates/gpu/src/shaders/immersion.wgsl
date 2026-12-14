@@ -19,11 +19,11 @@ fn body_at(c: u32) -> bool {
 fn locator(c: u32) -> bool {
     let x = c % ctl.vw;
     let y = c / ctl.vw;
-    if (((x / cfg.b + y / cfg.b) % 7u) >= 4u) { return false; }
+    if (((u32(i32(x) + ctl.vx0) / cfg.b + u32(i32(y) + ctl.vy0) / cfg.b) % 7u) >= 4u) { return false; }
     let dx = min(x, cfg.b);
     let dy = min(y, cfg.b) * ctl.vw;
-    return (terrain(c - dx) >> 24u) != 253u || (terrain(min(c + cfg.b, npix()-1u)) >> 24u) != 253u ||
-           (terrain(c - dy) >> 24u) != 253u || (terrain(min(c + cfg.b * ctl.vw, npix()-1u)) >> 24u) != 253u;
+    return (terrain(c - dx) >> 24u) != 253u || (terrain(c + min(ctl.vw - 1u - x, cfg.b)) >> 24u) != 253u ||
+           (terrain(c - dy) >> 24u) != 253u || (terrain(c + min(ctl.vh - 1u - y, cfg.b) * ctl.vw) >> 24u) != 253u;
 }
 
 fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
@@ -92,7 +92,10 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var k = 1u; k <= 120u; k++) {
         let q = c + k * ctl.vw;
         if (q >= npix() || k > 40u * cfg.b) { break; }
-        if (body_at(q)) { gap_px = 0u; continue; }
+        if (body_at(q)) {
+            if ((terrain(q) >> 24u) != (terrain(c) >> 24u)) { break; }
+            gap_px = 0u; continue;
+        }
         if (terrain(q) != 0u || ((atomicLoad(&flags[q]) >> GRAIN_AT) & 63u) != 0u) { break; }
         gap_px++;
         if (gap_px > 5u * cfg.b) { break; }
@@ -119,8 +122,8 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     var air_run = 0u;
     var longest = 0u;
     var solids = 0u;
-    for (var j = 1u; j <= 288u; j++) {
-        if (j > min(room, 96u * cfg.b)) { break; }
+    for (var j = 1u; j <= 384u; j++) {
+        if (j > min(room, 128u * cfg.b)) { break; }
         let c = a+j;
         let l = liquid_at(c);
         if (l != 0u) {
@@ -140,16 +143,26 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = a+span;
     let mid = a + span / 2u;
     let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;
-    let wake = longest <= 32u * cfg.b && liquid_at(mid-below) == m;
-    if (solids == 0u && !wake) { return; }
-    // Detached jets cannot draw a band through a dry island. Check away from sloping edges.
-    if (!wake && longest > 8u * cfg.b && (span > solids * 2u || solids == 0u)) { return; }
+    // Two splashes above a pool must not bridge a wide air gap. A wake
+    // without a displacing object needs a nearby, continuous pool underneath.
+    let shallow = min(mid / ctl.vw, 3u * cfg.b) * ctl.vw;
+    if (solids == 0u && (span > 12u * cfg.b || liquid_at(mid-shallow) != m)) { return; }
+    var wake = longest <= 32u * cfg.b && liquid_at(mid-below) == m;
+    if (wake) {
+        for (var j = 1u; j <= 24u; j++) {
+            if (j * ctl.vw >= below) { break; }
+            let q = mid - j * ctl.vw;
+            if ((terrain(q) >> 24u) == 255u || grain_at(q)) { wake = false; break; }
+        }
+    }
+    // A detached sheet cannot wet an island across a dry gap on either flank.
+    if (!wake && (solids == 0u || longest > 2u * cfg.b)) { return; }
     let left = bytes_rgb(img[a]);
     let right = bytes_rgb(img[b]);
     // Beer-Lambert opacity for a foreground path of 0.65 m. Treat optically thick pools as opaque.
     let opacity = 1.0 - exp(-0.65 * extinction(m));
     let opaque = opacity > 0.94;
-    for (var j = 1u; j <= 288u; j++) {
+    for (var j = 1u; j <= 384u; j++) {
         if (j >= span) { break; }
         let c = a+j;
         let f = f32(j) / f32(span);
@@ -157,11 +170,13 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         var alpha = select(opacity, 1.0, opaque);
         if (grain_here) {
             if ((atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
+            atomicOr(&dens[edge_at()+c], BED_COVER);
             alpha = grain_opacity(c, alpha);
         } else if (terrain(c) == 0u) {
             // Preserve enclosed cavities. Round off small open dimples, leaving a dark, shallow wake.
-            if (!wake && longest > 5u * cfg.b) { continue; }
-            alpha = 0.98 - 0.19 * 4.0 * f * (1.0 - f);
+            if (!opaque) {
+                alpha = 0.98 - 0.19 * 4.0 * f * (1.0 - f);
+            }
         }
         front_layer(c, select(a,b,f>0.5), mix(left, right, f), alpha);
     }
@@ -169,7 +184,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // ADR 0139. Look for a pile touching this row, never through a wall or another
 // object. Up to six pairs of play pixels above the contact give local cover.
-fn bank(c: u32, step_x: i32, reach: u32) -> vec2<u32> {
+fn bank(c: u32, step_x: i32, reach: u32, gap_limit: u32) -> vec2<u32> {
     let x = c % ctl.vw;
     let room = select(x, ctl.vw - x - 1u, step_x > 0);
     var gap_px = 0u;
@@ -184,7 +199,7 @@ fn bank(c: u32, step_x: i32, reach: u32) -> vec2<u32> {
         }
         if (!grain_at(q)) {
             gap_px++;
-            if (gap_px > 4u * cfg.b) { break; }
+            if (gap_px > gap_limit * cfg.b) { break; }
             continue;
         }
         // Sample across the bank rather than following a single column of
@@ -199,14 +214,15 @@ fn bank(c: u32, step_x: i32, reach: u32) -> vec2<u32> {
         }
         if (width < 2u) {
             gap_px++;
-            if (gap_px > 4u * cfg.b) { break; }
+            if (gap_px > gap_limit * cfg.b) { break; }
             continue;
         }
         var depth = 0u;
         for (var i = 1u; i <= 6u; i++) {
             let above = src + i * 2u * cfg.b * ctl.vw;
             if (above >= npix() || terrain(above) != 0u) { break; }
-            if (!grain_at(above) && !grain_at(above-cfg.b*ctl.vw)) { break; }
+            if (!grain_at(above) && !grain_at(above-cfg.b*ctl.vw) &&
+                !grain_at(u32(i32(above) - step_x * i32(cfg.b)))) { break; }
             depth++;
         }
         return vec2<u32>(src, depth);
@@ -221,10 +237,11 @@ fn bury(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
     let t = terrain(c) >> 24u;
+    if (t == 0u) { bed_slit(c); return; }
     if (t != 253u && (t < 96u || t >= 224u)) { return; }
     let reach = select(56u, 26u, t == 253u);
-    let l = bank(c, -1, reach);
-    let r = bank(c, 1, reach);
+    let l = bank(c, -1, reach, 6u);
+    let r = bank(c, 1, reach, 6u);
     if (max(l.y, r.y) == 0u) { return; }
     let x = i32(c % ctl.vw) + ctl.vx0;
     let y = i32(c / ctl.vw) + ctl.vy0;
@@ -245,4 +262,107 @@ fn bury(@builtin(global_invocation_id) id: vec3<u32>) {
     if (grain_at(u32(sample_x))) { src = u32(sample_x); }
     let colour = clamp(bytes_rgb(img[src]) * (1.0 + 0.06 * noise), vec3<f32>(0.0), vec3<f32>(1.0));
     front_layer(c, src, colour, alpha);
+}
+
+// Resolve one row across the whole sprite, including the space between boots.
+// Small liquid pockets between limbs have their own column depths and cannot
+// supply the colour of an uninterrupted foreground pool. Read the outer banks
+// before writing any pixel. Adjacent rows never sample one another's colours.
+@compute @workgroup_size(64)
+fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= ctl.vh || ctl.mode != 0u || ctl.runner_x == 0u) { return; }
+    let row = id.x * ctl.vw;
+    let mid = ctl.runner_x - 1u;
+    let start = row + mid - min(mid, 18u * cfg.b);
+    let stop = row + min(ctl.vw, mid + 18u * cfg.b + 1u);
+    var left = stop;
+    var right = start;
+    for (var i = 0u; i < 109u; i++) {
+        let c = start + i;
+        if (c >= stop) { break; }
+        if ((terrain(c) >> 24u) == 253u) {
+            left = min(left, c);
+            right = c;
+        }
+    }
+    if (left > right) { return; }
+    let l = bank(left, -1, 20u, 11u);
+    let r = bank(right, 1, 20u, 11u);
+    let buried = min(l.y,r.y) >= 4u && l.y+r.y >= 10u;
+    var a = l.x;
+    var b = r.x;
+    if (buried) {
+        // Start outside the full shoulder width even on a narrow helmet row.
+        // A pocket may have tinted the first few grains on either flank.
+        for (var i = 0u; i <= 24u; i++) {
+            if (i > 8u * cfg.b) { break; }
+            let offset = 15u * cfg.b + i;
+            let lo = row + mid - min(mid, offset);
+            let hi = row + min(ctl.vw-1u, mid + offset);
+            if (lo < a && grain_at(lo) && (atomicLoad(&dens[edge_at()+lo]) & BED_COVER) == 0u) { a = lo; }
+            if (hi > b && grain_at(hi) && (atomicLoad(&dens[edge_at()+hi]) & BED_COVER) == 0u) { b = hi; }
+        }
+    } else {
+        if (left == row || right+1u >= row+ctl.vw) { return; }
+        a = left-1u;
+        b = right+1u;
+        let m = liquid_at(a);
+        if (m == 0u || liquid_at(b) != m || extinction(m) * 0.65 <= 2.814) { return; }
+        for (var i = 0u; i < 12u; i++) {
+            if (i >= 4u * cfg.b) { break; }
+            if (a > row && liquid_at(a-1u) == m) { a--; }
+            if (b+1u < row+ctl.vw && liquid_at(b+1u) == m) { b++; }
+        }
+    }
+    let ca = bytes_rgb(img[a]);
+    let cb = bytes_rgb(img[b]);
+    for (var i = 1u; i <= 270u; i++) {
+        let q = a+i;
+        if (q >= b) { break; }
+        let t = terrain(q) >> 24u;
+        if (t != 0u && t != 253u) { return; }
+        if (!buried && grain_at(q)) { return; }
+    }
+    for (var i = 1u; i <= 270u; i++) {
+        let q = a+i;
+        if (q >= b) { break; }
+        let f = f32(i) / f32(b-a);
+        if (buried) {
+            if (grain_at(q) && (atomicLoad(&dens[edge_at()+q]) & BED_COVER) == 0u) { continue; }
+            let shade = 0.85 + 0.30 * bhash(i32(q % ctl.vw) + ctl.vx0, i32(id.x) + ctl.vy0, 0x27d4eb2fu);
+            front_layer(q, select(a,b,f>0.5), mix(ca,cb,f) * shade, 1.0);
+        } else {
+            front_layer(q, select(a,b,f>0.5), mix(ca,cb,f), 1.0);
+        }
+    }
+}
+
+// A sheared bed can leave a tall slit with no particle directly above or
+// below. Use the completed grain mask, including the pores filled by drops.
+// Only lit grain pixels supply colour. Never extend the mask from this pass.
+fn bed_slit(c: u32) {
+    let x = c % ctl.vw;
+    if (x < 4u || x + 4u >= ctl.vw || c < ctl.vw || c + ctl.vw >= npix()) { return; }
+    if (grain_at(c) || (atomicLoad(&flags[c]) & (SPRAY | LIQUID)) != 0u) { return; }
+    if (img[c] != 0u && (img[c] & 0xffffffu) != (look[0] & 0xffffffu)) { return; }
+    if (!grain_at(c-1u) && !grain_at(c+1u) && !grain_at(c-2u) && !grain_at(c+2u)) { return; }
+    var src = c;
+    var distance = 5;
+    for (var side = -1; side <= 1; side += 2) {
+        var near = false;
+        var support = 0u;
+        for (var i = 1; i <= 4; i++) {
+            let q = u32(i32(c) + side * i);
+            if (terrain(q) != 0u || liquid_at(q) != 0u) { break; }
+            if (grain_at(q)) {
+                near = true;
+                if (i < distance) { src = q; distance = i; }
+            }
+            if (grain_at(q-ctl.vw)) { support |= 1u; }
+            if (grain_at(q+ctl.vw)) { support |= 2u; }
+            if (near && support == 3u) { break; }
+        }
+        if (!near || support != 3u) { return; }
+    }
+    front_layer(c, src, bytes_rgb(img[src]), 1.0);
 }

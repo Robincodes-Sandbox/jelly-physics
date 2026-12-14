@@ -169,6 +169,7 @@ impl Overlay {
 // These two entries dispatch over particles. Everything else in the view walks pixels or tiles.
 pub(super) const GLOW_PASSES: [usize; 4] = [14, 15, 16, 17];
 pub(super) const BURIAL_PASS: usize = 20;
+pub(super) const RUNNER_PASS: usize = 21;
 pub(super) const PARTICLE_PASSES: [usize; 2] = [1, 7];
 
 /// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
@@ -224,7 +225,7 @@ pub(super) fn build(
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
-    let b = g.bind(&m, Cfg { n: cap, a: matter.rho_ref.to_bits(), b: density, ..Cfg::default() }, &matter.params, &bufs);
+    let b = g.bind(&m, Cfg { n: cap, a: matter.rho_ref.to_bits(), b: density, c: u32::from(matter.flat.on && ctl.nflat <= 1), ..Cfg::default() }, &matter.params, &bufs);
     let mut view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
@@ -311,6 +312,8 @@ pub(super) fn build(
         view_ops.push(Op { pipe: g.pipe(&m, "curtain"), bind: b, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&m, "immerse"), bind: b, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&m, "bury"), bind: b, groups: groups(np) });
+        view_ops.push(Op { pipe: g.pipe(&m, "runner_row"), bind: b, groups: Dispatch::Direct([h.div_ceil(64), 1]) });
+        debug_assert_eq!(g.pipe_names[view_ops[RUNNER_PASS].pipe], "view.runner_row");
         debug_assert_eq!(g.pipe_names[view_ops[BURIAL_PASS].pipe], "view.bury");
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });

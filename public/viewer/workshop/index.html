@@ -36,6 +36,22 @@ footer{display:flex;gap:18px;margin-top:20px}
 </style>
 <header><h1>Jelly Physics / Workshop</h1><a href="../../?setup=@workshop">Play Workshop</a></header>
 <main>
+<section id="inflow">
+<h2>Where the water goes</h2>
+<p>Two tanks receive the same 1.8-second pour. On the left, all the water stays in the slice. On the right, some spreads in front of and behind the slice after it lands.</p>
+<figure>
+<img class="depth" src="inflow.png" width="648" style="max-width:648px;height:auto" alt="The streams are the same width. The settled pool on the right is about half as deep.">
+<figcaption>Top row at shutoff. Bottom row after settling. Of 2,592 incoming water particles, 1,296 spread into depth in the right tank.</figcaption>
+</figure>
+</section>
+<section id="coverage">
+<h2>Reading the surface</h2>
+<p>Water tints the submerged part of the worker. Lava leaves a dashed edge. A clear gap between two streams stays dry.</p>
+<figure>
+<img class="depth" src="coverage.png" width="736" style="height:auto" alt="Water, lava and a dry gap above. Dry sand, wet sand and the exposed worker after digging below.">
+<figcaption>Below, dry sand covers the boots and wet sand covers the helmet. The worker reappears as the banks are dug away.</figcaption>
+</figure>
+</section>
 <section id="burial">
 <h2>Flow and burial</h2>
 <p>Pour water on one side of a worker or a filled cube. Watch the far side rise, even when the water stays below the top.</p>
