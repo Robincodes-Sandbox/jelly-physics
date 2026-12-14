@@ -1,0 +1,7 @@
+ultra-water {"count":22080,"hash":"38 22080 9f0c5de047ee03d8","groups":87,"mapped":1413408,"copied":1413408,"staging":2097152,"eraseBytes":0,"medianTickMs":13.599999994039536,"p95TickMs":18.400000005960464,"printMs":1.699999988079071}
+mixed-edits {"counts":[20,1560,1140,1140,0,96],"uploads":[0,64,32,0]}
+moving-vessels {"counts":[312,312],"bodies":2,"water":240,"escaped":0,"lateBodyRangePx":0,"lateSpin":0}
+pressure-fracture {"fixedOpened":true,"bodyBroke":true,"shards":8,"ruptured":39,"bodies":6}
+settled-heap {"countBefore":816,"countAfter":816,"earlyP99Mps":0.747,"lateP99Mps":0,"quietPositionCount":816,"quietPositionsStable":true,"awakeAfterTap":548,"resettledP99Mps":0,"awakeShare":0}
+snapshot {"count":63,"bodies":1,"ownedReadback":true,"heldWetness":true,"loaded":{"particles":63,"bodies":1,"ground_px":1536}}
+device-recovery CPU advanced after loss of the WebGPU device

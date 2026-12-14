@@ -1,0 +1,2 @@
+crowded {"fps":49.99,"p95ms":26.1,"hostMs":2.72,"writes":18,"particles":45949,"avgSub":2,"maxV":12.18,"maxBody":9.92,"maxSub":2,"bursts":1,"maxShift":2.92}
+jets {"water":{"speed":29.73,"steps":5,"shift":2.52,"bursts":0},"sand":{"speed":23.01,"steps":4,"shift":2.55,"bursts":0},"honey":{"speed":25.26,"steps":4,"shift":2.68,"bursts":0},"lava":{"speed":17.87,"steps":3,"shift":2.61,"bursts":0},"gravel":{"speed":22.69,"steps":4,"shift":2.5,"bursts":0},"mercury":{"speed":10.74,"steps":2,"shift":1.93,"bursts":0}}

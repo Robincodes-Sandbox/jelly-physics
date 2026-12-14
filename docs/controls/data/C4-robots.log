@@ -1,0 +1,11 @@
+workshop {"bad":[],"peak":6.106056213378906,"hp":100,"closest":-75,"far":117,"lowest":69.63833618164062,"hit":0,"fallen":0,"count":4}
+patrol {"bad":[],"peak":6.106277942657471,"hp":84,"closest":-75,"far":178.10256958007812,"lowest":69.54750061035156,"hit":0,"fallen":0,"count":4}
+walker {"bad":[],"peak":1.7999999523162842,"hp":96,"closest":14.104843139648438,"far":245,"lowest":19.551664352416992,"hit":0,"fallen":0,"count":1}
+drone {"bad":[],"peak":2.0124685764312744,"hp":96,"closest":17.244285583496094,"far":245,"lowest":31.225187301635742,"hit":0,"fallen":0,"count":1}
+wall {"bad":[],"peak":1.7999999523162842,"hp":100,"closest":103.57870483398438,"far":245,"lowest":19.642498016357422,"hit":0,"fallen":0,"count":1}
+knock {"bad":[],"peak":16.801305770874023,"hp":100,"closest":169.66759490966797,"far":319.86187744140625,"lowest":19.503459930419922,"hit":16,"fallen":35,"count":0}
+target {"bad":[],"peak":2.6999900341033936,"hp":100,"closest":170,"far":272.1703796386719,"lowest":19.518735885620117,"hit":19,"fallen":29,"count":0}
+air-target {"bad":[],"peak":5.247865676879883,"hp":100,"closest":170,"far":299.1540222167969,"lowest":120,"hit":18,"fallen":29,"count":0}
+lava {"bad":[],"peak":2.2760212421417236,"hp":100,"closest":170,"far":245.5047607421875,"lowest":20.88621711730957,"hit":42,"fallen":44,"count":0}
+save {"bad":[],"peak":6.106061935424805,"hp":100,"closest":-75,"far":129.00137329101562,"lowest":69.63833618164062,"hit":0,"fallen":0,"count":4}
+walker-2x {"bad":[],"peak":1.3499985933303833,"hp":96,"closest":13.766433715820312,"far":245,"lowest":19.77875328063965,"hit":0,"fallen":0,"count":1}

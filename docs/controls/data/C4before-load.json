@@ -1,0 +1,64 @@
+{
+  "desktop": {
+    "samples": 475,
+    "loaded": 150,
+    "tps": 60.11,
+    "ms": [
+      7.6,
+      10.3,
+      13.4
+    ],
+    "latency": [
+      16.51,
+      2,
+      1
+    ],
+    "flash": 38,
+    "startAim": [
+      271,
+      94.16667175292969
+    ],
+    "cameraSpan": [
+      4,
+      0
+    ],
+    "runnerSpan": [
+      37.8,
+      58.69
+    ],
+    "peak": 15.64,
+    "maxSub": 2,
+    "gain": 1854
+  },
+  "phone": {
+    "samples": 478,
+    "loaded": 150,
+    "tps": 60.3,
+    "ms": [
+      8,
+      10.4,
+      13.4
+    ],
+    "latency": [
+      5.2,
+      1,
+      1
+    ],
+    "flash": 58,
+    "startAim": [
+      162,
+      155.16665649414062
+    ],
+    "cameraSpan": [
+      4,
+      0
+    ],
+    "runnerSpan": [
+      36.1,
+      47.21
+    ],
+    "peak": 16.67,
+    "maxSub": 2,
+    "gain": 1925
+  }
+}

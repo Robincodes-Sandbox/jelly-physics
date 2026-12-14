@@ -1,0 +1,140 @@
+{
+  "trace": [
+    {
+      "tick": 30,
+      "water": 60940,
+      "ledge": {
+        "max": 4,
+        "total": 360,
+        "at192": 4
+      },
+      "cell": [
+        290,
+        8
+      ],
+      "densest": 4,
+      "crowded": 0,
+      "rms": 0
+    },
+    {
+      "tick": 35,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 149,
+        "at192": 2
+      },
+      "cell": [
+        354,
+        142
+      ],
+      "densest": 48,
+      "crowded": 2895,
+      "rms": 0.046
+    },
+    {
+      "tick": 65,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 136,
+        "at192": 0
+      },
+      "cell": [
+        182,
+        26
+      ],
+      "densest": 35,
+      "crowded": 1066,
+      "rms": 0.272
+    },
+    {
+      "tick": 145,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 134,
+        "at192": 0
+      },
+      "cell": [
+        168,
+        36
+      ],
+      "densest": 34,
+      "crowded": 818,
+      "rms": 0.306
+    },
+    {
+      "tick": 265,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 132,
+        "at192": 0
+      },
+      "cell": [
+        126,
+        90
+      ],
+      "densest": 9,
+      "crowded": 1,
+      "rms": 0.124
+    },
+    {
+      "tick": 385,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 130,
+        "at192": 0
+      },
+      "cell": [
+        154,
+        28
+      ],
+      "densest": 8,
+      "crowded": 0,
+      "rms": 0.03
+    },
+    {
+      "tick": 505,
+      "water": 60940,
+      "ledge": {
+        "max": 2,
+        "total": 128,
+        "at192": 0
+      },
+      "cell": [
+        158,
+        34
+      ],
+      "densest": 9,
+      "crowded": 1,
+      "rms": 0.027
+    }
+  ],
+  "end": {
+    "ledge": {
+      "max": 2,
+      "total": 128,
+      "at192": 0
+    },
+    "tick": 505,
+    "water": 60940,
+    "crowded": 1,
+    "densest": 9,
+    "cell": [
+      158,
+      34
+    ],
+    "p99Mps": 0.109,
+    "rms": 0.027,
+    "top": 178.092,
+    "spin": 0,
+    "peakMps": 4.819,
+    "centrePx": 0,
+    "rimPx": 0,
+    "ruptured": 0
+  },
+  "streaks": 0
+}
