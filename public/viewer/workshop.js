@@ -1,4 +1,5 @@
 // Sandbox player and background joints. The simulation supplies positions and collision masks.
+import { drawHeld, drawFlight } from './carried.js';
 const modes = ['release', 'pin', 'pivot', 'motor', 'hammer', 'catapult'];
 const labels = ['Release', 'Pin', 'Pivot', 'Motor', 'Hammer', 'Catapult'];
 const notes = {
@@ -33,7 +34,7 @@ export function install(v, surface, width, height, x0, y0, density) {
   setPlaying(false);
   view=v; canvas=surface; d=density; origin=[x0,y0+height];
   active=playing=player=fire=jump=pending=false;
-  prior=selected=null; keys.clear(); mounts=[]; slot=1;
+  aim=null; prior=selected=null; keys.clear(); mounts=[]; slot=1;
   $('runner-hud').hidden=$('joint-hud').hidden=true;
   $('work-player').hidden=!v?.entities_supported();
   $('work-light').hidden=!v;
@@ -131,7 +132,11 @@ export function takePointer(e,x,y,mode,kind) {
 }
 export function input(pointer,ticks) {
   if(!player || !view)return;
-  if(pointer.inside)aim=[pointer.x,pointer.y];
+  if(playing && pointer.inside)aim=[pointer.x,pointer.y];
+  if(!aim){
+    const r=view.runner_state();
+    aim=[r[0]+(r[4]>=6?-80:80)*d,r[1]+17*d];
+  }
   const held=(a,b)=>keys.has(a)||keys.has(b);
   const axis=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'));
   view.runner_input(axis,jump,held('KeyS','ArrowDown'),...aim,playing && (fire||pending),slot);
@@ -161,12 +166,13 @@ function displayJoint(m) {
 }
 export function draw(){
   if(!view)return;
-  const pins=view.mounts(), a=view.runner_state(), fx=view.runner_fx();
+  const pins=view.mounts(), a=view.runner_state();
+  if(!active && !a.length && !pins.length)return;
+  const paths=view.runner_paths_v1(), objects=view.runner_objects_v1(), wakes=view.runner_wakes_v1();
   mounts=[];
   for(let i=0;i<pins.length;i+=14) mounts.push(pins.subarray(i,i+14));
   displayJoint(mounts.find(m=>m[0]===selected));
-  if(!active && !a.length && !pins.length && !fx.length)return;
-  active=!!(a.length||pins.length||fx.length);
+  active=!!(a.length||pins.length||paths.length||objects.length||wakes.length);
   ctx.clearRect(0,0,layer.width,layer.height);
   const dot=(x,y,r,col)=>{
     ctx.beginPath();ctx.arc(x-origin[0],origin[1]-y,r*d,0,2*Math.PI);ctx.fillStyle=col;ctx.fill();
@@ -176,17 +182,7 @@ export function draw(){
     dot(x,y,id===selected?3:2,burnt?'#79585a':heat>.65?'#ff5735':kind===1?'#e3ebfc':kind===2?'#59ebce':'#ffc44a');
     dot(x,y,1,'#182338');
   }
-  for(let i=0;i<fx.length;i+=4){
-    const [x,y,kind,t]=fx.subarray(i,i+4);
-    if(t>0){
-      ctx.globalAlpha=t/0.14;
-      dot(x,y,(1-ctx.globalAlpha)*(kind===3?19:6)+1,'#ffbe58');
-      ctx.globalAlpha=1;
-    }else{
-      dot(x,y,kind===3?3:1.6,'#30192e');
-      dot(x,y,kind===3?2:1,kind===3?'#ffb548':'#fff6a6');
-    }
-  }
+  drawFlight(ctx,paths,objects,wakes,d,origin);
   if(!player && a.length)slot=a[11];
   player=!!a.length;
   $('runner-hud').hidden=!player;
@@ -199,16 +195,8 @@ export function draw(){
   $('hp-fill').style.backgroundColor=hurt?'#ff7e4e':'#9de668';
   if(!playing)slot=a[11];
   switchSlot(slot);
-  const cy=y+(frame%6===5?10:14)*d;
-  const angle=Math.atan2(cy-aim[1],aim[0]-x);
-  if(hp>0){
-    ctx.save();ctx.translate(x-origin[0],origin[1]-cy);ctx.rotate(angle);ctx.scale(d,d);
-    // Colour-coded arcade tool with a bright tip. The hands are in the frame.
-    ctx.fillStyle='#151522';ctx.fillRect(5,-slot,8+2*slot,slot*2+1);
-    ctx.fillStyle='#536579';ctx.fillRect(6,1-slot,3,slot*2-1);
-    ctx.fillStyle=['','#87edff','#ffc260','#a68dfb'][slot];ctx.fillRect(9,1-slot,3+2*slot,slot*2-1);
-    ctx.restore();
-  }
+  $('slots').style.setProperty('--wait',Math.round(a[21]*100)+'%');
+  if(hp>0)drawHeld(ctx,a,d,origin);
   if(hurt || hp<100){
     const u=x-origin[0]-10*d,v=origin[1]-y-40*d;
     ctx.fillStyle='#12131a';ctx.fillRect(u,v,20*d,2*d);

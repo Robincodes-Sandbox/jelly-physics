@@ -19,11 +19,12 @@ pub(crate) struct Sensed {
     /// tick it was asked for at.
     pub(crate) copy: Vec<f32>,
     pub(crate) copy_tick: f64,
-    environment: Vec<jp_gpu::EnvironmentRequest>,
+    pub(crate) environment: Vec<jp_gpu::EnvironmentRequest>,
     pub(crate) replies: std::collections::BTreeMap<u64, jp_gpu::EnvironmentRequest>,
     pub(crate) retired_heat_j: f64,
     /// The ground broken or erased since the last tick, for the hold (`platforms.rs`).
     pub(crate) cut: Vec<PixelRect>,
+    pub(crate) carried_contacts: Option<Vec<(u32, f32)>>,
 }
 
 /// The live solver as the game's matter: the ground from the sim's record, the loose matter from the copy.
@@ -116,13 +117,30 @@ impl Matter for World<'_> {
     fn body_min_px(&self) -> u32 {
         self.sim.settings.hold.body_min_px
     }
+    fn sweep_bodies(&self) -> bool {
+        self.sensed.carried_contacts.is_some()
+    }
+    fn body_at_px(&self, x: f32, y: f32) -> Option<u32> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.body_at(x * s, y * s, s).map(|(id, _)| id)
+    }
     fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
         let s = self.sim.settings.pixel_size_m;
         self.sim.bodies.hit_at(x * s, y * s, s, |x, y| jp_play::matter_at(self, x / s, y / s))
     }
     fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
         let s = self.sim.settings.pixel_size_m;
+        if let Some(hits) = &mut self.sensed.carried_contacts {
+            let taken = self.sim.bodies.impulse_at_bounded(id, [x * s, y * s], p_ns, s, jp_play::runner::MAX_SPEED);
+            if taken > 0. {
+                hits.push((id, taken * p_ns[0].hypot(p_ns[1])));
+            }
+            return taken > 0.;
+        }
         self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns).is_some()
+    }
+    fn blast_impulse(&mut self, id: u32, at: (f32, f32), p: [f32; 2]) -> f32 {
+        self.blast_body_impulse(id, at, p)
     }
     fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
         let s = self.sim.settings.pixel_size_m;
@@ -270,6 +288,7 @@ impl GpuView {
         self.explosives.resize(w, h);
         self.vessels.resize(w, h);
         self.play.clear();
+        self.carried = Default::default();
     }
 
     /// Starts the game's one stream of draws (pixel-game-4#17) at `seed`: a seeded run draws every spread, fragment
@@ -285,7 +304,7 @@ impl GpuView {
                 if self.player.as_mut().is_some_and(|p| p.absorb(&r)) || self.entities.receive_heat(r) {
                     continue;
                 }
-                if self.play.flight.nades.iter().any(|n| n.id == u64::from(r.id)) {
+                if self.play.flight.nades.iter().chain(&self.carried.flight.nades).any(|n| n.id == u64::from(r.id)) {
                     self.sensed.replies.insert(u64::from(r.id), r);
                 } else {
                     self.sensed.retired_heat_j += f64::from(r.reply[0]);

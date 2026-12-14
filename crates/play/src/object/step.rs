@@ -19,7 +19,10 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         Some(p) => p,
         None => match Projectile::new(m, gun, n.v[1].atan2(n.v[0])) {
             Ok(mut p) => {
-                clear_spawn(m, n, &p);
+                // A carried shot has already swept to its tip. A second forward search could cross a thin wall.
+                if !m.sweep_bodies() {
+                    clear_spawn(m, n, &p);
+                }
                 // Each finned round leaves with its own tip-off and thrust-axis error, from the one stream of draws.
                 if let Some(a) = &gun.aero {
                     p.spin_rad_s = (draws.unit() - 0.5) * 2.0 * a.tip_off_rad_s;
@@ -141,6 +144,10 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 let (sin, cos) = (-turn).sin_cos();
                 let arm = [cos * c.arm_m[0] - sin * c.arm_m[1], sin * c.arm_m[0] + cos * c.arm_m[1]];
                 let v = [n.v[0] - p.spin_rad_s * arm[1], n.v[1] + p.spin_rad_s * arm[0]];
+                if let Some(hit) = c.body {
+                    body_contact(m, n, &mut p, c, hit, v, arm);
+                    break;
+                }
                 let speed = v[0].hypot(v[1]);
                 if speed > STOP_M_S {
                     if c.cell.kind == Kind::Liquid {
@@ -395,4 +402,35 @@ fn heat(m: &mut impl Matter, n: &Nade, p: &mut Projectile, row: &Row, gun: &Gun,
     let q = (p.thermal.casing_k - p.thermal.filler_k) * (conductance * dt).min(cc * cf / (cc + cf));
     p.thermal.casing_k -= q / cc;
     p.thermal.filler_k += q / cf;
+}
+
+/// Relative velocity at both rotating surfaces. The target receives the opposite impulse at the same pixel.
+fn body_contact(m: &mut impl Matter, n: &mut Nade, p: &mut Projectile, c: contact::Contact, hit: jp_bodies::Hit, v: [f32; 2], arm: [f32; 2]) {
+    let Some((b, q)) = m.body_state(hit.id) else { return };
+    let [cx, cy] = b.com_m.map(|x| x as f32);
+    let x = c.at_px[0] * m.pixel_m() - q.x_m - cx * q.cos + cy * q.sin;
+    let y = c.at_px[1] * m.pixel_m() - q.y_m - cx * q.sin - cy * q.cos;
+    let relative = [v[0] - q.vx_m_s + y * q.spin_rad_s, v[1] - q.vy_m_s - x * q.spin_rad_s];
+    let speed = relative[0].hypot(relative[1]);
+    if speed <= STOP_M_S {
+        return;
+    }
+    let normal = if hit.normal == [0.; 2] { relative.map(|u| -u / speed) } else { hit.normal };
+    let closing = -(relative[0] * normal[0] + relative[1] * normal[1]);
+    if closing <= 0. {
+        return;
+    }
+    let r = arm[0] * normal[1] - arm[1] * normal[0];
+    let t = x * normal[1] - y * normal[0];
+    let inv =
+        1. / p.mass.mass_kg as f32 + r * r / p.mass.inertia_kg_m2 as f32 + m.body_share(hit.id) * (1. / b.mass_kg as f32 + t * t / b.inertia_kg_m2 as f32);
+    let e = m.props(hit.material).map_or(0., |q| q.restitution.clamp(0., 1.));
+    let j = normal.map(|z| z * closing * (1. + e) / inv);
+    if !j.iter().all(|q| q.is_finite()) {
+        return;
+    }
+    m.body_impulse(hit.id, (c.at_px[0], c.at_px[1]), j.map(|u| -u));
+    n.v[0] += j[0] / p.mass.mass_kg as f32;
+    n.v[1] += j[1] / p.mass.mass_kg as f32;
+    p.spin_rad_s += (arm[0] * j[1] - arm[1] * j[0]) / p.mass.inertia_kg_m2 as f32;
 }

@@ -59,13 +59,7 @@ impl Slosh {
             top_px = top_px.max(p.at[1]);
         }
         let half_width_px = ((x1 - x0) * 0.5).max(0.5);
-        LiquidFlow {
-            x_px: (x0 + x1) * 0.5,
-            top_px,
-            half_width_px,
-            slope: self.slope,
-            bow_px: half_width_px * (0.05 * self.rate).clamp(-0.19, 0.19),
-        }
+        LiquidFlow { x_px: (x0 + x1) * 0.5, top_px, half_width_px, slope: self.slope, bow_px: half_width_px * (0.05 * self.rate).clamp(-0.19, 0.19) }
     }
 
     pub fn record(self) -> [f32; 4] {

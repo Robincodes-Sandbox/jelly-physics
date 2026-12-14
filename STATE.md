@@ -1,3 +1,12 @@
+# Carried sprites and physical shots, 14 Dec
+
+- #381 on feat/sandbox-runner for feat/rendering, ADR 0137. Open `?setup=@workshop`. The pointer sets facing. Watch the hands and the recovery line on the selected slot. The three grips are shown together in `viewer/workshop/#grips`.
+- The sprite now steps jp-play Flight independently of the vehicle controls. Each bullet and pellet has its own mass, position and velocity. Grenades rebound on moving masks. Flight accounts for the fragments and the viewer finishes each burst through the same code as C4. Velocity scales keep travel readable on a small board.
+- Browser checks in `tools/carried-check.mjs` and `tools/workshop-check.mjs` include nine distinct pellets, a wet path ending at the platform face, contact reversal, one burst at double density and a chain reaction. The integer source and ownership totals agreed at each sample. The C4 burst count varies as the material moves.
+- #382, ADR 0131. The zero-gravity water emission check at gpu_emit.rs:93 caught pressure clipping. All 316 particles survived and relative momentum error fell from 0.00400 to 0.000484.
+- #383, ADR 0116. A gentle ripple now keeps the settling test active through the measurement window. The still island had already fallen asleep at tick 175 with both settings. Timing, mass and comparison assertions are unchanged.
+- Next investigations remain #379 under load and #365 on idle Metal. See the 14 Dec notes below.
+
 # Workshop entry, 14 Dec
 
 - #380 on feat/sandbox-runner for feat/rendering. Open `?setup=@workshop` or Load → Workshop to start in control on the bridge above lava. On wider boards the stone shelves also hold a sealed lava cube and a motorised hammer.

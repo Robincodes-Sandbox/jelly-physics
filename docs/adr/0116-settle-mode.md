@@ -76,6 +76,10 @@ left basin at 6 s (2 m/s up):
 `crates/harness/tests/gpu_sleep.rs` (an edit wakes what it touches and no more), `gpu_overlay`, `gpu_picture` and the
 granular repose cases read the same as on their train base (sand-repose 29.98, gravel-repose 35.19, both runs).
 
+## Timing fixture, 14 December 2026
+
+In #383 the still island fell asleep at tick 175 with either setting. Ordinary sleep is allowed during the undamped interval. A measurement of the first damping tick requires some water still moving when that interval expires. The timing case now starts both runs with a small upward ripple in the left basin at 0.75 m/s, below the disturbance threshold. Damping first registered at tick 180. The later 2 m/s splash, 6 s and 14 s limits, comparison against disabled damping and exact mass census are unchanged.
+
 ## Consequences
 
 - Matter disturbed and left alone stops in a known time, and the turn loop can wait for it.

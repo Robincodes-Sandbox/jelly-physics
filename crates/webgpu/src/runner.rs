@@ -3,6 +3,7 @@ use crate::{GpuView, character::covers};
 use jp_bodies::{Mask, PuppetMatter};
 use jp_gpu::{BodyForces, EnvironmentRequest};
 use jp_materials::{Family, MaterialId};
+use jp_play::carried::{Grip, launch};
 use jp_play::runner::{Cell, MAX_SPEED, Runner};
 use wasm_bindgen::prelude::*;
 
@@ -14,6 +15,9 @@ pub(crate) struct Player {
     pub state: Runner,
     pub slot: u8,
     cooldown: f32,
+    grip: Grip,
+    kick_s: f32,
+    interval_s: f32,
     trigger: bool,
     aim: [f32; 2],
 }
@@ -147,12 +151,18 @@ impl GpuView {
             }]);
         }
         player.cooldown = (player.cooldown - dt).max(0.);
-        if player.trigger && player.cooldown == 0. && r.health > 0. && !r.trapped {
-            let origin = [x, y + if r.frame % 6 == 5 { 10. * d } else { 14. * d }];
-            let a = (player.aim[1] - origin[1]).atan2(player.aim[0] - x);
-            player.cooldown = self.pulses.emit(origin, a, player.slot, d);
-            r.v[0] -= 0.25 * a.cos();
-            r.v[1] -= 0.25 * a.sin();
+        player.kick_s = (player.kick_s - dt).max(0.);
+        let w = crate::strike::World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+        player.grip = Grip::pose(&w, id, r, player.slot, player.aim);
+        if player.trigger
+            && player.cooldown == 0.
+            && let Some(shot) = launch(&mut self.play, &mut self.carried.flight, r, player.slot, player.grip, s)
+        {
+            player.cooldown = shot.cooldown_s;
+            player.interval_s = shot.cooldown_s;
+            player.kick_s = 0.18;
+            self.carried.flash(player.grip, player.slot, shot.count);
+            self.sim.bodies.set_puppet_velocity(&self.sim.settings, id, r.v);
         }
         self.player = Some(player);
     }
@@ -174,7 +184,10 @@ impl GpuView {
         if let Some(old) = self.player.take() {
             self.sim.bodies.remove(old.id);
         }
-        self.player = Some(Player { id, state: r, slot, cooldown: 0., trigger: false, aim: [0.; 2] });
+        let dir = if r.frame >= 6 { -1. } else { 1. };
+        let aim = [r.at[0] + dir * 80. * self.play_density() as f32, r.at[1] + 17. * self.play_density() as f32];
+        let grip = Grip::pose(&self.world().0, id, &r, slot, aim);
+        self.player = Some(Player { id, state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
         Some(id)
     }
 }
@@ -204,13 +217,7 @@ impl GpuView {
         p.state.input.axis = axis.clamp(-1., 1.);
         p.state.input.jump |= jump;
         p.state.input.duck = duck;
-        p.state.input.face = if axis != 0. && !trigger {
-            axis
-        } else if x < p.state.at[0] {
-            -1.
-        } else {
-            1.
-        };
+        p.state.input.face = if x < p.state.at[0] { -1. } else { 1. };
         p.aim = [x, y];
         p.trigger = trigger;
         p.slot = slot.clamp(1, 3);
@@ -233,6 +240,14 @@ impl GpuView {
             p.slot as f32,
             p.cooldown,
             r.shape().pixels.len() as f32,
+            p.grip.shoulder[0],
+            p.grip.shoulder[1],
+            p.grip.tip[0],
+            p.grip.tip[1],
+            p.grip.angle,
+            p.kick_s,
+            p.grip.clear as u8 as f32,
+            p.cooldown / p.interval_s.max(f32::EPSILON),
         ]
     }
 }

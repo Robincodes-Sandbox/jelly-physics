@@ -14,7 +14,7 @@ The player has a single mass across poses. Body velocity at the point of contact
 
 The pressure solver sees finite mobility. Ground traction, low air control, drag, a water stroke and the load over the head compete with player input. Packed grains can prevent a jump and cut off air. Air debt starts hurting after two seconds. Heat exchange samples the cells and air around the torso. Exposed lava and ignition can also start a burn. Wetting enough of the outline quenches it. Impact, heat and air damage share one health pool.
 
-The three arcade effects sweep against material and masks. Water slows them. Their local and radial impulses use the existing matter and body edits. They expire or leave the world, with a fixed limit on simultaneous effects. Setup saves include the player and slot. Input and transient effects clear on load.
+ADR 0137 replaces the original dots and impulse patches. Setup saves include the player and slot. Input, projectiles and transient effects clear on load.
 
 ## Entering play
 

@@ -237,7 +237,7 @@ impl GpuView {
     }
 
     pub fn entities_active(&self) -> bool {
-        self.player.is_some() || !self.entities.slots.is_empty()
+        self.player.is_some() || self.carried.busy() || !self.entities.slots.is_empty()
     }
 
     /// Put a blob's centre in empty space at world pixel (x, y), with y up. None if occupied or at capacity.

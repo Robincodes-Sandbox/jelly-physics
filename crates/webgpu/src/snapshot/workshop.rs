@@ -14,7 +14,7 @@ pub(super) fn write(view: &GpuView, out: &mut Vec<u8>) {
     out.extend_from_slice(MAGIC);
     push_u32(out, n as u32);
     for (id, q) in bodies.pins() {
-        let i = super::saved_bodies(&view.sim).position(|(b, _)| b.id == id);
+        let i = super::saved_bodies(view).position(|(b, _)| b.id == id);
         push_u32(out, i.map_or(u32::MAX, |i| i as u32));
         out.push(q.mode as u8);
         out.push(u8::from(q.burnt));

@@ -60,6 +60,12 @@ fn splash(live: &mut Live, d: i32) {
     assert!(live.kick((WALL + 6) * d, 10 * d, (WALL + 44) * d, 38 * d, 0.0, 2.0), "the splash is taken");
 }
 
+// A still island may sleep naturally before the full window expires, with or without damping.
+// Start both runs with the same small wave, below the 100 px/s disturbance threshold.
+fn ripple(live: &mut Live, d: i32) {
+    assert!(live.kick((WALL + 6) * d, 10 * d, (WALL + 44) * d, 38 * d, 0.0, 0.75));
+}
+
 #[test]
 fn the_full_sim_then_settling_then_asleep_with_the_mass_exact() {
     let Some((mut live, sim, d)) = island(true) else { return };
@@ -68,12 +74,14 @@ fn the_full_sim_then_settling_then_asleep_with_the_mass_exact() {
     let (full, _, _) = sim.settings.settle_mode.ticks(hz);
     live.wait().unwrap();
     let before = census(&live, water);
+    ripple(&mut live, d);
     let mut on = run(&mut live, hz, SPLASH_S * hz);
     splash(&mut live, d);
     on.extend(run(&mut live, hz, 16 * hz));
     live.wait().unwrap();
     let after = census(&live, water);
     let (mut off_live, _, _) = island(false).unwrap();
+    ripple(&mut off_live, d);
     let mut off = run(&mut off_live, hz, SPLASH_S * hz);
     splash(&mut off_live, d);
     off.extend(run(&mut off_live, hz, 16 * hz));

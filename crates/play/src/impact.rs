@@ -326,6 +326,12 @@ pub fn strike_wet(
         if cx < 0 || cy < 0 || cx >= w || cy >= h {
             break;
         }
+        // A body behind a layer of water or grains still occludes the remaining sweep. Leave the
+        // round at the last open point so hits::meet resolves it at the reduced speed on the next tick.
+        if m.sweep_bodies() && m.body_at_px(px, py).is_some() {
+            (px, py) = (ox, oy);
+            break;
+        }
         let c = m.at(cx, cy);
         let props = m.props(c.material);
         if c.kind != Kind::Ground

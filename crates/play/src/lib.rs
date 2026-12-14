@@ -8,6 +8,7 @@
 pub mod aero;
 pub mod blast;
 pub mod bubbles;
+pub mod carried;
 pub mod control;
 pub mod cpu;
 pub mod ejecta;
@@ -158,6 +159,14 @@ pub trait Matter {
     fn protected_ground(&self, x: i32, y: i32) -> bool {
         self.table().get(jp_materials::MaterialId(self.at(x, y).material)).is_some_and(|p| p.protected)
     }
+    /// Include dynamic masks in the flying object sweep when the host supplies bounded contact reactions.
+    fn sweep_bodies(&self) -> bool {
+        false
+    }
+    /// A coverage test needs no surface normal.
+    fn body_at_px(&self, x: f32, y: f32) -> Option<u32> {
+        self.body_hit(x, y).map(|hit| hit.id)
+    }
     /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
     fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
         None
@@ -166,6 +175,10 @@ pub trait Matter {
     /// share, `Bodies::impulse_at`); false where the body cannot take it (the world does).
     fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
         false
+    }
+    /// Accepted share of a burst impulse. Live worlds can limit rigid motion without changing the ray budget.
+    fn blast_impulse(&mut self, id: u32, at: (f32, f32), p: [f32; 2]) -> f32 {
+        if self.body_impulse(id, at, p) { 1. } else { 0. }
     }
     /// Strike out of body `id` the pixels under world pixel points `at` (pixel-game-4#259, `Bodies::damage`): what it
     /// did in the ledger's units, or None where the body takes no damage (the shell has none, or refused it).

@@ -1361,6 +1361,7 @@ function gpuFrame(real, gap) {
     } else if (!simple.ON || ticks > 0 || didEdit || gpuRun === 0 || p.needPresent()) {
       p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
     }
+    if (p.guns && !p.replay && p.view.runner_events_ready()) p.guns.ingestRunner(p.view.take_runner_events_v1());
     if (p.guns && !p.replay && p.view.has_explosive_fx()) {
       const fx = p.view.take_explosive_fx();
       if (fx.length) p.guns.ingestExplosives(fx);

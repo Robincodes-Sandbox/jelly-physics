@@ -109,3 +109,5 @@ section.
 - Sandbox playgrounds and props (#348–#351, ADR 0129): recipes, protected sandbox boundaries and prop lifetime
   run in the GPU viewer. Outline and momentum rules and prop data are shared in `jp-play`, with the rigid board
   split in `jp-bodies` for a future CPU viewer owner.
+
+- Sprite projectile flight (#381, ADR 0137). The native game owns grip clearance, launch, recoil, flight, contact and the mass ledger. The CPU viewer needs a fixed-step caller, bounded body contacts and the energetic material effects from the WebGPU shell.

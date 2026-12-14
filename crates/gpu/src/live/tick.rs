@@ -77,7 +77,12 @@ impl Live {
         // A pocket under a moving mask or a pressed inlet can drive a single sample far past the available head.
         // Allow the full inlet or rim speed plus a fall through the box, including fast incoming spray.
         let drive = source.max(self.rim_speed);
-        m.p.head_v2 = if m.has_bodies || offered > 0 { drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32 } else { 0.0 };
+        // Without gravitational head a slow stream can otherwise clip normal pressure exchange, even
+        // in a faster stream elsewhere. Allow one cell per base substep, independent of adaptive speed.
+        let head_v2 = drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32;
+        // At large world scales keep this allowance below half the viewer limit.
+        let cell_speed = (m.p.h / m.max_substep_s).min(0.5 * crate::MAX_FACE_SPEED_M_S);
+        m.p.head_v2 = if m.has_bodies || offered > 0 { head_v2.max(cell_speed * cell_speed) } else { 0.0 };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         if m.has_bodies {

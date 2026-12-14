@@ -6,9 +6,10 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/rendering
 
-Load Workshop to play on a pinned bridge above lava. Player and Light are beside Quality.
+Load Workshop for a playable character with tracking hands, recoil and individual projectiles above the lava.
 
 - Click Player, then click in open space. If the character is alive, Player resumes control. A and D walk, W jumps or swims, S crouches. Aim and click. Keys 1–3 switch between pistol, shotgun and grenade launcher. Esc returns to building. Click Play to take control again.
+- Face either way, crouch and move the pointer. Both gloves follow the selected sprite. Compare the trails over open space and in a pool. A grenade rebounds and its burst shares the C4 effects, debris and chain reactions. The line under the selected slot shows recovery.
 - Load Platforms. Use Unpin on a white pin or cut the beam beside it. New platforms fall unless you tick Pin at centre. Pause to put a pivot or motor through a loose beam.
 - Drop a Hammer into sand. Watch its speed, load and heat. Drop a Catapult, pour gravel into the left cup and press Launch. A jam can shatter the arm. Select the coloured hub with Place to reopen the controls.
 - Compare light on and off beside lava, water and a concrete wall. The workshop filmstrip at viewer/workshop/ shows both on one paused frame.

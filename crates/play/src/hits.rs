@@ -73,7 +73,10 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         px += dx / MARCH_PER_PX;
         py += dy / MARCH_PER_PX;
         let (cx, cy) = (px.floor() as i32, py.floor() as i32);
-        if cx < 0 || cy < 0 || cx >= w || cy >= h || m.at(cx, cy).kind != Kind::Empty {
+        if cx < 0 || cy < 0 || cx >= w || cy >= h {
+            return None;
+        }
+        if m.at(cx, cy).kind != Kind::Empty && !(m.sweep_bodies() && m.body_at_px(px, py).is_some()) {
             return None;
         }
         let Some(hit) = m.body_hit(px, py) else {

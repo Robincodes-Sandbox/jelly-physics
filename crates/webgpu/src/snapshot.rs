@@ -100,11 +100,23 @@ fn json_escape(s: &str) -> String {
     out
 }
 
-fn saved_bodies(sim: &jp_sim::Sim) -> impl Iterator<Item = (&jp_bodies::Body, Pose)> {
-    sim.bodies.iter().filter(|(b, _)| !b.driven() && !sim.bodies.is_puppet(b.id) && b.mask.w > 0 && b.mask.h > 0)
+fn saved_bodies(view: &GpuView) -> impl Iterator<Item = (&jp_bodies::Body, Pose)> {
+    view.sim.bodies.iter().filter(|(b, _)| {
+        !b.driven()
+            && !view.sim.bodies.is_puppet(b.id)
+            && b.mask.w > 0
+            && b.mask.h > 0
+            && !view
+                .carried
+                .flight
+                .nades
+                .iter()
+                .any(|n| matches!(n.object.as_ref().map(|p| &p.motion), Some(jp_play::object::Motion::Coupled(id)) if *id==b.id))
+    })
 }
 
-fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
+fn encode_snapshot_prefix(view: &GpuView, w: i32, h: i32) -> Vec<u8> {
+    let sim = &view.sim;
     let mut out = Vec::with_capacity(4096);
     out.extend_from_slice(MAGIC);
     push_u32(&mut out, VERSION);
@@ -163,7 +175,7 @@ fn encode_snapshot_prefix(sim: &jp_sim::Sim, w: i32, h: i32) -> Vec<u8> {
     }
 
     // Dynamic / rigid bodies (skipping puppets and driven machines).
-    let bodies: Vec<_> = saved_bodies(sim).collect();
+    let bodies: Vec<_> = saved_bodies(view).collect();
     push_u32(&mut out, bodies.len() as u32);
     for (b, pose) in bodies {
         push_f32(&mut out, pose.x_m);
@@ -203,7 +215,7 @@ impl GpuView {
         }
         // The latest presentation count can lag placement, especially while matter is held. Even a zero-count
         // request reads the real GPU tally. Save the ground and poses at submission, while they match the copy.
-        self.snapshot_prefix = Some(encode_snapshot_prefix(&self.sim, self.sensed.w, self.sensed.h));
+        self.snapshot_prefix = Some(encode_snapshot_prefix(self, self.sensed.w, self.sensed.h));
         let mut extensions = std::mem::take(&mut self.snapshot_extensions);
         extensions.clear();
         self.gelatin.snapshot(&mut extensions);
@@ -287,7 +299,7 @@ impl GpuView {
                 names.push(json_escape(&row.name));
             }
         }
-        let bodies = self.sim.bodies.iter().filter(|(b, _)| !b.driven() && !self.sim.bodies.is_puppet(b.id)).count();
+        let bodies = saved_bodies(self).count();
         format!(
             r#"{{"w":{w},"h":{h},"density":{d},"pixel_size_m":{:.6},"play_pixel_m":{:.6},"particles":{},"bodies":{bodies},"ground_px":{ground_px},"materials_used":[{}]}}"#,
             self.sim.settings.pixel_size_m,
@@ -435,7 +447,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.clear_entities();
         self.player = None;
-        self.pulses = Default::default();
+        self.carried = Default::default();
         self.props.clear();
         let mut restored_bodies = 0u32;
         let mut restored_ids = vec![None; body_records.len()];

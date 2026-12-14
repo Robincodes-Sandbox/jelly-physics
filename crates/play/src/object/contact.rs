@@ -7,6 +7,7 @@ pub struct Contact {
     pub at_px: [f32; 2],
     pub arm_m: [f32; 2],
     pub cell: Cell,
+    pub body: Option<jp_bodies::Hit>,
 }
 
 fn priority(kind: Kind) -> u8 {
@@ -41,12 +42,18 @@ pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], tur
             if at_px[0] < 0.0 || at_px[1] < 0.0 || at_px[0] >= w as f32 || at_px[1] >= h as f32 {
                 continue;
             }
+            if m.sweep_bodies()
+                && matches!(p.motion, Motion::Flight(_))
+                && let Some(hit) = m.body_hit(at_px[0], at_px[1])
+            {
+                return Some(Contact { at_px, arm_m, cell: Cell { kind: Kind::Ground, material: hit.material }, body: Some(hit) });
+            }
             let c = cell(m, at_px[0].floor() as i32, at_px[1].floor() as i32);
             if c.kind == Kind::Empty {
                 continue;
             }
             if first.as_ref().is_none_or(|hit| priority(c.kind) > priority(hit.cell.kind)) {
-                first = Some(Contact { at_px, arm_m, cell: c });
+                first = Some(Contact { at_px, arm_m, cell: c, body: None });
                 sum_arm = [0.0; 2];
                 count = 0;
             }

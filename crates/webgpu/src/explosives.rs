@@ -163,6 +163,7 @@ pub(crate) struct Stats {
     pub gunpowder_blasts: u32,
     pub nitro_blasts: u32,
     pub c4_blasts: u32,
+    pub player_blasts: u32,
     pub thermite_melted: u32,
     pub compacted_rects: u32,
     pub fuse_burned: u32,
@@ -204,7 +205,7 @@ pub(crate) struct Explosives {
     /// Delayed sympathetic detonation pulses (for dramatic chain waves).
     pulses: Vec<SympatheticPulse>,
     /// Active blast heaves stepped smoothly across 3..12 ticks.
-    heaves: Vec<Heave>,
+    pub(crate) heaves: Vec<Heave>,
     /// Queued visual FX records [kind, x_px, y_px, radius_px, intensity, variant] drained by JS.
     fx: Vec<f32>,
     /// Deterministic PRNG state for spark jitter & melt timing.
@@ -625,6 +626,37 @@ impl Explosives {
             blast::push_with(world, (cx, cy), w_kg, blast.air_j, &mut blast, World::blast_body_impulse);
         }
 
+        if heave.reach_px() > 0.5 {
+            self.heaves.push(heave);
+        }
+        self.finish_blast(world, vessels, [cx, cy], w_kg, &blast, kind.variant());
+        match kind {
+            BlastKind::Gunpowder => self.stats.gunpowder_blasts += 1,
+            BlastKind::Nitro => self.stats.nitro_blasts += 1,
+            BlastKind::C4 => self.stats.c4_blasts += 1,
+        }
+    }
+
+    pub(crate) fn player_row() -> Row {
+        BlastKind::C4.row()
+    }
+
+    /// Flight has already spent the fragment budget and stepped the crater once.
+    pub(crate) fn player_blast(&mut self, world: &mut World<'_>, vessels: &mut crate::vessels::Vessels, at: [f32; 2], kg: f32, blast: &blast::Blast) {
+        self.stats.player_blasts += 1;
+        self.finish_blast(world, vessels, at, kg, blast, BlastKind::C4.variant());
+    }
+
+    fn finish_blast(
+        &mut self,
+        world: &mut World<'_>,
+        vessels: &mut crate::vessels::Vessels,
+        [cx, cy]: [f32; 2],
+        w_kg: f32,
+        blast: &blast::Blast,
+        variant: f32,
+    ) {
+        let s = world.pixel_m();
         let reach_px = (blast.reach_m / s).max((w_kg.cbrt() * 0.28 / s).clamp(5.0, 44.0));
         if !world.sim.bodies.is_empty() {
             vessels.shatter_bodies_in_blast(world, cx, cy, reach_px, w_kg);
@@ -638,11 +670,6 @@ impl Explosives {
         }
         world.live.light_world(cx, cy, (reach_px * 0.55).clamp(3.0, 12.0));
 
-        // 2. Enqueue smooth multi-tick crater heave (never spikes solver substeps).
-        if heave.reach_px() > 0.5 {
-            self.heaves.push(heave);
-        }
-
         // 3. Zone 2A: Shockwave compaction halo (ADR 0102 `Part.r` hook) on nearby snow/sand/soil/gravel/flour!
         self.apply_shock_compaction(world, cx, cy, reach_px, w_kg);
 
@@ -654,14 +681,9 @@ impl Explosives {
         self.pulses.push(SympatheticPulse { x: cx, y: cy, radius_px: shock_r, delay_ticks: 2 });
 
         // 6. Visual FX event for HDR core flash, expanding shockwave ring, ballistic sparks & camera micro-shake.
-        self.fx.extend_from_slice(&[FX_BLAST, cx, cy, reach_px, w_kg.cbrt(), kind.variant()]);
+        self.fx.extend_from_slice(&[FX_BLAST, cx, cy, reach_px, w_kg.cbrt(), variant]);
 
         self.stats.blasts += 1;
-        match kind {
-            BlastKind::Gunpowder => self.stats.gunpowder_blasts += 1,
-            BlastKind::Nitro => self.stats.nitro_blasts += 1,
-            BlastKind::C4 => self.stats.c4_blasts += 1,
-        }
     }
 
     /// Tiles a radial compaction halo (`0.8 * R .. 2.4 * R`) into coarse `5x5 px` `compact_shock` rects.
@@ -1344,11 +1366,12 @@ impl GpuView {
     pub fn explosives_stats(&self) -> String {
         let s = &self.explosives.stats;
         format!(
-            r#"{{"blasts":{},"gunpowder_blasts":{},"nitro_blasts":{},"c4_blasts":{},"thermite_melted":{},"compacted_rects":{},"fuse_burned":{},"wet_blocked":{},"energetic_px":{},"spalled_px":{}}}"#,
+            r#"{{"blasts":{},"gunpowder_blasts":{},"nitro_blasts":{},"c4_blasts":{},"player_blasts":{},"thermite_melted":{},"compacted_rects":{},"fuse_burned":{},"wet_blocked":{},"energetic_px":{},"spalled_px":{}}}"#,
             s.blasts,
             s.gunpowder_blasts,
             s.nitro_blasts,
             s.c4_blasts,
+            s.player_blasts,
             s.thermite_melted,
             s.compacted_rects,
             s.fuse_burned,

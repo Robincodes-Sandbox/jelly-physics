@@ -93,6 +93,18 @@ export class Guns {
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
   busy() { return !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.waves.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0 || this.shake.amp > 0.08; }
 
+  // The sprite supplies actual swept paths separately. Share the existing flash and material debris here.
+  ingestRunner(arr) {
+    let start=0;
+    for(let i=0;i<arr.length;i+=6) {
+      if(arr[i]!==7)continue;
+      if(start<i)this.events(arr.subarray(start,i),0);
+      this.shot(arr[i+1],arr[i+2],arr[i+3],['','pistol','shotgun','launcher'][arr[i+4]],arr[i+5]);
+      start=i+6;
+    }
+    if(start<arr.length)this.events(arr,start);
+  }
+
   // Consumes flat 6-float records from `GpuView::take_explosive_fx()`:
   // [kind, x_px, y_px, radius_px, intensity, variant]
   // kind 1 = blast (variant 1 gunpowder, 2 nitro, 3 C4), 2 = spark tool, 3 = fuse spark, 4 = thermite shower, 5 = spall.

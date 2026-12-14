@@ -10,6 +10,10 @@ A pressure impulse can arrive several ticks late or after a fracture. Bound a si
 
 With moving masks, bound new particle speed by the greater of incoming speed and the speed available from the fastest current inlet or rim plus a fall through the full grid height, summed as kinetic and potential energy. This is a scene-wide numerical safeguard for sealed pockets. Discard the blocked affine component at a wall and both components when a moving mask relocates a particle. The membrane still tears and spills under the criteria in ADR 0130.
 
+## Free streams, #382
+
+With little gravitational head, the inlet speed alone clipped ordinary pressure exchange across the entire grid. A slower stream changed the momentum of water already in flight. Give the pressure guard a minimum allowance of one cell per base substep, capped at half the viewer speed limit. The base interval is independent of the adaptive step count. Keep the existing higher bound for driven or incoming motion. On Metal, the zero-gravity blob and stream check retained all 316 particles and reduced relative momentum error from 0.00400 to 0.000484 against the unchanged 0.001 limit.
+
 ## Frame cost
 
 Liquid travel on the live path follows the play pixel up to 2× refinement. At 2× this permits eight fine cells per substep instead of four. Collision walks still test each half pixel. Larger travel can change fine splash trajectories. The minimum substep frequency, grain travel, inlet travel, rim travel and solver iteration counts are retained. Keep the actual peak for the runaway guard. Reduce particle and grain maxima within each workgroup before writing device statistics.

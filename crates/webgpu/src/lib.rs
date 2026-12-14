@@ -13,6 +13,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod boundary;
+mod carried;
 mod character;
 mod entities;
 mod explosives;
@@ -27,7 +28,6 @@ mod materials;
 mod objects;
 mod platforms;
 mod props;
-mod pulses;
 mod runner;
 mod settle;
 mod shapes;
@@ -80,7 +80,7 @@ pub struct GpuView {
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
     player: Option<runner::Player>,
-    pulses: pulses::Pulses,
+    carried: carried::Carried,
     entities: entities::Cast,
     gelatin: gelatin::Gelatin,
     props: props::Props,
@@ -421,7 +421,7 @@ impl GpuView {
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
             player: None,
-            pulses: Default::default(),
+            carried: Default::default(),
             entities: entities::Cast::new()?,
             gelatin: Default::default(),
             props: props::Props::new()?,
@@ -641,7 +641,7 @@ impl GpuView {
         self.props.take_pressure(&forces);
         if !self.live.hold_matter {
             self.step_player(&forces);
-            self.step_pulses();
+            self.step_carried();
             self.step_entities(&input, &forces);
             self.step_gelatin(&input, &forces);
         }
@@ -674,7 +674,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.player = None;
-        self.pulses = Default::default();
+        self.carried = Default::default();
         self.clear_entities();
         self.props.clear();
         self.snapshot_prefix = None;

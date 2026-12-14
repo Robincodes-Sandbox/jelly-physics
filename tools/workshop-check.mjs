@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
 try {
-  const cases = ['runner','burial','heat','pin','hammer','load','block','scoop','break','save','ride','dense','lift'];
+  const cases = ['runner','burial','heat','pin','hammer','load','block','scoop','break','save','ride','dense','lift','sidearm','scatter','burst','wet','face','wall','chain','dense-shot','wet-face'];
   const scenes = process.argv.slice(3);
   for (const name of scenes.length ? scenes : cases) {
     assert.ok(cases.includes(name), 'unknown workload');
@@ -25,6 +25,23 @@ try {
     const result = await page.evaluate(run, { base: base.href, name });
     const {samples:s,peak,poses,fx,rock,far,pieces}=result;
     const end=s.at(-1);
+    if(result.shot){
+      const a=result.shot;
+      console.log(name,JSON.stringify({live:a.live,x:Math.round(a.furthest),flashes:a.flashes,wet:a.wet,blasts:a.blasts.length,book:a.book}));
+      assert.ok(a.kick<0 && a.flashes===1 && a.book[0]>0 && a.book[0]===a.book[1] && !a.book[2] && !a.book[3]);
+      if(name==='wall')assert.ok(a.tip[0]<58 && !a.live && !a.chips);
+      else if(name==='wet-face')assert.ok(a.wet && a.furthest>=125 && a.furthest<=127);
+      else assert.ok(a.first[4]>0 && a.first[5]>0 && a.first[7]>0);
+      if(name==='sidearm') assert.ok(a.live===1 && a.chips>0);
+      if(name==='scatter') assert.ok(a.live===9 && a.chips>0 && a.unique===9);
+      if(name==='wet') assert.ok(a.wet>0 && a.slowed);
+      if(a.first?.[1]===3){
+        assert.ok(a.frags>0 && a.stats.player_blasts===1 && a.blasts.length===a.stats.blasts && a.blasts[0][5]===3);
+        if(name==='chain')assert.ok(a.stats.c4_blasts>0);
+        else assert.equal(a.stats.c4_blasts,0);
+        if(name==='face')assert.ok(a.back && a.maxX<183);
+      }
+    }
     console.log(name, JSON.stringify({peak,end,poses,fx,rock,far,pieces}));
     switch(name){
       case 'runner':
@@ -59,7 +76,7 @@ async function run({ base, name }) {
   const mod = await import(new URL('viewer/gpu/jp_webgpu.js', base).href);
   await mod.default();
   const canvas = document.querySelector('canvas');
-  const d=name==='dense'?2:1;
+  const d=name.startsWith('dense')?2:1;
   const [w, h] = [288*d, 212*d];
   canvas.width = w;
   canvas.height = h;
@@ -73,6 +90,7 @@ async function run({ base, name }) {
   const v = await mod.GpuView.create_sandbox(canvas, w - 8*d, h - 4*d, s/d, s, 115000);
   v.game_world(w, h);
   const ids = Object.fromEntries(JSON.parse(v.materials()).map(m => [m.name, m.id]));
+  let shot;
   const samples = [], poses = new Set(), seen=new Set();
   const heights=()=>v.body_trace().trim().split('\n').filter(Boolean).map(line=>Number(line.split(' ')[3])).sort((a,b)=>a-b);
   const round = n => Math.round(n*100)/100;
@@ -97,6 +115,38 @@ async function run({ base, name }) {
         fx=Math.max(fx,dots.length/4);
         for(let i=2;i<dots.length;i+=4)seen.add(dots[i]);
       }
+      if(shot){
+        const o=v.runner_objects_v1(), ledger=v.runner_ledger_v1();
+        if(!o.every(Number.isFinite)||ledger[0]!==ledger[1]||ledger[3]!==0)throw Error('object ledger '+ledger);
+        for(let j=0;j<o.length;j+=10){
+          if(!(o[j+4]>0 && o[j+7]>=0))throw Error('invalid object');
+          if(o[j+1]===0)shot.frags++;
+          else {
+            if(!shot.first) shot.first=Array.from(o.slice(j,j+10));
+            if(o[j+1]===3){
+              shot.maxX=Math.max(shot.maxX,o[j+2]);
+              if(o[j+5]<0)shot.back=true;
+            }
+            if(o[j+1]===1 && o[j+5]<shot.first[5])shot.slowed=true;
+          }
+        }
+        if(!shot.live && o.length)shot.unique=new Set(Array.from({length:o.length/10},(_,i)=>o[i*10])).size;
+        shot.live=Math.max(shot.live,o.length/10);
+        const paths=v.runner_paths_v1();
+        for(let k=2;k<paths.length;k+=8)shot.furthest=Math.max(shot.furthest,paths[k]);
+        shot.wet=Math.max(shot.wet,v.runner_wakes_v1().length/3);
+        if(v.runner_events_ready()){
+          const e=v.take_runner_events_v1();
+          for(let k=0;k<e.length;k+=6){
+            if(e[k]===7)shot.flashes++;
+            if(e[k]===1)shot.chips++;
+          }
+        }
+        if(v.has_explosive_fx()){
+          const e=v.take_explosive_fx();
+          for(let k=0;k<e.length;k+=6)if(e[k]===1)shot.blasts.push([...e.slice(k,k+6)].map(round));
+        }
+      }
       if(name==='scoop' && i%4===0) {
         const p=v.copy();
         for(let j=0;j<p.length;j+=5) if(p[j+4]===ids.gravel){
@@ -106,7 +156,31 @@ async function run({ base, name }) {
     }
     samples.push([...(v.runner_state().length?v.runner_state():v.mounts())].map(round));
   }
-  if(['runner','burial','heat'].includes(name)){
+  if(['sidearm','scatter','burst','wet','face','wall','chain','dense-shot','wet-face'].includes(name)){
+    const slot=['burst','face','chain','dense-shot'].includes(name)?3:name==='scatter'?2:1;
+    const off=name==='wall'?58:255;
+    if(v.spawn_runner(47*d,55*d)==null)throw Error('spawn');
+    if(name==='wet')v.paint(ids.water,105,4,275,78);
+    if(name==='chain')v.paint(ids.c4,219,5,250,21);
+    if(name==='wet-face'){
+      v.platform(126,5,14,58,ids.wood,true);
+      v.paint(ids.water,83,4,123,52);
+    }
+    if(name==='face')v.platform(182,5,23,58,ids.wood,true);
+    v.paint(name==='sidearm' || name==='scatter'?ids.wood:ids.steel,off*d,4*d,(off+8)*d,148*d);
+    await step(d===2?70:55);
+    shot={maxX:0,furthest:0,live:0,frags:0,flashes:0,chips:0,wet:0,blasts:[]};
+    v.runner_input(0,false,false,263*d,21*d,true,slot);
+    await step(1);
+    const a=v.runner_state();
+    shot.kick=a[2]; shot.tip=[a[16],a[17]];
+    v.runner_input(0,false,false,263*d,21*d,false,slot);
+    await step(slot===3?250:18);
+    shot.stats=JSON.parse(v.explosives_stats());
+    shot.book=[...v.runner_ledger_v1()];
+    v.reset();
+    if(v.runner_objects_v1().length||v.runner_paths_v1().length||v.runner_ledger_v1()[0])throw Error('reset kept shots');
+  }else if(['runner','burial','heat'].includes(name)){
     if(v.spawn_runner(76,58)==null) throw Error('spawn failed');
     await step(60);
     if(name==='runner'){
@@ -200,5 +274,5 @@ async function run({ base, name }) {
     if(cat)v.set_drive(id,1,1,true);
     await step(24); await step(55); await step(90); await step(55);
   }
-  return {samples,seen:[...seen],pieces:heights().length,peak:round(peak),high:round(high),poses:[...poses],fx,rock:round(rock),bursts,far};
+  return {samples,shot,seen:[...seen],pieces:heights().length,peak:round(peak),high:round(high),poses:[...poses],fx,rock:round(rock),bursts,far};
 }

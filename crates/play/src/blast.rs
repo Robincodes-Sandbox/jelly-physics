@@ -275,7 +275,7 @@ pub const PUSH_MAX_PX: f32 = 4.0 * CRATER_MAX_PX as f32;
 /// body its pixel) stands in `sin(atan(D / 2r))` of that lune, and takes that share of `P0 / RAYS` along the ray at
 /// that point. A ray ends at matter (the ground's share is #114's step), the world's edge or [`PUSH_MAX_PX`].
 pub fn push(m: &mut impl Matter, at: (f32, f32), w_kg: f32, air_j: f64, out: &mut Blast) {
-    push_with(m, at, w_kg, air_j, out, |m, id, at, p| if m.body_impulse(id, at, p) { 1.0 } else { 0.0 });
+    push_with(m, at, w_kg, air_j, out, Matter::blast_impulse);
 }
 
 /// As `push`, with the body solver returning the fraction of each ray's impulse it can accept.

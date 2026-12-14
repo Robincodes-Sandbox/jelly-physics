@@ -14,6 +14,8 @@ h1{font-size:clamp(18px,4vw,26px)}
 h2{margin:32px 0 7px}
 a{color:#ffd267;text-underline-offset:4px}
 header a{flex:none}
+.grips{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:16px}
+.grips img{display:block;width:100%;image-rendering:pixelated}
 .row{display:grid;grid-template-columns:1fr 1.7fr;gap:14px;margin-top:24px}
 .screen{position:relative;overflow:hidden;outline:1px solid #333745;display:block;background:#171b23}
 .screen img{position:absolute;max-width:none;height:auto;image-rendering:pixelated}
@@ -33,6 +35,14 @@ footer{display:flex;gap:18px;margin-top:20px}
 </style>
 <header><h1>Jelly Physics / Workshop</h1><a href="../../?setup=@workshop">Play Workshop</a></header>
 <main>
+<figure id="grips">
+<div class="grips">
+<img src="grip-1.png" alt="Player facing right with both hands together">
+<img src="grip-2.png" alt="Player turning left to follow the pointer">
+<img src="grip-3.png" alt="Worker supporting the longer tool with a forward glove">
+</div>
+<figcaption><strong>Three grips.</strong> The gloves follow the pointer. Each projectile has its own mass and momentum. Water slows it and leaves a trail of bubbles. Grenades bounce, then burst into fragments.</figcaption>
+</figure>
 <div class="row">
 <figure>
 <a class="screen actor" href="player.png"><img src="player.png" alt="The helmeted worker beside the sandbox floor"></a>
