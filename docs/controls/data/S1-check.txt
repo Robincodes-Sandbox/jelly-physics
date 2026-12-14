@@ -1,0 +1,20 @@
+FAIL 01 spray affects both robots [0,0]
+FAIL 02 repeated contact protected and visible {"hits":[140,146],"blink":0}
+FAIL 03 safe tutorial [445,88,222]
+FAIL 04 damage, short stop, bounded motion, audible hit and defeat {"hold":15.440000000000055,"shake":0,"sound":0,"death":false}
+FAIL 05 walking px per second 48.52266666666667
+FAIL 06 airtime at 60 Hz [40,30.22,15,62]
+FAIL 07 controlled tap and gelatin foothold {"fraction":0.6826604897418928,"reach":false}
+FAIL 08 terminal fall px per second 213.33333333333334
+FAIL 09 air reversal within eight ticks 12
+FAIL 10 all 24 step approaches ["stride-0","stride-4","stride-5","stride-6","stride-7","stride-8","stride-9","stride-10","toe-0","toe-1","toe-3","toe-4","toe-5","toe-6","toe-7","toe-8","toe-9","toe-10","toe-11"]
+FAIL 11 stays planted downhill [47,28]
+FAIL 12 clear a four pixel lip and respect a solid roof [19.839599999999997,3]
+FAIL 13 exit water and actively dive [99.4832,-1.8408]
+FAIL 14 traverse loose and banked sand without jumping [143.2377,75.6399]
+FAIL 15 increasing drop damage, landing feedback {"drops":[0,6.239999999999995,7.221000000000004,7.221000000000004,13.107,13.107,13.107,15],"dust":false}
+FAIL 16 face movement while idle action points back [101,101]
+FAIL 17 touch targets at least 44 by 44 [40,16]
+FAIL 18 unambiguous pause key "spc"
+FAIL phone HUD coverage and slot selection [26.72,30.55]
+FAIL desktop HUD coverage and slot selection [4.83,9.18]

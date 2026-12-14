@@ -1,5 +1,7 @@
 # Workshop plan
 
+FIX-C1 supersedes the first ordering. Address combat and protected menus first, then shipped-scale movement, terrain and landing feedback, then the compact HUD and touch controls. Complete camera work only after these and carry the HUD comparisons into C3. Finish with C4 stability and graphics. The held apex from C1 is superseded by the 36–42 tick airtime requirement. Check every numbered item against S1 and S2, then rerun it against the current build.
+
 Each phase preserves the previous film, screenshots and tick series. Run the new checks against those inputs first. Rebuild after Rust edits, then replay with keyboard and mouse and with touch. Compare contact sheets and record the full gate, browser results, feel and residual issues in docs/receipts. Keep simulation values in data and presentation settings in a viewer data module with units and reasons.
 
 1. **C1 · #413 movement.** Shorten start, braking and reversal on firm ground. Improve deliberate air reversal without making an idle jump snap sideways. Allow roughly five ticks on either side of support. Consume once and cancel in water, on entrapment or death. Let release reduce a dry jump and holding soften the apex. Test bounded corner clearance against both a lip and a roof. Preserve fall cap, loose beds, swim and external impulses.
