@@ -1,0 +1,5 @@
+many {"tick":505,"water":60940,"crowded":154,"densest":47,"cell":[192,72],"p99Mps":0.045,"rms":0.009,"top":176.64,"spin":0,"peakMps":3.32,"centrePx":0,"rimPx":0,"ruptured":0}
+pivot {"angle":-0.003474448574706912,"wall":88,"halo":0,"slit":0,"dry":0,"deck":[104,95,82],"rms":[0,0.017,0.051,0.015,0.004]}
+pivot {"tick":346,"water":24800,"crowded":1,"densest":9,"cell":[242,36],"p99Mps":0.02,"rms":0.004,"top":111.967,"spin":0.006,"peakMps":0.787,"centrePx":0,"rimPx":0,"ruptured":0}
+crossing {"angle":0,"wall":88,"halo":4,"slit":0,"dry":0,"deck":[106,99,86],"rms":[0,0.032,0.047,0.016,0.001]}
+crossing {"tick":346,"water":24800,"crowded":0,"densest":7,"cell":[110,28],"p99Mps":0.003,"rms":0.001,"top":116.107,"spin":0,"peakMps":1.663,"centrePx":0,"rimPx":0,"ruptured":0}

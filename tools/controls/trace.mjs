@@ -1,0 +1,92 @@
+// Tick-exact fixtures with the shipping WASM. No dependence on wall clock or refresh rate.
+import {createRequire} from 'node:module';
+import {writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire('/Users/robin/Projects/node_modules/')('playwright');
+const [base,phase='C0']=process.argv.slice(2);
+const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
+try{
+  const page=await browser.newPage({ignoreHTTPSErrors:true});
+  const url=new URL('?trace-controls',base).href;
+  await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<canvas></canvas>'}));
+  await page.goto(url);
+  page.on('console',e=>{if(e.text().startsWith('probe '))console.log(e.text());});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',e=>{if(/rust panic|device lost|While validating|\[Invalid /.test(e.text()))errors.push(e.text().slice(0,140));});
+  const {traces,pics}=await page.evaluate(run,base);
+  assert.deepEqual(errors,[]);
+  for(const [name,img] of Object.entries(pics))await writeFile('docs/controls/shots/'+phase+'-'+name+'.png',Buffer.from(img.split(',')[1],'base64'));
+  const fields='tick axis press held trigger x y vx vy grounded health wet trapped particles enemyX enemyHP flash kick clear angle';
+  await writeFile('docs/controls/data/'+phase+'-ticks.json',JSON.stringify({fields,traces})+'\n');
+  for(const [k,a] of Object.entries(traces)){
+    const at=(i)=>Math.max(...a.map(r=>r[i]));
+    console.log(k,'x',a.at(-1)[5],'rise',+(at(6)-a[9][6]).toFixed(2),'vy',at(8),'min',Math.min(...a.map(r=>r[8])),'land',a.find(r=>r[9])?.[0]);
+  }
+}finally{await browser.close();}
+
+async function run(base){
+  const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));await mod.default();
+  const c=document.querySelector('canvas'),w=c.width=320,h=c.height=260;
+  const sub=GPUQueue.prototype.submit;
+  let q;
+  GPUQueue.prototype.submit=function(...a){q=this;return sub.apply(this,a);};
+  const v=await mod.GpuView.create_sandbox(c,w-8,h-4,.015,.015,50000);
+  v.game_world(w,h);v.set_lighting(false);
+  const ids=Object.fromEntries(JSON.parse(v.materials()).map(m=>[m.name,m.id]));
+  const traces={},pics={};
+  const paint=(m,...p)=>v.paint(ids[m],...p);
+  const round=n=>+n.toFixed(4);
+  async function play(name,n=90){
+    const a=traces[name]=[],[kind,extra]=name.split('-'),val=+extra;
+    console.log('probe '+name);
+    await new Promise(requestAnimationFrame);
+    v.reset();v.erase(4,4,w-4,h-4);
+    const edge=kind==='edge',drop=['buffer','drop'].includes(kind);
+    // Erase is queued. Flush it before seeding the next fixture's loose particles.
+    v.sense();v.step(0,0,false,false,0,0,0,0);await q.onSubmittedWorkDone();
+    const top=edge?102:20;
+    paint('rock',4,4,edge?100:w-4,top);
+    if(kind==='step')paint('rock',103,20,265,20+val);
+    if(kind==='chip')paint('rock',103,20,104,21);
+    if(kind==='slope')for(let j=0;j<24;j++)paint('rock',90+4*j,20,94+4*j,21+j);
+    if(kind==='corner')paint('rock',71,68,114,80);
+    if(v.spawn_runner(64,drop?207:top+18)==null)throw Error('spawn '+name);
+    if(['water','jelly','sand'].includes(kind))paint(kind,4,20,316,kind==='sand'?39:79);
+    if(kind==='hit'&&v.spawn_robot(0,177,30)==null)throw Error('target');
+    let left=-1;
+    for(let t=0;t<n;t++){
+      let axis=0,jump=false,held=false,trigger=false;
+      if(kind==='stop'||kind==='turn')axis=t<10?0:t<32?1:kind==='turn'?-1:0;
+      if(['edge','step','slope','chip','sand'].includes(kind))axis=t>=10?1:0;
+      if(kind==='jump'||kind==='air'||kind==='corner'){
+        jump=t===10;held=t>=10 && t<10+(val||50);
+        if(kind==='air'&&t>=16)axis=t<28?1:-1;
+      }
+      if(edge&&left>=0)jump=t===left+val;
+      if(kind==='buffer')jump=t===traces.drop.find(r=>r[9])[0]-val;
+      if(jump)held=true;
+      if(kind==='water'||kind==='jelly'){held=t>=25&&t<75;jump=t===25;}
+      if(kind==='hit'||kind==='jet')trigger=t>=10&&t<40;
+      if(kind==='jet'){v.runner_hose(ids.water);v.runner_hose_pressure(120000);}
+      v.runner_swim(held);v.runner_input(axis,jump,false,254,kind==='hit'?28:60,trigger,kind==='jet'?5:4);
+      v.sense();v.step(0,0,false,false,0,0,0,0);
+      let timer;
+      try{await Promise.race([q.onSubmittedWorkDone(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('GPU stall '+name+' '+t+' '+v.vmax()+' '+v.substeps())),1500);})]);}
+      finally{clearTimeout(timer);}
+      const r=v.runner_state(),b=v.robot_state();
+      if(!r.length||!r.every(Number.isFinite)||v.failed()||v.substeps()>=v.substep_cap()||Math.max(v.body_speed(),v.vmax())>=35)throw Error(name+' unsafe tick '+t);
+      if(edge&&left<0&&t>10&&!r[9])left=t;
+      a.push([t,axis,+jump,+held,+trigger,r[0],r[1],r[2],r[3],r[9],r[5],r[10],r[8],v.particles(),b[2]??-1,b[6]??-1,b[7]??0,r[19],r[20],r[18]].map(round));
+      if(t%16===0)await new Promise(requestAnimationFrame);
+      if(['jump-1','jump-40','corner','step-3','jet','hit','water','jelly','sand','slope'].includes(name)&&[12,21,28,43,63].includes(t)){
+        v.present();const f=document.createElement('canvas');f.width=w;f.height=h;
+        f.getContext('2d').drawImage(c,0,0);pics[name+'-'+t]=f.toDataURL();
+      }
+    }
+    if(['sand','jelly','water'].includes(name)&&a[25][13]<1000)throw Error('empty material '+name);
+  }
+  for(const name of ['stop','turn','jump-1','jump-5','jump-12','jump-40','air','corner','drop','chip','step-1','step-2','step-3','step-5','step-8','step-10','slope','hit','jet','water','sand','jelly'])await play(name);
+  for(const delay of [1,2,3,4,5,6,7,8]){await play('edge-'+delay,68);await play('buffer-'+delay,74);}
+  return {traces,pics};
+}
