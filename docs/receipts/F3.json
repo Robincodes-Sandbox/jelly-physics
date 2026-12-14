@@ -317,6 +317,60 @@
     ]
   },
   "items": {
+    "1": [
+      "spray affects both robots [98.6731,98.705]"
+    ],
+    "2": [
+      "repeated contact protected and visible {\"hits\":[140],\"blink\":35}"
+    ],
+    "3": [
+      "safe tutorial [445,100,0]",
+      "phone help freezes time and health 32",
+      "phone choices freezes time and health 32",
+      "desktop help freezes time and health 32",
+      "desktop choices freezes time and health 32"
+    ],
+    "4": [
+      "damage, short stop, bounded motion, audible hit and defeat {\"hold\":60.32999999999993,\"shake\":3,\"sound\":9,\"death\":true}"
+    ],
+    "5": [
+      "Walk speed at 0.0375 m per pixel, target 100 to 140 px/s",
+      "S1 failed at 48.52 px/s",
+      "S2 failed at 48.52 px/s",
+      "F3 passed at 114 px/s or 3.17 standing body heights/s"
+    ],
+    "6": [
+      "Full jump at 60 Hz, target 0.6 to 0.7 s",
+      "S1 failed at 62 ticks, 1.033 s, 30.22 px high",
+      "S2 failed at 62 ticks, 1.033 s, 30.22 px high",
+      "F3 passed at 41 ticks, 0.683 s, 60.20 px high. No apex gravity reduction"
+    ],
+    "7": [
+      "One-tick tap, target 40 to 50 percent of full height",
+      "S1 failed at 42 ticks, 0.700 s, 20.63 px, 68.27 percent. Missed the cube",
+      "S2 failed at 42 ticks, 0.700 s, 20.63 px, 68.27 percent. Missed the cube",
+      "F3 passed at 22 ticks, 0.367 s, 27.84 px, 46.25 percent. Caught the cube edge",
+      "desktop bridge to left bank [63,-1,0,0,94.9711,76.6,1]",
+      "desktop bridge to right bank [55,1,0,0,269.4858,76.6083,1]",
+      "phone bridge to left bank [38,-1,0,0,31.8408,147.625,1]",
+      "phone bridge to right bank [38,1,0,0,120.159,147.625,1]",
+      "far shelf and back to bridge [116,190]",
+      "tap stands on live cube {\"held\":1,\"standing\":105,\"step\":5.700000000000003}",
+      "full stands on live cube {\"held\":40,\"standing\":104,\"step\":5.700000000000003}",
+      "controlled tap and gelatin foothold {\"fraction\":0.4624584717607973,\"reach\":true,\"hp\":100}"
+    ],
+    "8": [
+      "Terminal downward speed at 0.0375 m per pixel, target at least 350 px/s",
+      "S1 failed at 213.33 px/s",
+      "S2 failed at 213.33 px/s",
+      "F3 passed at 360 px/s"
+    ],
+    "9": [
+      "First negative horizontal velocity after reversing a full-speed airborne stride",
+      "S1 failed at 12 ticks in the recorded airturn fixture, despite the old eight-tick comment",
+      "S2 failed at 12 ticks in the recorded airturn fixture, despite the old eight-tick comment",
+      "F3 passed at 8 ticks. data/controls.toml lines 9 and 10 now agree with the trace. The 0.125 s time to zero spans 7.5 steps at 60 Hz, so velocity crosses zero on tick eight"
+    ],
     "10": [
       "all 24 step approaches []"
     ],
@@ -365,44 +419,6 @@
     ],
     "25": [
       "Two-finger release order remains unverified on a real handset. The CDP replay tests simultaneous input and a joint release."
-    ],
-    "01": [
-      "spray affects both robots [98.6731,98.705]"
-    ],
-    "02": [
-      "repeated contact protected and visible {\"hits\":[140],\"blink\":35}"
-    ],
-    "03": [
-      "safe tutorial [445,100,0]",
-      "phone help freezes time and health 32",
-      "phone choices freezes time and health 32",
-      "desktop help freezes time and health 32",
-      "desktop choices freezes time and health 32"
-    ],
-    "04": [
-      "damage, short stop, bounded motion, audible hit and defeat {\"hold\":60.32999999999993,\"shake\":3,\"sound\":9,\"death\":true}"
-    ],
-    "05": [
-      "walking px per second 114.00000000000001"
-    ],
-    "06": [
-      "airtime at 60 Hz [40,60.2,6,41]"
-    ],
-    "07": [
-      "desktop bridge to left bank [63,-1,0,0,94.9711,76.6,1]",
-      "desktop bridge to right bank [55,1,0,0,269.4858,76.6083,1]",
-      "phone bridge to left bank [38,-1,0,0,31.8408,147.625,1]",
-      "phone bridge to right bank [38,1,0,0,120.159,147.625,1]",
-      "far shelf and back to bridge [116,190]",
-      "tap stands on live cube {\"held\":1,\"standing\":105,\"step\":5.700000000000003}",
-      "full stands on live cube {\"held\":40,\"standing\":104,\"step\":5.700000000000003}",
-      "controlled tap and gelatin foothold {\"fraction\":0.4624584717607973,\"reach\":true,\"hp\":100}"
-    ],
-    "08": [
-      "terminal fall px per second 360"
-    ],
-    "09": [
-      "air reversal within eight ticks 8"
     ]
   },
   "evidence": "docs/controls/data/F3-result.txt. Each number has a failing observation on both 2464e0c3 (S1) and d8c7c522 (S2). Item 25 checks disclosure only. Both original builds already reached the phone banks.",
