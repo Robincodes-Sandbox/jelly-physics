@@ -10,10 +10,8 @@ use jp_harness::look::gpu_look;
 use jp_harness::twin;
 use jp_render::Image;
 
-fn shot(live: &mut Live, dt: f32, o: Overlay) -> (usize, usize, Vec<u8>) {
+fn shot(live: &mut Live, o: Overlay) -> (usize, usize, Vec<u8>) {
     live.set_overlay(o);
-    live.tick(dt, Input::default()).unwrap();
-    live.wait().unwrap();
     let (w, h, rgba) = live.capture().unwrap();
     (w as usize, h as usize, rgba)
 }
@@ -45,9 +43,14 @@ fn pressure_overlay_grows_with_depth_and_leaves_the_air() {
     for _ in 0..(3 * sim.settings.tick_hz) {
         live.tick(dt, Input::default()).unwrap();
     }
-    let plain = shot(&mut live, dt, Overlay::None);
-    let press = shot(&mut live, dt, Overlay::Pressure);
-    let temp = shot(&mut live, dt, Overlay::Temperature);
+    // capture() encodes a fresh view. Hold the same tick across all modes
+    // so a travelling drop cannot move between the two samples (#417).
+    live.wait().unwrap();
+    let plain = shot(&mut live, Overlay::None);
+    let press = shot(&mut live, Overlay::Pressure);
+    let temp = shot(&mut live, Overlay::Temperature);
+    let restored = shot(&mut live, Overlay::None);
+    assert_eq!(plain.2, restored.2, "overlay changed the underlying picture");
     if let Ok(dir) = std::env::var("FRAMES") {
         for (name, img) in [("none", &plain), ("pressure", &press), ("temperature", &temp)] {
             let im = Image { w: img.0, h: img.1, rgba: img.2.clone() };

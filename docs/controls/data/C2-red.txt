@@ -1,0 +1,35 @@
+pass independent heights and room to clear low steps [21.23,24.99,29.26,31.38]
+pass held apex extends time near top [40,31.38,9,42]
+pass first step and stop within two ticks [2,2]
+pass ground reverse [2,4]
+pass air reversal after sustained input 8
+pass edge early and late boundaries [1,2,3,4,5]
+pass edge 1 single response [44]
+pass edge 2 single response [45]
+pass edge 3 single response [46]
+pass edge 4 single response [47]
+pass edge 5 single response [48]
+pass buffer early and late boundaries [1,2,3,4,5]
+pass buffer 1 single response [44]
+pass buffer 2 single response [44]
+pass buffer 3 single response [44]
+pass buffer 4 single response [44]
+pass buffer 5 single response [44]
+pass head clears side of lip [31.38,2]
+pass solid roof blocks jump 19.5088
+pass no second jump 19.5259
+pass terrain 165.7058
+pass swim, drag and walking in sand 135.3925
+pass fall cap and landing 19.5399
+pass desktop setup aim [271,97]
+FAIL desktop control hints "HP 100\n1 Pistol\n2 Shotgun\n3 Grenade launcher\n4 Auto\n5 Hose\nA D move · Hold W to swim up and jump out · S duck / dive · Click to use\nTools · Esc"
+FAIL desktop trigger cue {"on":0,"hit":0}
+FAIL desktop contact cue with actual damage {"on":0,"hit":0}
+pass desktop input ends [0,false,false,313,145,false,5]
+FAIL phone setup aim [0,0]
+FAIL phone control hints "HP 100\n1 Pistol\n2 Shotgun\n3 Grenade launcher\n4 Auto\n5 Hose\n←\n→\nJump / swim\nDuck / dive\nTools · Esc"
+FAIL phone trigger cue {"on":0,"hit":0}
+FAIL phone contact cue with actual damage {"on":0,"hit":0}
+pass phone input ends [0,false,false,124,200,false,5]
+FAIL touch movement, drag and flow together 0
+pass touch motion and action released 47

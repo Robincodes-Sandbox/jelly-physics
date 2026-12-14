@@ -355,9 +355,12 @@ body:not(.phone):has(#blob-options:not([hidden])) #mat-win:has(#palette:empty){d
 #hp-track{width:64px;background:#4d4044;margin-top:3px;height:3px}#hp-fill{height:100%}
 .move-hint,[data-help]{color:#b4bdcf;font-size:11px;line-height:1.45}
 .touch-motion{display:none}
-body.phone #runner-hud{top:auto;bottom:18vh;width:91vw}
+body.phone #runner-hud{top:auto;bottom:calc(48px + env(safe-area-inset-bottom));width:91vw}
+.touch-hint{display:none}
+body.phone #runner-hud.playing .touch-hint{display:block;color:#b9efff;font-size:11px}
+body:has(#runner-hud.playing:not([hidden])) .pane canvas:not(.over){cursor:none}
 body.phone .touch-motion{display:flex;gap:8px;touch-action:none}
-body.phone .touch-motion button{min-width:40px;height:34px}
+body.phone .touch-motion button{min-width:44px;height:44px;touch-action:none}
 body.phone .move-hint{display:none}
 body.phone #joint-hud{top:12vh}
 body.phone :is(#work-light,#work-player){position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));height:30px;font-size:11px}
@@ -422,8 +425,9 @@ body.phone #work-light{right:82px}
     <input id="hose-strength" type="range" min="1" max="120" step="1" value="6" aria-label="Hose pressure">
     <output id="hose-reading" for="hose-strength">6 kPa</output>
   </label>
-  <span class="move-hint">A D move · Hold W to swim up and jump out · S duck / dive · Click to use</span>
+  <span class="move-hint">A D / ← → move · Space / W jump · Hold to rise or swim · S duck / dive · Mouse aim · Click to use</span>
   <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump / swim</button><button data-motion="KeyS">Duck / dive</button></div>
+  <span class="touch-hint">Hold to move · Drag on scene to aim and use</span>
   <button id="play-toggle">Play</button>
 </div>
 <div id="joint-hud" class="work-hud" hidden>

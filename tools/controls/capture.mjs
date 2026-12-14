@@ -22,7 +22,21 @@ try {
     await page.route('**/notes/setups.php',r=>r.fulfill({contentType:'text/plain',body:'local fixture'}));
     const client=await ctx.newCDPSession(page);
     const touch=(type,pts)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
-    const save=n=>page.screenshot({path:shots+'/'+tag+'-'+n+'.png',animations:'disabled'});
+    const save=async n=>{
+      // Sample the rendered artwork outside the timed window. Look for opaque cue colours only.
+      await page.evaluate(n=>{
+        const c=document.querySelector('canvas.workshop');
+        const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let on=0,hit=0;
+        for(let i=0;i<a.length;i+=4){
+          if(a[i+3]!==255)continue;
+          if(a[i]===96&&a[i+1]===246&&a[i+2]===230)on++;
+          if(a[i]===255&&a[i+1]===144&&a[i+2]===84)hit++;
+        }
+        (record.pixels??={})[n]={on,hit};
+      },n);
+      await page.screenshot({path:shots+'/'+tag+'-'+n+'.png',animations:'disabled'});
+    };
     const mark=label=>page.evaluate(l=>window.record.mark(l),label);
     const wait=t=>page.evaluate(n=>new Promise((resolve,reject)=>{
       const v=jpDebug.view(), start=v.ticks(), time=performance.now();

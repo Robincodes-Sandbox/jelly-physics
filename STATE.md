@@ -1,3 +1,7 @@
+# Workshop controls C2, 14 Dec
+
+- #414 and #417 on controls. Run tools/controls/touch.mjs and capture.mjs with the local root and a fresh tag. See docs/receipts/C2.json. The native overlay check now renders all modes on the same tick.
+
 # Workshop controls C1, 14 Dec
 
 - #412–413 on controls. Read docs/controls/AUDIT.md, PLAN.md and docs/receipts/C1.json. ADR 0144 covers the motion rules. Replay with tools/controls and tools/workshop-motion-check.mjs. Tuning is in data/controls.toml.

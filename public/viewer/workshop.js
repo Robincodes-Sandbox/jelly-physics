@@ -1,4 +1,6 @@
 // Sandbox player and background joints. The simulation supplies positions and collision masks.
+import { playFeedback } from './play-feedback.js';
+import { feedback } from './play-tuning.js';
 import { drawHeld, drawFlight } from './carried.js';
 const modes = ['release', 'pin', 'pivot', 'motor', 'hammer', 'catapult'];
 const labels = ['Release', 'Pin', 'Pivot', 'Motor', 'Hammer', 'Catapult'];
@@ -20,7 +22,12 @@ const keys = new Set();
 const line = (el, text) => { if(el.textContent !== text) el.textContent = text; };
 let view, canvas, layer, ctx, d, origin, playing, player, pending, fire, jump, slot=1, selected, lastKind;
 let mounts = [], active = false;
-let aim = [0,0];
+let aim=null, scenePointer=null, cues=playFeedback(), pointed=false;
+export function ownsPointer(id){return playing && scenePointer===id;}
+function releaseScene(){
+  fire=false;
+  scenePointer=null;
+}
 const modals = () => !$('ask').hidden || !!document.querySelector('dialog[open]');
 const config = kind => document.querySelector('#blob-options [data-'+kind+']');
 
@@ -61,14 +68,18 @@ export function install(v, surface, width, height, x0, y0, density) {
   surface.parentElement.append(layer);
   ctx=layer.getContext('2d');
   ctx.imageSmoothingEnabled=false;
-  surface.addEventListener('lostpointercapture',()=>{fire=false;});
+  surface.addEventListener('lostpointercapture',e=>{
+    if(ownsPointer(e.pointerId))releaseScene();
+  });
   v.set_lighting($('work-light').getAttribute('aria-pressed')==='true');
 }
 export function isPlaying() { return !!playing; }
 export function setPlaying(on) {
+  if(on&&!playing){aim=null;pointed=false;cues=playFeedback();}
   playing=on;
-  fire=jump=pending=false; keys.clear();
-  $('play-toggle').textContent=on?'Tools · Esc':'Play';
+  releaseScene();
+  jump=pending=false; keys.clear();
+  $('play-toggle').textContent=on?(document.body.classList.contains('phone')?'Tools':'Tools · Esc'):'Play';
   $('runner-hud').classList.toggle('playing',!!on);
 }
 export function place(kind,x,y,wood) {
@@ -104,7 +115,7 @@ for(const [i, name] of buttons.entries()) {
   const b=document.createElement('button');
   b.textContent=(i+1)+' '+name;
   b.value=i+1;
-  b.onclick=()=>{ setPlaying(true);switchSlot(i+1);b.blur(); };
+  b.onclick=()=>{ if(!playing)setPlaying(true);switchSlot(i+1);b.blur(); };
   $('slots').append(b);
 }
 $('play-toggle').onclick=()=>{setPlaying(!playing);$('play-toggle').blur();};
@@ -131,7 +142,7 @@ for(const b of document.querySelectorAll('[data-motion]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId); press(b.dataset.motion);};
   b.onlostpointercapture=()=>keys.delete(b.dataset.motion);
 }
-window.addEventListener('blur',()=>{fire=jump=pending=false;keys.clear();});
+window.addEventListener('blur',()=>{releaseScene();jump=pending=false;keys.clear();});
 const controls=['KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','Space','Escape','Digit1','Digit2','Digit3','Digit4','Digit5'];
 addEventListener('keydown',e=>{
   if(!playing||(e.code==='Space' && $('pause').getAttribute('aria-pressed')==='true')||!controls.includes(e.code)||e.metaKey||e.ctrlKey||e.altKey||modals()||e.target.closest?.('input,textarea,select'))return;
@@ -144,17 +155,27 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code),true);
 export function takePointer(e,x,y,mode,kind) {
   if(!view || e.button!==0 || e.shiftKey || e.altKey)return false;
-  if(playing){canvas.setPointerCapture(e.pointerId);fire=pending=true;aim=[x,y];return true;}
+  if(playing){
+    if(scenePointer!==null)return true;
+    scenePointer=e.pointerId;
+    canvas.setPointerCapture(scenePointer);
+    fire=pending=pointed=true;
+    aim=[x,y];
+    return true;
+  }
   const pin=mounts.find(m=>Math.hypot(m[2]-x,m[3]-y)<5*d);
   if(pin && mode==='blob' && !['pin','release','pivot','motor'].includes(kind)) {selected=pin[0]; return true;}
   return false;
 }
 export function input(pointer,ticks) {
   if(!player || !view)return;
-  if(playing && pointer.inside)aim=[pointer.x,pointer.y];
-  if(!aim){
+  if(playing && pointer.sampled && (fire || (pointer.inside && !pointer.touch))){
+    aim=[pointer.x,pointer.y];
+    pointed=true;
+  }
+  if(!aim || !pointed){
     const r=view.runner_state();
-    aim=[r[0]+(r[4]>=6?-80:80)*d,r[1]+17*d];
+    aim=[r[0]+(r[4]>=6?-1:1)*feedback.ahead*d,r[1]+feedback.hand*d];
   }
   const held=(a,b)=>keys.has(a)||keys.has(b);
   const axis=Number(held('KeyD','ArrowRight'))-Number(held('KeyA','ArrowLeft'));
@@ -232,6 +253,10 @@ export function draw(){
       drawHeld(ctx,a,d,origin);
       ctx.restore();
     }
+  }
+  if(playing && hp>0){
+    cues.update(view);
+    cues.paint(ctx,d,origin,pointed?aim:null,fire||pending);
   }
   if((hurt || hp<100) && cover[45]<0.94){
     const u=x-origin[0]-10*d,v=origin[1]-y-40*d;

@@ -653,7 +653,12 @@ async function start(bytes, playground) {
     resizeTimer = setTimeout(fit, 120);
   };
   const scr = screen(canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h));
-  const at = (e) => Object.assign(pointer, scr.toWorld(e.clientX, e.clientY));
+  pointer.sampled=false;
+  const at = (e) => {
+    pointer.sampled=true;
+    pointer.touch=e.pointerType==='touch';
+    Object.assign(pointer,scr.toWorld(e.clientX,e.clientY));
+  };
   canvas.oncontextmenu = (e) => e.preventDefault();
   // The wheel steps the brush through its sizes: up larger, down smaller. A trackpad sends many small events a swipe,
   // so the travel is summed and a size taken each WHEEL_STEP_PX; a mouse's line clicks step one each.
@@ -693,6 +698,12 @@ async function start(bytes, playground) {
     pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
   };
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary && workshop.isPlaying() && e.pointerType==='touch') {
+      const p=scr.toWorld(e.clientX,e.clientY);
+      workshop.takePointer(e,p.x,p.y,mode,entityKind.value);
+      if(workshop.ownsPointer(e.pointerId))at(e);
+      return;
+    }
     if (!e.isPrimary) { stroke?.clear(); pointer.down = false; pointer.erase = false; dirty = true; return; }
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     if (view && !replay && e.button === 0) {
@@ -716,7 +727,9 @@ async function start(bytes, playground) {
       pane.sparkPress = [pointer.cx, pointer.cy];
     }
   };
-  canvas.onpointermove = (e) => { if (!e.isPrimary) return; at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
+  canvas.onpointermove = (e) => {
+    if (!e.isPrimary && !workshop.ownsPointer(e.pointerId)) return;
+    at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
   canvas.onpointerleave = () => { pointer.inside = false; dirty = true; shapes.move(null); };
   canvas.ondblclick = () => shapes.dbl();

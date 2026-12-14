@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
-Load Workshop. Tap Space for a short jump or hold it for height. Try turning in midair, jumping just off the edge of a platform or pressing just before landing.
+In Workshop, tap or hold Space to choose jump height. Move with A and D, or hold a direction while dragging on the scene with a second finger. The mint cross indicates active input. Warm corners mark robot damage.
 
 ## feat/workshop-robots
 
