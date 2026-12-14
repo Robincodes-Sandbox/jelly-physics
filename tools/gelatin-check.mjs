@@ -341,7 +341,7 @@ try {
   assert.ok(lava.core[3] > 235 && lava.core[0] > lava.core[2] * 2);
   assert.ok(mercury.top[3] > 215 && lava.top[3] > 215, 'opaque fills reach the upper membrane');
   assert.ok(water.top[3] > 30 && water.top[3] < honey.top[3] && honey.top[3] < mercury.top[3], 'clear and viscous fills also reach the upper membrane');
-  assert.ok(honey.detail > 10 && lava.detail > 20 && lava.detail > water.detail, 'sealed honey and lava have visible internal variation');
+  assert.ok(honey.detail > 10 && lava.detail > 80 && lava.detail > water.detail, 'sealed honey and lava have visible internal variation');
   assert.ok(Object.values(physics.optics).every(fill => fill.outside[3] === 0), 'the fill stops at the membrane');
   assert.equal(physics.lavaSpill.broke, 1);
   assert.equal(physics.lavaSpill.released, packed);

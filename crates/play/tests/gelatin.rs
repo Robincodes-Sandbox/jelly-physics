@@ -8,7 +8,7 @@ const MAX_SPEED: f32 = 300.0;
 const FLOOR: f32 = 8.0;
 
 fn test_wall() -> Wall {
-    Wall { body: 0, grip: 0.55, restitution: 0.5, velocity_px_s: [0.; 2] }
+    Wall { compliant: false, body: 0, grip: 0.55, restitution: 0.5, velocity_px_s: [0.; 2] }
 }
 
 fn height(m: &Membrane) -> f32 {

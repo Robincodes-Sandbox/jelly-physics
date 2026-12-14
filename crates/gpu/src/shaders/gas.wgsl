@@ -57,6 +57,7 @@ fn clock_slot() -> u32 { return arrayLength(&gas) - 1u; }
 
 // A new pixel of `kind` at x m; a fire pixel is now and then a spark.
 fn gas_spawn_at(x: vec2<f32>, kind: u32, seed: u32) {
+    if (kind == FIRE && drowned(gas_cell(x))) { return; }
     let s = bitcast<u32>(atomicAdd(&out[8], 1)) % clock_slot();
     let k = select(kind, SPARK, kind == FIRE && unit(pcg(seed ^ 0x5bd1e995u)) < SPARK_SHARE);
     gas[s] = Gas(x, vec2<f32>(0.0), 0.0, gas_life(k, seed), k, pcg(seed));
@@ -89,6 +90,14 @@ fn gas_cell(x: vec2<f32>) -> u32 {
     return u32(g.y) * P.nx + u32(g.x);
 }
 fn holds(c: u32) -> bool { return atomicLoad(&cells[CS * c]) > 0; }
+// Gather records solvent mass here, including brine. A transient empty cell
+// surrounded by water is a submerged bubble, not an exposed pool surface.
+fn wet(c: u32) -> bool {
+    return c < P.nx * P.ny && atomicLoad(&cells[CS * c + 4u]) > 0;
+}
+fn drowned(c: u32) -> bool {
+    return wet(c) || (c < P.nx * P.ny && wet(c + P.nx) && c % P.nx > 0u && c % P.nx + 1u < P.nx && wet(c - 1u) && wet(c + 1u));
+}
 // Whether a pixel in cell `from` may move into cell `to`: never into a solid, nor into matter from outside it, so a
 // flame lit inside a pool's surface cell still comes out.
 fn passes(here: u32, to: u32) -> bool {
@@ -151,7 +160,10 @@ fn gas_move(@builtin(global_invocation_id) id: vec3<u32>) {
         if (passes(here, gas_cell(side))) { to = side; g.v.y = 0.0; } else { to = g.x; g.v = -0.3 * g.v; }
     }
     let c = gas_cell(to);
-    if (c >= P.nx * P.ny) { gas[k].kind = 0u; return; }
+    if (c >= P.nx * P.ny || ((fire || spark) && (drowned(here) || (here != c && drowned(c))))) {
+        gas[k].kind = 0u;
+        return;
+    }
     g.x = to;
     gas[k] = g;
     if (fire) {

@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| vented rings and chamber loads (ADR 0133, #369–#373) | pressure regions, submerged fire, terrain-safe ejection, sealed shading | compliant contacts shared | classify narrow outlets on edit, pass side velocities, check solvent and ejection paths |
 | overlapping sandbox walls (ADR 0132, #366, #367) | vented displacement routes and support for loaded gelatin sides | contact refinement shared | move live and queued matter through the new wall footprint before replacing terrain, then use the previous membrane load during projection |
 | crowded matter (ADR 0131, #362, #363) | live travel limits, pressure coupling, active friction rows | rigid sweep shared | keep the CPU reference cadence and port the pressure guards if the live path is backported |
 | liquid-filled gelatin membrane (ADR 0130, #354) | elastic side masks, liquid release and setup state | membrane step shared in jp-play | bind side masks and forces, swept contacts and liquid placement |

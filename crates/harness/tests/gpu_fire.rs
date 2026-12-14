@@ -71,3 +71,27 @@ fn oil_burns_with_flames_and_smoke() {
     let opaque = corner.chunks(4).filter(|p| p[3] != 0).count();
     println!("clear air, top rows: {opaque} pixels not see-through of {}", clear.0 * 4);
 }
+
+#[test]
+fn flooding_extinguishes_existing_flames() {
+    let sandbox = twin::STARTS.iter().position(|&n| n == "sandbox").unwrap() as u32;
+    let (sim, scene) = twin::start(sandbox, false).unwrap();
+    let v = scene.view;
+    let Ok(mut live) = Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 400_000) else { return };
+    live.show(&gpu_look(&sim, v));
+    let dt = 1.0 / sim.settings.tick_hz as f32;
+    live.tick(dt, Input::default()).unwrap();
+    let base = shot(&mut live);
+    let (x, y) = (v.x0 + v.w as i32 / 2, v.y0 + 36);
+    for _ in 0..5 {
+        live.light_world(x as f32, y as f32, 8.);
+        live.tick(dt, Input::default()).unwrap();
+    }
+    let lit = flames(&shot(&mut live), &base);
+    live.place(x - 32, y - 32, x + 32, y + 32, sim.table.id("water").unwrap().0);
+    live.tick(dt, Input::default()).unwrap();
+    let wet = flames(&shot(&mut live), &base);
+    println!("flame pixels in air {lit}, flooded {wet}");
+    assert!(lit > 20);
+    assert_eq!(wet, 0);
+}

@@ -45,6 +45,8 @@ const SIDE_WEIGHTS: [f32; 3] = [0.16, 0.68, 0.16];
 const SLIDE_PER_S: f32 = 14.0;
 const MEMBRANE_RESTITUTION: f32 = 0.55;
 const BOUNCE_MIN_SPEED_SHARE: f32 = 0.11;
+// Effective compliance of a pair during impact. Calibrated on the offset stack drop.
+const PAIR_COMPLIANCE_SCALE: f32 = 4.;
 const TEAR_STRAIN: f32 = 0.35;
 const SNAP_STRAIN: f32 = 0.67;
 const MAX_AREA_LOSS: f32 = 0.23;
@@ -63,6 +65,7 @@ pub struct Contact {
 
 #[derive(Clone, Copy)]
 pub struct Wall {
+    pub compliant: bool,
     pub body: u32,
     pub grip: f32,
     pub restitution: f32,
@@ -134,6 +137,7 @@ impl Membrane {
         let mut blocked = 0;
         // A longer wall flexes more under transverse load, as a strip of the same thickness would.
         let wall_span = self.size_ratio.powi(3) / (dt_s * dt_s);
+        let mut compliance_scale = 1.;
         for pass in 0..ITERATIONS {
             for (k, ((a, b), lambda)) in EDGES.into_iter().zip(&mut edge_lambda).enumerate() {
                 let compliance = if k < NODES { EDGE_COMPLIANCE_S2 } else { SHEAR_COMPLIANCE_S2 };
@@ -141,7 +145,7 @@ impl Membrane {
                 let len = length(edge);
                 if len > 0.001 {
                     let rest = length(sub(REST[b], REST[a])) * self.half_px;
-                    let alpha = compliance * wall_span;
+                    let alpha = compliance * wall_span * compliance_scale;
                     let correction = (rest - len - alpha * *lambda) / (2. + alpha);
                     *lambda += correction;
                     let d = mul(edge, correction / len);
@@ -165,9 +169,15 @@ impl Membrane {
                         let Some((rest, hit, normal, embedded)) = sweep(from, to, &wall) else { continue };
                         let restitution = dmath::sqrt(MEMBRANE_RESTITUTION * hit.restitution.max(0.));
                         let closing = -dot(sub(incoming_centre, hit.velocity_px_s), normal);
-                        if !embedded && closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE && bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
-                            let target = dot(hit.velocity_px_s, normal) + closing * restitution;
-                            bulk_rebound = Some((normal, target, closing));
+                        // Another membrane yields at the contact. Its nodes already exchange
+                        // impulses below, so a rigid whole-body rebound would add energy twice.
+                        if !embedded && closing > max_speed_px_s * BOUNCE_MIN_SPEED_SHARE {
+                            if hit.compliant {
+                                compliance_scale = PAIR_COMPLIANCE_SCALE;
+                            } else if bulk_rebound.is_none_or(|(_, _, speed)| closing > speed) {
+                                let target = dot(hit.velocity_px_s, normal) + closing * restitution;
+                                bulk_rebound = Some((normal, target, closing));
+                            }
                         }
                         if pass == ITERATIONS - 1 && segment == outline::ARC_STEPS / 2 && k == 0 && wall(rest).is_some() {
                             blocked += 1;
@@ -261,11 +271,11 @@ impl Membrane {
     /// Advect a rest-space parcel with the membrane. The eight triangles share a common centre.
     pub fn map(&self, rest: Point) -> Point {
         let centre = self.centre();
-        for i in 0..NODES {
+        for (i, &a) in REST.iter().enumerate() {
             let j = (i + 1) % NODES;
-            let det = cross(REST[i], REST[j]);
+            let det = cross(a, REST[j]);
             let u = cross(rest, REST[j]) / det;
-            let v = cross(REST[i], rest) / det;
+            let v = cross(a, rest) / det;
             if u >= -0.0001 && v >= -0.0001 {
                 return add(centre, add(mul(sub(self.points[i], centre), u), mul(sub(self.points[j], centre), v)));
             }

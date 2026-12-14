@@ -401,8 +401,10 @@ pub(crate) fn surface_among<'a>(
             surface.rigid = Some(RigidSurface {
                 id: body.id,
                 centre_px: [(pose.x_m + cx * pose.cos - cy * pose.sin) / s, (pose.y_m + cx * pose.sin + cy * pose.cos) / s],
-                velocity_m_s: [pose.vx_m_s, pose.vy_m_s],
-                spin_rad_s: pose.spin_rad_s,
+                // Gelatin publishes continuous side motion. Its raster origin
+                // jumps whole pixels when the contour changes shape.
+                velocity_m_s: world.sim.bodies.puppet_velocity(body.id).unwrap_or([pose.vx_m_s, pose.vy_m_s]),
+                spin_rad_s: world.sim.bodies.puppet_matter(body.id).map_or(pose.spin_rad_s, |q| q.spin_rad_s),
                 inv_kg: (1.0 / body.mass.mass_kg) as f32,
                 inv_kg_m2: (1.0 / body.mass.inertia_kg_m2) as f32,
             });

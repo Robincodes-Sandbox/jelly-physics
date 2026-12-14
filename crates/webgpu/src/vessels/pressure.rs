@@ -1,4 +1,4 @@
-//! Measures the particle fill in sealed cavities and turns sustained pressure into wall fractures.
+//! Measures the particle fill in sealed or narrowly vented cavities and turns sustained pressure into wall fractures.
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -89,12 +89,7 @@ impl Vessels {
                 core = core.max(sum as f32 / count as f32);
             }
         }
-        let pressure = if granular {
-            (avg - 0.90).max(0.0) * 1.85 + (core - 1.35).max(0.0) * 0.45 + (core - 2.00).max(0.0) * 1.35
-        } else {
-            (avg - 1.01).max(0.0) * 1.45 + (core - 1.60).max(0.0) * 0.22 + (core - 2.25).max(0.0) * 1.15
-        };
-        (pressure > 0.03).then_some((pressure, granular))
+        self.ground.cavities[id].pressure(avg, core, granular)
     }
 
     /// Measures remaining intact wall thickness (in pixels) marching outward from `(gx, gy)` along `(nx, ny)`.
@@ -453,5 +448,24 @@ impl Vessels {
             let cut = self.fx.len() - 6 * 128;
             self.fx.drain(..cut);
         }
+    }
+}
+
+impl super::ground::Cavity {
+    pub(super) fn pressure(&self, avg: f32, core: f32, granular: bool) -> Option<(f32, bool)> {
+        let mut pressure = if granular {
+            (avg - 0.90).max(0.0) * 1.85 + (core - 1.35).max(0.0) * 0.45 + (core - 2.00).max(0.0) * 1.35
+        } else {
+            (avg - 1.01).max(0.0) * 1.45 + (core - 1.60).max(0.0) * 0.22 + (core - 2.25).max(0.0) * 1.15
+        };
+        if self.vent_px > 0 {
+            // Flow through the real opening already lowers the measured bulk
+            // load. Discount local spikes on the scale of the open fraction
+            // of a chamber span. A passing jet alone cannot load the whole rim.
+            let span = (self.area as f32).sqrt();
+            let retained = span / (span + self.vent_px as f32);
+            pressure = pressure.min(5.0 * (avg - 1.0).max(0.0)) * retained;
+        }
+        (pressure > 0.03).then_some((pressure, granular))
     }
 }

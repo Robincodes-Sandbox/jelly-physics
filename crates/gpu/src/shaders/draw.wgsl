@@ -71,7 +71,7 @@ fn gelatin_noise(p: vec2<f32>) -> f32 {
 
 // Internal motion warps the texture in play pixels. The membrane determines its coverage.
 fn gelatin_texture(gel: GelatinLook, x: f32, u: f32, below: f32, rim: f32, attenuation: f32, dye: vec3<f32>) -> vec3<f32> {
-    let strength = smoothstep(0.0, 0.68, rim);
+    let strength = smoothstep(0.0, 0.42, rim);
     if (strength <= 0.0) { return dye; }
     let dx = x - gel.flow.x;
     let side = dx + 0.38 * gel.flow.w * below + 0.22 * gel.wave.x;
@@ -79,13 +79,16 @@ fn gelatin_texture(gel: GelatinLook, x: f32, u: f32, below: f32, rim: f32, atten
     let p = vec2<f32>(side * mix(1.0, 0.68, gel.wave.w), down * mix(1.0, 1.26, gel.wave.w)) / max(1.0, gel.wave.z);
     let folds = gelatin_noise(p * 0.13);
     let flecks = gelatin_noise(p * 0.29 + vec2<f32>(3.6, 5.1) + 0.8 * folds);
-    let mottle = mix(folds, flecks, 0.37) - 0.5;
-    let variation = mix(0.14, 0.47, attenuation);
-    let embers = smoothstep(0.42, 0.85, 0.62 * folds + 0.38 * flecks);
-    let hot = gel.deep.w;
-    let mottled = dye * (1.0 + variation * mottle - 0.055 * hot);
-    let glow = mix(mottled, vec3<f32>(1.0, 0.74, 0.29), 0.42 * embers * hot);
-    return mix(dye, glow, strength);
+    let grain = gelatin_mottle(vec2<i32>(floor(p))) - 0.5;
+    let relief = mix(folds, flecks, 0.42) - 0.5 + 0.18 * grain;
+    let mottled = dye * (1.0 + mix(0.19, 0.54, attenuation) * relief);
+    // Thin molten seams around the darker rafts. Both follow the internal flow.
+    let field = folds + 0.38 * (flecks - 0.5);
+    let seam = 1.0 - smoothstep(0.012, 0.073, abs(field - 0.5));
+    let raft = smoothstep(0.50, 0.59, field);
+    let ember = mottled * mix(vec3<f32>(1.18, 1.08, 0.86), vec3<f32>(0.87, 0.56, 0.48), raft);
+    let lava = mix(ember, vec3<f32>(1.0, 0.82, 0.34), seam * 0.77);
+    return mix(dye, mix(mottled, lava, gel.deep.w), strength);
 }
 
 fn gelatin_pixel(gel: GelatinLook, skin: u32, depth: u32, at_px: u32, clear: bool) -> vec4<f32> {
@@ -94,14 +97,14 @@ fn gelatin_pixel(gel: GelatinLook, skin: u32, depth: u32, at_px: u32, clear: boo
     let u = clamp((x - gel.flow.x) / max(gel.flow.z, 0.5), -1.0, 1.0);
     let below = gel.flow.y - y;
     let rim = f32(depth) / 31.0;
-    let path = gel.wave.y * smoothstep(0.0, 0.88, rim);
+    let path = gel.wave.y * smoothstep(0.0, 0.78, rim);
     let attenuation = 1.0 - exp(-max(gel.near.w, 0.7) * path);
     let liquid_depth = clamp(below / max(gel.flow.z * 1.55, 1.0), 0.0, 1.0);
     let dye = mix(gel.near.rgb, gel.deep.rgb, attenuation * (0.1 + 0.77 * liquid_depth));
     let lit_dye = gelatin_texture(gel, x, u, below, rim, attenuation, dye) * (1.04 - 0.10 * liquid_depth - 0.03 * u);
-    let liquid_alpha = max(attenuation, gel.deep.w * smoothstep(0.0, 0.7, rim));
+    let liquid_alpha = max(attenuation, gel.deep.w * smoothstep(0.0, 0.44, rim));
     let glaze = rgb(skin).rg;
-    let shell_alpha = 0.075 + 0.035 * rim + 0.26 * glaze.y;
+    let shell_alpha = 0.036 + 0.035 * rim + 0.58 * glaze.y + 0.14 * (1.0 - smoothstep(0.0, 0.19, rim));
     let shell = mix(vec3<f32>(0.37, 0.64, 0.64), vec3<f32>(0.85, 0.99, 0.96), clamp(glaze.x * 0.42 + glaze.y * 0.5, 0.0, 1.0));
     let rgb_premul = lit_dye * (liquid_alpha * (1.0 - shell_alpha)) + shell * shell_alpha;
     let alpha = liquid_alpha + shell_alpha * (1.0 - liquid_alpha);

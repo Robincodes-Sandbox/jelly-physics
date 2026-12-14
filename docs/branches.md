@@ -6,7 +6,10 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/rendering
 
-Water displacement at overlapping walls, steadier submerged gelatin, breakable props, varied jelly blobs and thirteen backdrops.
+Vented rings, steadier gelatin stacks, sharper liquid fills and water that puts out flames.
+
+- Cut a narrow opening in the side of a concrete ring. A trickle drains out. Push in water faster than it escapes and watch the wall crack. Widen the outlet to relieve the pressure.
+- Drop a Medium lava cube across two others. Pour water around the stack and watch it settle. Try loose lava and tar over the cubes, then look for dark basalt where the lava cooled.
 
 - Load Platforms. Place two Medium honey cubes on neighbouring shelves, fill the box with water and draw concrete rings through the water and shelves. Watch the displaced water rise and settle around the cubes. Erase still cuts a drain.
 

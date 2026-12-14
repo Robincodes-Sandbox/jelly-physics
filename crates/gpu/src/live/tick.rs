@@ -74,10 +74,10 @@ impl Live {
         let refinement = (self.world_scale * 0.015 / m.p.s).clamp(1.0, 2.0);
         let speed = (m.vmax / refinement).max(self.grain_peak).max(source).max(self.rim_speed);
         let n = if self.paused || self.hold_matter { 0 } else { m.size_substeps(dt_s, speed) };
-        // A sealed pocket under a moving mask can drive a single sample far past the available head.
+        // A pocket under a moving mask or a pressed inlet can drive a single sample far past the available head.
         // Allow the full inlet or rim speed plus a fall through the box, including fast incoming spray.
         let drive = source.max(self.rim_speed);
-        m.p.head_v2 = if m.has_bodies { drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32 } else { 0.0 };
+        m.p.head_v2 = if m.has_bodies || offered > 0 { drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32 } else { 0.0 };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         if m.has_bodies {

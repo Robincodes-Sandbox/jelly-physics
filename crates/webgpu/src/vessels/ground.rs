@@ -1,4 +1,4 @@
-//! Sealed air spaces in the fixed terrain. They only change when the world's pixels change.
+//! Pressure regions in the fixed terrain. They only change when the world's pixels change.
 
 use std::collections::BTreeMap;
 
@@ -19,7 +19,7 @@ pub(super) struct Ground {
     revision: Option<u64>,
     solid_mat: Vec<bool>,
     solid: Vec<u16>,
-    // Zero until searched, OPEN for vented or oversized regions, otherwise a one-based index into cavities.
+    // Zero until searched, OPEN or THROAT for exterior pixels, otherwise a one-based cavity index.
     labels: Vec<u32>,
     /// Previous scan box `(x0, y0, x1, y1)` inclusive whose `labels` need clearing before the next refresh.
     prev_box: Option<(i32, i32, i32, i32)>,
@@ -29,6 +29,7 @@ pub(super) struct Ground {
 
 pub(super) struct Cavity {
     pub area: usize,
+    pub vent_px: usize,
     pub cx: f32,
     pub cy: f32,
     pub walls: Vec<Wall>,
@@ -210,6 +211,7 @@ impl Ground {
             }
         }
 
+        let seeds = self.queue.len();
         let mut head = 0;
         while let Some(&p) = self.queue.get(head) {
             head += 1;
@@ -244,7 +246,8 @@ impl Ground {
             }
         }
 
-        // 2. Every unvisited non-solid pixel inside the tight box belongs to a sealed cavity.
+        super::vents::restrict(&self.solid, &mut self.labels, w, &self.queue, seeds, density.max(1) as usize);
+        // Unvisited spaces can now have a restricted outlet.
         let d2 = (density.max(1) as usize).saturating_mul(density.max(1) as usize);
         let min_area = BASE_MIN_CAVITY_PX * d2;
         let max_area = (BASE_MAX_CAVITY_PX * d2).min(ABS_MAX_CAVITY_PX);
@@ -341,7 +344,8 @@ impl Ground {
                 Wall { x, y, nx: nx / length, ny: ny / length, material: self.material(x, y) }
             })
             .collect();
-        self.cavities.push(Cavity { area, cx, cy, walls });
+        let vent_px = super::vents::openings(&self.queue, &self.labels, w);
+        self.cavities.push(Cavity { area, vent_px, cx, cy, walls });
     }
 
     pub fn material(&self, x: i32, y: i32) -> u16 {
@@ -350,13 +354,13 @@ impl Ground {
 
     pub fn label(&self, pixel: usize) -> Option<usize> {
         match self.labels.get(pixel).copied().unwrap_or(0) {
-            0 | OPEN => None,
+            0 | OPEN | super::vents::THROAT => None,
             label => Some(label as usize - 1),
         }
     }
 
     pub fn in_sealed_cavity(&self, x: i32, y: i32) -> bool {
-        x >= 0 && y >= 0 && x < self.w && y < self.h && self.label(self.index(x, y)).is_some()
+        x >= 0 && y >= 0 && x < self.w && y < self.h && self.label(self.index(x, y)).is_some_and(|id| self.cavities[id].vent_px == 0)
     }
 
     fn index(&self, x: i32, y: i32) -> usize {

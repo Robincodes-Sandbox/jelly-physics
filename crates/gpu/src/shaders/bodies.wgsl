@@ -96,6 +96,17 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// A moving mask may cover its own escape path. It cannot push liquid
+// through fixed ground, including a floor thinner than the search radius.
+// Sample the segment between pixel centres, at most REACH - 1 pixels.
+fn crosses_ground(x: i32, y: i32, dx: i32, dy: i32, r: i32) -> bool {
+    for (var i = 1; i < r; i++) {
+        let offset = vec2<i32>(round(vec2<f32>(f32(dx), f32(dy)) * (f32(i) / f32(r))));
+        if (px_word(x + offset.x, y + offset.y) == 1u) { return true; }
+    }
+    return false;
+}
+
 // After g2p: a particle inside a body goes to the nearest open pixel within REACH, at the body's velocity there. Of open
 // pixels as near on opposite faces, the one on the side it came in from, against its motion through the body: a plate
 // one pixel thick (a bucket's floor rising under its load) has open pixels as near on both faces, and taken in scan
@@ -135,6 +146,7 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
             for (var dx = -r; dx <= r; dx++) {
                 if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u || (membrane && cell_word((x + dx) / 2, (y + dy) / 2) != 0u)) { continue; }
                 let d2 = dx * dx + dy * dy;
+                if (r > 1 && crosses_ground(x, y, dx, dy, r)) { continue; }
                 if (d2 < any_bd) { any_bd = d2; any_best = vec2<i32>(dx, dy); }
                 if (has_back && dot(vec2<f32>(f32(dx), f32(dy)), back) >= 0.0 && d2 < bd) {
                     bd = d2;

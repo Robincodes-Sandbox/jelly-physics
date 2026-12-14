@@ -404,7 +404,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // through to its boiling point.
     let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
     var burn = 0.0;
-    if (u32(m.vapour) == 1u && open != 0u && !esc && (word >> 24u) > 0u) {
+    if (u32(m.vapour) == 1u && open != 0u && !esc && (word >> 24u) > 0u && (!pixels || !drowned(c))) {
         let cap = select(1.0, 1.0 - exp(-burn_kbeta() * pool_width(c, m.e)), burn_kbeta() > 0.0);
         let kg = burn_rate() * cap * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
         burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));

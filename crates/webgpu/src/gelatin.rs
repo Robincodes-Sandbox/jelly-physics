@@ -472,7 +472,7 @@ fn solid_at<'a>(world: &World<'_>, p: Point, bodies: impl Iterator<Item = (&'a j
             let linear = mul(r.velocity_m_s, 1. / world.sim.settings.pixel_size_m);
             (r.id, add(linear, mul([-arm[1], arm[0]], r.spin_rad_s)))
         });
-        Wall { body, grip: s.grip, restitution: s.bounce, velocity_px_s }
+        Wall { compliant: body != 0 && world.sim.bodies.gelatin_slot(body).is_some(), body, grip: s.grip, restitution: s.bounce, velocity_px_s }
     })
 }
 

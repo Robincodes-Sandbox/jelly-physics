@@ -1,4 +1,4 @@
-//! Sealed cavities, overpressure cracking & blast shattering on moving `jp-bodies` rigid bodies.
+//! Pressure cavities, overpressure cracking & blast shattering on moving `jp-bodies` rigid bodies.
 //!
 //! Each rigid body's cavity topology is computed once in its own mask frame and cached by `(body_id, edits)`.
 //! Solid shards without an enclosed cavity are cached as empty (`has_cavity = false`) so they add zero per-tick
@@ -6,36 +6,23 @@
 //! in body-local coordinates so cracks stay locked to the ring as it falls, rolls, or spins, and rupture cleanly
 //! into flying rigid-body shards via `Bodies::edit`.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+mod scan;
+use scan::{BodyCache, measure_body_pressure};
+use std::collections::{HashMap, HashSet};
 
 use jp_bodies::{Mask, Pose};
 use jp_gpu::MAX_FACE_SPEED_M_S;
 use jp_play::Matter;
-use jp_sim::Sim;
 
 use super::{
     FX_VESSEL_BURST, Fill, Vessels, WallStrength,
-    ground::{Cavity, DIRS, Wall},
+    ground::{DIRS, Wall},
     hash01,
 };
 use crate::{explosives::FX_SPALL, strike::World};
 
-const BASE_MIN_CAVITY_PX: usize = 16;
-const BASE_MAX_CAVITY_PX: usize = 28_000;
-const ABS_MAX_CAVITY_PX: usize = 260_000;
-const OPEN: u32 = u32::MAX;
 const MAX_ACTIVE_BODIES: usize = 120;
 const MAX_BODY_BURSTS_PER_TICK: usize = 4;
-
-/// Cached local cavity geometry for one rigid body at a specific `edits` revision.
-struct BodyCache {
-    edits: u32,
-    w: i32,
-    h: i32,
-    /// `0` or `OPEN` for solid/open pixels; 1-based index into `cavities` for sealed cavity pixels.
-    labels: Vec<u32>,
-    cavities: Vec<Cavity>,
-}
 
 /// Active cavity-bearing body snapshot for the current tick's readback.
 struct ActiveBody {
@@ -73,79 +60,7 @@ pub(super) struct BodyVessels {
 }
 
 impl BodyVessels {
-    pub(super) fn clear_runtime(&mut self) {
-        self.cache.clear();
-        self.damage.clear();
-        self.active.clear();
-    }
-
-    /// Ensures every non-vehicle, non-puppet, non-driven rigid body has an up-to-date local cavity cache,
-    /// prunes dead body ids, and returns true if at least one live rigid body encloses a sealed cavity.
-    pub(super) fn refresh(&mut self, sim: &Sim, density: i32) -> bool {
-        if sim.bodies.is_empty() {
-            if !self.cache.is_empty() {
-                self.cache.clear();
-                self.damage.clear();
-                self.active.clear();
-            }
-            return false;
-        }
-        let d2 = (density.max(1) as usize).saturating_mul(density.max(1) as usize);
-        let min_area = BASE_MIN_CAVITY_PX * d2;
-        let max_area = (BASE_MAX_CAVITY_PX * d2).min(ABS_MAX_CAVITY_PX);
-
-        let mut alive: HashSet<u32> = HashSet::with_capacity(sim.bodies.len());
-        let mut any_cavity = false;
-        for (body, _pose) in sim.bodies.iter() {
-            if body.driven() || sim.bodies.host_of(body.id).is_some() || sim.bodies.is_puppet(body.id) {
-                continue;
-            }
-            alive.insert(body.id);
-            let needs_scan = self.cache.get(&body.id).is_none_or(|c| c.edits != body.edits);
-            if needs_scan {
-                let entry = scan_mask(&body.mask, body.edits, min_area, max_area, &mut self.queue);
-                if !entry.cavities.is_empty() {
-                    any_cavity = true;
-                }
-                self.cache.insert(body.id, entry);
-            } else if self.cache.get(&body.id).is_some_and(|c| !c.cavities.is_empty()) {
-                any_cavity = true;
-            }
-        }
-        if self.cache.len() != alive.len() {
-            self.cache.retain(|id, _| alive.contains(id));
-            self.damage.retain(|&(id, _, _), _| alive.contains(&id));
-        }
-        any_cavity
-    }
-
-    /// True if world pixel `(wx, wy)` lies inside a sealed cavity of any cached rigid body.
-    pub(super) fn in_sealed_cavity(&self, sim: &Sim, wx: i32, wy: i32) -> bool {
-        if self.cache.is_empty() {
-            return false;
-        }
-        let s = sim.settings.pixel_size_m;
-        if s <= 0.0 {
-            return false;
-        }
-        let (px, py) = (wx as f32 + 0.5, wy as f32 + 0.5);
-        for (body, pose) in sim.bodies.iter() {
-            let Some(cached) = self.cache.get(&body.id) else { continue };
-            if cached.cavities.is_empty() {
-                continue;
-            }
-            let (ox, oy) = (pose.x_m / s, pose.y_m / s);
-            let (dx, dy) = (px - ox, py - oy);
-            let u = (dx * pose.cos + dy * pose.sin).floor() as i32;
-            let v = (-dx * pose.sin + dy * pose.cos).floor() as i32;
-            if cached.label_at(u, v).is_some() {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Evaluates over-compressed matter inside rigid-body sealed cavities, grows body-local radial cracks,
+    /// Evaluates over-compressed matter inside rigid-body cavities, grows body-local radial cracks,
     /// appends world-transformed stress/crack overlay points, and splits ruptured bodies via `Bodies::edit`.
     pub(super) fn step(vessels: &mut Vessels, world: &mut World<'_>, can_fill: bool, tick_dt: f32, peak: &mut f32, stress_points: &mut Vec<[f32; 4]>) {
         let s = world.sim.settings.pixel_size_m;
@@ -581,225 +496,6 @@ impl BodyVessels {
     }
 }
 
-impl BodyCache {
-    fn label_at(&self, u: i32, v: i32) -> Option<usize> {
-        if u < 0 || v < 0 || u >= self.w || v >= self.h {
-            return None;
-        }
-        match self.labels[(v * self.w + u) as usize] {
-            0 | OPEN => None,
-            label => Some(label as usize - 1),
-        }
-    }
-}
-
-/// Runs a fast rim flood in a body's local mask frame to find any enclosed sealed cavities.
-fn scan_mask(mask: &Mask, edits: u32, min_area: usize, max_area: usize, queue: &mut Vec<usize>) -> BodyCache {
-    let (w, h) = (mask.w, mask.h);
-    let n = (w.max(0) as usize) * (h.max(0) as usize);
-    if w < 5 || h < 5 || n == 0 || mask.material.len() != n {
-        return BodyCache { edits, w, h, labels: Vec::new(), cavities: Vec::new() };
-    }
-    let wu = w as usize;
-    let mut labels = vec![0u32; n];
-    queue.clear();
-
-    // Seed open-air pixels on the outer 1-pixel rim of the body's bounding box.
-    for x in 0..w {
-        for y in [0, h - 1] {
-            let p = y as usize * wu + x as usize;
-            if mask.material[p] == 0 && labels[p] == 0 {
-                labels[p] = OPEN;
-                queue.push(p);
-            }
-        }
-    }
-    for y in 1..h - 1 {
-        for x in [0, w - 1] {
-            let p = y as usize * wu + x as usize;
-            if mask.material[p] == 0 && labels[p] == 0 {
-                labels[p] = OPEN;
-                queue.push(p);
-            }
-        }
-    }
-
-    // Flood OPEN inward across air pixels.
-    let mut head = 0;
-    while let Some(&p) = queue.get(head) {
-        head += 1;
-        let (x, y) = ((p % wu) as i32, (p / wu) as i32);
-        if x > 0 {
-            let q = p - 1;
-            if mask.material[q] == 0 && labels[q] == 0 {
-                labels[q] = OPEN;
-                queue.push(q);
-            }
-        }
-        if x + 1 < w {
-            let q = p + 1;
-            if mask.material[q] == 0 && labels[q] == 0 {
-                labels[q] = OPEN;
-                queue.push(q);
-            }
-        }
-        if y > 0 {
-            let q = p - wu;
-            if mask.material[q] == 0 && labels[q] == 0 {
-                labels[q] = OPEN;
-                queue.push(q);
-            }
-        }
-        if y + 1 < h {
-            let q = p + wu;
-            if mask.material[q] == 0 && labels[q] == 0 {
-                labels[q] = OPEN;
-                queue.push(q);
-            }
-        }
-    }
-
-    // Collect every remaining unvisited air pixel into sealed cavities.
-    let mut cavities = Vec::new();
-    for y in 1..h - 1 {
-        let row = y as usize * wu;
-        for x in 1..w - 1 {
-            let seed = row + x as usize;
-            if mask.material[seed] != 0 || labels[seed] != 0 {
-                continue;
-            }
-            let label = cavities.len() as u32 + 1;
-            queue.clear();
-            queue.push(seed);
-            labels[seed] = label;
-            let mut hq = 0;
-            while let Some(&p) = queue.get(hq) {
-                hq += 1;
-                let (px, py) = ((p % wu) as i32, (p / wu) as i32);
-                if px > 0 {
-                    let q = p - 1;
-                    if mask.material[q] == 0 && labels[q] == 0 {
-                        labels[q] = label;
-                        queue.push(q);
-                    }
-                }
-                if px + 1 < w {
-                    let q = p + 1;
-                    if mask.material[q] == 0 && labels[q] == 0 {
-                        labels[q] = label;
-                        queue.push(q);
-                    }
-                }
-                if py > 0 {
-                    let q = p - wu;
-                    if mask.material[q] == 0 && labels[q] == 0 {
-                        labels[q] = label;
-                        queue.push(q);
-                    }
-                }
-                if py + 1 < h {
-                    let q = p + wu;
-                    if mask.material[q] == 0 && labels[q] == 0 {
-                        labels[q] = label;
-                        queue.push(q);
-                    }
-                }
-            }
-            let area = queue.len();
-            if !(min_area..=max_area).contains(&area) {
-                for &p in queue.iter() {
-                    labels[p] = OPEN;
-                }
-                continue;
-            }
-            let (mut sx, mut sy) = (0i64, 0i64);
-            let mut faces: BTreeMap<(i32, i32), (i32, i32)> = BTreeMap::new();
-            for &p in queue.iter() {
-                let (px, py) = ((p % wu) as i32, (p / wu) as i32);
-                sx += i64::from(px);
-                sy += i64::from(py);
-                for (dx, dy) in DIRS {
-                    let (nx, ny) = (px + dx, py + dy);
-                    if mask.at(nx, ny) != 0 {
-                        let (fx, fy) = faces.entry((nx, ny)).or_default();
-                        *fx += dx;
-                        *fy += dy;
-                    }
-                }
-            }
-            if faces.is_empty() {
-                for &p in queue.iter() {
-                    labels[p] = OPEN;
-                }
-                continue;
-            }
-            let (cx, cy) = (sx as f32 / area as f32, sy as f32 / area as f32);
-            let walls = faces
-                .into_iter()
-                .map(|((ux, uy), (fx, fy))| {
-                    let (rx, ry) = (ux as f32 - cx, uy as f32 - cy);
-                    let rl = rx.hypot(ry).max(1.0);
-                    let (fx, fy) = (fx as f32, fy as f32);
-                    let fl = fx.hypot(fy).max(1.0);
-                    let (nx, ny) = (0.55 * fx / fl + 0.45 * rx / rl, 0.55 * fy / fl + 0.45 * ry / rl);
-                    let len = nx.hypot(ny).max(1e-4);
-                    Wall { x: ux, y: uy, nx: nx / len, ny: ny / len, material: mask.at(ux, uy) }
-                })
-                .collect();
-            cavities.push(Cavity { area, cx, cy, walls });
-        }
-    }
-
-    if cavities.is_empty() {
-        // Free label memory immediately for solid shards without cavities.
-        labels.clear();
-        labels.shrink_to_fit();
-    }
-    BodyCache { edits, w, h, labels, cavities }
-}
-
-fn measure_body_pressure(ab: &ActiveBody, cached: &BodyCache, cid: usize) -> Option<(f32, bool)> {
-    let fill = ab.fill[cid];
-    let avg = fill.particles as f32 / cached.cavities[cid].area as f32;
-    let granular = fill.grains * 2 >= fill.particles;
-    let min_avg = if granular { 0.92 } else { 1.02 };
-    if avg < min_avg || fill.crowded == 0 {
-        return None;
-    }
-
-    let w = ab.w as usize;
-    let h = ab.h as usize;
-    let crowded = &ab.crowded[cid];
-    let stride = (crowded.len() / 160).max(1);
-    let mut core = 0.0f32;
-    for &p in crowded.iter().step_by(stride) {
-        let x = p % w;
-        let y = p / w;
-        if x == 0 || y == 0 || x + 1 >= w || y + 1 >= h {
-            continue;
-        }
-        let (mut sum, mut count) = (0u32, 0u32);
-        for row in [p - w, p, p + w] {
-            for q in row - 1..=row + 1 {
-                let (qx, qy) = ((q % w) as i32, (q / w) as i32);
-                if cached.label_at(qx, qy) == Some(cid) && ab.occ[q] > 0 {
-                    sum += u32::from(ab.occ[q]);
-                    count += 1;
-                }
-            }
-        }
-        if count >= 5 {
-            core = core.max(sum as f32 / count as f32);
-        }
-    }
-    let pressure = if granular {
-        (avg - 0.90).max(0.0) * 1.85 + (core - 1.35).max(0.0) * 0.45 + (core - 2.00).max(0.0) * 1.35
-    } else {
-        (avg - 1.01).max(0.0) * 1.45 + (core - 1.60).max(0.0) * 0.22 + (core - 2.25).max(0.0) * 1.15
-    };
-    (pressure > 0.03).then_some((pressure, granular))
-}
-
 fn body_wall_thickness(mask: &Mask, damage: &HashMap<(u32, i32, i32), f32>, body_id: u32, (gx, gy): (i32, i32), (nx, ny): (f32, f32), max_steps: i32) -> i32 {
     let mut t_px = 1i32;
     for step in 1..=max_steps {
@@ -897,79 +593,5 @@ fn launch_split_pieces(vessels: &mut Vessels, world: &mut World<'_>, pieces: &[(
         let at_m = [com_w[0] - (ry / rl) * jitter, com_w[1] + (rx / rl) * jitter];
         let p_ns = [mass * (rx / rl) * launch_spd, mass * ((ry / rl) * launch_spd + 0.5)];
         world.sim.bodies.impulse_at_bounded(pid, at_m, p_ns, s, limit);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use jp_bodies::{Bodies, Launch};
-    use jp_materials::{Settings, Table};
-
-    fn ring_mask(mat: u16, r_out: i32, wall: i32) -> Mask {
-        let r_in = r_out - wall;
-        let size = 2 * r_out + 1;
-        let mut material = vec![0u16; (size * size) as usize];
-        let seed = vec![1u8; (size * size) as usize];
-        let ro2 = (r_out as f32 + 0.35).powi(2);
-        let ri2 = (r_in as f32 - 0.15).max(0.0).powi(2);
-        for y in 0..size {
-            for x in 0..size {
-                let dx = (x - r_out) as f32;
-                let dy = (y - r_out) as f32;
-                let d2 = dx * dx + dy * dy;
-                if d2 <= ro2 && d2 >= ri2 {
-                    material[(y * size + x) as usize] = mat;
-                }
-            }
-        }
-        Mask { w: size, h: size, material, seed, units: None }
-    }
-
-    #[test]
-    fn scan_mask_detects_ring_cavity_and_rejects_solid_chunk() {
-        let mut queue = Vec::new();
-        let ring = ring_mask(10, 20, 4);
-        let cached = scan_mask(&ring, 0, 16, 28_000, &mut queue);
-        assert_eq!(cached.cavities.len(), 1);
-        assert!(cached.cavities[0].area > 600);
-        assert!(cached.label_at(20, 20) == Some(0));
-        assert!(cached.label_at(0, 0).is_none());
-
-        let solid = Mask { w: 12, h: 12, material: vec![10; 144], seed: vec![1; 144], units: None };
-        let empty = scan_mask(&solid, 0, 16, 28_000, &mut queue);
-        assert!(empty.cavities.is_empty());
-        assert!(empty.labels.is_empty());
-    }
-
-    #[test]
-    fn bodies_edit_splits_ring_along_radial_cuts() {
-        let table = Table::load().expect("materials");
-        let settings = Settings::load().expect("settings");
-        let concrete = table.id("concrete").expect("concrete").0;
-        let mask = ring_mask(concrete, 20, 4);
-        let mut bodies = Bodies::default();
-        let id = bodies.add(&table, &settings, mask.clone(), 1.0, 1.0, Launch::default()).expect("add ring");
-
-        // Cut three radial bands across top, bottom-left, and bottom-right walls.
-        let mut remove = Vec::new();
-        for y in 0..mask.h {
-            for x in 0..mask.w {
-                if mask.at(x, y) == 0 {
-                    continue;
-                }
-                let dx = x - 20;
-                let dy = y - 20;
-                let cut_top = dy > 0 && dx.abs() <= 2;
-                let cut_bl = dy < 0 && dx < 0 && (dx - dy).abs() <= 2;
-                let cut_br = dy < 0 && dx > 0 && (dx + dy).abs() <= 2;
-                if cut_top || cut_bl || cut_br {
-                    remove.push((y * mask.w + x) as u32);
-                }
-            }
-        }
-        let done = bodies.edit(&table, &settings, id, &remove).expect("split ring");
-        assert_eq!(done.pieces.len(), 3, "three radial cuts split a ring into three rigid-body arcs");
-        assert_eq!(bodies.len(), 3);
     }
 }

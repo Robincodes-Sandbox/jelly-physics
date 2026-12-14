@@ -1,3 +1,9 @@
+# Vented rings and loaded gelatin, 14 Dec
+
+- #369–#373, ADR 0133. A tight outlet can drain and still build pressure. Moving and fixed masks share the rule. Gelatin uses continuous side velocities and local rebound on another chamber. Ejection respects thin fixed floors. Water quenches flame and spark pixels. Hot fills have sharper moving seams.
+- Run `node tools/chamber-check.mjs URL`. The wet pair moved at most 0.013 px/tick late in the run, the dry stack 0.002. All 2,856 lava or cooled basalt particles survived the tar pour. The exposed-oil and flooding controls are in `gpu_fire`. More regression scenes in gelatin, overlap, live-stress and mixed checks.
+- Next open work includes #368 (fully enclosed painted pocket) and #94 (stiff-liquid buoyancy). #365 still needs an idle GPU budget run. Busy mix was 6.25 ms of 10 with air, heat and view over their individual targets.
+
 # Water at overlapping rings and platforms, 14 Dec
 
 - #366, #367, ADR 0132. Sandbox stamps displace existing and queued matter from the new wall footprint. The raw set_ground API and eraser retain their old semantics. Gelatin uses the previous support load at low speed and recovers embedded samples with a refined contact sweep.
