@@ -113,6 +113,7 @@ fn only_the_wet_part_of_a_mask_and_a_sample_of_the_grain_are_hidden() {
             id: 1,
             revision: 0,
             fixed: false,
+            pivot_m: None,
             grain_grip: false,
             depth: jp_materials::BodyDepth::HalfWide,
             gelatin_slot: None,

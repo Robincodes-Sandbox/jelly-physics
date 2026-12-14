@@ -122,19 +122,19 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     var p = parts[k];
     let x = i32(floor((p.x.x - P.ox) / P.s));
     let y = i32(floor((p.x.y - P.oy) / P.s));
-    // A deforming, filled mask seals half-cells to the pressure solve. Its
-    // exposed pixels would collect fluid indefinitely. Hollow rigid vessels
+    // A membrane or a filled beam seals half-cells to the pressure solve.
+    // Exposed pixels would collect fluid indefinitely. Hollow rigid vessels
     // need the exact pixel face to keep their load on the inside (#301).
     var word = px_word(x, y);
     if (word == 0u) {
         word = cell_word(x / 2, y / 2);
-        if (word < 2u || bodies[word - 2u].grip.y == 0u) { return; }
+        if (word < 2u || all(bodies[word - 2u].grip.yz == vec2<u32>(0u))) { return; }
     }
     if (word < 2u) { return; }
     // Back along its motion through the body: where it came in. Prefer the nearest open pixel in that entry
     // half-space (dot >= 0, so perpendicular escapes like "below" at a moving tread corner keep their scan-order tie,
     // pixel-game-4#301) so a thin 3-8 px vessel wall moving onto fluid never teleports particles out the opposite face.
-    let membrane = bodies[word - 2u].grip.y != 0u;
+    let filled = any(bodies[word - 2u].grip.yz != vec2<u32>(0u));
     let back = point_v(word - 2u, p.x) - p.v;
     let has_back = dot(back, back) > 1e-4;
     var best = vec2<i32>(0); var bd = 1 << 30;
@@ -144,7 +144,7 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         if (!has_back && any_bd < (1 << 30)) { break; }
         for (var dy = -r; dy <= r; dy++) {
             for (var dx = -r; dx <= r; dx++) {
-                if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u || (membrane && cell_word((x + dx) / 2, (y + dy) / 2) != 0u)) { continue; }
+                if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u || (filled && cell_word((x + dx) / 2, (y + dy) / 2) != 0u)) { continue; }
                 let d2 = dx * dx + dy * dy;
                 if (r > 1 && crosses_ground(x, y, dx, dy, r)) { continue; }
                 if (d2 < any_bd) { any_bd = d2; any_best = vec2<i32>(dx, dy); }
@@ -181,7 +181,7 @@ fn displace(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     var p = parts[k];
     let xy = vec2<i32>(floor((p.x - vec2<f32>(P.ox, P.oy)) / P.s));
-    if (any(xy < vec2<i32>(0)) || xy.x >= 2 * i32(P.nx) || xy.y >= 2 * i32(P.ny) || px_word(xy.x, xy.y) != 1u) { return; }
+    if (any(xy < vec2<i32>(0)) || xy.x >= 2 * i32(P.nx) || xy.y >= 2 * i32(P.ny) || px_word(xy.x, xy.y) == 0u) { return; }
     let src = xy / 2;
     let dst = kind[u32(src.y) * P.nx + u32(src.x)];
     if (dst <= 3u || dst >= P.ncell) { return; }

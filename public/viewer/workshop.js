@@ -4,6 +4,8 @@ const modes = ['release', 'pin', 'pivot', 'motor', 'hammer', 'catapult'];
 const labels = ['Release', 'Pin', 'Pivot', 'Motor', 'Hammer', 'Catapult'];
 const notes = {
   player: 'Click to place your player. Esc returns to tools.',
+  drone: 'Click in open air. Drones hover, then dive at the player.',
+  walker: 'Click above ground. Walkers chase the player along solid surfaces.',
   platform: 'Click to drop a wooden beam. Pause to add a pin before it falls.',
   pin: 'Click a piece to lock it here. The pin stays with its fragment.',
   pivot: 'Click a piece to let it swing from this point.',
@@ -77,12 +79,14 @@ export function place(kind,x,y,wood) {
   if(kind==='player'){
     id=view.spawn_runner(x,y);
     if(id!=null) {$('hose-strength').oninput();player=true;slot=1;aim=[x+40*d,y];setPlaying(true);}
+  }else if(kind==='drone' || kind==='walker'){
+    id=view.spawn_robot(kind==='drone'?1:0,x,y);
   }else if(kind==='platform'){
     id=view.platform(Math.round(x-34*d),Math.round(y-3*d),68*d,6*d,wood,config('pinned').checked);
   }else{
     id=view.workshop_place(modes.indexOf(kind),x,y,drive,strength);
   }
-  if(id!=null && kind!=='player')selected=id;
+  if(id!=null && (kind==='platform'||modes.includes(kind)))selected=id;
   line(config('help'),id==null ? (['pin','motor','pivot','release'].includes(kind)?'Pick a loose body or isolated drawing.':'Needs more open space.') : notes[kind]);
   document.activeElement?.blur();
   return true;

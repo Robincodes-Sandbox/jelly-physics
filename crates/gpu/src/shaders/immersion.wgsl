@@ -123,6 +123,56 @@ fn cover_bed(c: u32) {
     }
 }
 
+// A ring or abutment can cut the horizontal sightline to both banks.
+// Use the water on either side of a thin deck, never a distant free surface.
+fn deck_bank(c: u32, step_y: i32) -> u32 {
+    let stride = i32(ctl.vw) * step_y;
+    for (var side = 0u; side < 3u; side++) {
+        var x = c;
+        // At a junction, sample along the same deck away from the wall.
+        if (side != 0u) {
+            let dx = select(-1,1,side==2u);
+            for (var k = 0u; k < 8u*cfg.b; k++) {
+                let next = u32(i32(x)+dx);
+                if (next/ctl.vw != c/ctl.vw || (terrain(next)>>24u) != 254u) { break; }
+                x = next;
+            }
+            if (x == c) { continue; }
+        }
+        var gap_px = 0u;
+        for (var i = 1u; i <= 32u*cfg.b; i++) {
+            let q = u32(i32(x) + i32(i)*stride);
+            let next = u32(i32(q)+stride);
+            if (q >= npix() || next >= npix()) { return c; }
+            let t = terrain(q) >> 24u;
+            if (t == 254u) { continue; }
+            if (t == 255u) { break; }
+            if (t != 0u || grain_at(q)) { return c; }
+            let m = liquid_at(q);
+            if (m == 0u && gap_px < 2u*cfg.b) { gap_px++; continue; }
+            // A pressure margin at a curved wall may be only one pixel
+            // deep. The far face must independently confirm this liquid.
+            if (m != 0u) { return q; }
+            break;
+        }
+    }
+    return c;
+}
+
+fn wet_deck(c: u32) -> bool {
+    let above = deck_bank(c, 1);
+    if (above == c) { return false; }
+    let below = deck_bank(c, -1);
+    let m = liquid_at(above);
+    if (below == c || liquid_at(below) != m) { return false; }
+    let opacity = 1.0 - exp(-0.65 * extinction(m));
+    let f = f32(c-below) / f32(above-below);
+    let tint = mix(bytes_rgb(img[below]), bytes_rgb(img[above]), f);
+    front_layer(c, select(below, above, f > 0.5), tint, select(opacity, 1.0, opacity > 0.94));
+    atomicOr(&dens[edge_at()+c], BED_COVER);
+    return true;
+}
+
 // Falling sheet over a body. Trace to an actual descending column, stopping at fixed ground,
 // grains or a gap. A narrow stream leaves the rest of the body in front of the falling water.
 @compute @workgroup_size(256)
@@ -130,7 +180,7 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
     if (!body_at(c)) { cover_bed(c); return; }
-    var best = vec2<u32>(c, 0u);
+    if ((terrain(c) >> 24u) == 254u && wet_deck(c)) { return; }
     var gap_px = 0u;
     for (var k = 1u; k <= 120u; k++) {
         let q = c + k * ctl.vw;
@@ -167,8 +217,9 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     var air_run = 0u;
     var longest = 0u;
     var solids = 0u;
-    for (var j = 1u; j <= 384u; j++) {
-        if (j > min(room, 128u * cfg.b)) { break; }
+    for (var j = 1u; j <= 768u; j++) {
+        // A fully submerged bridge can be longer than the usual wake.
+        if (j > min(room, 256u * cfg.b)) { break; }
         let c = a+j;
         let l = liquid_at(c);
         if (l != 0u) {
@@ -176,15 +227,23 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
             break;
         }
         if ((terrain(c) >> 24u) == 255u) { return; }
-        if (terrain(c) != 0u || grain_at(c)) {
+        // A pressure face can leave a one-pixel slit. Count only pixels
+        // directly between a moving mask and this same pool as supported.
+        var support = terrain(c) != 0u || grain_at(c);
+        if (!support && c >= ctl.vw && c + ctl.vw < npix()) {
+            support = (body_at(c+ctl.vw) && liquid_at(c-ctl.vw) == m) ||
+                      (body_at(c-ctl.vw) && liquid_at(c+ctl.vw) == m);
+        }
+        if (support) {
             solids++;
             air_run = 0u;
         } else {
             air_run++;
             longest = max(longest, air_run);
+            if (longest > 32u * cfg.b) { return; }
         }
     }
-    if (span < 2u) { return; }
+    if (span < 2u || (span > 128u * cfg.b && span - solids > 6u * cfg.b)) { return; }
     let b = a+span;
     let mid = a + span / 2u;
     let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;
@@ -216,10 +275,11 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     let margin = 2u * cfg.b;
     let flanked = a % ctl.vw >= margin && b % ctl.vw + margin < ctl.vw &&
         liquid_at(a-margin) == m && liquid_at(b+margin) == m;
-    for (var j = 1u; j <= 384u; j++) {
+    for (var j = 1u; j <= 768u; j++) {
         if (j >= span) { break; }
         let c = a+j;
         let f = f32(j) / f32(span);
+        if ((terrain(c) >> 24u) == 254u && (atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
         let grain_here = grain_at(c);
         var alpha = select(opacity, 1.0, opaque);
         if (grain_here) {

@@ -36,6 +36,20 @@ footer{display:flex;gap:18px;margin-top:20px}
 </style>
 <header><h1>Jelly Physics / Workshop</h1><a href="../../?setup=@workshop">Play Workshop</a></header>
 <main>
+<section id="patrol">
+<h2>Workshop patrol</h2>
+<p>Two walkers guard the bridge. Drones dive from above and pull away after contact. Choose <strong>5 Hose</strong>, pick water and raise the pressure to <strong>120 kPa</strong> to push them back.</p>
+<figure>
+<img class="depth" src="patrol.png" width="1024" height="440" style="max-width:100%;height:auto" alt="A helmeted worker between two walkers on a wooden deck, with two drones overhead and a glowing cube on the right.">
+<figcaption>Press Esc to return to Tools. Choose <strong>Place</strong>, then <strong>Walker</strong> or <strong>Drone</strong> under Enemies. Choose Player to take control again.</figcaption>
+</figure>
+<h2>Water around a support</h2>
+<p>Each test starts with 24,800 water particles. On the left the beam turns on a pivot. On the right a ring crosses a pinned beam.</p>
+<figure>
+<img class="depth" src="pivots.png" width="1032" height="712" style="max-width:100%;height:auto" alt="Before and after views of a submerged hinged deck and ring. The corrected waterline rises, the wood takes on the water colour and a bright halo disappears.">
+<figcaption>The earlier build is on top. Below, both pools retain all 24,800 particles. The pivot had packed 578 particles into one cell. Four normally fit.</figcaption>
+</figure>
+</section>
 <section id="footing">
 <h2>Walking over soil</h2>
 <p>Hold A or D to cross a slope. The boots press into loose ground. Jump to clear a steep bank.</p>
@@ -43,7 +57,7 @@ footer{display:flex;gap:18px;margin-top:20px}
 <img class="depth" src="footing.png" width="1452" height="342" style="max-width:100%;height:auto" alt="At three equal times the earlier player digs into the soil. The current player climbs the slope, reaches the crest and steps off the far side.">
 <figcaption>Same ridge, same 150 ticks of walking. The earlier build is on top. Below, the worker travels 184 pixels and leaves the ridge standing.</figcaption>
 </figure>
-<p style="margin-top:14px">Choose <strong>5 Hose</strong> and a material. Drag <strong>Pressure</strong> between 1 and 24 kPa. Try honey at 6 kPa. Walk up to a wall while pouring, then step back to free the nozzle.</p>
+<p style="margin-top:14px">Choose <strong>5 Hose</strong> and a material. Drag <strong>Pressure</strong> between 1 and 120 kPa. Try honey at 6 kPa. Walk up to a wall while pouring, then step back to free the nozzle.</p>
 </section>
 <section id="motion">
 <h2>Swimming and pouring</h2>

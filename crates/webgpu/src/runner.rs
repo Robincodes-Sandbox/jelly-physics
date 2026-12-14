@@ -51,7 +51,7 @@ impl GpuView {
         jp_scene::scenes::sandbox_density_at(self.sim.settings.pixel_size_m, self.sim.settings.play_pixel_m).clamp(1, 3)
     }
 
-    fn surroundings(&self, r: &Runner, id: u32) -> impl Fn(i32, i32) -> Cell + '_ {
+    pub(crate) fn surroundings(&self, at: [f32; 2], id: u32) -> impl Fn(i32, i32) -> Cell + '_ {
         let s = self.sim.settings.pixel_size_m;
         let d = self.play_density() as f32;
         let around: Vec<_> = self
@@ -63,8 +63,8 @@ impl GpuView {
                 b.id != id
                     && b.mask.w.max(b.mask.h) > 2 * d as i32
                     && self.sim.bodies.mask_visible(b.id)
-                    && (p.x_m / s - r.at[0]).abs() <= reach
-                    && (p.y_m / s - r.at[1]).abs() <= reach
+                    && (p.x_m / s - at[0]).abs() <= reach
+                    && (p.y_m / s - at[1]).abs() <= reach
             })
             .collect();
         let water = self.sim.table.id("water").map_or(0, |m| m.0);
@@ -126,7 +126,7 @@ impl GpuView {
             }
         }
         let mut contacts = Vec::new();
-        let get = self.surroundings(r, id);
+        let get = self.surroundings(r.at, id);
         r.step(dt, s, self.sim.settings.gravity_m_s2, impulse, &get, |c, p, j| contacts.push((c.body - 1, p, j)));
         drop(get);
         for (target, at, j) in contacts {
@@ -247,7 +247,7 @@ impl GpuView {
             return None;
         }
         let r = Runner::new([x, y - 18. * d as f32], d);
-        if r.at[1] < 0. || r.shape().hit(r.at, &self.surroundings(&r, self.player.as_ref().map_or(u32::MAX, |p| p.id))).is_some() {
+        if r.at[1] < 0. || r.shape().hit(r.at, &self.surroundings(r.at, self.player.as_ref().map_or(u32::MAX, |p| p.id))).is_some() {
             return None;
         }
         let id = self.put_player(r, 1)?;
@@ -269,7 +269,7 @@ impl GpuView {
         if pressure_pa.is_finite()
             && let Some(p) = &mut self.player
         {
-            p.hose_pressure_pa = pressure_pa.clamp(1000., 24000.);
+            p.hose_pressure_pa = pressure_pa.clamp(1000., 120000.);
         }
     }
 

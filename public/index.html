@@ -419,7 +419,7 @@ body.phone #work-light{right:82px}
   <div id="slots"></div>
   <select id="runner-material" aria-label="Hose material" hidden></select>
   <label id="hose-power" hidden>Pressure
-    <input id="hose-strength" type="range" min="1" max="24" step="1" value="6" aria-label="Hose pressure">
+    <input id="hose-strength" type="range" min="1" max="120" step="1" value="6" aria-label="Hose pressure">
     <output id="hose-reading" for="hose-strength">6 kPa</output>
   </label>
   <span class="move-hint">A D move · Hold W to swim up and jump out · S duck / dive · Click to use</span>
@@ -454,7 +454,9 @@ body.phone #work-light{right:82px}
   <select id="brush" hidden></select>
   <div id="blob-options" class="blob-options" hidden aria-label="Placement options">
     <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option><option value="gelatin">Gelatin cube</option>
-      <option value="player">Player</option><optgroup label="Workshop">
+      <option value="player">Player</option>
+      <optgroup label="Enemies"><option value="drone">Drone</option><option value="walker">Walker</option></optgroup>
+      <optgroup label="Workshop">
       <option value="platform">Platform</option><option value="pin">Pin</option><option value="pivot">Pivot</option><option value="release">Unpin</option>
       <option value="motor">Motor</option><option value="hammer">Hammer</option><option value="catapult">Catapult</option></optgroup></select></label>
     <label data-start-pin hidden><input type="checkbox" data-pinned> Pin at centre</label>

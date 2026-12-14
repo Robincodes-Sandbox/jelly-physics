@@ -35,6 +35,9 @@ try {
     const { default: init, GpuView } = await import(new URL('viewer/gpu/jp_webgpu.js', root));
     await init();
     const canvas = document.querySelector('canvas');
+    const submit = GPUQueue.prototype.submit;
+    let queue;
+    GPUQueue.prototype.submit = function (...args) { queue = this; return submit.apply(this, args); };
     const view = await GpuView.create_sandbox(canvas, 188, 140, 0.015, 0.015, 32_000);
     view.game_world(196, 144);
     const ids = Object.fromEntries(JSON.parse(view.materials()).map(m => [m.name, m.id]));
@@ -49,6 +52,8 @@ try {
         if (!Number.isFinite(view.vmax()) || view.vmax() > 18 || view.body_speed() > 20 || view.substeps() > 24) {
           throw new Error('Solver exceeded the motion guard');
         }
+        // Drain each physical tick so contact readback doesn't depend on the display refresh rate.
+        await queue.onSubmittedWorkDone();
         await read();
         await new Promise(requestAnimationFrame);
       }

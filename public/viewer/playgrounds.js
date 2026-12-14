@@ -1,6 +1,6 @@
 // Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
 export const PLAYGROUNDS = [
-  { id: '@workshop', name: 'Workshop', description: 'Player, pinned bridge and lava light' },
+  { id: '@workshop', name: 'Workshop', description: 'Player, patrols and a bridge over lava' },
   { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
   { id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
   { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
@@ -30,6 +30,11 @@ export function layPlayground(id, view, worldW, worldH, wall) {
     view.spawn_runner(X(0.5), deck + 21*d);
     if (width >= 225) view.spawn_gelatin_sized(X(0.84), deck + 27*d, ids.lava, 0);
     if (width >= 320 && height >= 190) view.workshop_place(4, X(0.2), deck + 63*d, 0.65, 1);
+    const compact = width < 225;
+    view.spawn_robot(0, X(compact ? 0.16 : 0.30), deck + 11*d);
+    view.spawn_robot(0, X(compact ? 0.84 : 0.68), deck + 11*d);
+    view.spawn_robot(1, X(0.71), Math.min(worldH - 12*d, deck + 85*d));
+    if (!compact) view.spawn_robot(1, X(0.37), Math.min(worldH - 12*d, deck + 101*d));
   } else if (id === '@levels') {
     rect('brick', 0, 0.16, 0.73, 0.195);
     rect('brick', 0.27, 0.35, 1, 0.385);

@@ -119,7 +119,7 @@ async function measure({base,name}){
     if(speck)rect('sand',94,65,95,66);
     let minReach=24,firstJet=0,crossed=false;
     v.runner_hose(ids.water);
-    v.runner_hose_pressure(high?24000:1000);
+    v.runner_hose_pressure(high?120000:1000);
     v.runner_hose_pressure(NaN);
     for(let t=0;t<60;t++){
       v.runner_input(blocked?1:0,false,false,208,33,t>=40&&!speck,5);
@@ -142,7 +142,7 @@ async function measure({base,name}){
     }
     const reach=Math.hypot(a[16]-a[14],a[17]-a[15]);
     Object.assign(data,{x:num(a[0]),reach:num(reach),clear:a[20],pa:a[22],far:num(far),fast:num(fast),firstJet:num(firstJet),minReach:num(minReach),crossed});
-    ok(a[22]===(high?24000:1000),'pressure lost');
+    ok(a[22]===(high?120000:1000),'pressure lost');
     if(blocked){
       ok(a[0]>100&&a[0]<112&&a[16]<(bank?120:117)&&reach<10,'approach and stop');
       ok(!a[20] && !far,'obstructed nozzle emitted water');
@@ -159,7 +159,7 @@ async function measure({base,name}){
         ok(fg.getImageData(27,27,6,6).data.some(Boolean),'missing sleeve');
       }
     }else if(speck)ok(crossed&&minReach>23&&a[20],'isolated grain obstructs hose');
-    else ok(high?firstJet>4&&far>190:firstJet>0.6&&firstJet<2.5&&far>120&&far<155,'pressure did not affect jet');
+    else ok(high?firstJet>12&&firstJet<19&&far>190:firstJet>0.6&&firstJet<2.5&&far>120&&far<155,'pressure did not affect jet');
   }else if(name==='walk-jump'){
     // Land on soil, jump, then idle. Count grains carried over the bank.
     if(v.spawn_runner(120,68)==null)throw Error('placement');

@@ -42,6 +42,11 @@ impl Bodies {
     pub fn pinned_fixed(&self, id: u32) -> bool {
         self.pins.get(&id).is_some_and(|b| b.pin.mode == JointMode::Fixed)
     }
+    pub fn pivot_m(&self, id: u32) -> Option<[f32; 2]> {
+        // Only a passive hinge has no prescribed drive impulse. Powered
+        // joints keep the existing contact predictor for their stroke.
+        self.pins.get(&id).filter(|b| b.pin.mode == JointMode::Pivot).map(|b| b.pin.at_m)
+    }
     pub fn pin_mut(&mut self, id: u32) -> Option<&mut Pin> {
         self.pins.get_mut(&id).map(|b| &mut b.pin)
     }

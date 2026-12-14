@@ -117,7 +117,7 @@ fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
     let since = max(state[1] + 1u, select(0u, frame - (HIST - 1u), frame >= HIST - 1u));
     for (var k = 0u; k < HIST - 1u; k++) {
         let f = since + k;
-        if (f >= frame || bodies[b].grip.y != 0u) { break; }
+        if (f >= frame || bodies[b].grip.y != 0u || bodies[b].grip.w != 0u) { break; }
         let h = hist[(f % HIST) * MAX_BODIES + b];
         if (h.w == f) { v += bitcast<vec2<f32>>(h.xy); w += bitcast<f32>(h.z); }
     }
@@ -135,6 +135,8 @@ fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
 fn fall(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = id.x;
     if (b >= min(state[2], MAX_BODIES)) { return; }
+    // The pivot cannot fall. The rigid joint advances its gravity torque.
+    if (bodies[b].grip.w != 0u) { return; }
     let gravity = vec3<f32>(0.0, -P.g * P.dt, 0.0);
     var change = gravity;
     if (bodies[b].grip.y != 0u && state[0] > state[5]) {

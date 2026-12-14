@@ -447,6 +447,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.clear_entities();
         self.player = None;
+        self.robots.clear();
         self.carried = Default::default();
         self.props.clear();
         let mut restored_bodies = 0u32;

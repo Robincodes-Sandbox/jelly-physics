@@ -1,4 +1,4 @@
-// ADR 0132. The Platforms screenshot and controls with no cubes or no water.
+// ADRs 0132 and 0143. The Platforms screenshot and controls with no cubes or no water.
 // node tools/overlap-check.mjs URL [rings scene dry many queued]
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
 try {
-  const cases = ['rings', 'scene', 'dry', 'many', 'queued'];
+  const cases = ['rings', 'scene', 'dry', 'many', 'queued', 'bridge', 'pivot', 'crossing', 'queued-bridge', 'pin-turn', 'thin', 'eccentric'];
   const scenes = process.argv.slice(3);
   for (const name of scenes.length ? scenes : cases) {
     assert.ok(cases.includes(name), 'unknown workload');
@@ -24,13 +24,30 @@ try {
     await page.goto(url);
     const result = await page.evaluate(run, { base: base.href, name });
     const { samples, pressure } = result;
+    if (process.env.FRAMES) await page.locator('canvas').screenshot({path:process.env.FRAMES+'-'+name+'.png'});
     const end = samples.at(-1);
+    if(result.pool)console.log(name, JSON.stringify({angle:result.angle,wall:result.wall,halo:result.halo,slit:result.slit,dry:result.dry,deck:result.profile[4],rms:samples.map(s=>s.rms)}));
     console.log(name, JSON.stringify({ ...end, peakMps: Math.max(...samples.map(s => s.peakMps)), ruptured: pressure.ruptured_cells }));
-    const expected = name === 'queued' ? 60940 : samples[0].water;
-    if (name !== 'dry') assert.ok(expected > 50000, 'the pool must be filled');
+    const expected = name === 'queued' ? 60940 : name.startsWith('queued-') ? 24800 : samples[0].water;
+    if (name !== 'dry') assert.ok(expected > (result.pool ? 24000 : 50000), 'the pool must be filled');
     for (const row of samples) {
       assert.equal(row.water, expected, 'water lost under a stamp or during settling');
       assert.ok(row.peakMps < 12, 'unforced pressure spike');
+    }
+    if (result.pool) {
+      assert.ok(result.wall<120, 'water has overwritten a wall pixel');
+      if(name==='crossing'){
+        assert.ok(result.halo<18, 'bright water halo underneath submerged ring');
+        assert.equal(result.slit,0,'unfilled row between support and pool at ring');
+        assert.equal(result.dry,0,'dry wood visible at the junction');
+      }
+      if (['bridge','pivot','queued-bridge','pin-turn','crossing'].includes(name)) {
+        assert.ok(result.profile[4][0] < 152 && result.profile[4][2] > 67, 'submerged beam shows dry wood');
+        assert.ok(result.profile[2][2]>70 && result.profile[6][2]>70, 'black stripe at pressure face');
+      }
+      assert.ok(end.top > 104 && end.top < 121, 'displaced liquid level outside the expected range');
+      assert.ok(end.rms < 0.15 && end.densest < 24 && end.spin < 0.3, 'late energy or compression at support');
+      if (name==='pivot') assert.ok(end.rms < 0.02 && end.spin < 0.02, 'symmetric hinge failed to settle');
     }
     assert.equal(pressure.ruptured_cells, 0, 'placing a wall over a pool overpressurised the ring');
     // Four particles normally fill a pressure cell. Measure the tail as well
@@ -50,7 +67,8 @@ async function run({ base, name }) {
   const { layPlayground } = await import(new URL('viewer/playgrounds.js', base).href);
   await mod.default();
   const canvas = document.querySelector('canvas');
-  const [w, h] = [480, 204];
+  const pool=['bridge','pivot','crossing','queued-bridge','pin-turn','thin','eccentric'].includes(name);
+  const [w, h] = pool?[256,176]:[480, 204];
   canvas.width = w;
   canvas.height = h;
   let queue;
@@ -66,7 +84,7 @@ async function run({ base, name }) {
   const cube = name === 'scene' || name === 'dry';
   const wet = name !== 'dry';
   const samples = [];
-  let last, shift = 0, wobble = 0, peak = 0;
+  let last, shift = 0, wobble = 0, peak = 0, spin = 0;
   async function tick(n) {
     for (let i = 0; i < n; i++) {
       v.sense();
@@ -80,6 +98,7 @@ async function run({ base, name }) {
         clearTimeout(timer);
       }
       const st = [...v.gelatin_state()];
+      if(pool)spin = Math.max(spin,Math.abs(v.mounts()[5]||0));
       if (st[0] !== 0 || st.length !== (cube ? 46 : 2)) throw Error('chamber burst or disappeared');
       peak = Math.max(peak, v.vmax(), v.body_speed());
       if (!(peak < 32 && v.substeps() < 24 && st.every(Number.isFinite)) || v.failed()) throw Error(JSON.stringify({ name, i, peak, failure: v.failed() }));
@@ -94,21 +113,59 @@ async function run({ base, name }) {
     }
     const p = v.copy(), speeds = [];
     const bins = new Uint32Array(w * h / 4);
-    let crowded = 0, densest = 0;
+    let crowded = 0, densest = 0, square = 0, cell;
+    const heights = new Float32Array(w);
     for (let i = 0; i < p.length; i += 5) {
       if (p[i + 4] !== ids.water) continue;
       speeds.push(Math.hypot(p[i + 2], p[i + 3]));
+      square+=p[i+2]**2+p[i+3]**2;
+      const col=Math.floor(p[i]);
+      heights[col]=Math.max(heights[col],p[i+1]);
       const k = Math.floor(p[i] / 2) + (w / 2) * Math.floor(p[i + 1] / 2);
       if (++bins[k] > 8) crowded++;
-      densest = Math.max(densest, bins[k]);
+      if(bins[k]>densest){densest=bins[k];cell=[2*(k%(w/2)),2*Math.floor(k/(w/2))];}
     }
     speeds.sort((a, b) => a - b);
     const round = x => Math.round((x ?? 0) * 1000) / 1000;
     samples.push({
-      tick: v.copy_tick(), water: speeds.length, crowded, densest, p99Mps: round(speeds[Math.floor(speeds.length * 0.99)]),
+      tick: v.copy_tick(), water: speeds.length, crowded, densest, cell, p99Mps: round(speeds[Math.floor(speeds.length * 0.99)]),
+      rms: round(Math.sqrt(square/Math.max(1,speeds.length))), top: round(heights.sort()[w>>1]), spin: round(spin),
       peakMps: round(peak), centrePx: round(shift), rimPx: round(wobble),
     });
-    peak = shift = wobble = 0;
+    spin = peak = shift = wobble = 0;
+  }
+  if (pool) {
+    v.set_lighting(false);
+    v.paint(ids.water,4,4,252,104);
+    if(name!=='queued-bridge')await tick(40);
+    const pivot=['pivot','pin-turn','thin','eccentric'].includes(name);
+    if(v.platform(44,57,168,name==='thin'?5:10,ids.wood,!pivot)==null)throw Error('bridge refused');
+    if(pivot&&v.workshop_place(2,name==='eccentric'?103:128,name==='thin'?59:62,0,1)==null)throw Error('pivot refused');
+    if(name==='crossing'&&!v.paint_vessel_world(0,ids.concrete,128,76,43,5))throw Error('ring refused');
+    if(name==='pin-turn'){
+      await tick(12);
+      if(v.workshop_place(1,128,62,0,1)==null)throw Error('pin refused');
+    }
+    for(const n of [8,60,120,120])await tick(n);
+    if(name==='eccentric'){
+      for(let i=0;i<6;i++)await tick(180);
+    }
+    v.present();
+    const f=document.createElement('canvas');f.width=w;f.height=h;
+    const ctx=f.getContext('2d');ctx.drawImage(canvas,0,0);
+    await queue.onSubmittedWorkDone();
+    const pixels=ctx.getImageData(0,0,w,h).data;
+    const rgb=(x,y)=>{const i=4*((h-1-y)*w+x);return [...pixels.subarray(i,i+3)];};
+    const profile=[54,55,56,57,60,66,67,68].map(y=>rgb(128,y));
+    const wall=Math.max(...Array.from({length:90},(_,i)=>Math.max(rgb(3,10+i)[2],rgb(w-4,10+i)[2])));
+    const halo=rgb(128,23)[2]-rgb(60,23)[2];
+    const slit=Array.from({length:166},(_,i)=>rgb(45+i,56)).filter(col=>Math.max(...col)<48).length;
+    let dry=0;
+    for(let y=57;y<67;y++)for(let x=45;x<211;x++){
+      const [r,,b]=rgb(x,y);
+      if(r-b>60)dry++;
+    }
+    return {wall,halo,slit,dry,profile,angle:v.mounts()[4],samples,pressure:JSON.parse(v.vessels_info()),pool};
   }
   layPlayground('@platforms', v, w, h, 4);
   if (cube) {
@@ -129,5 +186,13 @@ async function run({ base, name }) {
     v.paint(ids.wood, 265, 61, 399, 67);
   }
   for (const n of [5, 30, 80, 120, 120, 120]) await tick(n);
+  v.present();
+  const frame=document.createElement('canvas');
+  frame.width=w;frame.height=h;
+  const ctx=frame.getContext('2d');
+  ctx.drawImage(canvas,0,0);
+  const pixels=ctx.getImageData(0,0,w,h).data;
+  if(!pixels.some((value,i)=>i%4===2 && value>50 && value<250))throw Error('empty overlap frame');
+  await queue.onSubmittedWorkDone();
   return { samples, pressure: JSON.parse(v.vessels_info()) };
 }

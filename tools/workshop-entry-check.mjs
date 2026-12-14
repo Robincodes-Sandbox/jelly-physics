@@ -54,6 +54,13 @@ try {
         });
         assert.ok(stream>12,'play pointer must emit selected sand');
         await page.keyboard.press('Escape');
+        const kind=page.locator('[data-entity-kind]');
+        await kind.selectOption('walker');
+        await page.mouse.click(width * .72,height * .62);
+        await page.waitForFunction(()=>jpDebug.view().robot_state().length===8);
+        await kind.selectOption('drone');
+        await page.mouse.click(width * .35,height * .47);
+        await page.waitForFunction(()=>jpDebug.view().robot_state().length===16);
         await page.locator('#setups-btn').click();
         await page.locator('[data-id="@workshop"] button').click();
       } else await open('setup=@workshop');
@@ -65,11 +72,11 @@ try {
       const result = await page.evaluate(() => {
         const v = jpDebug.view(), a = v.runner_state();
         return { hp: a[5], grounded: a[9], particles: v.particles(), mounts: v.mounts().length/14,
-          cube: v.gelatin_state().length, peak: Math.max(v.body_speed(), v.vmax()), failed: v.failed() };
+          robots: v.robot_state().length/8, cube: v.gelatin_state().length, peak: Math.max(v.body_speed(), v.vmax()), failed: v.failed() };
       });
       console.log(name, result);
       assert.ok(result.hp >= 99 && result.grounded && result.particles > 0 && !result.failed && result.peak < 30);
-      assert.ok(result.mounts >= 1 && (mobile || result.cube > 2));
+      assert.ok(result.robots >= 2 && result.mounts >= 1 && (mobile || result.cube > 2));
       if (output) await page.screenshot({path: output + '-' + name + '.png'});
       const picker=page.locator('#runner-material');
       await page.getByRole('button',{name:'5 Hose'}).click();
@@ -81,6 +88,11 @@ try {
       await page.waitForFunction(()=>jpDebug.view().runner_state()[22]===1000*Number(document.querySelector('#hose-strength').value)
         && jpDebug.view().runner_state()[22]>6000);
       assert.equal(await page.locator('#hose-reading').textContent(),await pressure.inputValue()+' kPa');
+      assert.equal(await pressure.getAttribute('max'),'120');
+      await pressure.press('End');
+      await page.waitForFunction(()=>jpDebug.view().runner_state()[22]===120000);
+      assert.equal(await page.locator('#hose-reading').textContent(),'120 kPa');
+      await pressure.blur();
       const power=await page.locator('#hose-power').boundingBox();
       assert.ok(power.x>=0 && power.x+power.width<=width && power.y+power.height<=height);
       assert.equal(await picker.locator('option:checked').textContent(),'water');

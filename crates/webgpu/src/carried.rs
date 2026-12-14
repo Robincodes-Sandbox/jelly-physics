@@ -71,6 +71,9 @@ impl GpuView {
         c.contacts = w.sensed.carried_contacts.take().unwrap_or_default();
         for (id, impulse) in c.contacts.drain(..) {
             self.props.note_contact(id, impulse / dt);
+            if let Some(e) = self.robots.iter_mut().find(|e| e.id == id) {
+                e.hits = e.hits.saturating_add(1);
+            }
         }
         self.explosives.heaves.append(&mut c.flight.heaves);
         let mut burst = false;

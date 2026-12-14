@@ -216,6 +216,7 @@ impl GpuView {
         }
         // A following pour, even while paused, must see these cells as occupied.
         self.refresh_stamps();
+        self.live.displace_stamp(id);
         Some(id)
     }
     pub fn workshop_place(&mut self, kind: u8, x: f32, y: f32, drive: f32, strength: f32) -> Option<u32> {
@@ -258,6 +259,9 @@ impl GpuView {
         self.sim.bodies.pin(id, local, mode(kind)?, s)?;
         self.set_drive(id, drive, strength, false);
         self.refresh_stamps();
+        if kind == 1 || kind >= 4 {
+            self.live.displace_stamp(id);
+        }
         Some(id)
     }
 

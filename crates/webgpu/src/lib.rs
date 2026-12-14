@@ -28,6 +28,7 @@ mod materials;
 mod objects;
 mod platforms;
 mod props;
+mod robots;
 mod runner;
 mod settle;
 mod shapes;
@@ -79,6 +80,7 @@ pub struct GpuView {
     game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
+    robots: Vec<robots::Enemy>,
     player: Option<runner::Player>,
     carried: carried::Carried,
     entities: entities::Cast,
@@ -420,6 +422,7 @@ impl GpuView {
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
+            robots: Vec::new(),
             player: None,
             carried: Default::default(),
             entities: entities::Cast::new()?,
@@ -658,6 +661,7 @@ impl GpuView {
                 self.explosives.arm_if_energetic(input.material);
             }
             self.step_carried();
+            self.step_robots(&forces);
             self.step_entities(&input, &forces);
             self.step_gelatin(&input, &forces);
         }
@@ -690,6 +694,7 @@ impl GpuView {
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.player = None;
+        self.robots.clear();
         self.carried = Default::default();
         self.clear_entities();
         self.props.clear();

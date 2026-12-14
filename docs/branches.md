@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/workshop-robots
+
+Load Workshop for two walkers and a pair of diving drones on desktop. Place more from Place → Enemies. Try 5 Hose with water at 120 kPa. See the patrol and the submerged pivot comparison at viewer/workshop/#patrol.
+
 ## feat/workshop-footing
 
 Load Workshop and walk in either direction over a fresh slope of soil or sand. With 5 Hose, choose honey and adjust Pressure from 1 to 24 kPa. Walk up to a wall and back away. Compare the same walk at viewer/workshop/#footing.
@@ -27,7 +31,7 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 
 ## feat/rendering
 
-Load Workshop. Hold A or D across a fresh pile of soil. Choose 5 Hose, select honey and try the pressure slider. Compare the walk at viewer/workshop/#footing.
+Load Workshop for two walkers and a pair of diving drones on desktop. Place more from Place → Enemies. Try 5 Hose with water at 120 kPa. See the patrol and the submerged pivot comparison at viewer/workshop/#patrol.
 
 - Hold W to swim and jump out or S to dive. See viewer/workshop/#motion. Pour sand into shallow water up to the helmet and check the boots and waist for gaps.
 

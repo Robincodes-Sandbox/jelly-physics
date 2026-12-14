@@ -29,6 +29,7 @@ pub mod place;
 pub mod preview;
 pub mod props;
 pub mod rng;
+pub mod robots;
 pub mod rocket;
 pub mod runner;
 pub mod search;

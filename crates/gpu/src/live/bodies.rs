@@ -19,6 +19,8 @@ pub struct BodyStamp<'a> {
     pub revision: u32,
     /// A background pin takes all the reaction. Use the ground boundary in the pressure solve.
     pub fixed: bool,
+    /// World-space pivot for bodies with a single rotational degree of freedom.
+    pub pivot_m: Option<[f32; 2]>,
     /// Use the granular wall coupling when the global setting is off.
     pub grain_grip: bool,
     /// Depth for loose matter only. The silhouette remains whole for contact and editing.
@@ -47,6 +49,9 @@ struct Stamped {
     id: u32,
     revision: u32,
     fixed: bool,
+    filled: bool,
+    pivot_m: Option<[f32; 2]>,
+    arm: [f32; 2],
     depth: BodyDepth,
     pose: [f32; 4],
     /// Box pixels it holds, look pixels it coloured, and the world pixel rectangle x0, y0, x1, y1 they lie in.
@@ -67,7 +72,7 @@ struct Copy {
     buf: wgpu::Buffer,
     ready: Arc<AtomicBool>,
     busy: bool,
-    ids: Vec<u32>,
+    ids: Vec<(u32, [f32; 2])>,
     substeps: u32,
     frame: u64,
 }
@@ -128,6 +133,16 @@ impl Live {
         }
     }
 
+    /// A newly drawn support can replace loose matter in a single tick.
+    /// Route that footprint once, before the ordinary moving-body sweep.
+    pub fn displace_stamp(&mut self, id: u32) {
+        if (self.rb.bound > 0 || !self.placed.is_empty())
+            && let Some(slot) = self.stamps.slots.iter().find(|slot| slot.id == id)
+        {
+            self.covered.extend_from_slice(&slot.pixels);
+        }
+    }
+
     /// The bodies from now on, in slots in the order given, at most `MAX_BODIES`; none stops the bodies' kernels.
     /// Only a body that moved, or changed slot, is stamped again, and the cells beside the bodies found again.
     pub fn set_bodies(&mut self, bodies: &[BodyStamp]) {
@@ -145,6 +160,7 @@ impl Live {
                 (Some(b), Some(s)) => {
                     s.id != b.id
                         || s.fixed != b.fixed
+                        || s.pivot_m != b.pivot_m
                         || s.depth != b.depth
                         || s.revision != b.revision
                         || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin]
@@ -170,17 +186,24 @@ impl Live {
         let rows: Vec<BodyRow> = bodies
             .iter()
             .zip(&self.stamps.spans)
-            .map(|(b, &(first, count))| {
+            .zip(&self.stamps.slots)
+            .map(|((b, &(first, count)), slot)| {
                 let rim = b.w.max(b.h) as f32 * m.p.s;
-                let (cv, cw) = bounded(b.v_m_s, b.spin_rad_s, rim);
+                let (cv, cw) = bounded(if b.pivot_m.is_some() { [0.0; 2] } else { b.v_m_s }, b.spin_rad_s, rim);
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
                 // A pressure face moves the sealed fill. Predict its motion
                 // with the mass of all four sides acting along this edge.
                 // The stamped share of the bed load remains unchanged.
                 let share = if b.gelatin_slot.is_some() { 0.25 } else { 1.0 };
-                let (im, ii) = (share * inv(b.mass_kg), share * inv(b.inertia_kg_m2));
+                // Constrain fluid prediction to the same axis as the rigid joint.
+                let (im, ii) = if b.pivot_m.is_some() {
+                    let [x, y] = slot.arm;
+                    (0.0, inv(b.inertia_kg_m2 + b.mass_kg * (x * x + y * y)))
+                } else {
+                    (share * inv(b.mass_kg), share * inv(b.inertia_kg_m2))
+                };
                 BodyRow {
-                    com: b.com_m,
+                    com: b.pivot_m.unwrap_or(b.com_m),
                     v: cv,
                     spin: cw,
                     cw,
@@ -193,7 +216,7 @@ impl Live {
                     first,
                     count,
                     pad: 0,
-                    grip: [u32::from(grip_all || b.grain_grip), u32::from(b.gelatin_slot.is_some()), 0, 0],
+                    grip: [u32::from(grip_all || b.grain_grip), u32::from(b.gelatin_slot.is_some()), u32::from(slot.filled), u32::from(b.pivot_m.is_some())],
                 }
             })
             .collect();
@@ -254,6 +277,8 @@ impl Live {
             }
             let slot = &mut st.slots[k];
             slot.fixed = b.fixed;
+            slot.pivot_m = b.pivot_m;
+            slot.arm = b.pivot_m.map_or([0.0; 2], |p| [b.com_m[0] - p[0], b.com_m[1] - p[1]]);
             slot.depth = b.depth;
             (slot.id, slot.revision, slot.pose) = (b.id, b.revision, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
             // Cut to the box and the look: a body thrown far away would otherwise walk billions of pixels here.
@@ -267,6 +292,7 @@ impl Live {
             let pitch = m.flat.pitch_px;
             // Each pixel's share of the mass, so the columns carry the body's mass exactly (ADR 0119).
             let pixels = b.colours.iter().filter(|c| c.is_some()).count();
+            slot.filled = b.w.min(b.h) >= 4 && pixels == b.w * b.h && depth == BodyDepth::Full;
             let per_px = if pixels > 0 && b.mass_kg.is_finite() { b.mass_kg / pixels as f32 } else { 0.0 };
             for y in rect[1]..rect[3] {
                 for x in rect[0]..rect[2] {
@@ -342,6 +368,7 @@ impl Live {
         st.spans.clear();
         for (k, (b, slot)) in bodies.iter().zip(&st.slots).enumerate() {
             let word = k as u32 + 2;
+            let axis = b.pivot_m.unwrap_or(b.com_m);
             // A cell belongs to this slot only if one of its pixels does. Visit the clipped box in
             // the same x-major order as the old sorted set, without allocating a tree per pixel mask.
             let (ox, oy) = m.origin_px;
@@ -356,9 +383,9 @@ impl Live {
                     if oi < 0 || oj < 0 || oi as usize >= nx || oj as usize >= ny || g.cell_at(oi as usize, oj as usize) != 0 {
                         continue;
                     }
-                    // n from the open cell into the body; r from the centre of mass to the face between.
+                    // n from the open cell into the body; r from the active axis to the face between.
                     let (n, c) = ([-dx as f32, -dy as f32], centre(i, j));
-                    let r = [c[0] + 0.5 * h * dx as f32 - b.com_m[0], c[1] + 0.5 * h * dy as f32 - b.com_m[1]];
+                    let r = [c[0] + 0.5 * h * dx as f32 - axis[0], c[1] + 0.5 * h * dy as f32 - axis[1]];
                     let e = open.entry(oj as u32 * nx as u32 + oi as u32).or_default();
                     (e[0], e[1], e[2]) = (e[0] + n[0], e[1] + n[1], e[2] + r[0] * n[1] - r[1] * n[0]);
                 }
@@ -410,9 +437,11 @@ impl Live {
             if let Ok(range) = c.buf.slice(..).get_mapped_range() {
                 let words: &[i32] = bytemuck::cast_slice(&range);
                 let (k, wet) = (1.0 / (FORCE_UNIT * c.substeps.max(1) as f32), 1.0 / c.substeps.max(1) as f32);
-                let forces = c.ids.iter().enumerate().map(|(i, &id)| {
+                let forces = c.ids.iter().enumerate().map(|(i, &(id, [rx, ry]))| {
                     let w = &words[FORCE_WORDS * i..FORCE_WORDS * (i + 1)];
-                    (id, [w[0] as f32 * k, w[1] as f32 * k, w[2] as f32 * k, w[3] as f32 * wet])
+                    // Return torque about the centre at submission time, even if the joint moved.
+                    let (fx, fy) = (w[0] as f32 * k, w[1] as f32 * k);
+                    (id, [fx, fy, w[2] as f32 * k - (rx * fy - ry * fx), w[3] as f32 * wet])
                 });
                 out.push((c.frame, forces.collect()));
                 self.stamps.applied = self.stamps.applied.max(c.frame);
@@ -452,7 +481,7 @@ impl Live {
         g.queue.submit([enc.finish()]);
         let ready = c.ready.clone();
         c.buf.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
-        (c.ids, c.substeps, c.frame, c.busy) = (st.slots.iter().map(|s| s.id).collect(), substeps, self.frame, true);
+        (c.ids, c.substeps, c.frame, c.busy) = (st.slots.iter().map(|s| (s.id, s.arm)).collect(), substeps, self.frame, true);
     }
 }
 

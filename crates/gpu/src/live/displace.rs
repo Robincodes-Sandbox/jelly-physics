@@ -38,7 +38,7 @@ impl Live {
         for p in &mut self.placed {
             let x = ((p.x[0] / m.p.s).floor() as i32 - ox) as usize;
             let y = ((p.x[1] / m.p.s).floor() as i32 - oy) as usize;
-            if x >= g.w || y >= g.rows() || g.px[y * g.w + x] == 0 {
+            if x >= g.w || y >= g.rows() || g.at(y * g.w + x) == 0 {
                 continue;
             }
             let w = g.w / 2;
@@ -92,7 +92,7 @@ fn routes(g: &Ground, covered: &[usize], floor: usize) -> Vec<u32> {
             }
         }
     }
-    let cells = || covered.iter().copied().filter(|&p| g.px[p] != 0).map(|p| p / g.w / 2 * w + (p % g.w) / 2);
+    let cells = || covered.iter().copied().filter(|&p| g.at(p) != 0).map(|p| p / g.w / 2 * w + (p % g.w) / 2);
     for c in cells() {
         if c >= w && c < (h - 1) * w && c % w > 0 && c % w < w - 1 {
             map[c] = NEW;

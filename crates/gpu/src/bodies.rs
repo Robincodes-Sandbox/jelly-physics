@@ -39,7 +39,7 @@ pub(crate) struct BodyRow {
     pub first: u32,
     pub count: u32,
     pub pad: u32,
-    /// First word requests granular grip. Second marks a side of a filled gelatin chamber.
+    /// First word requests granular grip. Then gelatin, filled rigid mask and pivot flags.
     pub grip: [u32; 4],
 }
 

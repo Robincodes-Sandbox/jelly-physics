@@ -1,6 +1,7 @@
 //! Optional setup section after the gelatin records. Reference rigid bodies by their order on disk.
 use super::{GpuView, Mask, Pose, Reader, push_f32, push_u32};
 use jp_bodies::Pin;
+use jp_play::robots::{LIMIT, Robot};
 use jp_play::runner::{MAX_SPEED, Runner};
 
 const MAGIC: &[u8; 4] = b"WKS1";
@@ -8,7 +9,7 @@ const MAGIC: &[u8; 4] = b"WKS1";
 pub(super) fn write(view: &GpuView, out: &mut Vec<u8>) {
     let bodies = &view.sim.bodies;
     let n = bodies.pins().count();
-    if n == 0 && view.player.is_none() {
+    if n == 0 && view.player.is_none() && view.robots.is_empty() {
         return;
     }
     out.extend_from_slice(MAGIC);
@@ -31,10 +32,23 @@ pub(super) fn write(view: &GpuView, out: &mut Vec<u8>) {
             push_f32(out, f);
         }
     }
+    if !view.robots.is_empty() {
+        out.extend_from_slice(b"BOT1");
+        push_u32(out, view.robots.len() as u32);
+        for e in &view.robots {
+            let r = &e.state;
+            out.push(u8::from(r.flying));
+            out.push(u8::from(r.left));
+            for f in [r.at[0], r.at[1], r.v[0], r.v[1], r.hp, r.age, r.retreat, r.flash, r.phase] {
+                push_f32(out, f);
+            }
+        }
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Setup {
+    robots: Vec<Robot>,
     mounts: Vec<(usize, Pin)>,
     player: Option<(Runner, u8)>,
 }
@@ -103,6 +117,32 @@ pub(super) fn read(tail: &mut &[u8], bodies: &[(Pose, Mask)], view: &GpuView) ->
         actor.wet = wet.clamp(0., 1.);
         setup.player = Some((actor, slot));
     }
+    if section[r.at..].starts_with(b"BOT1") {
+        r.at += 4;
+        let n = r.u32()? as usize;
+        if n > LIMIT {
+            return Err("invalid robot count".into());
+        }
+        for _ in 0..n {
+            let flying = r.u8()?;
+            let left = r.u8()?;
+            let [x, y, u, v, hp, age, retreat, flash, phase] = fields(&mut r)?;
+            if flying > 1
+                || left > 1
+                || !(0.0..=100.).contains(&hp)
+                || age < 0.
+                || !(0.0..=1.3).contains(&retreat)
+                || !(0.0..=1.).contains(&flash)
+                || !(0.0..2.).contains(&phase)
+                || u.abs().max(v.abs()) > MAX_SPEED
+                || !(-128.0..=view.sensed.w as f32 + 128.).contains(&x)
+                || !(-128.0..=view.sensed.h as f32 + 512.).contains(&y)
+            {
+                return Err("invalid robot state".into());
+            }
+            setup.robots.push(Robot { flying: flying == 1, left: left == 1, at: [x, y], v: [u, v], hp, age, retreat, flash, phase });
+        }
+    }
     *tail = &section[r.at..];
     Ok(setup)
 }
@@ -117,6 +157,9 @@ impl Setup {
         }
         if let Some((actor, slot)) = self.player {
             view.put_player(actor, slot);
+        }
+        for robot in self.robots {
+            view.put_robot(robot);
         }
     }
 }
