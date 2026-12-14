@@ -1,0 +1,560 @@
+{
+  "phase": "C4",
+  "status": "complete",
+  "branch": "controls",
+  "base": "1932a089",
+  "tickets": [
+    411,
+    416
+  ],
+  "changes": [
+    "Keep liquid from entering exposed pixels inside a pressure-closed fixed cell. Existing occupants can leave. The ordinary grain and moving body sweeps remain in use.",
+    "Record all 90 pressure cells on the half-covered shelf, the full-room packing tail, and the bright streak pixels around the other shelf. Extend the replay by nine seconds for the late-motion check."
+  ],
+  "tests": [
+    "gate: tests: 490 passed, 0 failed, 7 ignored",
+    "Browser viewer, demo, Workshop entry, 28 movement scenarios and 11 robot checks passed.",
+    "All 12 overlap cases passed. The paired replay fails on F4 at the shelf assertion and passes on C4. Its independent recorded-data check fails on all three packing and highlight metrics before the change.",
+    "Desktop and phone gelatin checks, seven live stress cases, crowded mixture and jets passed. One early comparison timed out under simultaneous compilation and multiple viewer jobs. The separate runs passed with the original watchdog.",
+    "Run node tools/controls/report.mjs C4 frames on the load captures. Timings are short browser samples on the same machine, including phone emulation.",
+    "node tools/controls/packing.mjs docs/controls/data/C4before-packing.json fails all three checks. Repeat with C4-packing.json for all three passes."
+  ],
+  "results": {
+    "before": {
+      "trace": [
+        {
+          "tick": 30,
+          "water": 60940,
+          "ledge": {
+            "max": 4,
+            "total": 360,
+            "at192": 4
+          },
+          "cell": [
+            414,
+            12
+          ],
+          "densest": 4,
+          "crowded": 0,
+          "rms": 0
+        },
+        {
+          "tick": 35,
+          "water": 60940,
+          "ledge": {
+            "max": 4,
+            "total": 149,
+            "at192": 1
+          },
+          "cell": [
+            354,
+            142
+          ],
+          "densest": 63,
+          "crowded": 3064,
+          "rms": 0.043
+        },
+        {
+          "tick": 65,
+          "water": 60940,
+          "ledge": {
+            "max": 22,
+            "total": 186,
+            "at192": 2
+          },
+          "cell": [
+            196,
+            40
+          ],
+          "densest": 156,
+          "crowded": 1486,
+          "rms": 0.198
+        },
+        {
+          "tick": 145,
+          "water": 60940,
+          "ledge": {
+            "max": 47,
+            "total": 236,
+            "at192": 26
+          },
+          "cell": [
+            248,
+            34
+          ],
+          "densest": 84,
+          "crowded": 293,
+          "rms": 0.255
+        },
+        {
+          "tick": 265,
+          "water": 60940,
+          "ledge": {
+            "max": 51,
+            "total": 240,
+            "at192": 23
+          },
+          "cell": [
+            180,
+            72
+          ],
+          "densest": 51,
+          "crowded": 169,
+          "rms": 0.015
+        },
+        {
+          "tick": 385,
+          "water": 60940,
+          "ledge": {
+            "max": 51,
+            "total": 240,
+            "at192": 23
+          },
+          "cell": [
+            180,
+            72
+          ],
+          "densest": 51,
+          "crowded": 174,
+          "rms": 0.007
+        },
+        {
+          "tick": 505,
+          "water": 60940,
+          "ledge": {
+            "max": 51,
+            "total": 240,
+            "at192": 23
+          },
+          "cell": [
+            180,
+            72
+          ],
+          "densest": 51,
+          "crowded": 174,
+          "rms": 0.004
+        }
+      ],
+      "end": {
+        "ledge": {
+          "max": 51,
+          "total": 240,
+          "at192": 23
+        },
+        "tick": 505,
+        "water": 60940,
+        "crowded": 174,
+        "densest": 51,
+        "cell": [
+          180,
+          72
+        ],
+        "p99Mps": 0.017,
+        "rms": 0.004,
+        "top": 177.713,
+        "spin": 0,
+        "peakMps": 3.816,
+        "centrePx": 0,
+        "rimPx": 0,
+        "ruptured": 0
+      },
+      "streaks": 13
+    },
+    "after": {
+      "trace": [
+        {
+          "tick": 30,
+          "water": 60940,
+          "ledge": {
+            "max": 4,
+            "total": 360,
+            "at192": 4
+          },
+          "cell": [
+            290,
+            8
+          ],
+          "densest": 4,
+          "crowded": 0,
+          "rms": 0
+        },
+        {
+          "tick": 35,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 149,
+            "at192": 2
+          },
+          "cell": [
+            354,
+            142
+          ],
+          "densest": 48,
+          "crowded": 2895,
+          "rms": 0.046
+        },
+        {
+          "tick": 65,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 136,
+            "at192": 0
+          },
+          "cell": [
+            182,
+            26
+          ],
+          "densest": 35,
+          "crowded": 1066,
+          "rms": 0.272
+        },
+        {
+          "tick": 145,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 134,
+            "at192": 0
+          },
+          "cell": [
+            168,
+            36
+          ],
+          "densest": 34,
+          "crowded": 818,
+          "rms": 0.306
+        },
+        {
+          "tick": 265,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 132,
+            "at192": 0
+          },
+          "cell": [
+            126,
+            90
+          ],
+          "densest": 9,
+          "crowded": 1,
+          "rms": 0.124
+        },
+        {
+          "tick": 385,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 130,
+            "at192": 0
+          },
+          "cell": [
+            154,
+            28
+          ],
+          "densest": 8,
+          "crowded": 0,
+          "rms": 0.03
+        },
+        {
+          "tick": 505,
+          "water": 60940,
+          "ledge": {
+            "max": 2,
+            "total": 128,
+            "at192": 0
+          },
+          "cell": [
+            158,
+            34
+          ],
+          "densest": 9,
+          "crowded": 1,
+          "rms": 0.027
+        }
+      ],
+      "end": {
+        "ledge": {
+          "max": 2,
+          "total": 128,
+          "at192": 0
+        },
+        "tick": 505,
+        "water": 60940,
+        "crowded": 1,
+        "densest": 9,
+        "cell": [
+          158,
+          34
+        ],
+        "p99Mps": 0.109,
+        "rms": 0.027,
+        "top": 178.092,
+        "spin": 0,
+        "peakMps": 4.819,
+        "centrePx": 0,
+        "rimPx": 0,
+        "ruptured": 0
+      },
+      "streaks": 0
+    },
+    "longer": {
+      "ledge": {
+        "max": 2,
+        "total": 140,
+        "at192": 2
+      },
+      "tick": 1045,
+      "water": 60940,
+      "crowded": 0,
+      "densest": 7,
+      "cell": [
+        432,
+        70
+      ],
+      "p99Mps": 0.027,
+      "rms": 0.006,
+      "top": 178.211,
+      "spin": 0,
+      "peakMps": 4.953,
+      "centrePx": 0,
+      "rimPx": 0,
+      "ruptured": 0
+    },
+    "timings": {
+      "C4before": {
+        "desktop": {
+          "samples": 475,
+          "loaded": 150,
+          "tps": 60.11,
+          "ms": [
+            7.6,
+            10.3,
+            13.4
+          ],
+          "latency": [
+            16.51,
+            2,
+            1
+          ],
+          "flash": 38,
+          "startAim": [
+            271,
+            94.16667175292969
+          ],
+          "cameraSpan": [
+            4,
+            0
+          ],
+          "runnerSpan": [
+            37.8,
+            58.69
+          ],
+          "peak": 15.64,
+          "maxSub": 2,
+          "gain": 1854
+        },
+        "phone": {
+          "samples": 478,
+          "loaded": 150,
+          "tps": 60.3,
+          "ms": [
+            8,
+            10.4,
+            13.4
+          ],
+          "latency": [
+            5.2,
+            1,
+            1
+          ],
+          "flash": 58,
+          "startAim": [
+            162,
+            155.16665649414062
+          ],
+          "cameraSpan": [
+            4,
+            0
+          ],
+          "runnerSpan": [
+            36.1,
+            47.21
+          ],
+          "peak": 16.67,
+          "maxSub": 2,
+          "gain": 1925
+        }
+      },
+      "C4": {
+        "desktop": {
+          "samples": 462,
+          "loaded": 152,
+          "tps": 59.76,
+          "ms": [
+            7.8,
+            10.7,
+            12.2
+          ],
+          "latency": [
+            7.3,
+            1,
+            1
+          ],
+          "flash": 37,
+          "startAim": [
+            271,
+            94.16667175292969
+          ],
+          "cameraSpan": [
+            4,
+            0
+          ],
+          "runnerSpan": [
+            34.2,
+            52.86
+          ],
+          "peak": 15.69,
+          "maxSub": 2,
+          "gain": 1914
+        },
+        "phone": {
+          "samples": 454,
+          "loaded": 140,
+          "tps": 60.44,
+          "ms": [
+            8.5,
+            10,
+            10.6
+          ],
+          "latency": [
+            12.4,
+            1,
+            1
+          ],
+          "flash": 58,
+          "startAim": [
+            162,
+            155.16665649414062
+          ],
+          "cameraSpan": [
+            4,
+            0
+          ],
+          "runnerSpan": [
+            30.4,
+            46.18
+          ],
+          "peak": 16.74,
+          "maxSub": 2,
+          "gain": 1955
+        }
+      },
+      "C0": {
+        "desktop": {
+          "samples": 386,
+          "loaded": 140,
+          "tps": 60.4,
+          "ms": [
+            8.3,
+            9.5,
+            10.1
+          ],
+          "latency": [
+            6.19,
+            1,
+            1
+          ],
+          "flash": 24,
+          "startAim": [
+            271,
+            97
+          ],
+          "cameraSpan": [
+            0,
+            0
+          ],
+          "runnerSpan": [
+            20.57,
+            30.03
+          ],
+          "peak": 16.96,
+          "maxSub": 2,
+          "gain": 1867
+        },
+        "phone": {
+          "samples": 379,
+          "loaded": 139,
+          "tps": 60.06,
+          "ms": [
+            8.3,
+            9,
+            9.6
+          ],
+          "latency": [
+            8.1,
+            1,
+            1
+          ],
+          "flash": 24,
+          "startAim": [
+            0,
+            0
+          ],
+          "cameraSpan": [
+            0,
+            0
+          ],
+          "runnerSpan": [
+            16.56,
+            30.03
+          ],
+          "peak": 16.91,
+          "maxSub": 2,
+          "gain": 1889
+        }
+      }
+    }
+  },
+  "measurements": [
+    "docs/controls/data/C4-overlap.log",
+    "docs/controls/data/C4-motion.json",
+    "docs/controls/data/C4-live.log",
+    "docs/controls/data/C4-mixed.log",
+    "docs/controls/data/C4-robots.log",
+    "docs/controls/data/C4settle.log"
+  ],
+  "screenshots": [
+    "docs/controls/shots/C4-shelf.png",
+    "docs/controls/shots/C4-packing-sheet.jpg",
+    "docs/controls/shots/C4before-many.png",
+    "docs/controls/shots/C4-many.png",
+    "docs/controls/shots/C4-crossing.png",
+    "docs/controls/shots/C4-pivot.png",
+    "docs/controls/shots/C4-scene.png",
+    "docs/controls/shots/C4before-phone-sheet.jpg",
+    "docs/controls/shots/C4-phone-sheet.jpg",
+    "docs/controls/shots/C4before-desktop-sheet.jpg",
+    "docs/controls/shots/C4-desktop-sheet.jpg"
+  ],
+  "videos": [
+    "docs/controls/shots/C4-desktop.webm",
+    "docs/controls/shots/C4-phone.webm",
+    "docs/controls/shots/C4before-desktop.webm",
+    "docs/controls/shots/C4before-phone.webm"
+  ],
+  "feel": "The blue shafts under the ledge disappeared. The room settles with a continuous water surface. Small ripples still move after the edit. The controls and tracking choice are unchanged.",
+  "open": [
+    "The first few ticks after placing a wall still have transient compression. The paired run peaked at 48 in one bin, then reached nine at tick 505. Placement into a completely sealed region with no outlet remains #368.",
+    "Late motion varies by replay. RMS at tick 505 was 0.027 m/s against 0.004 before in the paired run. A separate longer replay reached 0.006 at tick 1045.",
+    "Two-finger release order remains unverified on a real handset. Browser timing does not establish a hardware phone speedup."
+  ],
+  "commits": {
+    "code": "51145672",
+    "data": "bb8df3e1",
+    "shots": "41ef6d36"
+  },
+  "performance": "Under the full pressure stream, desktop p95 frame interval moved from 10.3 to 10.7 ms and phone emulation from 10.4 to 10.0 ms. Both builds sustained about 60 simulation ticks per second. No consistent performance gain measured."
+}

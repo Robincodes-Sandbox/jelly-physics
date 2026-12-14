@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
-Load ?setup=@workshop. Choose ? then Follow player for the closer view. Face left and right, run and jump. Choose Show full room in the same menu to restore the overview. Tools always returns to the full editor. See docs/receipts/F4.json, docs/controls/shots/F4-movement.mp4 and docs/controls/shots/C3-camera.mp4.
+Load ?setup=@workshop. Choose ? then Follow player for the closer view. Face left and right, run and jump. Choose Show full room in the same menu to restore the overview. Tools always returns to the full editor. See docs/receipts/F4.json, docs/controls/shots/F4-movement.mp4 and docs/controls/shots/C3-camera.mp4. Load Platforms and stamp overlapping rings in water to inspect the C4 shelf fix in docs/receipts/C4.json.
 
 ## feat/workshop-robots
 

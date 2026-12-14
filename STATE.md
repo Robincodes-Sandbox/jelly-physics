@@ -1,3 +1,7 @@
+# Workshop controls C4, 14 Dec
+
+- #411 and #416 on controls. Liquid entering a fixed half cell now respects the pressure boundary. See ADR 0145 and docs/receipts/C4.json. Run `SETTLE=1 node tools/overlap-check.mjs URL many` for the long shelf replay.
+
 # Workshop controls F4 and C3, 14 Dec
 
 - #415 and #439–444 on controls. Run `node tools/controls/check.mjs F4 FIX` and `node tools/controls/check.mjs F4 C3`. See docs/receipts/F4.json for the paired tests, routes with the mantle disabled, and filmed sand results. In Workshop open ? and choose Follow player. The default remains the full room. Camera traces and comparison film are in docs/controls. The F3 movement and HUD checks remain the baseline.
