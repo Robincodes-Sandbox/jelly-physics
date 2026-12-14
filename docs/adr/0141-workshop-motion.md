@@ -25,6 +25,22 @@ At a chamber, match all rim depths of the same slot. Accept a slit up to six pix
 only between matching banks with liquid above both. Composite sediment over the
 existing foreground so a nearly transparent grain does not remove a whole band.
 
+## Wet sand underfoot
+
+The first served replay exposed seven transparent pixels between the boots.
+The surface liquid was too broken up to qualify as a pool and the saturated
+grains too sparse to count as burial. In the sprite row pass, keep looking
+past a loose grain for a supported bank. For an incomplete row require six
+occupied samples on each flank, with sediment fourteen pixels above at least
+three samples. Only fill empty background between those banks. Stop at other
+bodies and terrain. Read final colour within this row and immutable grain flags
+above. No new dispatch or particle is needed.
+
+The fixed soles case had 100 transparent pixels before the change and zero after.
+A dry slot nearby and a walled cavity stay clear. Pass repeated names to
+`tools/depth-visual-check.mjs` to retain numbered captures of the moving bank.
+Fourteen consecutive wet replays passed all three frames each.
+
 ## Motion and feedback
 
 The ring-spreading term already handles impacts. Add loss to the slow tail of

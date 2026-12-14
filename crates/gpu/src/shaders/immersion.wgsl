@@ -130,6 +130,7 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
     if (!body_at(c)) { cover_bed(c); return; }
+    var best = vec2<u32>(c, 0u);
     var gap_px = 0u;
     for (var k = 1u; k <= 120u; k++) {
         let q = c + k * ctl.vw;
@@ -242,6 +243,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
 fn bank(c: u32, step_x: i32, reach: u32, gap_limit: u32) -> vec2<u32> {
     let x = c % ctl.vw;
     let room = select(x, ctl.vw - x - 1u, step_x > 0);
+    var best = vec2<u32>(c, 0u);
     var gap_px = 0u;
     for (var j = 1u; j <= 168u; j++) {
         if (j > min(room, reach * cfg.b)) { break; }
@@ -280,9 +282,12 @@ fn bank(c: u32, step_x: i32, reach: u32, gap_limit: u32) -> vec2<u32> {
                 !grain_at(u32(i32(above) - step_x * i32(cfg.b)))) { break; }
             depth++;
         }
-        return vec2<u32>(src, depth);
+        // A loose grain at a boot can precede the supported bank. The
+        // row pass needs the latter to cover a fully buried silhouette.
+        if (gap_limit <= 6u || depth >= 5u) { return vec2<u32>(src, depth); }
+        if (best.x == c || depth > best.y) { best = vec2<u32>(src, depth); }
     }
-    return vec2<u32>(c, 0u);
+    return best;
 }
 
 // Only read lit, non-body grain pixels here. The preceding liquid passes have
@@ -328,6 +333,51 @@ fn bury(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// A wet bed can lose both its continuous sand and liquid masks at the
+// soles. Find loose matter under sediment on each flank of this sprite row.
+fn wet_bank(edge: u32, dir: i32) -> u32 {
+    let x = edge % ctl.vw;
+    let room = select(x, ctl.vw - x - 1u, dir > 0);
+    var source = edge;
+    var grains = 0u;
+    var filled = 0u;
+    for (var i = 1u; i <= 20u; i++) {
+        if (i * cfg.b > room) { break; }
+        let q = u32(i32(edge) + dir * i32(i * cfg.b));
+        if (terrain(q) != 0u) { break; }
+        if (liquid_at(q) != 0u || grain_at(q)) {
+            filled++;
+            source = q;
+        }
+        let above = q + 14u * cfg.b * ctl.vw;
+        if (above < npix() && grain_at(above)) { grains++; }
+        if (filled >= 6u && grains >= 3u) { return source; }
+    }
+    return edge;
+}
+
+fn wet_gaps(left: u32, right: u32) {
+    let a = wet_bank(left, -1);
+    if (a == left) { return; }
+    let b = wet_bank(right, 1);
+    if (b == right) { return; }
+    for (var i = 1u; i < 228u; i++) {
+        if (a+i >= b) { break; }
+        let t = terrain(a+i) >> 24u;
+        if (t != 0u && t != 253u) { return; }
+    }
+    let ca = bytes_rgb(img[a]);
+    let cb = bytes_rgb(img[b]);
+    for (var i = 1u; i < 228u; i++) {
+        let q = a + i;
+        if (q >= b) { break; }
+        if (terrain(q) != 0u || grain_at(q) || liquid_at(q) != 0u) { continue; }
+        if (img[q] != 0u && (img[q] & 0xffffffu) != (look[0] & 0xffffffu)) { continue; }
+        let f = f32(i) / f32(b-a);
+        front_layer(q, select(a,b,f>0.5), mix(ca,cb,f), 1.0);
+    }
+}
+
 // Resolve one row across the whole sprite, including the space between boots.
 // Small liquid pockets between limbs have their own column depths and cannot
 // supply the colour of an uninterrupted foreground pool. Read the outer banks
@@ -368,6 +418,7 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     } else {
         if (left == row || right+1u >= row+ctl.vw) { return; }
+        wet_gaps(left, right);
         a = left-1u;
         b = right+1u;
         let m = liquid_at(a);

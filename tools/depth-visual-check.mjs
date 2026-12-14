@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
 const base = new URL(process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/feat-rendering/');
 const output = process.argv[3] ?? 'target/depth-visual';
-const cases = ['water','water-lit','lava','lava-2x','banks','splash','cube','large','sand','wet','dig'];
+const cases = ['water','water-lit','lava','lava-2x','banks','splash','cube','large','sand','wet','soles','dig'];
 const selected = process.argv.slice(4);
 await mkdir(output,{recursive:true});
 const browser = await chromium.launch({
@@ -26,7 +26,10 @@ try {
     await page.goto(url);
     const frames = await page.evaluate(replay,{base:base.href,name}).catch(e=>{console.error(errors.slice(0,2));throw e;});
     if (errors.length) throw Error(errors.join('\n'));
+    const previous=results.filter(r=>r.name===name).length/frames.length;
     for (const {image,marked,...row} of frames) {
+      row.name=name;
+      if(previous)row.id+='-'+(previous+1);
       const png = Buffer.from(image.split(',')[1],'base64');
       const sha256 = createHash('sha256').update(png).digest('hex');
       await writeFile(join(output,row.id+'.png'),png);
@@ -126,6 +129,9 @@ async function replay({base,name}) {
     if(cube){
       test('dyeAbove',130,87,158,98,i=>diff(dry.body,body,i)>3);
       test('missedCover',129,63,159,75,(i,x,y)=>diff(body,body,i,off(32*d,y))>3);
+    }else if(name==='soles'){
+      test('bootGaps',132,31,156,39,i=>body[i+3]<245);
+      test('drySlot',62,31,70,39,i=>body[i+3]!==0);
     }else if(pile){
       const [cx,cy]=v.runner_state();
       const x=Math.round(cx), y=Math.round(cy);
@@ -194,7 +200,12 @@ async function replay({base,name}) {
     }
   }else{
     v.set_hold_matter(true);
-    if(name==='splash'){
+    if(name==='soles'){
+      // The same slit between submerged boots and in a dry, open bank.
+      paint('water',104,30,132,42);paint('water',156,30,184,42);
+      paint('sand',104,42,132,79);paint('sand',156,42,184,79);
+      paint('sand',38,30,60,79);paint('sand',72,30,94,79);
+    }else if(name==='splash'){
       paint('water',32,30,122,38);paint('water',32,43,57,47);paint('water',79,43,122,47);
       paint('water',86,38,94,40);paint('water',102,38,113,40);
     }else if(name==='banks'){

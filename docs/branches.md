@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/workshop-motion
 
-Hold W to swim up and jump out. S dives. Try 4 Auto or 5 Hose, choose a material and hold the pointer down. Compare the swim, stream and flooded chamber at viewer/workshop/#motion.
+Hold W to swim up and jump out. S dives. Try 4 Auto or 5 Hose, choose a material and hold the pointer down. Compare the swim, stream and flooded chamber at viewer/workshop/#motion. Try pouring sand over the player in shallow water.
 
 ## feat/depth-validation
 
@@ -23,7 +23,7 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 
 ## feat/rendering
 
-Load Workshop. Hold W to swim and jump out, S to dive. Choose 4 Auto or 5 Hose and select a material. The swim and depth checks are at viewer/workshop/#motion.
+Load Workshop. Hold W to swim and jump out, S to dive. Choose 4 Auto or 5 Hose and select a material. The swim and depth checks are at viewer/workshop/#motion. Pour sand into shallow water around the boots to check the wet bank.
 
 - Hold the water tap over a tank. Water spreads in depth after landing. Try honey and sand next. See viewer/workshop/#inflow for equal pours and #coverage for close-ups of the waterline and wet sand.
 
