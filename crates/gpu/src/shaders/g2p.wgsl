@@ -20,8 +20,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per material id (ADR 0038): grain diameter, particle density over the reference, the reference's kinematic
 // viscosity, and a liquid's density over its viscosity, s/m2 (friction.rs `fluidity`, pixel-game-4#160); 0 for the rest.
 @group(0) @binding(11) var<storage, read_write> settling: array<vec4<f32>>;
-// Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
-// (settings `cfl`, 4).
+// Cells a particle may move in one substep before it counts as a blow-up: twice the most refined
+// liquid sweep (settings `cfl`, 4, times two).
 const WALK: f32 = 16.0;
 
 // x: value, y and z: the affine sums (unscaled).
@@ -105,9 +105,9 @@ fn sweep(q: ptr<function, Part>, dx: vec2<f32>) {
     for (var n = 0u; n < steps; n++) {
         let x1 = p.x + st;
         if (!solid_at(x1)) { p.x = x1; }
-        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; break; }
-        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; break; }
-        else { p.v = vec2<f32>(0.0); break; }
+        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; p.cu = vec2<f32>(0.0); break; }
+        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; p.cv = vec2<f32>(0.0); break; }
+        else { p.v = vec2<f32>(0.0); p.cu = p.v; p.cv = p.v; break; }
     }
     *q = p;
 }
@@ -137,17 +137,20 @@ fn fly(k: u32, q: Part) {
     }
     sweep(&p, dx);
     parts[k] = p;
-    atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+    let speed = bitcast<u32>(dot(p.v, p.v));
+    atomicMax(&peak, speed);
 }
 
-@compute @workgroup_size(256)
-fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
-    let k = idx(id);
+var<workgroup> peak: atomic<u32>;
+var<workgroup> grain_peak: atomic<u32>;
+
+fn advance(k: u32) {
     if (k >= P.np) { return; }
     var p = parts[k];
     if (in_band(p.x)) { fly(k, p); return; }
     let g = grid_xy(p.x);
     if (frozen(p.m, rest[u32(g.y) * P.nx + u32(g.x)])) { return; }
+    let incoming = p.v;
     let k4 = 4.0 / (P.h * P.h);
     var f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 0u);
     let gu = gather(&f, g.x, g.y - 0.5);
@@ -173,6 +176,14 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
+    let v2 = dot(p.v, p.v);
+    if (P.head_v2 > 0.0 && v2 > P.head_v2) {
+        let head = max(P.head_v2, dot(incoming, incoming));
+        let scale = sqrt(min(1.0, head / v2));
+        p.v *= scale;
+        p.cu *= scale;
+        p.cv *= scale;
+    }
     // The jam (ADR 0103): a loaded grain inside its yield keeps exp(-d) of its motion this substep. Not of the density
     // correction below: that moves no momentum, and held it left overfilled heaps shuffling awake (flour/heap).
     var keep = 1.0;
@@ -200,5 +211,18 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     sweep(&p, dx);
     parts[k] = p;
-    atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+    let speed = bitcast<u32>(dot(p.v, p.v));
+    atomicMax(&peak, speed);
+    if (grain) { atomicMax(&grain_peak, speed); }
+}
+
+// One pair of device atomics per workgroup. The two independent maxima include every substep.
+@compute @workgroup_size(256)
+fn g2p(@builtin(global_invocation_id) id: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
+    advance(idx(id));
+    workgroupBarrier();
+    if (lane == 0u) {
+        atomicMax(&stat[0], atomicLoad(&peak));
+        atomicMax(&stat[1], atomicLoad(&grain_peak));
+    }
 }

@@ -180,9 +180,16 @@ impl Gpu {
     }
 
     pub fn encode(&self, pass: &mut wgpu::ComputePass<'_>, ops: &[Op]) {
+        let (mut pipe, mut bind) = (usize::MAX, usize::MAX);
         for op in ops {
-            pass.set_pipeline(&self.pipes[op.pipe]);
-            pass.set_bind_group(0, &self.binds[op.bind], &[]);
+            if pipe != op.pipe {
+                pass.set_pipeline(&self.pipes[op.pipe]);
+                pipe = op.pipe;
+            }
+            if bind != op.bind {
+                pass.set_bind_group(0, &self.binds[op.bind], &[]);
+                bind = op.bind;
+            }
             match op.groups {
                 Dispatch::Direct([x, y]) => pass.dispatch_workgroups(x, y, 1),
                 Dispatch::Indirect(i) => pass.dispatch_workgroups_indirect(&self.indirect[i], 0),

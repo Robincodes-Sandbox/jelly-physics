@@ -8,8 +8,7 @@ fn normal_stress_obeys_its_new_yield_radius() {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let (mut gpu, _, _) = pollster::block_on(device(&instance, None)).expect("GPU for friction law");
     let params = gpu.storage_uniform(&Params { dt: 1.0, h: 1.0, ..Params::default() });
-    let source =
-        format!("{}\n@compute @workgroup_size(1) fn probe() {{ vel[0] = project_normal(mats[0], acc[0], acc[1]); }}", crate::friction::SHADER);
+    let source = format!("{}\n@compute @workgroup_size(1) fn probe() {{ vel[0] = project_normal(mats[0], acc[0], acc[1]); }}", crate::friction::SHADER);
     let module = gpu.module("normal stress law", &source, 10);
     let pipe = gpu.pipe(&module, "probe");
     let buffers: Vec<_> = (0..10).map(|_| gpu.storage("normal stress input", 2048)).collect();
@@ -117,34 +116,42 @@ fn normal_stress_obeys_its_new_yield_radius() {
 fn packed_colours_cover_every_row_once() {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
     let (mut gpu, _, _) = pollster::block_on(device(&instance, None)).expect("GPU for colour coverage");
-    let params = gpu.storage_uniform(&Params::default());
     let source = format!(
-        "{}\n@compute @workgroup_size(256) fn probe_colour(@builtin(global_invocation_id) id: vec3<u32>) {{ kind[id.x] = colour_row(id.x, cfg.nx, cfg.ny, cfg.a); }}",
+        "{}\n@compute @workgroup_size(256) fn probe_colour(@builtin(global_invocation_id) id: vec3<u32>) {{
+            if (id.x < P.ncell + nn()) {{ queue_row(id.x, 1.0); }}
+        }}",
         crate::friction::SHADER
     );
     let module = gpu.module("packed colour coverage", &source, 10);
     let pipe = gpu.pipe(&module, "probe_colour");
-    let buffers: Vec<_> = (0..10).map(|_| gpu.storage("colour output", 1024)).collect();
+    let buffers: Vec<_> = (0..10).map(|_| gpu.storage("colour output", 8192)).collect();
     let refs: Vec<_> = buffers.iter().collect();
-    for width in [1u32, 2, 3, 4, 7, 8, 15, 16] {
-        for height in [1u32, 2, 3, 7, 16] {
-            let mut all = Vec::new();
-            for colour in 0..2 {
-                let bind = gpu.bind(&module, Cfg { nx: width, ny: height, a: colour, ..Cfg::default() }, &params, &refs);
-                let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-                {
-                    let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
-                    gpu.encode(&mut pass, &[Op { pipe, bind, groups: Dispatch::Direct([1, 1]) }]);
-                }
-                gpu.queue.submit([enc.finish()]);
-                let rows: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[2], 1024).unwrap());
-                let actual: Vec<u32> = rows.into_iter().filter(|&r| r != u32::MAX).collect();
-                let expected: Vec<u32> = (0..width * height).filter(|r| (r % width + r / width) % 2 == colour).collect();
-                assert_eq!(actual, expected, "{width}x{height}, colour {colour}");
-                all.extend(actual);
+    for nx in [1u32, 2, 3, 4, 7, 8, 15, 16] {
+        for ny in [1u32, 2, 3, 7, 16] {
+            let (nc, nn) = (nx * ny, (nx + 1) * (ny + 1));
+            let params = gpu.storage_uniform(&Params { nx, ny, ncell: nc, ..Params::default() });
+            let bind = gpu.bind(&module, Cfg::default(), &params, &refs);
+            gpu.queue.write_buffer(&buffers[6], 8192 - 16, &[0; 16]);
+            let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                gpu.encode(&mut pass, &[Op { pipe, bind, groups: Dispatch::Direct([(nc + nn).div_ceil(256), 1]) }]);
             }
-            all.sort_unstable();
-            assert_eq!(all, (0..width * height).collect::<Vec<_>>());
+            gpu.queue.submit([enc.finish()]);
+            let counts: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[6], 8192).unwrap());
+            let rows: Vec<f32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[8], 8192).unwrap());
+            let mut start = 2 * nc + nn + 1;
+            for (first, n, width) in [(0, nc, nx), (nc, nn, nx + 1)] {
+                for parity in 0..2 {
+                    let colour = if first == 0 { parity } else { parity + 2 };
+                    let count = counts[counts.len() - 4 + colour as usize];
+                    let mut actual: Vec<u32> = (0..count).map(|k| rows[(start + 2 * k) as usize] as u32).collect();
+                    actual.sort_unstable();
+                    let expected: Vec<u32> = (0..n).filter(|r| (r % width + r / width) % 2 == parity).map(|r| first + r).collect();
+                    assert_eq!(actual, expected, "{nx}x{ny}, colour {colour}");
+                    start += 2 * n.div_ceil(2);
+                }
+            }
         }
     }
 }

@@ -62,10 +62,15 @@ pub(crate) fn grip_at(nx: u32, ny: u32) -> u32 {
 const GRIP_ROW_WORDS: u32 = 8 + 6;
 const GRIP_SUM_WORDS: u32 = 7;
 /// The friction's shader with the bodies' parts (ADR 0121).
-pub(crate) const SHADER: &str =
-    concat!(include_str!("shaders/friction.wgsl"), include_str!("shaders/grip_layout.wgsl"), include_str!("shaders/friction_grip.wgsl"));
+pub(crate) const SHADER: &str = concat!(
+    include_str!("shaders/friction.wgsl"),
+    include_str!("shaders/friction_active.wgsl"),
+    include_str!("shaders/grip_layout.wgsl"),
+    include_str!("shaders/friction_grip.wgsl")
+);
 /// The friction's shader without them, for the list that runs with `matter.body_friction` off.
-const SHADER_OFF: &str = concat!(include_str!("shaders/friction.wgsl"), include_str!("shaders/friction_grip_off.wgsl"));
+const SHADER_OFF: &str =
+    concat!(include_str!("shaders/friction.wgsl"), include_str!("shaders/friction_active.wgsl"), include_str!("shaders/friction_grip_off.wgsl"));
 
 /// The rows' buffers kept for `probe` and the slip: grain sums (and the pore cells, `g2p.wgsl` `slip`), bounds and face weights, impulses, the face velocities, and the
 /// position correction's face velocities once the substep sets it.
@@ -95,9 +100,11 @@ pub(crate) fn ops(
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let bodies = crate::bodies::MAX_BODIES as u32;
-    let gsum = gpu.storage("grain sums", w4(5 * nc + GRIP_SUM_WORDS * bodies));
+    let gsum = gpu.storage("grain sums", w4(5 * nc + GRIP_SUM_WORDS * bodies + 4));
     let fr = gpu.storage("friction rows", w4(grip_at(nx, ny) + nf + GRIP_ROW_WORDS * bodies + nc));
-    let acc = gpu.storage("friction impulses", w4(2 * nc + nn + 1));
+    // Two checkerboards each of cell and corner rows. Each active row carries its index and stiffness.
+    let slots = 2 * (nc.div_ceil(2) + nn.div_ceil(2));
+    let acc = gpu.storage("friction impulses", w4(2 * nc + nn + 5 + 2 * slots));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
     let zero_sums = zero(gpu, &gsum, 5 * nc);

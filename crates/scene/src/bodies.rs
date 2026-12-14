@@ -18,6 +18,8 @@ use std::collections::{BTreeMap, VecDeque};
 
 /// Steps of contact push kept a body: the browser's push lands up to three ticks late, a lost copy more.
 const HISTORY: usize = 8;
+/// Leave room for a contact to turn translation into spin below the 30 m/s viewer guard.
+const RIM_M_S: f32 = 18.0;
 
 /// What is kept per body.
 struct Shape {
@@ -59,6 +61,8 @@ impl Coupling {
         let mut pushes: Vec<(u32, [f32; 2])> = Vec::new();
         // The pushes made inside the coming step, kept out of what it says the contacts did.
         let mut pushed: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
+        let mut remaining = BTreeMap::<u32, (f32, f32)>::new();
+        let pixel = sim.settings.pixel_size_m;
         for (frame, forces) in forces {
             let late_s = last.saturating_sub(frame) as f32 * dt_s;
             for (id, f) in forces {
@@ -85,6 +89,27 @@ impl Coupling {
                         }
                     }
                 }
+                // A delayed readback can contain several pushes and can predate a fracture. Limit the
+                // accumulated change at the current rim and sweep at most two pixels of catch-up per tick.
+                let Some((body, pose)) = sim.bodies.get(id) else { continue };
+                let rim = body.mask.w.max(body.mask.h) as f32 * pixel;
+                let change = dv[0].hypot(dv[1]) + dv[2].abs() * rim;
+                if !change.is_finite() {
+                    continue;
+                }
+                let (speed, distance) = remaining.entry(id).or_insert(((4.0 * pixel / dt_s).min(6.0), 2.0 * pixel));
+                let before = pose.vx_m_s.hypot(pose.vy_m_s) + pose.spin_rad_s.abs() * rim;
+                let after = (pose.vx_m_s + dv[0]).hypot(pose.vy_m_s + dv[1]) + (pose.spin_rad_s + dv[2]).abs() * rim;
+                let mut accepted = change.min(*speed);
+                if after > RIM_M_S && after > before {
+                    accepted = accepted.min(change * (RIM_M_S - before).max(0.0) / (after - before));
+                }
+                if change > accepted {
+                    dv = dv.map(|v| v * (accepted / change));
+                }
+                *speed -= accepted;
+                let late_s = if accepted > 0.0 { late_s.min(*distance / accepted) } else { 0.0 };
+                *distance = (*distance - late_s * accepted).max(0.0);
                 for (part, d) in parts_push(sim, id, dv) {
                     sim.bodies.kick(part, [d[0], d[1]], d[2], late_s, dt_s);
                     let sum = pushed.entry(part).or_default();
@@ -99,6 +124,7 @@ impl Coupling {
             }
             let before: BTreeMap<u32, [f32; 3]> = sim.bodies.iter().map(|(b, p)| (b.id, [p.vx_m_s, p.vy_m_s, p.spin_rad_s])).collect();
             sim.outflow_kg += sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt_s);
+            sim.bodies.limit_rim_speed(pixel, RIM_M_S);
             let fall = sim.settings.gravity_m_s2 * dt_s;
             for (b, p) in sim.bodies.iter() {
                 let (Some(v0), Some(shape)) = (before.get(&b.id), self.shapes.get_mut(&b.id)) else { continue };

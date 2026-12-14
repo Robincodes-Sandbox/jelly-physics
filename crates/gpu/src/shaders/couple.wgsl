@@ -10,7 +10,7 @@ struct Body {
     wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
     grip: vec4<u32>,
 }
-// One cell beside a body: j, and `turn` 0 unless an earlier body has the same cell (then 1, applied apart).
+// One cell beside a body: j, and its turn among up to four owners. Turn one gathers turns two and three.
 struct Entry { cell: u32, turn: u32, jx: f32, jy: f32, jw: f32, slot: u32, p0: u32, p1: u32 }
 
 @group(0) @binding(2) var<storage, read_write> bodies: array<Body>;
@@ -44,11 +44,10 @@ fn bounded(b: u32) {
     var v = bodies[b].v; var w = bodies[b].w;
     if (!(abs(v.x) < 1e30 && abs(v.y) < 1e30)) { v = vec2<f32>(0.0); }
     if (!(abs(w) < 1e30)) { w = 0.0; }
-    let speed = length(v);
-    if (speed > MAX_SPEED) { v *= MAX_SPEED / speed; }
-    let most = MAX_SPEED / max(bodies[b].rim, 1e-6);
-    bodies[b].v = v;
-    bodies[b].w = clamp(w, -most, most);
+    let speed = length(v) + abs(w) * bodies[b].rim;
+    let scale = MAX_SPEED / max(MAX_SPEED, speed);
+    bodies[b].v = v * scale;
+    bodies[b].w = w * scale;
 }
 
 // The body's weight in the solve is over its stiffness (bodyvisc.wgsl `stiffen`), as a viscous face's is over its
@@ -97,7 +96,14 @@ fn couple_shared(@builtin(global_invocation_id) id: vec3<u32>) {
     let e = entries[k];
     if (e.turn != 1u || kind[e.cell] != MATTER) { return; }
     let sg = select(1.0, -1.0, cfg.b == 1u);
-    vout[e.cell] += sg * dot(vec3<f32>(e.jx, e.jy, e.jw), jd[e.slot].xyz);
+    var sum = dot(vec3<f32>(e.jx, e.jy, e.jw), jd[e.slot].xyz);
+    for (var n = 0u; n < 2u; n++) {
+        let next = select(e.p0, e.p1, n == 1u);
+        if (next == 0u) { break; }
+        let other = entries[next];
+        sum += dot(vec3<f32>(other.jx, other.jy, other.jw), jd[other.slot].xyz);
+    }
+    vout[e.cell] += sg * sum;
 }
 
 // Tick start: the CPU's velocity plus the matter's pushes it has not yet applied, ticks after `applied` and before
@@ -133,13 +139,26 @@ fn fall(@builtin(global_invocation_id) id: vec3<u32>) {
 fn kick(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = id.x;
     if (b >= min(state[2], MAX_BODIES)) { return; }
-    var d: array<f32, 3>;
-    for (var k = 0u; k < 3u; k++) {
-        d[k] = f32(forces[4u * b + k] - seen[4u * b + k]) / FN;
-        seen[4u * b + k] = forces[4u * b + k];
+    // Bound the actual impulse, including spin, before the force is copied to history or the
+    // rigid solver. A pressure singularity must not move the stamped rim several cells in one kick.
+    let at = 4u * b;
+    let raw = vec3<i32>(forces[at], forces[at + 1u], forces[at + 2u]);
+    let last = vec3<i32>(seen[at], seen[at + 1u], seen[at + 2u]);
+    let step = P.dt / FN * vec3<f32>(bodies[b].im, bodies[b].im, bodies[b].ii);
+    let delta = vec3<f32>(raw - last) * step;
+    let change = length(delta.xy) + abs(delta.z) * bodies[b].rim;
+    let limit = min(6.0, P.h / P.dt);
+    var accepted = raw;
+    if (change > limit) {
+        accepted = last + vec3<i32>(round(vec3<f32>(raw - last) * (limit / change)));
     }
-    bodies[b].v += vec2<f32>(d[0], d[1]) * P.dt * bodies[b].im;
-    bodies[b].w += d[2] * P.dt * bodies[b].ii;
+    for (var k = 0u; k < 3u; k++) {
+        forces[at + k] = accepted[k];
+        seen[at + k] = accepted[k];
+    }
+    let dv = vec3<f32>(accepted - last) * step;
+    bodies[b].v += dv.xy;
+    bodies[b].w += dv.z;
     bounded(b);
 }
 

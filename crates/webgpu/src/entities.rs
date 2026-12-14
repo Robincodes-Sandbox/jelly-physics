@@ -1,6 +1,6 @@
 //! Viewer binding for sandbox entities (ADR 0125). Puppets publish contact masks and collect impacts for jp-play.
 
-use crate::{GpuView, character::covers, strike::World};
+use crate::{GpuView, strike::World};
 use jp_base::{dmath, rng::random_u64};
 use jp_bodies::PuppetMatter;
 use jp_gpu::{BodyForces, EnvironmentRequest, Input};
@@ -363,10 +363,16 @@ fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {
 }
 
 fn surface(world: &World<'_>, x: i32, y: i32) -> Option<Surface> {
-    surface_skipping(world, x, y, &[], true)
+    surface_among(world, x, y, world.sim.bodies.iter(), true)
 }
 
-pub(crate) fn surface_skipping(world: &World<'_>, x: i32, y: i32, skip: &[u32], grains: bool) -> Option<Surface> {
+pub(crate) fn surface_among<'a>(
+    world: &World<'_>,
+    x: i32,
+    y: i32,
+    bodies: impl Iterator<Item = (&'a jp_bodies::Body, jp_bodies::Pose)>,
+    grains: bool,
+) -> Option<Surface> {
     let (w, h) = world.size();
     if x < 0 || y < 0 || x >= w || y >= h {
         return None;
@@ -377,14 +383,14 @@ pub(crate) fn surface_skipping(world: &World<'_>, x: i32, y: i32, skip: &[u32], 
     }
     let s = world.pixel_m();
     let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
-    for (body, pose) in world.sim.bodies.iter() {
-        if skip.contains(&body.id) || !world.sim.bodies.mask_visible(body.id) || !covers(&pose, &body.mask, s, wx, wy) {
-            continue;
-        }
+    for (body, pose) in bodies {
         let (dx, dy) = (wx - pose.x_m, wy - pose.y_m);
         let u = ((dx * pose.cos + dy * pose.sin) / s).floor() as i32;
         let v = ((-dx * pose.sin + dy * pose.cos) / s).floor() as i32;
         let material = body.mask.at(u, v);
+        if material == 0 || !world.sim.bodies.mask_visible(body.id) {
+            continue;
+        }
         let gelatin = world.sim.bodies.is_puppet(body.id) && world.sim.table.id(crate::gelatin::BACKING).is_some_and(|m| m.0 == material);
         if world.sim.bodies.is_puppet(body.id) && !gelatin {
             continue;

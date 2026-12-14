@@ -69,8 +69,17 @@ impl Live {
         }
         let m = &mut self.matter;
         // A weapon's matter (`emit.rs`) as the hose's: the substeps sized for the speed it was handed.
-        m.vmax = m.vmax.max(self.jet_speed).max(std::mem::take(&mut self.emit.speed));
-        let n = if self.paused || self.hold_matter { 0 } else { m.size_substeps(dt_s) };
+        let source = self.jet_speed.max(std::mem::take(&mut self.emit.speed));
+        m.vmax = m.vmax.max(source);
+        // Keep liquid travel in play units on a refined grid, at most twice the usual cell count.
+        // Grains still need the full cadence for friction. Inlets and moving rims keep it for impact.
+        let refinement = (self.world_scale * 0.015 / m.p.s).clamp(1.0, 2.0);
+        let speed = (m.vmax / refinement).max(self.grain_peak).max(source).max(self.rim_speed);
+        let n = if self.paused || self.hold_matter { 0 } else { m.size_substeps(dt_s, speed) };
+        // A sealed pocket under a moving mask can drive a single sample far past the available head.
+        // Allow the full inlet or rim speed plus a fall through the box, including fast incoming spray.
+        let drive = source.max(self.rim_speed);
+        m.p.head_v2 = if m.has_bodies { drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32 } else { 0.0 };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         let g = &m.gpu;
@@ -159,6 +168,7 @@ impl Live {
         if let Ok(range) = self.staging.slice(..).get_mapped_range() {
             let v2 = f32::from_bits(u32::from_le_bytes([range[0], range[1], range[2], range[3]]));
             self.matter.vmax = v2.max(0.0).sqrt();
+            self.grain_peak = f32::from_le_bytes([range[4], range[5], range[6], range[7]]).max(0.0).sqrt();
             let k = STAT_BYTES as usize;
             self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
             let at = (STAT_BYTES + TALLY_BYTES) as usize;

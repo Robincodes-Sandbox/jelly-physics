@@ -5,7 +5,7 @@ mod snapshot;
 
 pub(crate) use snapshot::{LEGACY_MAGIC as LEGACY_SNAPSHOT_MAGIC, MAGIC as SNAPSHOT_MAGIC};
 
-use crate::{GpuView, character::covers, entities::surface_skipping, strike::World};
+use crate::{GpuView, character::covers, entities::surface_among, strike::World};
 use jp_bodies::PuppetMatter;
 use jp_gpu::{BodyForces, GELATIN_SLOTS, GelatinLook, Input};
 use jp_materials::{Family, MaterialId};
@@ -411,9 +411,12 @@ impl GpuView {
                 }
                 let reaction = RefCell::new(Vec::new());
                 let cells = RefCell::new(std::collections::HashMap::new());
+                // A sweep samples hundreds of pixels before applying any reaction. Resolve each rigid
+                // pose once here and refresh for the next chamber after the impulses and mask edits.
+                let others: Vec<_> = world.sim.bodies.iter().filter(|(b, _)| !cube.ids.contains(&b.id)).collect();
                 let wall = |p: Point| {
                     let [x, y] = p.map(|f| f.floor() as i32);
-                    *cells.borrow_mut().entry((x, y)).or_insert_with(|| solid_at(&world, p, &cube.ids))
+                    *cells.borrow_mut().entry((x, y)).or_insert_with(|| solid_at(&world, p, others.iter().copied()))
                 };
                 let dv = dv.map(|dv| bounded(dv, 0.65 * max_speed));
                 cube.tear = cube.mesh.step(dt, gravity, max_speed, dv, wall, |c| reaction.borrow_mut().push(c));
@@ -461,9 +464,9 @@ impl GpuView {
     }
 }
 
-fn solid_at(world: &World<'_>, p: Point, skip: &[u32]) -> Option<Wall> {
+fn solid_at<'a>(world: &World<'_>, p: Point, bodies: impl Iterator<Item = (&'a jp_bodies::Body, jp_bodies::Pose)>) -> Option<Wall> {
     let [x, y] = p.map(|v| v.floor() as i32);
-    surface_skipping(world, x, y, skip, false).map(|s| {
+    surface_among(world, x, y, bodies, false).map(|s| {
         let (body, velocity_px_s) = s.rigid.map_or((0, [0.; 2]), |r| {
             let arm = sub(p, r.centre_px);
             let linear = mul(r.velocity_m_s, 1. / world.sim.settings.pixel_size_m);
@@ -496,7 +499,8 @@ fn spill(c: &mut Cube, world: &mut World<'_>, mats: Materials, edge: usize, max_
         }
         let mut open = |p: Point| {
             let [x, y] = p.map(|v| v.floor() as i32);
-            if x < 0 || y < 0 || x >= bounds.0 as i32 || y >= bounds.1 as i32 || used.contains(&(x, y)) || solid_at(world, p, &[]).is_some() {
+            if x < 0 || y < 0 || x >= bounds.0 as i32 || y >= bounds.1 as i32 || used.contains(&(x, y)) || solid_at(world, p, world.sim.bodies.iter()).is_some()
+            {
                 return false;
             }
             used.insert((x, y));

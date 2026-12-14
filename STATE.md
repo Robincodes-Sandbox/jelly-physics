@@ -1,3 +1,11 @@
+# Crowded mixing and debris, 14 Dec
+
+- #362 and #363, ADR 0131. Shared cells couple up to four moving masks. Late pushes sweep against neighbours. Fragment spin and translation share the live rim budget. Gelatin reuses rigid poses during each sweep. The liquid pressure guard allows the inlet or rim speed plus the available drop.
+- Body uploads merge changed rows. Friction reuses its active rows and stiffness, and speed reductions happen per workgroup. At 2× liquid travel uses play pixels with half-pixel collision tests. Grains, moving rims and the inlet keep the original travel limit.
+- Compare 06415db7 with the current build using `node tools/mixed-check.mjs URL mixed-2x crowded-2x crowded rings cubes jets`. Use `crowded-short` on the older viewer because its long runs hit the speed guard. Also run the pressure-fracture and moving-vessels cases in `tools/live-stress-check.mjs`.
+- Six alternating 2× mixed runs per build measured 13.36 to 24.63 median FPS (+84%). At 1× the small mix was approximately 112 FPS on both. The two native budget runs were marked busy. Worst total was 6.31 ms of 10 ms with air, heat and view above their individual allocations.
+- #364. Next check frame pacing with a second GPU-heavy page running. Record the gentle water jet travel in `tools/gelatin-check.mjs` alongside tick latency. The minimum is 2 px.
+
 # Gelatin membrane cube, 12 Dec
 
 - The sealed liquid now has subtle depth texture that follows the slosh. Lava shows brighter pockets and the released liquid uses its ordinary appearance. #360.

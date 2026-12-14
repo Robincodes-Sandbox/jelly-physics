@@ -5,7 +5,7 @@
 use super::Live;
 use super::look::{body_word, terrain_at, terrain_word};
 use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -153,9 +153,25 @@ impl Live {
                 let (cv, cw) = bounded(b.v_m_s, b.spin_rad_s, rim);
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
                 let (im, ii) = (inv(b.mass_kg), inv(b.inertia_kg_m2));
-                BodyRow { com: b.com_m, v: cv, spin: cw, cw, cv, wm: kappa * im, wi: kappa * ii, im, ii, rim, first, count, pad: 0, grip: [u32::from(grip_all || b.grain_grip), 0, 0, 0] }
+                BodyRow {
+                    com: b.com_m,
+                    v: cv,
+                    spin: cw,
+                    cw,
+                    cv,
+                    wm: kappa * im,
+                    wi: kappa * ii,
+                    im,
+                    ii,
+                    rim,
+                    first,
+                    count,
+                    pad: 0,
+                    grip: [u32::from(grip_all || b.grain_grip), 0, 0, 0],
+                }
             })
             .collect();
+        self.rim_speed = rows.iter().map(|r| r.v[0].hypot(r.v[1]) + r.spin.abs() * r.rim).fold(0.0, f32::max);
         if !rows.is_empty() {
             m.gpu.queue.write_buffer(&m.bodies.table, 0, bytemuck::cast_slice(&rows));
         }
@@ -170,9 +186,25 @@ impl Live {
         st.colours.resize(lk.w * lk.h, 0);
         let g = &mut m.ground;
         let mut dirty: Vec<[i32; 4]> = Vec::new();
+        // Overlapping masks share storage. Repaint the stationary neighbours too, in slot order,
+        // otherwise moving an arc away can erase the mask beneath it.
+        let mut repaint = moved.to_vec();
+        if repaint.contains(&false) {
+            let mut regions: Vec<_> = st.slots.iter().zip(moved).filter(|(_, m)| **m).map(|(s, _)| s.rect).collect();
+            regions.extend(bodies.iter().zip(moved).filter(|(_, m)| **m).map(|(b, _)| bounds(b, m.p.s)));
+            while let Some([x0, y0, x1, y1]) = regions.pop() {
+                for (slot, draw) in st.slots.iter().zip(&mut repaint) {
+                    let [l, b, r, t] = slot.rect;
+                    if !*draw && x0 < r && y0 < t && x1 > l && y1 > b {
+                        *draw = true;
+                        regions.push(slot.rect);
+                    }
+                }
+            }
+        }
         // Every moved slot's old pixels first, so a body that moved into another's old place keeps its new ones.
         for (k, s) in st.slots.iter_mut().enumerate() {
-            if !moved[k] {
+            if !repaint[k] {
                 continue;
             }
             for &i in &s.pixels {
@@ -191,7 +223,7 @@ impl Live {
         let (ox, oy) = m.origin_px;
         let (pw, ph) = (g.w as i32, g.rows() as i32);
         for (k, b) in bodies.iter().enumerate() {
-            if !moved[k] {
+            if !repaint[k] {
                 continue;
             }
             let slot = &mut st.slots[k];
@@ -230,42 +262,53 @@ impl Live {
         }
         st.slots.truncate(bodies.len());
         let base = terrain_at(lk);
-        for r in dirty {
-            // Rounded out to whole cells: a cell's word reads all four of its pixels.
-            let (c0, r0) = (((r[0] - ox).max(0) / 2 * 2) as usize, ((r[1] - oy).max(0) / 2 * 2) as usize);
-            let (c1, r1) = ((r[2] - ox + 1).max(0) as usize, (r[3] - oy + 1).max(0) as usize);
-            g.upload(&m.gpu.queue, r0, r1, c0, c1);
-            let (lx0, lx1) = ((r[0] - lk.x0).max(0) as usize, ((r[2] - lk.x0).max(0) as usize).min(lk.w));
-            for y in r[1]..r[3] {
-                let ly = y - lk.y0;
-                if ly < 0 || ly as usize >= lk.h || lx0 >= lx1 {
-                    continue;
-                }
-                let row = ly as usize * lk.w;
-                let words: Vec<u32> =
-                    (lx0..lx1).map(|x| lk.terrain[row + x].map_or(st.colours[row + x], |c| terrain_word(Some(c)))).collect();
-                m.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lx0) as u64, bytemuck::cast_slice(&words));
+        // Merge overlapping old and new rows before crossing the WebGPU boundary. Bound the staging
+        // allocation even when the view and the matter box differ greatly in size or origin.
+        dirty.retain(|r| r[1] < r[3] && r[0] < r[2]);
+        dirty.sort_unstable_by_key(|r| r[1]);
+        let mut bands: Vec<[i32; 2]> = Vec::new();
+        for [_, y0, _, y1] in dirty {
+            if let Some(last) = bands.last_mut().filter(|last| y0 <= last[1]) {
+                last[1] = last[1].max(y1);
+            } else {
+                bands.push([y0, y1]);
+            }
+        }
+        for [bottom, top] in bands {
+            g.upload(&m.gpu.queue, (bottom - oy).max(0) as usize, (top - oy).max(0) as usize, 0, g.w);
+            let lo = (bottom - lk.y0).max(0) as usize;
+            let hi = ((top - lk.y0).max(0) as usize).min(lk.h);
+            for y in (lo..hi).step_by(64) {
+                let start = y * lk.w;
+                let words: Vec<u32> = (start..(y + 64).min(hi) * lk.w).map(|i| lk.terrain[i].map_or(st.colours[i], |c| terrain_word(Some(c)))).collect();
+                m.gpu.queue.write_buffer(&self.colours, 4 * (base + start) as u64, bytemuck::cast_slice(&words));
             }
         }
     }
 
     /// Each body's entries in the pressure solve (couple.wgsl): every open cell beside one of its cells, with j
-    /// summed over the faces between them. In slot order and by cell, so the GPU's sums run in a fixed order; an
-    /// entry on a cell an earlier body has goes in the second pass, on one two earlier bodies have it is left out.
+    /// summed over the faces between them. In slot order and by cell, so the GPU's sums run in a fixed order; the
+    /// second owner of a cell also gathers its third and fourth neighbours in the shared pass.
     fn find_entries(&mut self, bodies: &[BodyStamp]) {
         let m = &mut self.matter;
         let (g, (nx, ny), h) = (&m.ground, m.cells, m.p.h);
         let (nx, ny) = (nx as usize, ny as usize);
         let centre = |i: usize, j: usize| [m.p.ox + (i as f32 + 0.5) * h, m.p.oy + (j as f32 + 0.5) * h];
         let mut entries: Vec<Entry> = Vec::new();
-        let mut taken: HashMap<u32, u32> = HashMap::new();
+        let mut taken: HashMap<u32, (u32, usize)> = HashMap::new();
         let st = &mut self.stamps;
         st.spans.clear();
         for (k, (b, slot)) in bodies.iter().zip(&st.slots).enumerate() {
             let word = k as u32 + 2;
-            let cells: BTreeSet<(usize, usize)> = slot.pixels.iter().map(|&i| ((i % g.w) / 2, (i / g.w) / 2)).collect();
+            // A cell belongs to this slot only if one of its pixels does. Visit the clipped box in
+            // the same x-major order as the old sorted set, without allocating a tree per pixel mask.
+            let (ox, oy) = m.origin_px;
+            let [x0, y0, x1, y1] = slot.rect;
+            let xs = (x0 - ox).max(0) as usize / 2..((x1 - ox).max(0) as usize).div_ceil(2).min(nx);
+            let ys = (y0 - oy).max(0) as usize / 2..((y1 - oy).max(0) as usize).div_ceil(2).min(ny);
+            let cells = xs.flat_map(|i| ys.clone().map(move |j| (i, j)));
             let mut open: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
-            for &(i, j) in cells.iter().filter(|&&(i, j)| i < nx && j < ny && g.cell_at(i, j) == word) {
+            for (i, j) in cells.filter(|&(i, j)| g.cell_at(i, j) == word) {
                 for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
                     let (oi, oj) = (i as i32 + dx, j as i32 + dy);
                     if oi < 0 || oj < 0 || oi as usize >= nx || oj as usize >= ny || g.cell_at(oi as usize, oj as usize) != 0 {
@@ -280,12 +323,17 @@ impl Live {
             }
             let first = entries.len();
             for (cell, j) in open.into_iter().take(BODY_ENTRIES) {
-                let pass = taken.entry(cell).or_insert(0);
-                if *pass >= 2 || entries.len() >= MAX_ENTRIES {
-                    continue;
+                if entries.len() >= MAX_ENTRIES {
+                    break;
                 }
-                entries.push(Entry { cell, turn: *pass, j, slot: k as u32, pad: [0; 2] });
-                *pass += 1;
+                let (turn, shared) = taken.entry(cell).or_default();
+                match *turn {
+                    1 => *shared = entries.len(),
+                    2 | 3 => entries[*shared].extra[*turn as usize - 2] = entries.len() as u32,
+                    _ => {}
+                }
+                entries.push(Entry { cell, turn: *turn, j, slot: k as u32, extra: [0; 2] });
+                *turn += 1;
             }
             st.spans.push((first as u32, (entries.len() - first) as u32));
         }
@@ -375,10 +423,9 @@ pub const MAX_FACE_SPEED_M_S: f32 = 30.0;
 fn bounded(v: [f32; 2], spin: f32, size_m: f32) -> ([f32; 2], f32) {
     let v = if v.iter().all(|x| x.is_finite()) { v } else { [0.0; 2] };
     let spin = if spin.is_finite() { spin } else { 0.0 };
-    let speed = v[0].hypot(v[1]);
+    let speed = v[0].hypot(v[1]) + size_m * spin.abs();
     let k = if speed > MAX_FACE_SPEED_M_S { MAX_FACE_SPEED_M_S / speed } else { 1.0 };
-    let most_spin = MAX_FACE_SPEED_M_S / size_m.max(f32::MIN_POSITIVE);
-    ([v[0] * k, v[1] * k], spin.clamp(-most_spin, most_spin))
+    ([v[0] * k, v[1] * k], spin * k)
 }
 
 /// The world pixels a body's rotated frame can cover: x0, y0, x1, y1, ends exclusive.

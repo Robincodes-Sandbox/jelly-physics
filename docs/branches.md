@@ -6,7 +6,9 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/rendering
 
-Built-in playgrounds, breakable props, liquid-filled gelatin cubes, varied jelly blobs, and thirteen backdrops.
+Mixed-material performance and stability, breakable props, liquid-filled gelatin cubes, varied jelly blobs, and thirteen backdrops.
+
+- At 2×, fill the box with sand, gravel, water and honey. Break a ring beside a large gelatin cube and aim a sustained stream at the fragments. Watch the speed, substeps and frame rate in the status bar.
 
 - Load Levels, Platforms, or Landscape alongside your saved setups. Use Erase or Load → Remove walls to open the boundary and watch entities fall through.
 - Press J and use the placement options to drop a crate or barrel, or choose a circle, cube, triangle or pentagon blob. Hard impacts split crates into moving boards. ADR 0129, #348–#351.

@@ -44,7 +44,7 @@ pub(crate) struct BodyRow {
 }
 
 /// Mirrors `Entry` in couple.wgsl: an open cell beside a body, its j (normal x, y and r x n, m, summed over its faces
-/// with the body), and whether an earlier body has the same cell.
+/// with the body), its turn, and for the shared writer the indices of any further owners.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct Entry {
@@ -52,7 +52,7 @@ pub(crate) struct Entry {
     pub turn: u32,
     pub j: [f32; 3],
     pub slot: u32,
-    pub pad: [u32; 2],
+    pub extra: [u32; 2],
 }
 
 /// The buffers the kernels read and write: the solve's potential `x` and its CG vectors.

@@ -114,6 +114,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
+    if (i < 4u) { atomicStore(&gsum[arrayLength(&gsum) - 4u + i], 0); }
     if (i >= P.nx) { return; }
     let rl = rho_ref();
     // Up the column first: which matter cells stand on something, solid or the grid's floor, through matter only (the
@@ -312,7 +313,11 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
         grip_add(o, grip_row(o), true, p, 1u);
     }
     var a = 0.0;
-    if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
+    let st = stiffness(o);
+    if (o.bound > 0.0 && st > 0.0) {
+        a = clamp(acc[r] * scale, -o.bound, o.bound);
+        queue_row(r, st);
+    }
     acc[r] = a;
     grip_add(o, grip_row(o), false, a, 1u);
 }
@@ -321,6 +326,10 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = idx(id);
+    // Publish each size once. All lanes of all sweeps reading the same atomic serializes on Metal.
+    if (f < 4u) {
+        acc[arrayLength(&acc) - 4u + f] = f32(atomicLoad(&gsum[arrayLength(&gsum) - 4u + f]));
+    }
     if (f >= nu() + nv()) { return; }
     let w = fw(f);
     if (w == 0.0) { return; }
@@ -415,15 +424,6 @@ fn pressure_trial(base_pa: f32, previous: f32, rate: f32, stiffness: f32) -> f32
     return max(previous + rate / stiffness, -max(base_pa, 0.0) * P.dt / P.h);
 }
 
-// A packed checkerboard lane's grid row, or NONE for padding on odd widths or the final workgroup.
-fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
-    let half_width = (width + 1u) / 2u;
-    let j = k / half_width;
-    let i = 2u * (k % half_width) + ((colour + j) & 1u);
-    if (j >= height || i >= width) { return NONE; }
-    return j * width + i;
-}
-
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
 // takes the impulse that would stop its shear, clamped to the interval the Mohr-Coulomb disc leaves it with the other
 // component at its point held, |own| <= sqrt(bound^2 - other^2) (ADR 0044, ADR 0090): the row's own minimum of the
@@ -432,19 +432,11 @@ fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     grip_fold(k);
-    // Pack each checkerboard colour into consecutive lanes, including odd-width grids. Rows of one colour
-    // share no writable face, so this changes only lane assignment, not coordinate order or arithmetic.
-    let width = select(P.nx + 1u, P.nx, cfg.a < 2u);
-    let height = select(P.ny + 1u, P.ny, cfg.a < 2u);
-    let local = colour_row(k, width, height, cfg.a & 1u);
-    if (local == NONE) { return; }
-    let r = select(P.ncell, 0u, cfg.a < 2u) + local;
+    if (k >= u32(acc[arrayLength(&acc) - 4u + cfg.a])) { return; }
+    let at = active_at(cfg.a) + 2u * k;
+    let r = u32(acc[at]);
     let o = row(r);
-    // Every cohesive row has a positive cohesion bound, including at zero pressure. The assembly already tests
-    // its material and occupancy; repeating those atomic mass reads in all55 sweeps costs the dry path needlessly.
-    if (o.bound <= 0.0) { return; }
-    let st = stiffness(o);
-    if (st <= 0.0) { return; }
+    let st = acc[at + 1u];
     let gb = grip_row(o);
     if (r < P.ncell && cell_law(r).y > 0.0) {
         var rate = 0.0;

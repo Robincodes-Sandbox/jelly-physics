@@ -23,8 +23,8 @@ mod shape;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
-pub use hdr::{Exposure, Tonemap};
 pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
+pub use hdr::{Exposure, Tonemap};
 pub use look::{Look, Overlay, Smoothing};
 pub use overlap::EditOverlap;
 pub use picture::ViewPixels;
@@ -202,6 +202,8 @@ pub struct Live {
     /// Substeps in the last frame's tick, and the fastest speed the substeps were sized by.
     pub substeps: u32,
     pub vmax: f32,
+    grain_peak: f32,
+    rim_speed: f32,
     rb: readback::Readback,
     /// The look shown and its packed colours, which ground edits write into.
     look: Look,
@@ -396,6 +398,8 @@ impl Live {
             hold_matter: false,
             substeps: 0,
             vmax: 0.0,
+            grain_peak: 0.0,
+            rim_speed: 0.0,
             rb: readback::Readback::new(n),
             look: blank,
             colours,
@@ -460,6 +464,7 @@ impl Live {
         self.placed.clear();
         self.erase.clear();
         self.matter.vmax = 0.0;
+        self.grain_peak = 0.0;
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);
     }
@@ -552,6 +557,7 @@ impl Live {
         self.placed.clear();
         self.erase.clear();
         self.matter.vmax = 0.0;
+        self.grain_peak = 0.0;
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);
 

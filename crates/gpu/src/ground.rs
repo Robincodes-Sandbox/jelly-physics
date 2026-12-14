@@ -60,18 +60,26 @@ impl Ground {
         if r0 >= r1 || c0 >= c1 {
             return;
         }
-        for y in r0..r1 {
-            let row: Vec<u32> = (c0..c1).map(|x| self.at(y * self.w + x)).collect();
-            q.write_buffer(&self.solid_pxb, 4 * (y * self.w + c0) as u64, bytemuck::cast_slice(&row));
-        }
         let (nx, ny) = (self.w / 2, self.rows() / 2);
         let (i0, i1) = (c0 / 2, c1.div_ceil(2).min(nx));
-        for j in r0 / 2..r1.div_ceil(2).min(ny) {
-            let row: Vec<u32> = (i0..i1).map(|i| self.cell_at(i, j)).collect();
-            q.write_buffer(&self.solid, 4 * (j * nx + i0) as u64, bytemuck::cast_slice(&row));
+        let full = c0 == 0 && c1 == self.w;
+        let stride = if full { 64 } else { 1 };
+        for y in (r0..r1).step_by(stride) {
+            let start = y * self.w + c0;
+            let end = ((y + stride).min(r1) - 1) * self.w + c1;
+            let words: Vec<u32> = (start..end).map(|i| self.at(i)).collect();
+            q.write_buffer(&self.solid_pxb, 4 * start as u64, bytemuck::cast_slice(&words));
+        }
+        let end = r1.div_ceil(2).min(ny);
+        for j in (r0 / 2..end).step_by(stride) {
+            let rows = j..(j + stride).min(end);
+            let offset = 4 * (j * nx + i0) as u64;
+            let cells = rows.flat_map(|y| (i0..i1).map(move |x| (x, y)));
+            let words: Vec<u32> = cells.clone().map(|(x, y)| self.cell_at(x, y)).collect();
+            q.write_buffer(&self.solid, offset, bytemuck::cast_slice(&words));
             if let Some((buf, at, per_area)) = &self.load {
-                let mass: Vec<f32> = (i0..i1).map(|i| self.body_mass(i, j) * per_area).collect();
-                q.write_buffer(buf, at + 4 * (j * nx + i0) as u64, bytemuck::cast_slice(&mass));
+                let mass: Vec<f32> = cells.map(|(x, y)| self.body_mass(x, y) * per_area).collect();
+                q.write_buffer(buf, at + offset, bytemuck::cast_slice(&mass));
             }
         }
     }

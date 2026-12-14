@@ -19,8 +19,8 @@ pub use heat::{ENV_MAX, EnvironmentRequest};
 mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
-mod live;
 mod grip;
+mod live;
 mod lock;
 pub mod pore;
 mod probe;
@@ -39,11 +39,11 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{GELATIN_SLOTS, GelatinLook, MAX_FACE_SPEED_M_S};
 pub use live::{
     BLOB_MAX, BodyForces, BodyStamp, EditOverlap, Emitted, Exposure, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
     SpawnMarks, Tonemap, ViewPixels, clump,
 };
+pub use live::{GELATIN_SLOTS, GelatinLook, MAX_FACE_SPEED_M_S};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -84,7 +84,7 @@ struct Params {
     top: f32,
     ceil: f32,
     kd: f32,
-    pad: u32,
+    head_v2: f32,
 }
 
 #[repr(C)]
@@ -314,7 +314,7 @@ impl GpuMatter {
             ceil: band.ceiling_m,
             // Newton drag on a sphere a pixel across: 3 cd rho_air / (4 rho s) |v| v.
             kd: 0.75 * m.slip_drag_coefficient * settings.air.density_kg_m3 / (rho_ref * s),
-            pad: 0,
+            head_v2: 0.0,
         };
         let params = gpu.storage_uniform(&p);
 
@@ -557,9 +557,9 @@ impl GpuMatter {
 
     /// Substeps for a tick of `dt_s` by the CFL on the last fastest speed and at most `max_substep_s` each, with the
     /// substep and its FLIP fraction written into the parameters.
-    fn size_substeps(&mut self, dt_s: f32) -> u32 {
+    fn size_substeps(&mut self, dt_s: f32, speed: f32) -> u32 {
         let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
-        let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).max(lo).min(self.max_substeps);
+        let n = ((dt_s * speed / (self.cfl * self.p.h)).ceil() as u32).max(lo).min(self.max_substeps);
         self.p.dt = dt_s / n as f32;
         self.p.flip = if self.flip_relax_s > 0.0 { self.flip_relax_s / (self.flip_relax_s + self.p.dt) } else { 0.0 };
         n
@@ -671,7 +671,7 @@ impl GpuMatter {
 
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
     pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
-        let n = self.size_substeps(dt_s);
+        let n = self.size_substeps(dt_s, self.vmax);
         // A change of form is not read back: once it can happen, the friction runs as if it had.
         self.grains |= self.freezable && self.heat.on;
         self.gpu.queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&self.p));

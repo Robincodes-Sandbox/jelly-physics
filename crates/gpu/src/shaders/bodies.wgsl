@@ -144,5 +144,8 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;
     p.x = o + (vec2<f32>(vec2<i32>(x, y) + best) + fract((p.x - o) / P.s + turn)) * P.s;
     p.v = point_v(word - 2u, p.x);
+    // This is a new sample of the body's motion. Its incoming affine field belongs to the old cell.
+    p.cu = vec2<f32>(0.0);
+    p.cv = vec2<f32>(0.0);
     parts[k] = p;
 }
