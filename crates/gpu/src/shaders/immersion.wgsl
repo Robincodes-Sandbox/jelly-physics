@@ -1,0 +1,162 @@
+
+// ADR 0138. A single physical slice. Only the picture borrows light from the liquid on either side.
+// Real liquid pixels are immutable sources. One left bank owns each open span, so writes never race.
+fn liquid_at(c: u32) -> u32 {
+    if ((atomicLoad(&dens[edge_at() + c]) & EDGE_LIQUID) == 0u) { return 0u; }
+    return (atomicLoad(&flags[c]) >> LMAT_AT) & 63u;
+}
+
+fn extinction(m: u32) -> f32 {
+    return bitcast<f32>(look[arrayLength(&look) - ctl.nmat + slot(m)]);
+}
+
+fn body_at(c: u32) -> bool {
+    let t = terrain(c) >> 24u;
+    return t > 0u && t < 255u;
+}
+
+// A high-contrast broken edge only where the foreground hides the controlled silhouette.
+fn locator(c: u32) -> bool {
+    let x = c % ctl.vw;
+    let y = c / ctl.vw;
+    if (((x / cfg.b + y / cfg.b) % 7u) >= 4u) { return false; }
+    let dx = min(x, cfg.b);
+    let dy = min(y, cfg.b) * ctl.vw;
+    return (terrain(c - dx) >> 24u) != 253u || (terrain(min(c + cfg.b, npix()-1u)) >> 24u) != 253u ||
+           (terrain(c - dy) >> 24u) != 253u || (terrain(min(c + cfg.b * ctl.vw, npix()-1u)) >> 24u) != 253u;
+}
+
+fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
+    let body = terrain(c) >> 24u;
+    if (body >= 96u && body < 224u) {
+        // Gelatin is composited later in draw.wgsl. The glow pass has finished with this scratch word.
+        atomicStore(&dens[c], pack4x8unorm(vec4<f32>(tint, alpha)));
+        atomicOr(&dens[edge_at() + c], 0x20000u);
+    } else {
+        var colour = mix(bytes_rgb(img[c]), tint, alpha);
+        if (body == 253u && alpha > 0.94 && locator(c)) {
+            colour = select(vec3<f32>(0.93, 0.99, 1.0), vec3<f32>(0.15, 0.06, 0.09), dot(tint, vec3<f32>(0.3,0.6,0.1)) > 0.5);
+        }
+        img[c] = pack4x8unorm(vec4<f32>(colour, 1.0));
+    }
+    if (ctl.hdr != 0u) {
+        let behind = unpack9e5(atomicLoad(&dens[emit_at()+c]));
+        let light = unpack9e5(atomicLoad(&dens[emit_at()+source]));
+        atomicStore(&dens[emit_at()+c], pack9e5(mix(behind, light, alpha)));
+    }
+}
+
+// Even when a submerged bed spans the entire tank, a layer above it covers the grains.
+// Only the bottom pixel of a pool owns this column down to the first break in the bed.
+const BED_COVER: u32 = 0x40000u;
+fn grain_opacity(c: u32, opacity: f32) -> f32 {
+    // Follow the particle seed to keep a continuous sample of the grains visible in opaque liquid.
+    let g = atomicLoad(&tag[2u*npix()+c]);
+    let seed = select(0u, (parts[max(g,1u)-1u].m >> 16u) & 255u, g != 0u);
+    return select(opacity, 0.54, opacity > 0.94 && seed > 185u);
+}
+
+fn grain_at(c: u32) -> bool {
+    return ((atomicLoad(&flags[c]) >> GRAIN_AT) & 63u) != 0u;
+}
+
+fn cover_bed(c: u32) {
+    if (c < ctl.vw || !grain_at(c-ctl.vw)) { return; }
+    let m = liquid_at(c);
+    if (m == 0u || c+ctl.vw >= npix() || liquid_at(c+ctl.vw) != m) { return; }
+    let opacity = 1.0 - exp(-0.65 * extinction(m));
+    let tint = bytes_rgb(img[c]);
+    for (var j = 1u; j <= 192u; j++) {
+        if (j > min(64u * cfg.b, c / ctl.vw)) { break; }
+        let q = c-j*ctl.vw;
+        if (!grain_at(q) || terrain(q) != 0u) { break; }
+        front_layer(q, c, tint, grain_opacity(q, select(opacity, 1.0, opacity>0.94)));
+        atomicOr(&dens[edge_at()+q], BED_COVER);
+    }
+}
+
+// Falling sheet over a body. Trace to an actual descending column, stopping at fixed ground,
+// grains or a gap. A narrow stream leaves the rest of the body in front of the falling water.
+@compute @workgroup_size(256)
+fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= npix() || ctl.mode != 0u) { return; }
+    if (!body_at(c)) { cover_bed(c); return; }
+    var gap_px = 0u;
+    for (var k = 1u; k <= 120u; k++) {
+        let q = c + k * ctl.vw;
+        if (q >= npix() || k > 40u * cfg.b) { break; }
+        if (body_at(q)) { gap_px = 0u; continue; }
+        if (terrain(q) != 0u || ((atomicLoad(&flags[q]) >> GRAIN_AT) & 63u) != 0u) { break; }
+        gap_px++;
+        if (gap_px > 5u * cfg.b) { break; }
+        let m = liquid_at(q);
+        if (m == 0u) { continue; }
+        let above = q + min(ctl.vh - 1u - q / ctl.vw, 5u * cfg.b) * ctl.vw;
+        if ((atomicLoad(&flags[q]) & FALLING) != 0u || (liquid_at(above) == m && (atomicLoad(&flags[above]) & FALLING) != 0u)) {
+            let ripple = sin(0.85 * f32(c / ctl.vw) / f32(cfg.b) + 14.0 * ctl.clock);
+            let opacity = 1.0 - exp(-extinction(m) * (0.64 + 0.18 * ripple));
+            front_layer(c, q, bytes_rgb(img[q]), opacity);
+        }
+        break;
+    }
+}
+
+@compute @workgroup_size(256)
+fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
+    let a = idx(id);
+    if (a >= npix() || ctl.mode != 0u) { return; }
+    let m = liquid_at(a);
+    let room = ctl.vw - 1u - a % ctl.vw;
+    if (m == 0u || room < 2u || liquid_at(a+1u) != 0u) { return; }
+    var span = 0u;
+    var air_run = 0u;
+    var longest = 0u;
+    var solids = 0u;
+    for (var j = 1u; j <= 288u; j++) {
+        if (j > min(room, 96u * cfg.b)) { break; }
+        let c = a+j;
+        let l = liquid_at(c);
+        if (l != 0u) {
+            if (l == m) { span = j; }
+            break;
+        }
+        if ((terrain(c) >> 24u) == 255u) { return; }
+        if (terrain(c) != 0u || grain_at(c)) {
+            solids++;
+            air_run = 0u;
+        } else {
+            air_run++;
+            longest = max(longest, air_run);
+        }
+    }
+    if (span < 2u) { return; }
+    let b = a+span;
+    let mid = a + span / 2u;
+    let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;
+    let wake = longest <= 32u * cfg.b && liquid_at(mid-below) == m;
+    if (solids == 0u && !wake) { return; }
+    // Detached jets cannot draw a band through a dry island. Check away from sloping edges.
+    if (!wake && longest > 8u * cfg.b && (span > solids * 2u || solids == 0u)) { return; }
+    let left = bytes_rgb(img[a]);
+    let right = bytes_rgb(img[b]);
+    // Beer-Lambert opacity for a foreground path of 0.65 m. Treat optically thick pools as opaque.
+    let opacity = 1.0 - exp(-0.65 * extinction(m));
+    let opaque = opacity > 0.94;
+    for (var j = 1u; j <= 288u; j++) {
+        if (j >= span) { break; }
+        let c = a+j;
+        let f = f32(j) / f32(span);
+        let grain_here = grain_at(c);
+        var alpha = select(opacity, 1.0, opaque);
+        if (grain_here) {
+            if ((atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
+            alpha = grain_opacity(c, alpha);
+        } else if (terrain(c) == 0u) {
+            // Preserve enclosed cavities. Round off small open dimples, leaving a dark, shallow wake.
+            if (!wake && longest > 5u * cfg.b) { continue; }
+            alpha = 0.98 - 0.19 * 4.0 * f * (1.0 - f);
+        }
+        front_layer(c, select(a,b,f>0.5), mix(left, right, f), alpha);
+    }
+}

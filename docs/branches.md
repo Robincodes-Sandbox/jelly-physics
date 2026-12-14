@@ -4,9 +4,17 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/flatland-depth
+
+Pour water or lava over the player and a column of sand. Drop a steel plate on soil and compare it with sand.
+Open viewer/workshop/#depth for the same sprite and sand seen through each liquid.
+
 ## feat/rendering
 
-Load Workshop for a playable character with tracking hands, recoil and individual projectiles above the lava.
+Load Workshop to try the player, motorised arms and liquid depth in one plane.
+
+- Pour water over the player. Water tints the submerged part, while lava leaves a dashed edge. Pour sand into each pool and watch the exposed grains cross the surface. The comparison is at viewer/workshop/#depth.
+- Drop a steel platform on soil and another on sand. Watch the initial dent and the resting height. Cut the ground away to release them. Drop sand into a pool to see the wave spread and fade.
 
 - Click Player, then click in open space. If the character is alive, Player resumes control. A and D walk, W jumps or swims, S crouches. Aim and click. Keys 1–3 switch between pistol, shotgun and grenade launcher. Esc returns to building. Click Play to take control again.
 - Face either way, crouch and move the pointer. Both gloves follow the selected sprite. Compare the trails over open space and in a pool. A grenade rebounds and its burst shares the C4 effects, debris and chain reactions. The line under the selected slot shows recovery.

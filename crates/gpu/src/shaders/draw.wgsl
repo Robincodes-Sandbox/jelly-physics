@@ -94,7 +94,12 @@ fn at(i: i32, j: i32, clear: bool) -> vec4<f32> {
         let skin = look[terrain_at + at_px];
         let tag = skin >> 24u;
         if (tag >= 96u && tag < 224u) {
-            return gelatin_pixel(ctl.gelatin[(tag - 96u) >> 5u], skin, tag & 31u, at_px, clear);
+            let gel = gelatin_pixel(ctl.gelatin[(tag - 96u) >> 5u], skin, tag & 31u, at_px, clear);
+            if ((field[edge_at() + at_px] & 0x20000u) != 0u) {
+                let front = unpack4x8unorm(field[at_px]);
+                return mix(gel, vec4<f32>(front.rgb, 1.0), front.a);
+            }
+            return gel;
         }
     }
     if (clear && (c >> 24u) < 0xfeu) { return vec4<f32>(rgb(c).rgb, f32(c >> 24u) / 255.0); }

@@ -19,6 +19,9 @@ pub struct Look {
     /// Per material id: the liquid by depth below its surface, index 0 the surface row; the last entry serves
     /// anything deeper. Empty for a material that is not a liquid.
     pub ramps: Vec<Vec<[u8; 3]>>,
+    /// Optical extinction (1/m) of a foreground sheet by liquid id, and simulation pixels per play pixel.
+    pub extinction: Vec<f32>,
+    pub density: u32,
     /// Per material id: a particle outside the surface.
     pub spray: Vec<[u8; 3]>,
     /// Per material id: a grain by its colour seed, 256 entries; empty for a material that is not a grain.
@@ -119,6 +122,7 @@ fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
     out.extend_from_slice(stains);
+    out.extend((0..nmat).map(|i| look.extinction.get(i).copied().unwrap_or(0.).to_bits()));
     out
 }
 
@@ -192,6 +196,7 @@ pub(super) fn build(
     look: &Look,
 ) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
+    let density = look.density.clamp(1, 3);
     let colours = packed(look, w, h, &matter.pore.stains);
     let (w, h) = (w as u32, h as u32);
     let (nmat, nramp) = slots(look);
@@ -214,11 +219,11 @@ pub(super) fn build(
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
     let src =
         format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
-            + include_str!("../shaders/settle.wgsl");
+            + include_str!("../shaders/settle.wgsl") + include_str!("../shaders/immersion.wgsl");
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
-    let b = g.bind(&m, Cfg { n: cap, a: matter.rho_ref.to_bits(), ..Cfg::default() }, &matter.params, &bufs);
+    let b = g.bind(&m, Cfg { n: cap, a: matter.rho_ref.to_bits(), b: density, ..Cfg::default() }, &matter.params, &bufs);
     let mut view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
@@ -300,6 +305,10 @@ pub(super) fn build(
         view_ops.push(Op { pipe: g.pipe(&sm, "relief"), bind: sb, groups: Dispatch::Direct([w.div_ceil(RELIEF_GROUP), 1]) });
         view_ops.push(Op { pipe: g.pipe(&sm, "drops"), bind: sb, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&sm, "cloud"), bind: sb, groups: groups(w * ctl.fh as u32) });
+    }
+    if matter.flat.on && ctl.nflat <= 1 {
+        view_ops.push(Op { pipe: g.pipe(&m, "curtain"), bind: b, groups: groups(np) });
+        view_ops.push(Op { pipe: g.pipe(&m, "immerse"), bind: b, groups: groups(np) });
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });

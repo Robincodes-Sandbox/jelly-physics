@@ -28,6 +28,7 @@ pub fn new_sandbox_with(inner_w: i32, inner_h: i32, pixel_size_m: f32, play_pixe
     let mut settings = Settings::builtin().map_err(|e| e.0)?;
     settings.pixel_size_m = pixel_size_m;
     settings.play_pixel_m = play_pixel_m;
+    settings.sandbox_depth();
     let sc = scenes::sandbox_sized(&table, &settings, inner_w, inner_h);
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }

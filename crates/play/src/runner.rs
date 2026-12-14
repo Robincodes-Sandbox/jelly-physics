@@ -18,6 +18,7 @@ pub struct Cell {
     pub body: u32,
     pub velocity: [f32; 2],
     pub grain: bool,
+    pub cohesion_pa: f32,
     pub wet: bool,
     pub hot: bool,
 }
@@ -199,6 +200,7 @@ impl Runner {
         }
         let mut support = None;
         let mut grains = 0;
+        let mut bearing_n = 0.;
         for &[u, v] in &self.shape().soles {
             for i in 1..=2 * d {
                 let c = get(x + u, y + v - i);
@@ -208,6 +210,16 @@ impl Runner {
                 }
                 if c.grain {
                     grains += 1;
+                    // The cohesive term of the bearing capacity, with the frictionless lower
+                    // bound Nc = pi + 2. Count only grains backed by a continuous layer.
+                    if c.cohesion_pa > 0.
+                        && (1..=2 * d).all(|j| {
+                            let below = get(x + u, y + v - i - j);
+                            below.grain || below.hard
+                        })
+                    {
+                        bearing_n += (std::f32::consts::PI + 2.) * c.cohesion_pa * s * s;
+                    }
                     break;
                 }
             }
@@ -234,7 +246,10 @@ impl Runner {
             *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
         }
         if on_sand && self.grounded {
-            self.v[1] = self.v[1].max(-0.04 * walk);
+            // A loaded bed which can bear the player has no prescribed sink speed.
+            // As the surface moves away the same sole samples release the support.
+            let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
+            self.v[1] = self.v[1].max(-0.04 * walk * yield_share);
         }
         if controls.jump && (self.grounded || self.wet > 0.3) {
             self.v[1] = (2. * g * scale * if self.grounded { 29. } else { 6. }).sqrt().min(MAX_SPEED);

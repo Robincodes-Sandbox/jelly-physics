@@ -74,6 +74,7 @@ pub type BodyForces = (u64, Vec<(u32, [f32; 4])>);
 
 pub(super) struct Stamps {
     slots: Vec<Stamped>,
+    locator: Option<u32>,
     /// Over the look, rows from the bottom: a body's colour where one stands.
     colours: Vec<u32>,
     ring: Vec<Copy>,
@@ -89,7 +90,7 @@ pub(super) struct Stamps {
 
 impl Stamps {
     pub(super) fn new() -> Stamps {
-        Stamps { slots: Vec::new(), colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
+        Stamps { slots: Vec::new(), locator: None, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
     }
 
     pub(super) fn ground_changed(&mut self, [x0, y0, x1, y1]: [i32; 4]) {
@@ -115,6 +116,14 @@ impl Stamps {
 }
 
 impl Live {
+    /// Mark just the controlled silhouette for a locator under opaque liquid (terrain tag 253).
+    pub fn locate_under_liquid(&mut self, id: Option<u32>) {
+        if self.stamps.locator != id {
+            self.stamps.locator = id;
+            self.stamps.forget();
+        }
+    }
+
     /// The bodies from now on, in slots in the order given, at most `MAX_BODIES`; none stops the bodies' kernels.
     /// Only a body that moved, or changed slot, is stamped again, and the cells beside the bodies found again.
     pub fn set_bodies(&mut self, bodies: &[BodyStamp]) {
@@ -258,7 +267,8 @@ impl Live {
                         slot.pixels.push(i);
                     }
                     if let Some(c) = look_index(lk, x, y) {
-                        st.colours[c] = body_word(colour, b.gelatin_slot);
+                        let pixel = body_word(colour, b.gelatin_slot);
+                        st.colours[c] = if st.locator == Some(b.id) { (pixel & 0xffffff) | 0xfd00_0000 } else { pixel };
                         slot.looked.push(c);
                     }
                 }

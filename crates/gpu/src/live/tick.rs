@@ -60,6 +60,12 @@ impl Live {
         self.rb.offered += u64::from(most);
         self.rb.bound = self.rb.bound.saturating_add(most).min(self.matter.capacity);
         let particle_groups = groups(self.rb.bound);
+        if self.matter.flat.on {
+            // The final once-per-tick kernel applies the depth loss to live particles.
+            if let Some(op) = self.matter.tick_ops.last_mut() {
+                op.groups = particle_groups;
+            }
+        }
         let mut leave = self.leave_ops;
         for op in &mut leave[..3] {
             op.groups = particle_groups;

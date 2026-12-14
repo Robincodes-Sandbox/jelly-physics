@@ -18,7 +18,7 @@
 // where its footing holds, else 0 | per cell 1 where locked, else 0].
 @group(0) @binding(6) var<storage, read_write> lk: array<f32>;
 
-// A cell with a face faster than this before the projection, m/s, is moving on its own (a blast, an avalanche).
+// Loose beds release at 0.5 m/s. Cohesion can raise this up to 2 m/s, below a fast impact.
 const FREE: f32 = 0.5;
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
@@ -36,7 +36,9 @@ fn foot(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (i >= P.nx) { return; }
     var t = -1; var top = -1;
-    for (var j = i32(P.ny) - 1; j >= 0; j--) {
+    for (var k = 0u; k < 8192u; k++) {
+        if (k >= P.ny) { break; }
+        let j = i32(P.ny - k - 1u);
         let c = u32(j) * P.nx + i;
         if (top < 0 && kind[c] == MATTER) { top = j; }
         if (marked(c)) { t = j; break; }
@@ -62,10 +64,10 @@ fn gate(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = foot_row(i);
     if (t >= 0.0) {
         var a = i; var b = i;
-        for (var s = 0; s < i32(P.nx) && a > 0 && foot_row(a - 1) >= 0.0; s++) { a--; }
-        for (var s = 0; s < i32(P.nx) && b + 1 < i32(P.nx) && foot_row(b + 1) >= 0.0; s++) { b++; }
+        for (var s = 0; s < 512 && a > 0 && foot_row(a - 1) >= 0.0; s++) { a--; }
+        for (var s = 0; s < 512 && b + 1 < i32(P.nx) && foot_row(b + 1) >= 0.0; s++) { b++; }
         var q = 0.0; var base = -1.0;
-        for (var s = 0; s < i32(P.nx) && s <= b - a; s++) { q += lk[P.nx + u32(a + s)]; base = max(base, foot_row(a + s)); }
+        for (var s = 0; s < 1025 && s <= b - a; s++) { q += lk[P.nx + u32(a + s)]; base = max(base, foot_row(a + s)); }
         q /= f32(b - a + 1);
         var beside = 1e9;
         if (a > 0) { beside = min(beside, top_row(a - 1)); }
@@ -88,7 +90,7 @@ fn gate(@builtin(global_invocation_id) id: vec3<u32>) {
     lk[3u * P.nx + u32(i)] = hold;
 }
 
-fn slow(f: u32) -> bool { return abs(vel[f]) <= FREE; }
+
 
 // Per cell: locked where marked, in a column whose footing holds, and slow on all four faces.
 @compute @workgroup_size(256)
@@ -100,7 +102,15 @@ fn cells(@builtin(global_invocation_id) id: vec3<u32>) {
     if (on) {
         let fu = j * (P.nx + 1u) + i;
         let fv = nu() + j * P.nx + i;
-        on = slow(fu) && slow(fu + 1u) && slow(fv) && slow(fv + P.nx);
+        // Cohesive beds withstand dynamic pressure up to their shear strength.
+        // Estimate density from the cell's own half-weight. A fast stream over
+        // unloaded or nearly empty cells must never make an immovable footing.
+        let row = law_at() + 4u * c;
+        let coh_cos = max(fr[row + 1u], 0.0);
+        let rho = max(2.0 * (fr[c] - fr[row + 3u]) / max(P.h * P.g, 1e-6), 1.0);
+        let limit = clamp(sqrt(2.0 * coh_cos / rho), FREE, 2.0);
+        let peak = max(max(abs(vel[fu]), abs(vel[fu + 1u])), max(abs(vel[fv]), abs(vel[fv + P.nx])));
+        on = peak <= limit;
     }
     lk[4u * P.nx + c] = select(0.0, 1.0, on);
 }

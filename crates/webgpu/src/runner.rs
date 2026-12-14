@@ -81,6 +81,7 @@ impl GpuView {
             let m = self.sensed.loose[i];
             Cell {
                 grain: m != 0 && self.sim.table.family(MaterialId(m)) == Some(Family::Granular),
+                cohesion_pa: self.sim.table.get(MaterialId(m)).map_or(0., |m| m.cohesion_pa),
                 wet: m != 0 && m == water,
                 hot: m != 0 && m == lava,
                 ..Cell::default()
@@ -120,6 +121,7 @@ impl GpuView {
         let [x, y] = r.at;
         if y + 36. * d < 0. || x + 13. * d < 0. || x - 13. * d > self.sensed.w as f32 {
             self.sim.bodies.remove(id);
+            self.live.locate_under_liquid(None);
             return;
         }
         if last != (r.frame, r.origin()) {
@@ -187,6 +189,7 @@ impl GpuView {
         let dir = if r.frame >= 6 { -1. } else { 1. };
         let aim = [r.at[0] + dir * 80. * self.play_density() as f32, r.at[1] + 17. * self.play_density() as f32];
         let grip = Grip::pose(&self.world().0, id, &r, slot, aim);
+        self.live.locate_under_liquid(Some(id));
         self.player = Some(Player { id, state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
         Some(id)
     }
@@ -222,6 +225,40 @@ impl GpuView {
         p.trigger = trigger;
         p.slot = slot.clamp(1, 3);
     }
+    /// Cover the separate foreground artwork at the same height as the liquid either side
+    /// of the sprite. Reuse the last contact sample, without another readback.
+    pub fn runner_cover(&self) -> Vec<f32> {
+        let Some(p) = &self.player else { return Vec::new() };
+        let [x, y] = p.state.at.map(|f| f.round() as i32);
+        let d = self.play_density();
+        let flank = |row: i32, side: i32| {
+            for i in 0..=24 {
+                let col = x + side * i * d;
+                let index = self.sensed.pixel(col, row)?;
+                if self.sim.world.material_at(col, row).0 != 0 {
+                    break;
+                }
+                let m = self.sensed.loose[index];
+                if m != 0 && self.sim.table.family(MaterialId(m)) == Some(Family::Liquid) {
+                    return Some(m);
+                }
+            }
+            None
+        };
+        let mut cover = vec![0.; 64];
+        for (i, a) in cover.iter_mut().enumerate() {
+            let row = y + (i as i32 - 12) * d;
+            if let Some(m) = flank(row, -1)
+                && flank(row, 1) == Some(m)
+                && let Some(liquid) = self.sim.table.get(MaterialId(m))
+            {
+                let alpha = 1. - (-0.65 * liquid.absorption_per_m).exp();
+                *a = if alpha > 0.94 { 1. } else { alpha };
+            }
+        }
+        cover
+    }
+
     pub fn runner_state(&self) -> Vec<f32> {
         let Some(p) = &self.player else { return vec![] };
         let r = &p.state;

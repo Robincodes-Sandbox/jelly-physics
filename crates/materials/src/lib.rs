@@ -6,6 +6,8 @@ use serde::Deserialize;
 pub mod air_thermo;
 mod compaction;
 mod contract;
+mod flatworld;
+pub use flatworld::FlatworldSettings;
 pub mod edit;
 mod phase;
 mod pore;
@@ -314,6 +316,8 @@ pub struct Settings {
     pub heat: HeatSettings,
     #[serde(default)]
     pub air: AirSettings,
+    #[serde(default)]
+    pub flatworld: FlatworldSettings,
     #[serde(default)]
     pub pore: PoreSettings,
     #[serde(default)]

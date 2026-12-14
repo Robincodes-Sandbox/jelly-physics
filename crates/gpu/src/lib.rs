@@ -9,6 +9,7 @@ mod air;
 mod beans;
 mod bodies;
 mod bodyvisc;
+mod flatworld;
 mod friction;
 #[cfg(test)]
 mod friction_tests;
@@ -190,6 +191,7 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    flat: flatworld::Flatworld,
     /// Pore water (pore.rs, pixel-game-4#160): encoded at the end of a live tick, after the heat.
     pub(crate) pore: pore::Pore,
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
@@ -428,7 +430,6 @@ impl GpuMatter {
         let body_solved_at = ops.len();
         phases.push(("pressure solve", ops.len()));
         ops.push(Op { pipe: grad, bind: on_vel, groups: gp(nf) });
-        ops.push(zero_op(&mut gpu, &dvel, nf));
         solver.record(&mut ops, 1, settings.gpu.correction_iterations);
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
@@ -493,6 +494,9 @@ impl GpuMatter {
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
+        let fw = flatworld::Bufs { parts: &parts, vel: &vel2, kind: &kind, phi: &solver.x[0], rest: &rest, solid: &solid };
+        let (flat, flat_ops) = flatworld::Flatworld::new(&mut gpu, &params, (nx, ny), fw, taken.grain_mask(), capacity, settings);
+        tick_ops.extend(flat_ops);
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
         let pore = pore::Pore::new(&mut gpu, &params, (nx, ny), &parts, &heat.state, capacity, (table, &taken, settings));
 
@@ -549,6 +553,7 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            flat,
             pore,
             ledger: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
@@ -558,6 +563,7 @@ impl GpuMatter {
     /// Substeps for a tick of `dt_s` by the CFL on the last fastest speed and at most `max_substep_s` each, with the
     /// substep and its FLIP fraction written into the parameters.
     fn size_substeps(&mut self, dt_s: f32, speed: f32) -> u32 {
+        self.flat.prepare(&self.gpu, dt_s);
         let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
         let n = ((dt_s * speed / (self.cfl * self.p.h)).ceil() as u32).max(lo).min(self.max_substeps);
         self.p.dt = dt_s / n as f32;

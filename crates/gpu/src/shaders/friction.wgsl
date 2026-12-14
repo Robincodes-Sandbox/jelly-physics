@@ -162,7 +162,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         fr[c] = w;
-        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0);
+        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0 && atomicLoad(&gsum[4u * P.ncell + c]) == 1 && !pore_liquid(c));
         fr[P.ncell + c] = u;
         fr[2u * P.ncell + c] = bound;
     }

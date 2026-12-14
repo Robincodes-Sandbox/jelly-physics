@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Flatland depth (0138) | Local wave loss, footing reactions and foreground liquid | Shared sole rule, reference solver unchanged | Port the supported bearing test and pressure history, then composite after lighting |
 | Player sprite (0134) | Six opaque masks, ground and liquid response, injury and arcade effects | Shared jp-play motion | Supply cell, pressure and heat sampling and the colour mask |
 | Workshop (0135) | Pin, pivot, motor, hammer, catapult and WKS1 saves | Shared rigid drive and fracture | Stamp fixed mounts as ground, connect controls, arm damage and saves |
 | Material lighting (0136) | RGB bounce, softer sun and attenuated light from flames, sparks, lava and filled chambers | Unlit oracle | Gather emission and tile opacity in the picture pass, then apply the same bounded rays |

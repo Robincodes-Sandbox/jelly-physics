@@ -14,6 +14,7 @@ h1{font-size:clamp(18px,4vw,26px)}
 h2{margin:32px 0 7px}
 a{color:#ffd267;text-underline-offset:4px}
 header a{flex:none}
+.depth{display:block;width:100%;max-width:736px;image-rendering:pixelated;margin:18px auto 0}
 .grips{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:16px}
 .grips img{display:block;width:100%;image-rendering:pixelated}
 .row{display:grid;grid-template-columns:1fr 1.7fr;gap:14px;margin-top:24px}
@@ -35,6 +36,14 @@ footer{display:flex;gap:18px;margin-top:20px}
 </style>
 <header><h1>Jelly Physics / Workshop</h1><a href="../../?setup=@workshop">Play Workshop</a></header>
 <main>
+<section id="depth">
+<h2>Through the surface</h2>
+<p>Compare the worker, the falling sand and the dry space inside the stone box. The same grains stay in the simulation even when lava hides them.</p>
+<figure>
+<img class="depth" src="depth.png" width="736" style="height:auto" alt="Water tints the worker and sand. Lava shows a dashed silhouette and glints of sand. A falling stream divides around the helmet.">
+<figcaption><strong>From top to bottom</strong> · Water, lava and a falling sheet. The liquid in front follows the shape of the worker.</figcaption>
+</figure>
+</section>
 <figure id="grips">
 <div class="grips">
 <img src="grip-1.png" alt="Player facing right with both hands together">

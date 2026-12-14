@@ -470,6 +470,8 @@ impl Live {
         self.erase.clear();
         self.matter.vmax = 0.0;
         self.grain_peak = 0.0;
+        self.locate_under_liquid(None);
+        self.matter.flat.reset();
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);
     }
@@ -564,6 +566,8 @@ impl Live {
         self.erase.clear();
         self.matter.vmax = 0.0;
         self.grain_peak = 0.0;
+        self.locate_under_liquid(None);
+        self.matter.flat.reset();
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);
 

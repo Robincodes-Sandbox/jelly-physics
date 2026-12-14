@@ -22,6 +22,9 @@ fn phi_at(k: u32, i: i32, j: i32) -> f32 {
 fn gradient(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = idx(id);
     if (f >= nu() + nv()) { return; }
+    // Each invocation owns one face. The displacement starts at zero even on a skipped face,
+    // so it needs no separate full-grid clear before the overfill solve.
+    if (cfg.a == 0u) { vel[f] = 0.0; }
     var i0: i32; var j0: i32; var i1: i32; var j1: i32;
     if (f < nu()) {
         i1 = i32(f % (P.nx + 1u)); j1 = i32(f / (P.nx + 1u)); i0 = i1 - 1; j0 = j1;

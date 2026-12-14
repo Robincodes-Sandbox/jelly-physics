@@ -1,3 +1,10 @@
+# Flatland depth, 14 Dec
+
+- #384 saved the prior Workshop on origin as the annotated tag \`good-2026-12-14\` at 6279b8e3.
+- #385–387 on feat/flatland-depth for feat/rendering, ADR 0138. Load Workshop and try water, sand and lava over the player. See viewer/workshop/#depth. One 2D grid handles all matter. The apparent foreground liquid only affects the picture.
+- The #215 wave detector is now in the sandbox. The paired Metal test counted every grain and all pore units. Beyond 45 px, late water energy fell about 25% on each side. Gravity, viscosity, and actual displacement still apply. A 32 × 12 steel drop from 54 px settled 0.7 px into soil against 19.4 on the tag.
+- Run \`node tools/depth-check.mjs URL\` and \`cargo test --release -p jp-harness --test gpu_flatland -- --nocapture\`. Keep #365 open for an idle budget reading. The gate passed 471 tests with 7 existing skips. The 85% GPU run measured 6.10–6.57 ms for five mixed seconds and 24.32 ms for one. #379 and #368 are separate ongoing investigations.
+
 # Carried sprites and physical shots, 14 Dec
 
 - #381 on feat/sandbox-runner for feat/rendering, ADR 0137. Open `?setup=@workshop`. The pointer sets facing. Watch the hands and the recovery line on the selected slot. The three grips are shown together in `viewer/workshop/#grips`.

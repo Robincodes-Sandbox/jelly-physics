@@ -12,12 +12,13 @@ pixel_m = 0.015          # the play pixel
 scatter = 0.2
 grid = 0.2
 "pressure solve" = 2.9
-"overfill solve" = 1.7
+"overfill solve" = 1.56 # ADR 0138: fold the displacement clear into gradient and share headroom with view and flatworld
+flatworld = 0.08
 extrapolate = 0.1
 gather = 0.35
 friction = 3.0           # ADR 0044: 0.4 from the reserve for the Mohr-Coulomb disc in the sweep
 viscosity = 0.6           # ADR 0047: 0.1 from the reserve for the stiff faces before the projection
-view = 0.27              # ADR 0074: 0.02 from the reserve for gas_draw over the fire and smoke slots, only while heat is on
+view = 0.33              # ADR 0138: 0.06 for immersion. ADR 0074: 0.02 from the reserve for gas_draw over the fire and smoke slots, only while heat is on
 bodies = 0.3             # ADR 0041, 0042: faces, the coupling in the solve, force, push-out; 0.21 in the plank pour
 heat = 0.13              # ADR 0096: 0.01 from reserve for bounded object/environment exchange and its <=4 KiB asynchronous readback
 air = 0.15               # ADR 0052: the air grid in the heat pass, once a tick, a fixed grid at a quarter of the matter's cells; 0.10 in the lava pour (busy GPU)

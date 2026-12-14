@@ -35,6 +35,8 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         h: view.h,
         threshold: jp_render::SURFACE_THRESHOLD,
         ramps,
+        extinction: (0..=t.len()).map(|id| liquid(id).map_or(0., |m| m.absorption_per_m)).collect(),
+        density: crate::scenes::sandbox_density_at(s, sim.settings.play_pixel_m) as u32,
         spray,
         grains,
         slopes,

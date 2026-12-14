@@ -196,7 +196,22 @@ export function draw(){
   if(!playing)slot=a[11];
   switchSlot(slot);
   $('slots').style.setProperty('--wait',Math.round(a[21]*100)+'%');
-  if(hp>0)drawHeld(ctx,a,d,origin);
+  if(hp>0){
+    // Clip just the hands and carried artwork in bands of equal transmittance.
+    const cover=view.runner_cover();
+    if(!cover.some(Boolean))drawHeld(ctx,a,d,origin);
+    else for(let i=0,j;i<cover.length;i=j){
+      for(j=i+1;j<cover.length && cover[j]===cover[i];j++);
+      if(cover[i]>=1)continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0,origin[1]-Math.round(y)-(j-12)*d,layer.width,(j-i)*d);
+      ctx.clip();
+      ctx.globalAlpha=1-cover[i];
+      drawHeld(ctx,a,d,origin);
+      ctx.restore();
+    }
+  }
   if(hurt || hp<100){
     const u=x-origin[0]-10*d,v=origin[1]-y-40*d;
     ctx.fillStyle='#12131a';ctx.fillRect(u,v,20*d,2*d);
