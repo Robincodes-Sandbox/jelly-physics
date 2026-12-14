@@ -35,6 +35,7 @@ export function install(v, surface, width, height, x0, y0, density) {
   active=playing=player=fire=jump=pending=false;
   prior=selected=null; keys.clear(); mounts=[]; slot=1;
   $('runner-hud').hidden=$('joint-hud').hidden=true;
+  $('work-player').hidden=!v?.entities_supported();
   $('work-light').hidden=!v;
   if(!v) return;
   layer=document.createElement('canvas');
@@ -91,12 +92,16 @@ $('work-speed').oninput=()=>drive();
 $('work-power').oninput=()=>drive();
 $('launch').onclick=()=>{drive(true);$('launch').blur();};
 $('joint-close').onclick=()=>{selected=null;};
-$('work-light').setAttribute('aria-pressed', String(new URLSearchParams(location.search).get('light')!=='0'));
-$('work-light').onclick=()=>{
-  const on=$('work-light').getAttribute('aria-pressed')!=='true';
+function lighting(on) {
   $('work-light').setAttribute('aria-pressed',String(on));
+  line($('work-light'),on ? 'Light on' : 'Light off');
   view?.set_lighting(on);
   view?.present();
+}
+lighting(new URLSearchParams(location.search).get('light')!=='0');
+$('work-light').onclick=()=>{
+  lighting($('work-light').getAttribute('aria-pressed')!=='true');
+  $('work-light').blur();
 };
 function press(k){
   keys.add(k);

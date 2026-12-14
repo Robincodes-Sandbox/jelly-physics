@@ -1,0 +1,70 @@
+// Check both ways in, including a direct link with no custom setup service.
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
+const browser = await chromium.launch({
+  channel: 'chromium',
+  args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
+});
+const [base, output] = process.argv.slice(2);
+try {
+  for (const [name, width, height] of [['desktop', 1280, 800], ['wide', 1640, 700], ['phone', 390, 740]]) {
+    const mobile = name === 'phone';
+    const page = await browser.newPage({
+      viewport: { width, height }, isMobile: mobile, hasTouch: mobile, ignoreHTTPSErrors: true,
+    });
+    const errors = [];
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', m => {
+      if (/rust panic|While (validating|calling) \[|\[Invalid |device lost|setup load failed/i.test(m.text())) errors.push(m.text().slice(0, 180));
+    });
+    await page.route('**/notes/setups.php', route => route.fulfill({ contentType: 'text/plain', body: 'local fixture' }));
+    const quality = name === 'wide' ? 'high' : 'low';
+    const open = async param => {
+      await page.goto(new URL('?quality=' + quality + '&' + param, base).href);
+      await page.waitForFunction(() => globalThis.jpDebug?.view()?.entities_supported());
+      const skip = page.getByRole('button', { name: /skip tour|play now/i });
+      if (await skip.isVisible()) await skip.click();
+    };
+    try {
+      const light = page.locator('#work-light'), player = page.locator('#work-player');
+      if (name === 'desktop') {
+        await open('start=empty');
+        await player.click();
+        assert.equal(await page.locator('#blob-options [data-entity-kind]').inputValue(), 'player');
+        await page.mouse.click(width * .52, height * .70);
+        await page.waitForFunction(() => jpDebug.view().runner_state()[9]);
+        await page.keyboard.press('Escape');
+        await page.locator('#setups-btn').click();
+        await page.locator('[data-id="@workshop"] button').click();
+      } else await open('setup=@workshop');
+      await page.waitForFunction(() => document.querySelector('#setups-btn .now').textContent === 'Workshop'
+        && jpDebug.view()?.runner_state()[9] && jpDebug.view().ticks() >= 35);
+      assert.equal(await page.locator('#setups-btn .now').textContent(), 'Workshop');
+      assert.ok(await page.locator('#runner-hud.playing').isVisible());
+      assert.equal(await light.textContent(), 'Light on');
+      const result = await page.evaluate(() => {
+        const v = jpDebug.view(), a = v.runner_state();
+        return { hp: a[5], grounded: a[9], particles: v.particles(), mounts: v.mounts().length/14,
+          cube: v.gelatin_state().length, peak: Math.max(v.body_speed(), v.vmax()), failed: v.failed() };
+      });
+      console.log(name, result);
+      assert.ok(result.hp >= 99 && result.grounded && result.particles > 0 && !result.failed && result.peak < 30);
+      assert.ok(result.mounts >= 1 && (mobile || result.cube > 2));
+      if (output) await page.screenshot({path: output + '-' + name + '.png'});
+      await light.click();
+      assert.equal(await light.textContent(), 'Light off');
+      await light.click();
+      assert.equal(await light.textContent(), 'Light on');
+      await page.locator('#play-toggle').click();
+      await player.click();
+      assert.ok(await page.locator('#runner-hud.playing').isVisible());
+      assert.deepEqual(errors, []);
+    } catch(e) {
+      if (output) await page.screenshot({path: output + '-error.png'});
+      console.log(errors);
+      throw e;
+    } finally { await page.close(); }
+  }
+} finally { await browser.close(); }

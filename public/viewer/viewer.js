@@ -45,7 +45,7 @@ import * as pauseSign from './pause.js';
 import * as mobile from './mobile.js';
 import * as crash from './crash.js';
 import * as setups from './setups.js';
-import { layPlayground } from './playgrounds.js';
+import { layPlayground, PLAYGROUNDS } from './playgrounds.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -785,6 +785,7 @@ async function start(bytes, playground) {
   $('scl').hidden = scene !== '3';
   if (playground && view) {
     layPlayground(playground, view, w, ht, 4 * DENSITY);
+    if (playground === '@workshop' && view.runner_state().length) workshop.setPlaying(true);
   } else if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
@@ -1028,6 +1029,17 @@ $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
 $('m-gun').onclick = () => setMode('gun');
 $('m-blob').onclick = () => setMode('blob');
+$('work-player').onclick = () => {
+  if (!blobAvailable()) return;
+  $('work-player').blur();
+  if (pane.view.runner_state()[5] > 0) {
+    workshop.setPlaying(true);
+    return;
+  }
+  entityKind.value = 'player';
+  showEntityOptions(blobOptions, 'player');
+  setMode('blob');
+};
 // The heat maps along the bottom: each a button pressed or not, applied to the view as it changes and at each start.
 function toggle(id, apply) {
   const b = $(id);
@@ -1734,7 +1746,10 @@ setups.init({
   },
 });
 const wantSetup = new URLSearchParams(location.search).get('setup');
-start().then(() => {
-  if (wantSetup) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
+// A built-in link needs only one sandbox and no saved-setup request.
+const initialPlayground = scene === '3' && !replaying && PLAYGROUNDS.find(p => p.id === wantSetup);
+start(null, initialPlayground?.id).then(() => {
+  if (initialPlayground && blobAvailable()) setups.selectPlayground(initialPlayground);
+  else if (wantSetup) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
 });
 requestAnimationFrame(frame);

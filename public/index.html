@@ -331,8 +331,10 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 #radial text{fill:#c9cbd0;font:12px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 body:not(.phone):has(#m-blob.on) #pause-sign:not(.guard){top:auto;bottom:18px;transform:translateX(-50%);padding:4px 16px}
 body:not(.phone):has(#m-blob.on) #pause-sign:not(.guard) #pause-title{font-size:14px}
+#work-player,#work-light{height:32px;background:#131821;white-space:nowrap;padding:0 10px}
+#work-player{color:#baf68b;border-color:#61854a}
 #work-light[aria-pressed=true]{color:#ffdc8b;border-color:#99805a}
-.work-hud{position:fixed;z-index:10;display:flex;align-items:center;gap:7px;background:#131821f2;border:1px solid #4b5667;box-shadow:3px 3px #07090e9e;padding:7px;font:11px ui-monospace,monospace;color:var(--ink)}
+.work-hud{position:fixed;z-index:9;display:flex;align-items:center;gap:7px;background:#131821f2;border:1px solid #4b5667;box-shadow:3px 3px #07090e9e;padding:7px;font:11px ui-monospace,monospace;color:var(--ink)}
 .work-hud[hidden],.work-hud [hidden]{display:none!important}
 #joint-hud{top:calc(var(--bar,40px) + 10px);right:12px;flex-wrap:wrap;max-width:298px}
 #joint-hud #drive-row,[data-drive-row]{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
@@ -350,7 +352,9 @@ body.phone .touch-motion{display:flex;gap:8px;touch-action:none}
 body.phone .touch-motion button{min-width:40px;height:34px}
 body.phone .move-hint{display:none}
 body.phone #joint-hud{top:12vh}
-body.phone #work-light{display:none}
+body.phone :is(#work-light,#work-player){position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));height:30px;font-size:11px}
+body.phone #work-player{right:10px}
+body.phone #work-light{right:82px}
 .workshop{width:100%;height:100%;image-rendering:pixelated}
 </style>
 <div id="app">
@@ -375,7 +379,8 @@ body.phone #work-light{display:none}
       <button role="option" data-value="25"><span class="nm">x25</span><small>37.5 cm</small></button>
     </div>
   </div>
-  <button id="work-light" hidden aria-pressed="true" title="Material lighting">light</button>
+  <button id="work-player" hidden title="Place a player or resume control">Player</button>
+  <button id="work-light" hidden aria-pressed="true" title="Toggle material lighting">Light on</button>
   <button id="smooth" class="ico" data-icon="smooth" title="smooth edges: the stepped edges of matter and ground smoothed on screen (WebGPU only)" aria-label="smooth edges" aria-pressed="true"></button>
   <div class="drop" id="scn" title="what the sandbox starts with">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>
@@ -434,7 +439,7 @@ body.phone #work-light{display:none}
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
-  <div id="blob-options" class="blob-options" hidden aria-label="Blob options">
+  <div id="blob-options" class="blob-options" hidden aria-label="Placement options">
     <label>Place <select data-entity-kind><option value="blob">Blob</option><option value="crate">Crate</option><option value="barrel">Barrel</option><option value="gelatin">Gelatin cube</option>
       <option value="player">Player</option><optgroup label="Workshop">
       <option value="platform">Platform</option><option value="pin">Pin</option><option value="pivot">Pivot</option><option value="release">Unpin</option>

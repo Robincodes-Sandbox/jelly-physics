@@ -1,3 +1,9 @@
+# Workshop entry, 14 Dec
+
+- #380 on feat/sandbox-runner for feat/rendering. Open `?setup=@workshop` or Load → Workshop to start in control on the bridge above lava. On wider boards the stone shelves also hold a sealed lava cube and a motorised hammer.
+- Player beside Quality places the sprite or resumes control. Light shows its current state. On phones both controls sit at the bottom right. The health display stays behind the Load menu.
+- Run `node tools/workshop-entry-check.mjs URL` for placement, built-in loading, the direct link, light toggle and resuming play in desktop, wide High and phone layouts. Next up are #379 and #365 below.
+
 # Sprite, workshop and light transport, 14 Dec
 
 - #374–#378 on feat/sandbox-runner for feat/rendering, ADR 0134–0136. Press J for Place. Player, Platform, Pin, Pivot, Unpin, Motor, Hammer and Catapult share the sandbox. One player and one mount per rigid piece. Pins and player state round-trip in WKS1. An opted-in puppet exposes its actual mask to the other actors.

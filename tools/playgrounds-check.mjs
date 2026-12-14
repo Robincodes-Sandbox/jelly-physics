@@ -143,7 +143,8 @@ try {
   await drop.click();
   await page.getByRole('button', { name: 'delete Playground fixture' }).click();
   await page.locator('#setups-list [data-id="playground-fixture"]').waitFor({ state: 'detached' });
-  assert.equal(await page.locator('#setups-list [data-preset]').count(), 3);
+  assert.equal(await page.locator('#setups-list [data-preset]').count(), 4);
+  assert.equal(await page.locator('#setups-list [data-id="@workshop"] .setup-del').count(), 0);
   await page.getByRole('button', { name: 'Remove walls' }).click();
   assert.equal(await page.evaluate(() => jpDebug.view().material_at(2, 2)), 0);
   await page.keyboard.press('j');
@@ -180,7 +181,7 @@ try {
   if (await skipPhone.isVisible()) await skipPhone.tap();
   await phone.locator('#setups-btn').tap();
   await phone.locator('#setups-list [data-id="@platforms"]').waitFor({ timeout: 5000 });
-  assert.equal(await phone.locator('#setups-list [data-preset]').count(), 3);
+  assert.equal(await phone.locator('#setups-list [data-preset]').count(), 4);
   customListReady();
   await phone.locator('#setups-list [data-id="@platforms"] button').tap();
   await phone.waitForFunction(() => document.querySelector('#setups-btn .now').textContent === 'Platforms');

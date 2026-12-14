@@ -293,19 +293,23 @@ async function captureCurrent() {
   };
 }
 
+export function selectPlayground(builtin) {
+  ctx.afterLoad({ paused: false });
+  activeId = builtin.id;
+  setLabel(builtin.name);
+  renderList();
+}
+
 export async function loadById(idOrName) {
   if (!ctx) throw new Error('setups not initialised');
-  if (!items.length) await refresh();
   const q = String(idOrName || '').trim();
   const builtin = ctx.canPlaygrounds() && PLAYGROUNDS.find((s) => s.id === q);
   if (builtin) {
     await ctx.loadPlayground(builtin.id);
-    ctx.afterLoad({ paused: false });
-    activeId = builtin.id;
-    setLabel(builtin.name);
-    renderList();
+    selectPlayground(builtin);
     return { setup: builtin };
   }
+  if (!items.length) await refresh();
   const match = items.find((s) => s.id === q || s.name.toLowerCase() === q.toLowerCase());
   const id = match ? match.id : slugify(q);
   const doc = await apiGet(id);

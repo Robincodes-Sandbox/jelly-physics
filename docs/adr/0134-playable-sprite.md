@@ -16,6 +16,10 @@ The pressure solver sees finite mobility. Ground traction, low air control, drag
 
 The three arcade effects sweep against material and masks. Water slows them. Their local and radial impulses use the existing matter and body edits. They expire or leave the world, with a fixed limit on simultaneous effects. Setup saves include the player and slot. Input and transient effects clear on load.
 
+## Entering play
+
+The sandbox starts without a character so an existing scene stays intact. The Player shortcut puts the next click into placement mode or resumes control of a living player. Place still allows deliberate repositioning. The built-in Workshop starts with a player on a pinned bridge. Its direct link uses the initial sandbox so the viewer can enter play without fetching saved setups.
+
 ## Checks
 
 - `cargo test --release -p jp-play --lib runner` checks the alpha gaps, headroom and a rising floor with and without room to move.

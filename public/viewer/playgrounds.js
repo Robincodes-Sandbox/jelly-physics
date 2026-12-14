@@ -1,5 +1,6 @@
 // Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
 export const PLAYGROUNDS = [
+  { id: '@workshop', name: 'Workshop', description: 'Player, pinned bridge and lava light' },
   { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
   { id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
   { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
@@ -16,7 +17,20 @@ export function layPlayground(id, view, worldW, worldH, wall) {
       view.platform(X(x), Y(y), X(right)-X(x), Y(top)-Y(y), ids.wood, true);
     } else view.paint(ids[material], X(x), Y(y), X(right), Y(top));
   };
-  if (id === '@levels') {
+  if (id === '@workshop') {
+    const d = wall / 4;
+    const width = innerW / d, height = innerH / d;
+    const deck = Y(width < 225 ? 0.44 : 0.31);
+    const left = X(0.27), right = X(width < 225 ? 0.73 : 0.68);
+    // The deck stays clear of the hot pool. A stone shelf carries a sealed lava cube.
+    view.paint(ids.rock, wall, wall, left, deck);
+    view.paint(ids.rock, right, wall, wall + innerW, deck);
+    view.platform(left, deck - 5*d, right - left, 5*d, ids.wood, true);
+    view.paint(ids.lava, left, wall, right, Math.min(deck - 22*d, wall + 16*d));
+    view.spawn_runner(X(0.5), deck + 21*d);
+    if (width >= 225) view.spawn_gelatin_sized(X(0.84), deck + 27*d, ids.lava, 0);
+    if (width >= 320 && height >= 190) view.workshop_place(4, X(0.2), deck + 63*d, 0.65, 1);
+  } else if (id === '@levels') {
     rect('brick', 0, 0.16, 0.73, 0.195);
     rect('brick', 0.27, 0.35, 1, 0.385);
     rect('brick', 0, 0.54, 0.66, 0.575);
