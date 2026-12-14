@@ -41,6 +41,16 @@ A dry slot nearby and a walled cavity stay clear. Pass repeated names to
 `tools/depth-visual-check.mjs` to retain numbered captures of the moving bank.
 Fourteen consecutive wet replays passed all three frames each.
 
+One served repeat later showed a water line through the waist. In the fixed
+case a three-pixel channel runs under the bed and crosses the sprite. Sample
+the central row. Twenty exposed pixels before, zero after. A contact on each
+side needs at least six columns of grain four pixels above and below the
+channel. Use a clean grain on the current row as the light source. A lift of
+the soles can leave a gap up to four pixels below a boot, so include that row
+in the empty-background check. A single clear pore surrounded by matter on
+all four sides can carry a drop flag without a visible pixel. Check the drawn
+background there before excluding spray.
+
 ## Motion and feedback
 
 The ring-spreading term already handles impacts. Add loss to the slow tail of

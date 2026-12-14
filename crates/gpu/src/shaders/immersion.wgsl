@@ -341,11 +341,13 @@ fn wet_bank(edge: u32, dir: i32) -> u32 {
     var source = edge;
     var grains = 0u;
     var filled = 0u;
-    for (var i = 1u; i <= 20u; i++) {
+    for (var i = 1u; i <= 26u; i++) {
         if (i * cfg.b > room) { break; }
         let q = u32(i32(edge) + dir * i32(i * cfg.b));
         if (terrain(q) != 0u) { break; }
-        if (liquid_at(q) != 0u || grain_at(q)) {
+        // The completed liquid curtain can cover a pore between samples.
+        // Count its drawn pixels as well as the original particles.
+        if ((img[q] >> 24u) >= 254u && (img[q] & 0xffffffu) != (look[0] & 0xffffffu)) {
             filled++;
             source = q;
         }
@@ -361,21 +363,41 @@ fn wet_gaps(left: u32, right: u32) {
     if (a == left) { return; }
     let b = wet_bank(right, 1);
     if (b == right) { return; }
-    for (var i = 1u; i < 228u; i++) {
+    for (var i = 1u; i < 264u; i++) {
         if (a+i >= b) { break; }
         let t = terrain(a+i) >> 24u;
         if (t != 0u && t != 253u) { return; }
     }
     let ca = bytes_rgb(img[a]);
     let cb = bytes_rgb(img[b]);
-    for (var i = 1u; i < 228u; i++) {
+    for (var i = 1u; i < 264u; i++) {
         let q = a + i;
         if (q >= b) { break; }
-        if (terrain(q) != 0u || grain_at(q) || liquid_at(q) != 0u) { continue; }
-        if (img[q] != 0u && (img[q] & 0xffffffu) != (look[0] & 0xffffffu)) { continue; }
+        if ((img[q] >> 24u) >= 254u && (img[q] & 0xffffffu) != (look[0] & 0xffffffu)) { continue; }
         let f = f32(i) / f32(b-a);
         front_layer(q, select(a,b,f>0.5), mix(ca,cb,f), 1.0);
     }
+}
+
+// Trapped liquid can split one horizontal row of an otherwise continuous
+// bed. Require sand above and below on both flanks before closing the seam.
+// Use immutable grain flags off-row and take the lit colour on this row.
+fn sediment_bank(mid: u32, dir: i32) -> u32 {
+    let x = mid % ctl.vw;
+    let room = select(x, ctl.vw - x - 1u, dir > 0);
+    let dy = 4u * cfg.b * ctl.vw;
+    if (mid < dy || mid+dy >= npix()) { return mid; }
+    var src = mid;
+    var supported = 0u;
+    for (var i = 14u; i <= 28u; i++) {
+        if (i*cfg.b > room) { break; }
+        let q = u32(i32(mid) + dir*i32(i*cfg.b));
+        if (terrain(q) != 0u) { break; }
+        if (grain_at(q-dy) && grain_at(q+dy)) { supported++; }
+        if (grain_at(q) && (atomicLoad(&dens[edge_at()+q]) & BED_COVER) == 0u) { src = q; }
+        if (supported >= 6u && src != mid) { return src; }
+    }
+    return mid;
 }
 
 // Resolve one row across the whole sprite, including the space between boots.
@@ -399,12 +421,37 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
             right = c;
         }
     }
-    if (left > right) { return; }
+    if (left > right) {
+        // The soles can lift clear of the last broken row of water.
+        let up = 4u * cfg.b * ctl.vw;
+        if (row + up >= npix()) { return; }
+        for (var i = 0u; i < 109u; i++) {
+            let c = start + i;
+            if (c >= stop) { break; }
+            if ((terrain(c+up) >> 24u) == 253u) {
+                left = min(left, c);
+                right = c;
+            }
+        }
+        if (left <= right) { wet_gaps(left, right); }
+        return;
+    }
+    wet_gaps(left, right);
     let l = bank(left, -1, 20u, 11u);
     let r = bank(right, 1, 20u, 11u);
-    let buried = min(l.y,r.y) >= 4u && l.y+r.y >= 10u;
+    var buried = min(l.y,r.y) >= 4u && l.y+r.y >= 10u;
     var a = l.x;
     var b = r.x;
+    if (!buried) {
+        let centre = row + mid;
+        let lo = sediment_bank(centre, -1);
+        let hi = sediment_bank(centre, 1);
+        if (lo < left && hi > right) {
+            buried = true;
+            a = lo;
+            b = hi;
+        }
+    }
     if (buried) {
         // Start outside the full shoulder width even on a narrow helmet row.
         // A pocket may have tinted the first few grains on either flank.
@@ -418,7 +465,6 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     } else {
         if (left == row || right+1u >= row+ctl.vw) { return; }
-        wet_gaps(left, right);
         a = left-1u;
         b = right+1u;
         let m = liquid_at(a);
@@ -458,8 +504,16 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
 fn bed_slit(c: u32) {
     let x = c % ctl.vw;
     if (x < 4u || x + 4u >= ctl.vw || c < ctl.vw || c + ctl.vw >= npix()) { return; }
-    if (grain_at(c) || (atomicLoad(&flags[c]) & (SPRAY | LIQUID)) != 0u) { return; }
+    if (grain_at(c)) { return; }
     if (img[c] != 0u && (img[c] & 0xffffffu) != (look[0] & 0xffffffu)) { return; }
+    // A subpixel drop can mark a pore without ever drawing a liquid pixel.
+    // Only bridge it with support on both sides and above and below.
+    if ((grain_at(c-ctl.vw) || liquid_at(c-ctl.vw) != 0u) && (grain_at(c+ctl.vw) || liquid_at(c+ctl.vw) != 0u) &&
+        (grain_at(c-1u) || liquid_at(c-1u) != 0u) && (grain_at(c+1u) || liquid_at(c+1u) != 0u)) {
+        front_layer(c, c+ctl.vw, bytes_rgb(img[c+ctl.vw]), 1.0);
+        return;
+    }
+    if ((atomicLoad(&flags[c]) & (SPRAY | LIQUID)) != 0u) { return; }
     if (!grain_at(c-1u) && !grain_at(c+1u) && !grain_at(c-2u) && !grain_at(c+2u)) { return; }
     var src = c;
     var distance = 5;

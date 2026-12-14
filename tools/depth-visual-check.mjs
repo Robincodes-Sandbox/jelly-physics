@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
 const base = new URL(process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/feat-rendering/');
 const output = process.argv[3] ?? 'target/depth-visual';
-const cases = ['water','water-lit','lava','lava-2x','banks','splash','cube','large','sand','wet','soles','dig'];
+const cases = ['water','water-lit','lava','lava-2x','banks','splash','cube','large','sand','wet','soles','waist','dig'];
 const selected = process.argv.slice(4);
 await mkdir(output,{recursive:true});
 const browser = await chromium.launch({
@@ -129,6 +129,8 @@ async function replay({base,name}) {
     if(cube){
       test('dyeAbove',130,87,158,98,i=>diff(dry.body,body,i)>3);
       test('missedCover',129,63,159,75,(i,x,y)=>diff(body,body,i,off(32*d,y))>3);
+    }else if(name==='waist'){
+      test('streak',132,50,156,51,i=>body[i+3]<245 || body[i+2]>body[i]+12);
     }else if(name==='soles'){
       test('bootGaps',132,31,156,39,i=>body[i+3]<245);
       test('drySlot',62,31,70,39,i=>body[i+3]!==0);
@@ -200,7 +202,13 @@ async function replay({base,name}) {
     }
   }else{
     v.set_hold_matter(true);
-    if(name==='soles'){
+    if(name==='waist'){
+      paint('sand',100,30,122,87);paint('sand',166,30,188,87);
+      paint('sand',122,30,131,49);paint('sand',157,30,166,49);
+      paint('sand',122,52,131,87);paint('sand',157,52,166,87);
+      paint('sand',131,68,157,87);
+      paint('water',122,49,166,52);
+    }else if(name==='soles'){
       // The same slit between submerged boots and in a dry, open bank.
       paint('water',104,30,132,42);paint('water',156,30,184,42);
       paint('sand',104,42,132,79);paint('sand',156,42,184,79);
