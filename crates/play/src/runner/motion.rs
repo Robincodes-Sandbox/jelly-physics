@@ -25,7 +25,12 @@ pub(super) struct Tuning {
     pub water_g: f32,
     pub grace_ticks: u8,
     pub buffer_ticks: u8,
-    pub release_gravity: f32,
+    pub tap_height_px: f32,
+    pub late_release: f32,
+    pub wade_px: i32,
+    pub wade_load: f32,
+    pub wade_stride: f32,
+    pub dive_g: f32,
     pub corner_px: i32,
     pub contact_grace_s: f32,
     pub spray_threshold_mps: f32,
@@ -45,10 +50,11 @@ pub(super) struct Jump {
     active: bool,
     released: bool,
     room: i32,
+    origin: f32,
 }
 
 impl Jump {
-    pub(super) fn begin(&mut self, supported: bool, vy: f32, press: bool, held: bool) -> f32 {
+    pub(super) fn begin(&mut self, supported: bool, vy: f32, press: bool) {
         let t = tuning();
         if supported && vy <= 0. {
             // A trailing foot may probe support again during a fall. Only a planted
@@ -62,23 +68,28 @@ impl Jump {
         if press {
             self.queue = t.buffer_ticks + 1;
         }
-        if !self.active {
-            return 1.;
-        }
-        self.released |= !held;
-        if vy <= 0. {
-            self.active = false;
-        } else if self.released && vy > 0. {
-            return t.release_gravity;
-        }
-        1.
     }
 
-    pub(super) fn launch(&mut self, supported: bool, d: i32) -> bool {
+    // Cut only once. The remaining rise is measured from takeoff, so an
+    // ordinary key press and a single-tick tap share the same low arc.
+    pub(super) fn release(&mut self, y: f32, scale: f32, g: f32, dt: f32, vy: &mut f32) {
+        if !self.active || self.released || *vy <= 0. {
+            return;
+        }
+        self.released = true;
+        let t = tuning();
+        let rise = y - self.origin;
+        let remaining = (t.tap_height_px - rise).max(0.) * scale;
+        let cap = (2. * g * remaining).sqrt() + 0.5 * g * dt;
+        let continuation = ((rise - t.tap_height_px) / t.tap_height_px).clamp(0., 1.);
+        *vy = vy.min(cap + continuation * t.late_release * *vy);
+    }
+
+    pub(super) fn launch(&mut self, supported: bool, d: i32, origin: f32) -> bool {
         if self.queue == 0 || (!supported && self.grace == 0) {
             return false;
         }
-        *self = Self { active: true, room: tuning().corner_px * d, ..Self::default() };
+        *self = Self { active: true, origin, room: tuning().corner_px * d, ..Self::default() };
         true
     }
 
@@ -98,7 +109,13 @@ impl Runner {
     pub(super) fn vault(&mut self, scale: f32, get: &impl Fn(i32, i32) -> Cell) {
         let t = tuning();
         let axis = self.input.axis;
-        if !self.jump.active || !self.jump.released || axis == 0. || self.v[1] > t.vault_px_s * scale * 0.25 {
+        if t.vault_px_s <= 0.
+            || !self.jump.active
+            || !self.jump.released
+            || axis == 0.
+            || self.v[1] < -t.vault_px_s * scale * 0.25
+            || self.v[1] > t.vault_px_s * scale * 0.25
+        {
             return;
         }
         let [x, y] = self.at.map(|v| v.round() as i32);
@@ -159,6 +176,16 @@ mod tests {
         }
         assert!(r.grounded && r.at[1].abs() < 1.);
         (high, last)
+    }
+
+    #[test]
+    fn ordinary_taps_stay_low() {
+        let full = arc(40, false, false).0;
+        for n in 1..=6 {
+            let ratio = arc(n, false, false).0 / full;
+            assert!((0.4..=0.5).contains(&ratio), "{n} ticks {ratio}");
+        }
+        assert!(arc(8, false, false).0 > full * 0.5);
     }
 
     #[test]

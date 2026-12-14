@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire('/Users/robin/Projects/node_modules/')('playwright');
-const [base,tag]=process.argv.slice(2);
+const [base,tag,mode]=process.argv.slice(2);
 const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 const size={width:390,height:844}, stem='docs/controls/shots/'+tag+'-two-fingers';
 const page=await browser.newPage({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true,ignoreHTTPSErrors:true,recordVideo:{dir:'target',size}});
@@ -14,6 +14,10 @@ try {
   await page.waitForFunction(()=>window.jpDebug?.view()?.runner_state().length);
   const skip=page.getByRole('button',{name:/skip tour|play now/i});
   if(await skip.isVisible())await skip.click();
+  if(mode==='follow'){
+    await page.locator('#play-help').tap();
+    await page.locator('#follow-camera').tap();
+  }
   if(await page.locator('#slot-pick').isVisible())await page.locator('#slot-pick').tap();
   await page.locator('#slots button').nth(4).tap();
   const right=await page.locator('[data-motion=KeyD]').boundingBox();
@@ -47,7 +51,14 @@ try {
   await touch('touchEnd',[]);
   await wait(5);
   const frames=await page.evaluate(()=>rows);
-  await writeFile('docs/controls/data/'+tag+'-touch.json',JSON.stringify({fields:'tick x y vx vy axis jump duck aimX aimY trigger slot particles',frames})+'\n');
+  const camera=await page.locator('canvas.workshop').evaluate(c=>{
+    const b=c.getBoundingClientRect(),frame=c.closest('.pane').getBoundingClientRect();
+    const hud=document.querySelector('#runner-hud').getBoundingClientRect();
+    const pad=document.querySelector('#play-pad').getBoundingClientRect();
+    return [b.width/frame.width,frame.top,frame.bottom,hud.bottom,pad.top];
+  });
+  if(mode==='follow')assert.ok(camera[0]>1.4&&camera[1]>=camera[3]&&camera[2]<=camera[4]&&camera[2]-camera[1]>=720,'tracking remains between the phone controls');
+  await writeFile('docs/controls/data/'+tag+'-touch.json',JSON.stringify({fields:'tick x y vx vy axis jump duck aimX aimY trigger slot particles',frames,camera})+'\n');
   const both=frames.filter(r=>r[5]>0&&r[10]),last=frames.at(-1);
   console.log('overlap',both.length,'last',last);
   assert.deepEqual(errors,[]);

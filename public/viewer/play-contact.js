@@ -54,7 +54,10 @@ export function contactEffects(){
     bursts.push({x,y,tick});
   }
   function paint(ctx,d,[ox,oy],a,tick){
-    if(falling&&a[9]&&a[10]<.2)landing={x:a[0],y:a[1],tick};
+    if(falling&&a[9]&&a[10]<.2){
+      landing={x:a[0],y:a[1],tick};
+      chime(fx.landingHz);
+    }
     falling=!a[9]&&a[3]<-fx.landingSpeed;
     if(landing&&tick-landing.tick<fx.landingTicks){
       const t=reduced.matches ? .25 : (tick-landing.tick)/fx.landingTicks;

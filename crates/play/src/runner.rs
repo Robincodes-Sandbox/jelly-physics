@@ -94,6 +94,7 @@ pub struct Runner {
     pub input: Input,
     jump: motion::Jump,
     fall_peak: f32,
+    leaving_bank: bool,
     breached: bool,
     kick_s: f32,
     phase: f32,
@@ -140,6 +141,7 @@ impl Runner {
             input: Input::default(),
             jump: motion::Jump::default(),
             fall_peak: at[1],
+            leaving_bank: false,
             breached: false,
             kick_s: 0.,
             phase: 0.,
@@ -199,12 +201,14 @@ impl Runner {
         let kg = self.mass(s);
         let mut wet = 0;
         let mut packed = 0;
+        let mut cohesive_load = false;
         let mut covered = 0;
         let mut hot = false;
         for &[u, v] in &self.shape().edges {
             let c = get(x + u, y + v);
             wet += usize::from(c.wet);
             packed += usize::from(c.grain);
+            cohesive_load |= c.grain && c.cohesion_pa > 0.;
             hot |= c.hot;
         }
         self.wet = wet as f32 / self.shape().edges.len().max(1) as f32;
@@ -250,6 +254,7 @@ impl Runner {
         }
         let mut support = None;
         let mut grains = 0;
+        let mut seated = 0;
         let mut bearing_n = 0.;
         for &[u, v] in &self.shape().soles {
             for i in 1..=2 * d {
@@ -265,6 +270,7 @@ impl Runner {
                     })
                 {
                     grains += 1;
+                    seated += usize::from(i <= d);
                     // The cohesive term of the bearing capacity, with the frictionless lower bound Nc = pi + 2.
                     if c.cohesion_pa > 0. {
                         bearing_n += (std::f32::consts::PI + 2.) * c.cohesion_pa * s * s;
@@ -287,20 +293,38 @@ impl Runner {
         let launch = scale * tuning.launch_px_s;
         let planted = self.grounded && self.v[1] <= 0.;
         let in_water = swimming || self.breached || self.wet > 0.25;
-        let gravity_mps2 = if in_water || self.trapped { g } else { scale * tuning.gravity_px_s2 * (g / 9.81) };
+        // While walking off a loose bank, fine-grid sprites descend with
+        // the same scale factor as their shorter stride. Jumps keep the dry arc.
+        if self.v[1] > 0. || in_water || self.trapped {
+            self.leaving_bank = false;
+        } else if self.grounded {
+            self.leaving_bank = on_sand || contact_height.is_some();
+        }
+        let gravity_mps2 = if in_water || self.trapped {
+            g
+        } else {
+            let dry = scale * tuning.gravity_px_s2 * (g / 9.81);
+            if self.leaving_bank { dry * (scale / tuning.stride_m).sqrt().min(1.) } else { dry }
+        };
         let can_jump = alive && !self.trapped && !swimming;
         if can_jump && !self.grounded && !in_water {
             self.vault(scale, &get);
         }
-        let gravity = if can_jump {
-            self.jump.begin(self.grounded, self.v[1], controls.jump, controls.swim_held)
+        if can_jump {
+            self.jump.begin(self.grounded, self.v[1], controls.jump);
+            if !controls.swim_held {
+                self.jump.release(self.at[1] / d as f32, scale, gravity_mps2, dt, &mut self.v[1]);
+            }
         } else {
             self.jump = motion::Jump::default();
-            1.
-        };
+        }
+        // A solid floor under loose fill gives the foot purchase. Limit
+        // the desired pace, while retaining the actual load in the impulse.
+        let wading = support.is_some() && !cohesive_load && drag >= tuning.wade_load && !in_water;
+        let traction = if wading { tuning.wade_stride } else { (1. - drag).max(0.08) };
         let accel = dt
             * if self.grounded {
-                walk / if on_sand || contact_height.is_some() { tuning.bed_s } else { tuning.ground_s }
+                walk / if !wading && (on_sand || contact_height.is_some()) { tuning.bed_s } else { tuning.ground_s }
             } else if self.wet > 0.25 {
                 tuning.water_g * g
             } else if controls.axis != 0. {
@@ -315,7 +339,7 @@ impl Runner {
                 tuning.pour_stride
             } else {
                 1.
-            } * (1. - drag).max(0.08);
+            } * traction;
         let target = controls.axis * speed + under.velocity[0];
         // A planted stride can push against this tick's grain load. When
         // idle, preserve the response to incoming material and moving floors.
@@ -323,7 +347,7 @@ impl Runner {
         if !striding {
             self.v[0] += (target - self.v[0]).clamp(-accel, accel);
         }
-        self.v[1] -= gravity * gravity_mps2 * dt;
+        self.v[1] -= gravity_mps2 * dt;
         for (v, j) in self.v.iter_mut().zip(impulse) {
             *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
         }
@@ -338,7 +362,10 @@ impl Runner {
             if striding && bed.level && (target - self.at[1]).abs() < d as f32 { self.at[1] } else { target }
         });
         if (on_sand || contact_height.is_some()) && self.grounded {
+            // Stop the slow yield once a stationary foot is seated on a
+            // backed layer. Loss of support still starts a fall immediately.
             let settling = match bed_y {
+                _ if !striding && seated * 5 >= self.shape().soles.len().max(1) => 0.,
                 Some(h) if self.at[1] <= h => 0.,
                 Some(h) if self.at[1] - h > 2. * d as f32 => walk,
                 _ => 0.04 * walk * yield_share,
@@ -351,7 +378,7 @@ impl Runner {
         if swimming && !self.trapped {
             self.v[1] += g * dt * 0.72 * immersed as f32 / 5.;
             if controls.duck {
-                self.v[1] -= g * dt;
+                self.v[1] -= tuning.dive_g * g * dt;
             } else if (controls.swim_held || controls.jump) && !self.breached {
                 if near_surface {
                     self.v[1] = self.v[1].max((2. * g * scale * 46.).sqrt());
@@ -362,7 +389,7 @@ impl Runner {
                 }
                 self.grounded = false;
             }
-        } else if can_jump && self.jump.launch(self.grounded, d) {
+        } else if can_jump && self.jump.launch(self.grounded, d, self.at[1] / d as f32) {
             self.v[1] = launch;
             self.grounded = false;
         }
@@ -383,7 +410,20 @@ impl Runner {
         self.v[0] = self.v[0].clamp(-MAX_SPEED.min(limit), MAX_SPEED.min(limit));
         self.v[1] = self.v[1].clamp(-limit, limit);
         if striding && self.grounded && controls.axis * self.v[0] > 0. && bed.blocked[usize::from(self.v[0] > 0.)] {
-            self.v[0] = 0.;
+            // A submerged toe can push through a yielding bank, but a
+            // standing face above the waist must still stop the stride.
+            let dir = controls.axis.signum() as i32;
+            let front = x + dir * footing::TOE_PX * d;
+            let cohesive = (-1..=1).any(|i| {
+                let toe = get(front + i * d, y + 8 * d - 1);
+                toe.grain && toe.cohesion_pa > 0.
+            });
+            let tall = (0..=4).any(|i| get(front + dir * i * d, y + tuning.wade_px * d).grain);
+            if cohesive || tall {
+                self.v[0] = 0.;
+            } else {
+                self.v[0] = self.v[0].clamp(-walk * tuning.wade_stride, walk * tuning.wade_stride);
+            }
         }
         let steps = ((self.v[0].abs().max(self.v[1].abs()) * dt / s).ceil() as usize).clamp(1, 6 * d as usize);
         let before = self.at;
@@ -450,7 +490,7 @@ impl Runner {
         }
         // A sweep may reach the floor after the sole probe. Consume a waiting
         // press here so it need not survive an additional tick.
-        if can_jump && self.grounded && self.jump.launch(true, d) {
+        if can_jump && self.grounded && self.jump.launch(true, d, self.at[1] / d as f32) {
             self.v[1] = launch.min(limit);
             self.grounded = false;
         }

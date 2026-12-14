@@ -52,10 +52,14 @@ async function measure({base,name}){
   const frames={},bad=[],data={};
   const ok=(condition,why)=>{if(!condition)bad.push(why);};
   let peak=0,firstMs=0,firstDrain=0,laterMs=0;
+  const sampleAges={};
   const num=x=>+x.toFixed(4);
   async function step(input=null){
     const start=performance.now();
-    v.sense();v.step(...(input??[0,0,false,false,0,0,0,0]));
+    v.sense();
+    const age=v.ticks()-v.copy_tick();
+    sampleAges[age]=(sampleAges[age]||0)+1;
+    v.step(...(input??[0,0,false,false,0,0,0,0]));
     const submitted=performance.now();
     let timer;
     try{
@@ -374,5 +378,5 @@ async function measure({base,name}){
     }
     if(name==='auto'){data.shots=shots;ok(a[11]===4 && shots>8,'repeat action');}
   }
-  return {frames,bad,firstMs:num(firstMs),firstDrain:num(firstDrain),laterMs:num(laterMs),peak:num(peak),...data};
+  return {frames,bad,sampleAges,firstMs:num(firstMs),firstDrain:num(firstDrain),laterMs:num(laterMs),peak:num(peak),...data};
 }

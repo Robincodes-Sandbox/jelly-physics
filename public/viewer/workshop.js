@@ -1,5 +1,6 @@
 // Sandbox player and background joints. The simulation supplies positions and collision masks.
 import { contactEffects,enableAudio } from './play-contact.js';
+import { followCamera } from './play-camera.js';
 import { playFeedback } from './play-feedback.js';
 import { feedback } from './play-tuning.js';
 import { drawHeld, drawFlight } from './carried.js';
@@ -49,6 +50,7 @@ $('play-pause')?.addEventListener('click',e=>{$('pause').click();e.currentTarget
 addEventListener('pointerdown',e=>{
   if(panelOpen()&&!e.target.closest?.('#runner-hud')){e.stopPropagation();panel(null);}
 },true);
+let camera;
 let aim=null, scenePointer=null, cues=playFeedback(), pointed=false;
 export function ownsPointer(id){return playing && scenePointer===id;}
 function releaseScene(){
@@ -75,7 +77,9 @@ export function install(v, surface, width, height, x0, y0, density, fit) {
   $('runner-hud').hidden=$('joint-hud').hidden=true;
   $('work-player').hidden=!v?.entities_supported();
   $('work-light').hidden=!v;
+  camera=null;
   if(!v) return;
+  camera=followCamera(surface,width,height,d,origin);
   const picker=$('runner-material');
   const available=JSON.parse(v.materials()).filter(m=>v.runner_pourable(m.id));
   picker.replaceChildren(...available.map(m=>new Option(m.name,m.id,false,m.name==='water')));
@@ -101,11 +105,26 @@ export function install(v, surface, width, height, x0, y0, density, fit) {
   });
   v.set_lighting($('work-light').getAttribute('aria-pressed')==='true');
 }
+function setFollow(on){
+  camera?.enable(on);
+  const button=$('follow-camera');
+  if(button){
+    button.setAttribute('aria-pressed',String(on));
+    button.textContent=on?'Show full room':'Follow player';
+  }
+}
+$('follow-camera')?.addEventListener('click',e=>{
+  if(playing)setFollow(!camera?.active());
+  panel(null);
+  e.currentTarget.blur();
+});
+export function following(){return camera?.active();}
 export function isPlaying() { return !!playing; }
 export function setPlaying(on) {
   if(on&&!playing){aim=null;pointed=false;cues=playFeedback();}
   if(!on)effects.clear();
   const changed=playing!==on;
+  if(!on)setFollow(false);
   playing=on;
   panel(null);
   document.body.classList.toggle('play-controls',!!on);
@@ -145,7 +164,7 @@ function switchSlot(n) {
   lastSlot=n;
   if($('slot-pick')){
     const label=n===3&&document.body.classList.contains('phone')?'Launcher':buttons[n-1];
-    line($('slot-pick'),n+' '+label+(n===5?'':' ∞')+' ▾');
+    line($('slot-pick'),n===5&&document.body.classList.contains('phone')?'Hose ▾':n+' '+label+(n===5?'':' ∞')+' ▾');
     document.body.classList.toggle('hose-controls',n===5);
     if(playing)relayout?.();
   }
@@ -297,6 +316,7 @@ export function draw(){
     }
   }
   if(playing && hp>0){
+    camera?.draw(a,view.ticks());
     effects.action(a,fire||pending);
     cues.update(view,effects,canvas.parentElement.parentElement,d,layer,a[11]===5);
     cues.paint(ctx,d,origin,pointed?aim:null,fire||pending);

@@ -172,6 +172,10 @@ body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #panes{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:flex-start;justify-content:center}
 .pane{margin:0}
 .pane .view{position:relative}
+.pane.tracking{overflow:clip}
+.pane.tracking .view{transform-origin:0 0}
+#runner-hud:not(.playing) #follow-camera{display:none}
+#follow-camera[aria-pressed=true]{color:#b9efff;border-color:#59ebce}
 body:has(#runner-hud.playing:not([hidden])) .pane{translate:var(--impact,0px) 0}
 canvas{image-rendering:pixelated;display:block}
 .pane canvas:not(.over){cursor:crosshair;outline:1px solid var(--line)}
@@ -376,24 +380,28 @@ body.play-controls #runner-hud button{min-width:38px;height:36px;font:inherit}
 #slot-pick{position:relative;border-color:#f2c363;color:#ffd274;padding:0 12px}
 #slot-pick:after{content:"";position:absolute;bottom:0;left:0;background:#ffd274;width:var(--wait,0%);height:2px}
 #slots,#play-help-panel{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#141923;color:#e6eef7;border:1px solid #556070;padding:9px;width:max-content;max-width:92vw;box-sizing:border-box;box-shadow:0 5px 10px #0006}
-#play-help-panel{width:380px;line-height:1.5;padding:16px;text-align:left}
+#play-help-panel{max-height:calc(100dvh - var(--play-top) - var(--play-bottom));overflow:auto;width:380px;line-height:1.5;padding:16px;text-align:left}
 #play-help-panel strong{color:#ffcf70}
 #play-help-panel p:last-child{margin-bottom:0}
 body.play-controls #hose-power{font:inherit}
-body.play-controls.phone{--play-top:calc(56px + env(safe-area-inset-top));--play-bottom:calc(58px + env(safe-area-inset-bottom))}
+body.phone{--play-top:calc(56px + env(safe-area-inset-top));--play-bottom:calc(58px + env(safe-area-inset-bottom))}
 body.play-controls.phone #play-pad{display:flex;position:fixed;bottom:0;left:0;width:100%;height:var(--play-bottom);box-sizing:border-box;padding:6px 5px calc(6px + env(safe-area-inset-bottom));gap:5px;z-index:9;background:#12161e;border-top:1px solid #414957}
 body.play-controls.phone #play-pad button{flex:1 1 auto;min-width:44px;height:44px;white-space:nowrap;padding:4px;font-size:12px}
 body.play-controls.phone #runner-hud :is(button,select,input){height:44px;min-width:44px;box-sizing:border-box}
-body.play-controls.phone #runner-hud{justify-content:space-evenly;gap:4px;font-size:12px;padding:calc(5px + env(safe-area-inset-top)) 4px 5px}
+body.play-controls.phone #runner-hud{z-index:10;justify-content:space-evenly;gap:4px;font-size:12px;padding:calc(5px + env(safe-area-inset-top)) 4px 5px}
 body.play-controls.phone #runner-hud button{padding:0 5px}
 body.play-controls.phone #slot-pick{flex:1;max-width:154px}
 body.play-controls.phone #hp-track{width:50px}
 @media(max-width:760px){
-  body.play-controls.hose-controls{--play-top:calc(104px + env(safe-area-inset-top))}
-  body.play-controls.hose-controls #runner-hud{padding-bottom:53px}
-  body.play-controls.hose-controls #runner-material{position:absolute;bottom:4px;left:3%;width:27%}
-  body.play-controls.hose-controls #hose-power{position:absolute;bottom:4px;right:3%;width:65%;height:44px;gap:3px}
-  body.play-controls.hose-controls #hose-strength{flex:1;width:70px}
+  body.play-controls.phone #play-pad{padding-right:66px}
+  body.play-controls.phone #play-toggle{position:fixed;bottom:calc(7px + env(safe-area-inset-bottom));right:5px;width:56px}
+  body.play-controls.hose-controls #slot-pick{flex:0 0 56px;padding:0}
+  body.play-controls.hose-controls #runner-material{width:21vw;max-width:130px;font:inherit;padding:2px}
+  body.play-controls.hose-controls #hose-power{flex:1;min-width:44px;height:44px;position:relative;font-size:0}
+  body.play-controls.hose-controls #hose-strength{width:100%;margin:0;padding:16px 0 0}
+  body.play-controls.hose-controls #hose-reading{position:absolute;top:0;width:100%;text-align:center;font:11px monospace;pointer-events:none}
+  body.play-controls.phone #hp{white-space:normal;display:block;max-width:52px}
+  body.play-controls.phone #hp-track{width:46px}
 }
 .workshop{width:100%;height:100%;image-rendering:pixelated}
 </style>
@@ -459,6 +467,7 @@ body.play-controls.phone #hp-track{width:50px}
   <button id="play-help" aria-controls="play-help-panel" aria-expanded="false" aria-label="Play controls">?</button>
   <aside id="play-help-panel" hidden>
     <strong>Workshop controls</strong>
+    <p><button id="follow-camera" aria-pressed="false">Follow player</button> Switch between the full room and a closer view.</p>
     <p>Move with A D or the arrows. Tap Space or W to jump. Hold to jump higher or swim. S ducks or dives.</p>
     <p>Mouse to aim, click to use. Select equipment with 1–5 or the equipment button. ∞ means unlimited.</p>
     <p>On touch, hold a direction and drag on the scene with a second finger. Hold Jump to swim.</p>

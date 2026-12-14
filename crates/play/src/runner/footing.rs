@@ -2,7 +2,7 @@
 use super::{Cell, Runner};
 
 const STEP_PX: i32 = 7;
-const TOE_PX: i32 = 11;
+pub(super) const TOE_PX: i32 = 11;
 const NO_BED: i32 = -100;
 
 #[derive(Default)]
@@ -57,16 +57,20 @@ impl Runner {
             }
         }
         levels.sort_unstable();
-        // Two patches must agree that the support exists. Project from the
-        // uphill pair so a foot reaches a ramp before the torso touches it.
+        // On broad treads ignore the tallest patch. The stride can pile up
+        // a few grains in front of one boot without lifting the entire body.
+        let level = levels[1] != NO_BED && levels[5] - levels[1] <= 3;
         let height = (levels[5] != NO_BED).then(|| {
             let top = levels[5] as f32;
-            let upper = levels[6].min(levels[5] + 4) as f32;
-            y as f32 + (0.35 * top + 0.65 * upper) * d as f32
+            let rise = if level {
+                0.5 * (levels[3] as f32 + top)
+            } else {
+                // On a ramp project from the uphill pair to clear the toe.
+                let upper = levels[6].min(levels[5] + 4) as f32;
+                0.35 * top + 0.65 * upper
+            };
+            y as f32 + rise * d as f32
         });
-        // Filter a flickering top row only on broad treads. Keep the toe
-        // response on ramps, where suppressing a small rise buries the foot.
-        let level = levels[1] != NO_BED && levels[5] - levels[1] <= 3;
         Bed { height, level, blocked }
     }
 
@@ -94,6 +98,28 @@ mod tests {
 
     fn tick(r: &mut Runner, ground: impl Fn(i32, i32) -> Cell) {
         r.step(1. / 60., 0.015 / r.d as f32, 9.81, [0.; 2], ground, |_, _, _| {});
+    }
+
+    #[test]
+    fn only_shallow_loose_faces_allow_wading() {
+        for dir in [-1, 1] {
+            for (height, cohesion, yields) in [(19, 0., true), (19, 3000., false), (32, 0., false)] {
+                let mut r = Runner::new([0., 0.], 1);
+                r.input.axis = dir as f32;
+                tick(&mut r, |x, y| Cell { hard: y < 0, grain: x * dir >= 10 && (0..height).contains(&y), cohesion_pa: cohesion, ..Cell::default() });
+                assert_eq!(r.at[0].abs() > 0., yields, "height {height} cohesion {cohesion}");
+            }
+        }
+    }
+
+    #[test]
+    fn one_high_patch_on_level_ground_does_not_lift_the_runner() {
+        for d in [1, 2, 3] {
+            let r = Runner::new([0., 0.], d);
+            let bed = r.bed(&|x, y| Cell { grain: y < 0 || (x >= 10 * d && y < 4 * d), ..Cell::default() });
+            assert!(bed.level);
+            assert_eq!(bed.height, Some(0.));
+        }
     }
 
     #[test]
@@ -147,6 +173,21 @@ mod tests {
             r.step(1. / 60., 0.015, 9.81, [push, 0.], |_, y| Cell { hard: y < 0, ..Cell::default() }, |_, _, _| {});
         }
         assert!(r.at[0] > 1. && r.at[0] < 2. && r.at[1] <= 0.);
+    }
+
+    #[test]
+    fn walking_off_a_short_loose_bank_does_not_skip_a_stride() {
+        for d in [1, 2, 3] {
+            let mut r = Runner::new([0., (23 * d) as f32], d);
+            r.input.axis = 1.;
+            let mut peak = 0_f32;
+            for _ in 0..75 {
+                let prev = r.at[1];
+                tick(&mut r, |x, y| Cell { grain: x < 18 * d && y < 23 * d && y >= 0, hard: y < 0, ..Cell::default() });
+                peak = peak.max((prev - r.at[1]) / d as f32);
+            }
+            assert!(r.grounded && r.at[1].abs() < d as f32 && peak < 3., "{d} {peak}");
+        }
     }
 
     #[test]

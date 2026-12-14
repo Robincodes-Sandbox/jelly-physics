@@ -14,10 +14,19 @@ water_g = 1.8
 # Independent five-tick windows on either side of the edge.
 grace_ticks = 5
 buffer_ticks = 5
-# A 40-tick dry arc. Extra upward braking after release produces a 46% tap.
+# A 40-tick dry arc. Cut released jumps to a low arc through a six-tick press.
 gravity_px_s2 = 1020.0
 launch_px_s = 342.0
-release_gravity = 2.30
+tap_height_px = 28.0
+# The jump keeps a little upward motion on release above the tap window.
+late_release = 0.35
+# A waist-deep bank yields to a planted stride. A chest-high one blocks it.
+wade_px = 25
+wade_stride = 0.70
+# One fifth of the silhouette in grains engages a braced stride on rock.
+wade_load = 0.20
+# A downstroke reverses a swim well before the passive arc turns.
+dive_g = 2.8
 # Six authored pixels per tick, swept at one cell or less per substep.
 cap_px_s = 360.0
 # A normal jump is safe. A second body height beyond it costs about 12 HP.

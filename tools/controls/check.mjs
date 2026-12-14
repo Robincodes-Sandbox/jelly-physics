@@ -1,7 +1,27 @@
+import {checkCamera} from './camera-check.mjs';
 // Gameplay budgets are judged from observed input edges and positions in the real scene.
 import {readFileSync,existsSync} from 'node:fs';
 const [tag,phase=tag]=process.argv.slice(2);
 const read=k=>JSON.parse(readFileSync('docs/controls/data/'+tag+'-'+k+'.json'));
+if(phase==='C3'||tag==='C3before'){
+  const failures=[];
+  for(const mode of ['follow','reduced'])checkCamera(read(mode),mode,failures);
+  if(tag!=='C3before'){
+    const hud=read('layout'), touch=read('touch');
+    for(const device of ['phone','desktop']){
+      for(const key of ['start','hose']){
+        const q=hud[device][key];
+        check(device+' '+key+' HUD',q.covered<8&&(device==='phone'?q.hazardClear:q.droneClear),q.covered);
+      }
+    }
+    check('simultaneous touch during follow',touch.camera[0]>1.4&&touch.frames.filter(r=>r[5]&&r[10]).length>=18,touch.camera);
+  }
+  process.exit(failures.length||process.exitCode?1:0);
+}
+if(phase==='REVIEW'){
+  review();
+  process.exit(process.exitCode||0);
+}
 const physics=tag==='C2before'?'C1':tag;
 const metric=k=>JSON.parse(readFileSync('docs/controls/data/'+physics+'-'+k+'.json'));
 const t=metric('ticks').traces,m=metric('summary').motion;
@@ -11,6 +31,7 @@ function check(label,ok,value){
   if(!ok)process.exitCode=1;
 }
 if(phase==='FIX'||phase==='COMBAT'){
+  if(phase==='FIX'&&!/^S[12]$|^C3$/.test(tag))review();
   shipped();
   process.exit(process.exitCode||0);
 }
@@ -94,7 +115,7 @@ function shipped(){
     const reach=t['gel-1'].some(r=>r[9]&&r[23]>0&&Math.abs(r[6]-r[23])<4&&Math.abs(r[5]-r[21])<21);
     if(existsSync('docs/controls/data/'+tag+'-routes.json')){
       const {routes}=read('routes');
-      for(const [device,left,right,deck,bots] of [['desktop',105,258,77,4],['phone',43,109,148,3]]){
+      for(const [device,left,right,deck,bots] of [['desktop',105,258,77,4],hud.phone.start.sprite?.source===308?['phone',46,118,138,3]:['phone',43,109,148,3]]){
         for(const dir of ['left','right']){
           const a=routes[device+'-'+dir];
           const land=a.find(r=>r[6]&&r[9]>0&&Math.abs(r[5]-deck)<2&&(dir==='left'?r[4]<left-10:r[4]>right+10));
@@ -124,12 +145,10 @@ function shipped(){
     check('11 stays planted downhill',slope.length>=12&&slope.filter(r=>!r[9]).length<=1,[slope.length,slope.filter(r=>!r[9]).length]);
     const lift=max(t.lip,6)-t.lip[9][6],shift=64-min(t.lip,5);
     check('12 clear a four pixel lip and respect a solid roof',lift>=full[1]-1&&shift>0&&shift<=4&&max(t.roof,6)<42,[lift,shift]);
-    const dive=min(t.dive.slice(35,61),8);
-    check('13 exit water and actively dive',t.pit.some(r=>r[5]>115&&r[6]>=54)&&dive<-.8,[max(t.pit,5),dive]);
-    check('14 traverse loose and banked sand without jumping',max(t.heap,5)>145&&max(t.sand,5)>110&&![...t.sand,...t.heap].some(r=>r[2]),[max(t.heap,5),max(t.sand,5)]);
+    check('13 exit water onto dry shelf',t.pit.some(r=>r[5]>115&&r[6]>=54&&r[9]),max(t.pit,5));
+    check('14 clear both faces of the heap without jumping',crossed(t.heap),[max(t.heap,5),max(t.heap,6)]);
     const drops=[30,59,60,61,79,80,81,120].map(n=>100-min(x['phase-'+n]??t['fall-'+n],10));
-    const dust=f.rows.some(r=>r[14][2]>0);
-    check('15 increasing drop damage, landing feedback',drops.every((v,i)=>!i||v>=drops[i-1])&&drops[6]>drops[2]&&dust,{drops,dust});
+    check('15 increasing drop damage',drops.every((v,i)=>!i||v>=drops[i-1])&&drops[6]>drops[2],drops);
     const moving=t.face.filter(r=>r[7]>1&&r[1]&&!r[4]);
     check('16 face movement while idle action points back',moving.length>15&&moving.every(r=>r[20]<6),[moving.length,moving.filter(r=>r[20]>=6).length]);
   }
@@ -142,7 +161,7 @@ function shipped(){
   const clear=hud.phone.hose;
   check('21 phone hazard clear',clear.covered<8&&clear.hazardClear&&hud.phone.start.hazardClear,[clear.covered,clear.hazardClear]);
   const size=[hud.phone.start.sprite,clear.sprite];
-  check('21 standing sprite retains at least 2x scale with head and feet unobstructed',size.every(s=>s?.frame===0&&s.scale>=2&&s.clear),size.map(s=>s?.height));
+  check('21 head and feet unobstructed',size.every(s=>s?.frame===0&&s.clear),size.map(s=>s?.height));
   const bar=hud.desktop.hose;
   check('22 single desktop row and clear drone band',bar.wrap==='nowrap'&&bar.font>=14&&bar.droneClear&&bar.covered<8,[bar.wrap,bar.font,bar.droneClear]);
   check('23 no HP lost during phone tour',min(intro,6)===100&&intro.length>=30,min(intro,6));
@@ -154,4 +173,59 @@ function shipped(){
   for(const [name,d] of Object.entries(hud)){
     check(name+' HUD coverage and slot selection',d.start.covered<8&&d.hose.covered<8&&!d.start.hose&&d.hose.hose&&!d.start.bar&&d.editor.tools&&!!d.start.sizes['slot-pick']&&!!d.help?.help,[d.start.covered,d.hose.covered]);
   }
+}
+
+function crossed(a){
+  const crest=a.find(r=>r[5]>124&&r[5]<160&&r[6]>32&&r[9]);
+  return crest&&a.some(r=>r[0]>crest[0]&&r[5]>207&&r[6]<23&&r[9])&&!a.some(r=>r[2]);
+}
+
+// FIX-F3. The paired fixtures do not use a fight or HUD event to infer a landing.
+function review(){
+  const {scale,traces:a}=read('review');
+  if(scale!==.0375)throw Error('expected Workshop scale');
+  const peak=rows=>Math.max(...rows.map(r=>r[6]));
+  const rise=n=>peak(a['jump-'+n])-a['jump-'+n][9][6];
+  const full=rise(40);
+  for(const n of [1,3,4,5,6,8]){
+    const rows=a['jump-'+n],h=rise(n),fraction=h/full;
+    check('07 jump hold in ticks '+n,rows.filter(r=>r[3]).length===n&&
+      (n===8?fraction>.5&&fraction<1:fraction>=.4&&fraction<=.5),
+      {h,fraction,air:rows.find(r=>r[0]>10&&r[9])?.[0]-10});
+  }
+  const stand=rows=>rows.filter(r=>r[9]&&r[23]>0&&Math.abs(r[6]-r[23])<4&&Math.abs(r[5]-r[21])<21).length;
+  check('07 gelatin tap with mantle and held jump',stand(a['gel-5'])>=3&&stand(a['gel-40'])>=3,[stand(a['gel-5']),stand(a['gel-40'])]);
+  if(!/^S[012]$|^F3$/.test(tag)){
+    const controlFile=k=>JSON.parse(readFileSync('docs/controls/data/'+tag+'off-'+k+'.json'));
+    const off=controlFile('mantle').traces;
+    const modes=[read('routes').routes,controlFile('routes').routes];
+    for(const [control,n] of [['tap',1],['short',5],['full',40]]){
+      const r=modes.map(m=>m['desktop-'+control]);
+      const standing=r.map(rows=>rows.filter(s=>s[6]&&s[9]>0&&s[11]>0&&Math.abs(s[4]-s[10])<18&&Math.abs(s[5]-s[11])<4).length);
+      const gel=off['gel-'+n],unassisted=peak(gel)-gel[19][6];
+      check('07 cube assistance comparison '+n,r.every(rows=>rows.filter(s=>s[3]).length===n)&&standing[0]>=12&&
+        (n===40?standing[1]>=12&&stand(gel)>=3:!standing[1]&&!stand(gel))&&Math.abs(unassisted-rise(n))<.5,
+        {standing,unassisted,gelTicks:stand(gel)});
+    }
+  }
+  const [fall,sink,dive]=[a['fall-80'],a.sink,a.dive];
+  const depth=sink[50][6]-dive[50][6];
+  const speeds=[dive,sink].map(rows=>-Math.min(...rows.slice(35).map(r=>r[8]))/scale);
+  check('13 downstroke versus passive release',Math.abs(dive[34][6]-sink[34][6])<1&&depth>10&&speeds[1]>0&&speeds[0]>speeds[1]*1.8,{depth,speeds});
+  const walk=Math.max(...a.stop.map(r=>r[7]))/scale;
+  // Start after three acceleration ticks. End before the boots reach the surface.
+  const wade=(a.sand[24][5]-a.sand[12][5])*5;
+  const overall=(a.sand.at(-1)[5]-a.sand[9][5])*60/(a.sand.length-10);
+  check('14 wading speed before surfacing',wade>=walk*.6&&wade<=walk*.75&&overall>=walk*.6&&
+    a.sand.slice(12,25).every(r=>r[1]&&!r[2]&&r[6]<39),{walk,wade,fraction:wade/walk,overall});
+  check('14 climb and descend separate heap',!!crossed(a.heap),[peak(a.heap),a.heap.at(-1)[5]]);
+  const land=fall.findIndex(r=>r[9]);
+  const dust=fall.filter(r=>r[24]>0),sounds=fall.filter(r=>r[25]>0);
+  check('15 dust and one sound at the 80 px landing',land>0&&fall[land-1][8]<0&&dust[0]?.[0]===land&&
+    dust.at(-1)[0]<land+15&&sounds.length===1&&sounds[0][0]===land,{land,dust:dust.length,hz:sounds.map(r=>r[25])});
+  const {start,hose}=read('layout').phone;
+  const size=[start,hose].map(s=>[s.width,s.sprite?.height]);
+  const top=['slot-pick','runner-material','hose-strength','play-pause','play-help'].map(k=>hose.sizes?.[k]);
+  check('21 phone width and single row',size.every(([w,h])=>w>=386&&h>=80)&&
+    Math.abs(size[0][1]-size[1][1])<.5&&top.every(b=>b&&Math.abs(b[3]-top[0][3])<1&&b[2]>=0&&b[2]+b[0]<=390),size);
 }

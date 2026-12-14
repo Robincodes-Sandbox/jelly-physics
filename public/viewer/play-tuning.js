@@ -17,6 +17,7 @@ export const response = {
   repeatMs: 140,          // group sustained fluid damage into single accents
   offsetPx: 3,            // CSS pixels, independent of room size
   blinkTicks: 5,          // pulse the player's outline during the grace interval
+  landingHz: 105,         // low footfall below contact and defeat notes
   landingTicks: 10,       // a brief puff before the next stride
   landingSpeed: 1.4,      // m/s, ignore small footing adjustments
   landingWidth: 11,       // authored pixels beyond the boot
@@ -28,4 +29,13 @@ export const response = {
   defeatHz: 185,
   soundSeconds: .085,     // decay well before the next distinct hit
   volume: .045,
+};
+
+export const camera = {
+  zoom: 1.5,                   // retain two thirds of each room dimension
+  bodyCentre: 18,              // anchor halfway up the standing sprite
+  quietX: 7, quietY: 16,       // ignore toe adjustments and small drops
+  leadPx: 15,                  // just beyond one half of the sprite width
+  settle: 0.22,                // remove most of the gap in ten simulation ticks
+  stopGap: 0.08,               // end the ease before subpixel drift becomes visible
 };

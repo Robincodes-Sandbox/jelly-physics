@@ -13,8 +13,8 @@ try{
   await page.goto(url);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  for(const [name,w,h] of [['desktop',382,240],['phone',152,332]]){
-    for(const mode of ['left','right',...(name==='desktop'?['tap','full','return']:[])]){
+  for(const [name,w,h] of [['desktop',382,240],['phone',164,308]]){
+    for(const mode of ['left','right',...(name==='desktop'?['tap','short','full','return']:[])]){
       const key=name+'-'+mode;
       const {rows,pics}=await page.evaluate(route,{base,w,h,mode});
       routes[key]=rows;
@@ -40,7 +40,7 @@ async function route({base,w,h,mode}){
   layPlayground('@workshop',v,w,h,4);
   const rows=[],pics={};
   let jump=-1,returning=false;
-  const dir=mode==='left'?-1:1,climb=mode==='tap'||mode==='full';
+  const dir=mode==='left'?-1:1,climb=['tap','short','full'].includes(mode);
   try{
     const loop=mode==='return';
     for(let i=0;i<(loop?255:188);i++){
@@ -50,7 +50,7 @@ async function route({base,w,h,mode}){
       }
       const travel=returning?-1:dir;
       if((climb||loop)&&jump<0&&before[9]&&(gel[2]-before[0])*travel<=52)jump=i;
-      const held=jump>=0&&i<jump+(mode==='tap'?1:40);
+      const held=jump>=0&&i<jump+(mode==='tap'?1:mode==='short'?5:40);
       const axis=i<12||climb&&before[0]>=gel[2]?0:travel;
       v.runner_swim(held);
       v.runner_input(axis,i===jump,false,dir>0?w:0,before[1]+17,false,1);

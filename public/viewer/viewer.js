@@ -536,8 +536,20 @@ async function start(bytes, playground) {
       scene = String(jp.jp_scene(h));
     }
   }
+  // Fit a fresh Workshop to the playable rectangle, including safe areas.
+  // Loaded worlds retain their authored dimensions.
+  const room = [null, null];
+  if (simple.ON && phone.on && playground === '@workshop') {
+    const [width, height] = simple.viewport();
+    const strips = document.createElement('div');
+    strips.style.cssText = 'position:fixed;visibility:hidden;height:calc(var(--play-top) + var(--play-bottom))';
+    document.body.append(strips);
+    room[0] = width;
+    room[1] = height - strips.offsetHeight;
+    strips.remove();
+  }
   const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
-    ? simple.sandboxSize(null, null, phone.on ? 48000 : 400 * 220)
+    ? simple.sandboxSize(...room, phone.on ? 48000 : 400 * 220)
     : null;
   const makeSim = () => (sandboxBox
     ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
@@ -574,7 +586,8 @@ async function start(bytes, playground) {
   // On phones in simple mode, dpr=1 cuts fragment/compositor bandwidth 2.25x while keeping >2 screen px per sim cell.
   const dpr = simple.ON && phone.on ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const surface = () => {
-    const r = canvas.getBoundingClientRect();
+    // Following scales the composited scene. Resizing must not also scale the GPU target.
+    const r = workshop.following() ? {width:parseFloat(canvas.style.width),height:parseFloat(canvas.style.height)} : canvas.getBoundingClientRect();
     let sw = Math.round(r.width * dpr), sh = Math.round(r.height * dpr);
     const lim = 4096;
     if (simple.ON && Math.max(sw, sh) > lim) { const k = lim / Math.max(sw, sh); sw = Math.round(sw * k); sh = Math.round(sh * k); }
@@ -658,6 +671,8 @@ async function start(bytes, playground) {
   pointer.sampled=false;
   const at = (e) => {
     pointer.sampled=true;
+    pointer.clientX=e.clientX;
+    pointer.clientY=e.clientY;
     pointer.touch=e.pointerType==='touch';
     Object.assign(pointer,scr.toWorld(e.clientX,e.clientY));
   };
@@ -1365,7 +1380,10 @@ function gpuFrame(real, gap) {
         p.view.spark(pointer.cx, pointer.cy, r);
       }
     }
-    if (!p.replay) workshop.input(pointer,ticks);
+    if (!p.replay) {
+      if(workshop.following() && pointer.sampled && pointer.inside)p.at({clientX:pointer.clientX,clientY:pointer.clientY,pointerType:pointer.touch?'touch':'mouse'});
+      workshop.input(pointer,ticks);
+    }
     const expBusy = !p.replay && (!paused || ticks > 0) && (p.view.explosives_busy() || p.view.vessels_busy());
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
