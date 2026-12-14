@@ -14,7 +14,7 @@ try {
   await page.waitForFunction(()=>window.jpDebug?.view()?.runner_state().length);
   const skip=page.getByRole('button',{name:/skip tour|play now/i});
   if(await skip.isVisible())await skip.click();
-  if(mode==='follow'){
+  if(mode==='follow'&&await page.locator('#follow-camera').count()){
     await page.locator('#play-help').tap();
     await page.locator('#follow-camera').tap();
   }
@@ -54,11 +54,15 @@ try {
   const camera=await page.locator('canvas.workshop').evaluate(c=>{
     const b=c.getBoundingClientRect(),frame=c.closest('.pane').getBoundingClientRect();
     const hud=document.querySelector('#runner-hud').getBoundingClientRect();
-    const pad=document.querySelector('#play-pad').getBoundingClientRect();
+    const pad=document.querySelector('.touch-motion').getBoundingClientRect();
     return [b.width/frame.width,frame.top,frame.bottom,hud.bottom,pad.top];
   });
-  if(mode==='follow')assert.ok(camera[0]>1.4&&camera[1]>=camera[3]&&camera[2]<=camera[4]&&camera[2]-camera[1]>=720,'tracking remains between the phone controls');
   await writeFile('docs/controls/data/'+tag+'-touch.json',JSON.stringify({fields:'tick x y vx vy axis jump duck aimX aimY trigger slot particles',frames,camera})+'\n');
+  if(mode==='follow'){
+    console.log('zoom, frame top and bottom, status bottom and movement top',camera);
+    assert.ok(camera[1]>=camera[3]&&camera[2]<=camera[4]&&camera[2]-camera[1]>=720,'tracking remains between the phone controls');
+    assert.ok(camera[0]>1.4,'follow zoom engaged');
+  }
   const both=frames.filter(r=>r[5]>0&&r[10]),last=frames.at(-1);
   console.log('overlap',both.length,'last',last);
   assert.deepEqual(errors,[]);

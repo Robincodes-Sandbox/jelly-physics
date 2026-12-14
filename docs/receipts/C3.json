@@ -1,0 +1,172 @@
+{
+  "phase": "C3",
+  "status": "complete",
+  "branch": "controls",
+  "base": "641b83fc9a0e5d2b2b901ec78d2f6e91e9495f96",
+  "changes": [
+    "The optional 1.5× camera follows facing, keeps a vertical dead zone and settles at rest. Reduced motion suppresses lead and shake. Open ? and choose Follow player."
+  ],
+  "tests": [
+    "Native gate with clippy and wasm. 490 passed, 7 ignored, no failures.",
+    "Browser viewer, demo, Workshop entry, layout and 11 robot scenarios.",
+    "node tools/controls/check.mjs F4 FIX and F4 REVIEW. S0 REVIEW fails 12 checks, F3 REVIEW fails eight.",
+    "Camera negative control C3before fails 11 checks. Compare F4 C3 and the two recorded motion settings.",
+    "All 28 Workshop motion cases passed, including the 15 mm banks and double density. See docs/controls/data/F4-motion.json.",
+    "S0 fails the revised touch geometry assertion before the zoom test. F4 passes with 730 CSS px entirely between the two controls and 28 overlapping ticks."
+  ],
+  "camera": [
+    "follow pass idle facing lead [ 15, -15, 15 ]",
+    "follow pass quiet through the start of ascent [ 2, 0 ]",
+    "follow pass no landing bounce or idle drift [ 58, 0, 0 ]",
+    "follow pass damage actually occurred 51",
+    "follow pass bounded contact motion and reduced setting 4",
+    "follow pass close view 1.5",
+    "follow pass follows horizontal travel 208.125732421875",
+    "follow pass follows vertical travel 178.74407958984375",
+    "follow pass quiet at rest 0",
+    "follow pass pointer stays over the same client pixel 2.802593124015285",
+    "follow pass layers locked 0",
+    "follow pass safe controls 120",
+    "follow pass restore overview on exit 1114.15625",
+    "follow pass no exposed margin 120",
+    "reduced pass idle facing lead [ 0, 0, 0 ]",
+    "reduced pass quiet through the start of ascent [ 2, 0 ]",
+    "reduced pass no landing bounce or idle drift [ 58, 0, 0 ]",
+    "reduced pass damage actually occurred 49",
+    "reduced pass bounded contact motion and reduced setting 0",
+    "reduced pass close view 1.5",
+    "reduced pass follows horizontal travel 243.84637451171875",
+    "reduced pass follows vertical travel 183.0994873046875",
+    "reduced pass quiet at rest 0",
+    "reduced pass pointer stays over the same client pixel 2.7502812441344298",
+    "reduced pass layers locked 0",
+    "reduced pass safe controls 121",
+    "reduced pass restore overview on exit 1114.15625",
+    "reduced pass no exposed margin 121",
+    "pass phone start HUD 0",
+    "pass phone hose HUD 0",
+    "pass desktop start HUD 0",
+    "pass desktop hose HUD 0",
+    "pass simultaneous touch during follow [1.5,56,786,56,786]"
+  ],
+  "hud": {
+    "method": "Percent of visible canvas under the union of HUD rectangles at 390x844 and 1440x900. Choices and help pause the game. Editor is outside play mode. See layout.json per-control breakdown.",
+    "before": {
+      "phone": {
+        "start": 27.84,
+        "hose": 31.67,
+        "choices": 27.84
+      },
+      "desktop": {
+        "start": 5.3,
+        "hose": 9.18,
+        "choices": 5.3
+      }
+    },
+    "after": {
+      "phone": {
+        "start": 0,
+        "hose": 0,
+        "choices": 13.91,
+        "help": 46.91
+      },
+      "desktop": {
+        "start": 0,
+        "hose": 0,
+        "choices": 2.6,
+        "help": 14.51
+      }
+    },
+    "images": [
+      "docs/controls/shots/S2-phone-hud-start.png",
+      "docs/controls/shots/S2-phone-hud-hose.png",
+      "docs/controls/shots/S2-desktop-hud-start.png",
+      "docs/controls/shots/S2-desktop-hud-hose.png",
+      "docs/controls/shots/F4-phone-hud-start.png",
+      "docs/controls/shots/F4-phone-hud-hose.png",
+      "docs/controls/shots/F4-desktop-hud-start.png",
+      "docs/controls/shots/F4-desktop-hud-hose.png"
+    ]
+  },
+  "portrait": "390 by 844. C2 sprite 92.37 CSS px. F3 sprite 79.16 or 73.95 with hose. F4 sprite 85.32 in both states. Visible width 388.69 px. Pressure and material share the top strip. Live coverage 0 percent with both loadouts at both sizes.",
+  "handset": "Two-finger release order remains unverified on a real handset. The CDP replay tests simultaneous input and a joint release.",
+  "screenshots": [
+    "docs/controls/shots/C3-camera-sheet.jpg",
+    "docs/controls/shots/F4-phone-size.png",
+    "docs/controls/shots/F4-sand-sheet.jpg",
+    "docs/controls/shots/F4-dive-sheet.jpg",
+    "docs/controls/shots/F4-jump-5-sheet.jpg",
+    "docs/controls/shots/F4-heap-sheet.jpg",
+    "docs/controls/shots/F4-landing-sheet.png",
+    "docs/controls/shots/S2-phone-hud-start.png",
+    "docs/controls/shots/S2-phone-hud-hose.png",
+    "docs/controls/shots/S2-desktop-hud-start.png",
+    "docs/controls/shots/S2-desktop-hud-hose.png",
+    "docs/controls/shots/F4-phone-hud-start.png",
+    "docs/controls/shots/F4-phone-hud-hose.png",
+    "docs/controls/shots/F4-desktop-hud-start.png",
+    "docs/controls/shots/F4-desktop-hud-hose.png",
+    "docs/controls/shots/S0bounds-two-fingers-sheet.jpg",
+    "docs/controls/shots/F4bounds-two-fingers-sheet.jpg"
+  ],
+  "videos": [
+    "docs/controls/shots/C3-camera.mp4",
+    "docs/controls/shots/F4-movement.mp4",
+    "docs/controls/shots/F4-desktop.webm",
+    "docs/controls/shots/F4-fight.webm",
+    "docs/controls/shots/F4-follow.webm",
+    "docs/controls/shots/F4-phone.webm",
+    "docs/controls/shots/F4-reduced.webm",
+    "docs/controls/shots/F4-two-fingers.webm",
+    "docs/controls/shots/S0bounds-two-fingers.webm",
+    "docs/controls/shots/F4bounds-two-fingers.webm"
+  ],
+  "feel": "A short press produces a low jump consistently. The six-tick release turns downward abruptly because the runner has already reached the height limit. On sand the player now gets through the bank and climbs onto the surface. The closer camera keeps the next landing visible and comes to rest without a second bob. It crops the edges of the pit, so the overview stays the default.",
+  "open": [
+    "A tap still needs a mantle to get onto the cube. The full jump works on its own.",
+    "Two-finger release order remains unverified on a real handset.",
+    "The exact sand profile varies between replays. The seven-ring packing test belongs to C4."
+  ],
+  "combinedReceipt": "docs/receipts/F4.json",
+  "commits": {
+    "code": "0eb76a85",
+    "data": "728409a3",
+    "shots": "b9b704ba"
+  },
+  "touchBounds": {
+    "method": "Run tools/controls/touch.mjs URL TAG follow on both builds at 390 by 844 with the hose. Measure the room against #runner-hud and .touch-motion. Require at least 720 CSS px of play, frame top at or below status bottom and frame bottom at or above movement top. Test zoom separately after geometry. S0 has no camera button. Both replays run the two real contacts and save the geometry before asserting.",
+    "fields": [
+      "zoom",
+      "frameTop",
+      "frameBottom",
+      "statusBottom",
+      "movementTop"
+    ],
+    "S0": {
+      "trace": "docs/controls/data/S0bounds-touch.json",
+      "camera": [
+        1,
+        -7.828125,
+        844,
+        692.09375,
+        622.09375
+      ],
+      "fits": false,
+      "overlapTicks": 0,
+      "outcome": "Failed geometry before the zoom assertion. The frame crosses both control boundaries."
+    },
+    "F4": {
+      "trace": "docs/controls/data/F4bounds-touch.json",
+      "camera": [
+        1.5,
+        56,
+        786,
+        56,
+        786
+      ],
+      "fits": true,
+      "overlapTicks": 28,
+      "outcome": "Passed geometry, zoom and release"
+    }
+  }
+}

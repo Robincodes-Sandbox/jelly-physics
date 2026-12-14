@@ -1,3 +1,7 @@
+# Workshop controls F4 and C3, 14 Dec
+
+- #415 and #439–444 on controls. Run `node tools/controls/check.mjs F4 FIX` and `node tools/controls/check.mjs F4 C3`. See docs/receipts/F4.json for the paired tests, routes with the mantle disabled, and filmed sand results. In Workshop open ? and choose Follow player. The default remains the full room. Camera traces and comparison film are in docs/controls. The F3 movement and HUD checks remain the baseline.
+
 # Workshop controls F3, 14 Dec
 
 - #424–435 on controls. Run node tools/controls/check.mjs F3 FIX at 37.5 mm. See docs/receipts/F3.json for all 25 items, the phone measurements and the playable routes. F2 remains the pre-movement reference. C3 camera follows separately.

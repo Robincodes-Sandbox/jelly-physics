@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
-Load ?setup=@workshop. Run either way over the deck. On desktop hold right and tap jump about one body width before the cube to catch its edge. Hold longer to clear the top. Try the water pit, the four pixel step and the return trip in docs/receipts/F3.json. The phone fits the full room between the controls.
+Load ?setup=@workshop. Choose ? then Follow player for the closer view. Face left and right, run and jump. Choose Show full room in the same menu to restore the overview. Tools always returns to the full editor. See docs/receipts/F4.json, docs/controls/shots/F4-movement.mp4 and docs/controls/shots/C3-camera.mp4.
 
 ## feat/workshop-robots
 
