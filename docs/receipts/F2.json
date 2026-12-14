@@ -246,5 +246,34 @@
       "docs/controls/shots/F2-desktop-hud-start.png",
       "docs/controls/shots/F2-desktop-hud-hose.png"
     ]
+  },
+  "portrait": {
+    "before": "d8c7c522",
+    "after": "ea2ae48d",
+    "standingHeightCSSpx": {
+      "C2": [
+        92.37,
+        92.37
+      ],
+      "F2": [
+        79.16,
+        73.95
+      ]
+    },
+    "playAreaCSSpx": {
+      "start": [
+        334.2,
+        730
+      ],
+      "hose": [
+        312.23,
+        682
+      ]
+    },
+    "measurement": "At 390×844 the 36 occupied rows of the standing pose span 36 × displayed height / 332 CSS pixels. The regular and hose scales are 2.20 and 2.05. Both boots and the helmet are in the clear. Less lateral space is used and more than two screen pixels remain per authored pixel at the smallest scale. Compare the four unscaled captures in hud.images.",
+    "source": [
+      "docs/controls/data/S2-layout.json",
+      "docs/controls/data/F2-layout.json"
+    ]
   }
 }

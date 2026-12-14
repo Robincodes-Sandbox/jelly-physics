@@ -96,7 +96,12 @@ function sample(){
     return screen>=t&&screen<=bottom&&!boxes.some(q=>q[1]<=screen&&q[3]>=screen&&q[0]<b.left+b.width*to&&q[2]>b.left+b.width*from);
   };
   const status=document.querySelector('#runner-hud'),text=getComputedStyle(status);
-  return {width,height,covered:fraction(boxes),split,sizes,pause:pause.dataset.key,
+  // The standing sprite fills 36 source rows in data/runner/cells.rgba.
+  const a=jpDebug.view().runner_state(),scale=b.height/c.height;
+  const foot=b.bottom-(a[1]-oy)*scale,head=foot-36*scale;
+  const sprite={frame:a[4],source:c.height,css:b.height,height:36*scale,head,foot,scale,
+    clear:head>=t&&foot<=bottom&&!boxes.some(q=>q[1]<foot&&q[3]>head&&q[0]<b.left+(a[0]+13)*scale&&q[2]>b.left+(a[0]-13)*scale)};
+  return {width,height,sprite,covered:fraction(boxes),split,sizes,pause:pause.dataset.key,
     hazardClear:band(20,.27,.73),droneClear:band(237),font:parseFloat(text.fontSize),wrap:text.flexWrap,help:document.querySelector('#play-help-panel')?.innerText,
     bar:visible(document.querySelector('header')),hose:visible(document.querySelector('#hose-strength')),tools:visible(document.querySelector('#work-player'))};
 }
