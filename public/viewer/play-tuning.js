@@ -17,6 +17,9 @@ export const response = {
   repeatMs: 140,          // group sustained fluid damage into single accents
   offsetPx: 3,            // CSS pixels, independent of room size
   blinkTicks: 5,          // pulse the player's outline during the grace interval
+  landingTicks: 10,       // a brief puff before the next stride
+  landingSpeed: 1.4,      // m/s, ignore small footing adjustments
+  landingWidth: 11,       // authored pixels beyond the boot
   burstTicks: 16,         // keep the defeat readable as the sprite vanishes
   burstCount: 12,         // sparse sparks keep the scene visible
   burstRadius: 18,        // a little under a robot width

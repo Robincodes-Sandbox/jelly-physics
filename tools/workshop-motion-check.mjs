@@ -110,7 +110,8 @@ async function measure({base,name}){
     }
     const a=v.runner_state();
     Object.assign(data,{wet,back:num(a[0]),reach:num(a[16]-a[14])});
-    ok(wet>50 && a[0]<data.stop-22 && a[16]-a[14]>23 && a[20],'back away and extend the hose');
+    // After release the runner turns with the stride. Check full reach on the new side.
+    ok(wet>50 && a[0]<data.stop-22 && a[4]>=6 && a[16]<a[14] && Math.hypot(a[16]-a[14],a[17]-a[15])>23 && a[20],'turn, back away and extend the hose');
   }else if(name.startsWith('hose-')){
     const stop=name==='hose-stop',bank=name==='hose-bank',speck=name==='hose-speck';
     const blocked=stop||bank, high=name==='hose-high';

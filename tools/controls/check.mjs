@@ -68,6 +68,12 @@ function shipped(){
   check('02 repeated contact protected and visible',hits.length>0&&hits.every((n,i)=>!i||n-hits[i-1]>=29)&&blink>0,{hits,blink});
   const intro=hud.phone.tutorial;
   check('03 safe tutorial',intro.length>30&&min(intro,6)===100&&max(intro,0)-min(intro,0)<=1,[intro.length,min(intro,6),max(intro,0)-min(intro,0)]);
+  if(phase==='FIX')for(const [name,states] of Object.entries(hud)){
+    for(const key of ['help','choices']){
+      const rows=states[key]?.pauseFrames??[];
+      check('03 '+name+' '+key+' freezes time and health',rows.length>=30&&rows.every(r=>r[1]>0&&r.every((n,i)=>n===rows[0][i])),rows.length);
+    }
+  }
   const fight=f.rows.filter(r=>r[1]<f.rows[0][1]+32);
   const target=r=>r[7].findIndex((v,i)=>i%8===0&&v===f.target);
   const hit=fight.find(r=>target(r)>=0&&r[7][target(r)+6]<100);
@@ -80,30 +86,52 @@ function shipped(){
   if(phase==='FIX')movement();
   else console.log('pending 05–16, run FIX for full results');
   function movement(){
-  const speed=max(t.stop,7)/scale;
-  check('05 walking px per second',speed>=100&&speed<=140,speed);
-  const [tap,,,full]=m.jumps;
-  check('06 airtime at 60 Hz',full[3]>=36&&full[3]<=42,full);
-  const reach=t['gel-1'].some(r=>r[9]&&r[6]>=44&&r[23]>0&&Math.abs(r[5]-r[21])<35);
-  const fraction=tap[1]/full[1];
-  check('07 controlled tap and gelatin foothold',fraction>=.4&&fraction<=.5&&reach,{fraction,reach});
-  const fall=-min(t.drop,8)/scale;
-  check('08 terminal fall px per second',fall>=350,fall);
-  check('09 air reversal within eight ticks',m.airReverse<=8&&t.airturn[35][7]>0,m.airReverse);
-  const fails=Object.entries(x).filter(([k,a])=>/^(toe|stride)/.test(k)&&max(a,5)<110).map(([k])=>k);
-  check('10 all 24 step approaches',!fails.length&&max(t['step-8'],5)<103,fails);
-  const slope=t.downhill.filter(r=>r[5]>97&&r[5]<135);
-  check('11 stays planted downhill',slope.length>=12&&slope.filter(r=>!r[9]).length<=1,[slope.length,slope.filter(r=>!r[9]).length]);
-  const lift=max(t.lip,6)-t.lip[9][6],shift=64-min(t.lip,5);
-  check('12 clear a four pixel lip and respect a solid roof',lift>=full[1]-1&&shift>0&&shift<=4&&max(t.roof,6)<42,[lift,shift]);
-  const dive=min(t.dive.slice(35,61),8);
-  check('13 exit water and actively dive',t.pit.some(r=>r[5]>115&&r[6]>=54)&&dive<-.8,[max(t.pit,5),dive]);
-  check('14 traverse loose and banked sand without jumping',max(t.heap,5)>145&&max(t.sand,5)>110&&![...t.sand,...t.heap].some(r=>r[2]),[max(t.heap,5),max(t.sand,5)]);
-  const drops=[30,59,60,61,79,80,81,120].map(n=>100-min(x['phase-'+n]??t['fall-'+n],10));
-  const dust=f.rows.some(r=>r[14][2]>0);
-  check('15 increasing drop damage, landing feedback',drops.every((v,i)=>!i||v>=drops[i-1])&&drops[6]>drops[2]&&dust,{drops,dust});
-  const moving=t.face.filter(r=>r[7]>1&&r[1]&&!r[4]);
-  check('16 face movement while idle action points back',moving.length>15&&moving.every(r=>r[20]<6),[moving.length,moving.filter(r=>r[20]>=6).length]);
+    const speed=max(t.stop,7)/scale;
+    check('05 walking px per second',speed>=108&&speed<=140,speed);
+    check('stop, acceleration, full reversal and forgiveness',m.top<=3&&m.stop<=2&&m.fullReverse<=4&&['edge','buffer'].every(k=>m[k].join(',')==='1,2,3,4,5'),[m.top,m.stop,m.fullReverse,m.edge,m.buffer]);
+    const [tap,,,full]=m.jumps;
+    check('06 airtime at 60 Hz',full[3]>=36&&full[3]<=42,full);
+    const reach=t['gel-1'].some(r=>r[9]&&r[23]>0&&Math.abs(r[6]-r[23])<4&&Math.abs(r[5]-r[21])<21);
+    if(existsSync('docs/controls/data/'+tag+'-routes.json')){
+      const {routes}=read('routes');
+      for(const [device,left,right,deck,bots] of [['desktop',105,258,77,4],['phone',43,109,148,3]]){
+        for(const dir of ['left','right']){
+          const a=routes[device+'-'+dir];
+          const land=a.find(r=>r[6]&&r[9]>0&&Math.abs(r[5]-deck)<2&&(dir==='left'?r[4]<left-10:r[4]>right+10));
+          check('07 '+device+' bridge to '+dir+' bank',a[0][12]===bots&&!!land&&min(a,5)>deck-4,land?.slice(0,7));
+        }
+      }
+      const loop=routes['desktop-return']||[];
+      const far=loop.find(r=>r[4]>359&&r[6]&&Math.abs(r[5]-77)<2);
+      const back=loop.find(r=>r[0]>far?.[0]&&r[4]<245&&r[6]&&Math.abs(r[5]-77)<2);
+      check('07 far shelf and back to bridge',far&&back&&loop.filter(r=>r[2]).length===2,[far?.[0],back?.[0]]);
+      for(const key of ['tap','full']){
+        const a=routes['desktop-'+key];
+        const stood=a.filter(r=>r[6]&&r[9]>0&&r[11]>0&&Math.abs(r[4]-r[10])<18&&Math.abs(r[5]-r[11])<4);
+        const held=a.filter(r=>r[3]).length;
+        const step=max(a.slice(1).map((r,i)=>[Math.abs(r[5]-a[i][5])]),0);
+        check('07 '+key+' stands on live cube',held===(key==='tap'?1:40)&&stood.length>=12&&step<=6.1,{held,standing:stood.length,step});
+      }
+    }else check('07 Workshop routes recorded',false,tag);
+    const fraction=tap[1]/full[1];
+    check('07 controlled tap and gelatin foothold',fraction>=.4&&fraction<=.5&&reach&&min(t['gel-1'],10)===100,{fraction,reach,hp:min(t['gel-1'],10)});
+    const fall=-min(t.drop,8)/scale;
+    check('08 terminal fall px per second',fall>=350,fall);
+    check('09 air reversal within eight ticks',m.airReverse<=8&&t.airturn[35][7]>0,m.airReverse);
+    const fails=Object.entries(x).filter(([k,a])=>/^(toe|stride)/.test(k)&&max(a,5)<110).map(([k])=>k);
+    check('10 all 24 step approaches',Object.keys(x).filter(k=>/^(toe|stride)/.test(k)).length===24&&!fails.length&&max(t['step-8'],5)<103,fails);
+    const slope=t.downhill.filter(r=>r[5]>97&&r[5]<135);
+    check('11 stays planted downhill',slope.length>=12&&slope.filter(r=>!r[9]).length<=1,[slope.length,slope.filter(r=>!r[9]).length]);
+    const lift=max(t.lip,6)-t.lip[9][6],shift=64-min(t.lip,5);
+    check('12 clear a four pixel lip and respect a solid roof',lift>=full[1]-1&&shift>0&&shift<=4&&max(t.roof,6)<42,[lift,shift]);
+    const dive=min(t.dive.slice(35,61),8);
+    check('13 exit water and actively dive',t.pit.some(r=>r[5]>115&&r[6]>=54)&&dive<-.8,[max(t.pit,5),dive]);
+    check('14 traverse loose and banked sand without jumping',max(t.heap,5)>145&&max(t.sand,5)>110&&![...t.sand,...t.heap].some(r=>r[2]),[max(t.heap,5),max(t.sand,5)]);
+    const drops=[30,59,60,61,79,80,81,120].map(n=>100-min(x['phase-'+n]??t['fall-'+n],10));
+    const dust=f.rows.some(r=>r[14][2]>0);
+    check('15 increasing drop damage, landing feedback',drops.every((v,i)=>!i||v>=drops[i-1])&&drops[6]>drops[2]&&dust,{drops,dust});
+    const moving=t.face.filter(r=>r[7]>1&&r[1]&&!r[4]);
+    check('16 face movement while idle action points back',moving.length>15&&moving.every(r=>r[20]<6),[moving.length,moving.filter(r=>r[20]>=6).length]);
   }
   const phone=Object.values(hud.phone).filter(s=>s.sizes&&s!==hud.phone.editor).flatMap(s=>Object.values(s.sizes));
   check('17 touch targets at least 44 by 44',phone.length>=10&&phone.every(([w,h])=>w>=44&&h>=44),[min(phone,0),min(phone,1)]);
@@ -113,6 +141,8 @@ function shipped(){
   check('20 kill bracket and burst after removal',fight.some(r=>target(r)<0&&r[14][0]>0&&r[14][3]>0),death);
   const clear=hud.phone.hose;
   check('21 phone hazard clear',clear.covered<8&&clear.hazardClear&&hud.phone.start.hazardClear,[clear.covered,clear.hazardClear]);
+  const size=[hud.phone.start.sprite,clear.sprite];
+  check('21 standing sprite retains at least 2x scale with head and feet unobstructed',size.every(s=>s?.frame===0&&s.scale>=2&&s.clear),size.map(s=>s?.height));
   const bar=hud.desktop.hose;
   check('22 single desktop row and clear drone band',bar.wrap==='nowrap'&&bar.font>=14&&bar.droneClear&&bar.covered<8,[bar.wrap,bar.font,bar.droneClear]);
   check('23 no HP lost during phone tour',min(intro,6)===100&&intro.length>=30,min(intro,6));

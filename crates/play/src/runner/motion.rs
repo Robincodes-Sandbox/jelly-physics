@@ -1,21 +1,31 @@
-//! Forgiveness belongs to the player. External impulses and swimming keep their own gravity.
+//! Dry control uses authored distances. Water uses the world's buoyancy and gravity.
 use super::{Cell, Runner};
 use std::sync::OnceLock;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Tuning {
-    pub ground_g: f32,
-    pub bed_g: f32,
-    pub steer_g: f32,
-    pub coast_g: f32,
+    pub speed_px_s: f32,
+    pub stride_m: f32,
+    pub pour_stride: f32,
+    pub ground_s: f32,
+    pub bed_s: f32,
+    pub steer_s: f32,
+    pub coast_s: f32,
+    pub gravity_px_s2: f32,
+    pub launch_px_s: f32,
+    pub cap_px_s: f32,
+    pub safe_drop_px: f32,
+    pub drop_hp_px: f32,
+    pub step_px: i32,
+    pub snap_px: i32,
+    pub reach_px: i32,
+    pub shoulder_px: i32,
+    pub vault_px_s: f32,
     pub water_g: f32,
     pub grace_ticks: u8,
     pub buffer_ticks: u8,
-    pub height_px: f32,
     pub release_gravity: f32,
-    pub apex_mps: f32,
-    pub apex_gravity: f32,
     pub corner_px: i32,
     pub contact_grace_s: f32,
     pub spray_threshold_mps: f32,
@@ -56,12 +66,10 @@ impl Jump {
             return 1.;
         }
         self.released |= !held;
-        if vy < -t.apex_mps {
+        if vy <= 0. {
             self.active = false;
         } else if self.released && vy > 0. {
             return t.release_gravity;
-        } else if !self.released && vy <= t.apex_mps {
-            return t.apex_gravity;
         }
         1.
     }
@@ -85,9 +93,36 @@ impl Jump {
 }
 
 impl Runner {
+    /// Catch a reachable shelf once near the top of a released jump. The normal
+    /// sweep handles the climb, including moving edges and overhead obstructions.
+    pub(super) fn vault(&mut self, scale: f32, get: &impl Fn(i32, i32) -> Cell) {
+        let t = tuning();
+        let axis = self.input.axis;
+        if !self.jump.active || !self.jump.released || axis == 0. || self.v[1] > t.vault_px_s * scale * 0.25 {
+            return;
+        }
+        let [x, y] = self.at.map(|v| v.round() as i32);
+        let d = self.d;
+        let hand = x + axis.signum() as i32 * t.reach_px * d;
+        let high = y + t.shoulder_px * d;
+        let low = y + t.step_px * d;
+        if (low..high).step_by(d as usize).any(|h| get(hand, h).hard) && (high..=high + self.shape().h).step_by(d as usize).all(|h| !get(hand, h).hard) {
+            self.v[1] = t.vault_px_s * scale;
+            self.jump.active = false;
+        }
+    }
+
     pub(super) fn clear_lip(&mut self, next: [f32; 2], get: &impl Fn(i32, i32) -> Cell) -> bool {
         if !self.jump.active {
             return false;
+        }
+        // The raised wrist extends one pixel beyond the helmet. Tuck it by
+        // switching to the narrower upright pose if the entire mask will fit.
+        let tucked = if self.frame >= 6 { 8 } else { 2 };
+        if self.jump.room == 0 && self.frames[tucked].hit(self.at, get).is_none() && self.frames[tucked].hit(next, get).is_none() {
+            self.frame = tucked;
+            self.at = next;
+            return true;
         }
         let mut blocked = [false; 2];
         for step in 1..=self.jump.room {
@@ -133,6 +168,23 @@ mod tests {
         assert!(tap.0 > 18. && tap.0 + 8. < held.0 && tap.1 < held.1, "{tap:?} {held:?}");
         assert_eq!(held, arc(50, true, false));
         assert!(arc(50, false, true).0 < 21.);
+    }
+
+    #[test]
+    fn dry_landing_cost_tracks_height_even_at_terminal_speed() {
+        for d in [1, 2, 3] {
+            let mut damage = 0.;
+            for height in [5, 30, 59, 60, 61, 79, 80, 81, 120] {
+                let mut r = Runner::new([30., (height * d) as f32], d);
+                for _ in 0..90 {
+                    r.step(1. / 60., 0.0375 / d as f32, 9.81, [0.; 2], |_, y| Cell { hard: y < 0, ..Cell::default() }, |_, _, _| {});
+                }
+                assert!(r.grounded);
+                let cost = 100. - r.health;
+                assert!(cost >= damage && (height > 60 || cost == 0.) && (height < 80 || cost > 0.));
+                damage = cost;
+            }
+        }
     }
 
     #[test]

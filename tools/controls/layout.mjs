@@ -16,6 +16,17 @@ try{
       data[key]=await page.evaluate(sample);
       console.log(device,key,data[key].covered,data[key].sizes);
       await save(key);
+      if((key==='choices'||key==='help')&&data[key].sizes['slot-pick']){
+        data[key].pauseFrames=await page.evaluate(async()=>{
+          const a=[],v=jpDebug.view();
+          for(let i=0;i<32;i++){
+            await new Promise(requestAnimationFrame);
+            const r=v.runner_state();
+            a.push([v.ticks(),r[5],...r.slice(0,4)]);
+          }
+          return a;
+        });
+      }
     };
     await page.goto(new URL('?quality=low&setup=@workshop',base).href);
     await page.waitForFunction(()=>window.jpDebug?.view()?.runner_state().length);

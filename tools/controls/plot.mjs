@@ -22,8 +22,8 @@ function panel(left,top,label,keys,field,min,max,start){
   });
   parts.push('</g>');
 }
-panel(32,64,'Jump height (world y, px)',['jump-1','jump-5','jump-12','jump-40'],6,15,55,6);
-panel(450,64,'Velocity along floor (m/s)',['turn','stop','air'],7,-1.2,1.2,6);
-panel(32,277,'Step off at speed (world y, px)',['edge-1','edge-5','edge-8'],6,70,140,16);
-panel(450,277,'Press before landing (world y, px)',['buffer-1','buffer-5','buffer-8'],6,10,100,23);
+panel(32,64,'Jump height (world y, px)',['jump-1','jump-5','jump-12','jump-40'],6,15,85,6);
+panel(450,64,'Velocity along floor (m/s)',['turn','stop','air'],7,-5,5,6);
+panel(32,277,'Step off at speed (world y, px)',['edge-1','edge-5','edge-8'],6,10,170,16);
+panel(450,277,'Press before landing (world y, px)',['buffer-1','buffer-5','buffer-8'],6,10,190,23);
 writeFileSync('docs/controls/shots/'+phase+'-motion.svg',parts.join('\n')+'</g></svg>\n');

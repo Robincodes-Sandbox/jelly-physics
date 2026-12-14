@@ -1,3 +1,7 @@
+# Workshop controls F3, 14 Dec
+
+- #424–435 on controls. Run node tools/controls/check.mjs F3 FIX at 37.5 mm. See docs/receipts/F3.json for all 25 items, the phone measurements and the playable routes. F2 remains the pre-movement reference. C3 camera follows separately.
+
 # Workshop controls F2, 14 Dec
 
 - Combat and HUD fixes on controls. See docs/receipts/F2.json. Run node tools/controls/check.mjs F2 COMBAT for these checks. Items 5–16 remain before C3.

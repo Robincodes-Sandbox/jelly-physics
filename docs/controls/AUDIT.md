@@ -17,6 +17,7 @@ node tools/controls/trace.mjs "$URL" C0 .0375
 node tools/controls/trace.mjs "$URL" C0 .0375 extra
 node tools/controls/layout.mjs "$URL" C0
 node tools/controls/contact.mjs "$URL" C0
+node tools/controls/reach.mjs "$URL" C0
 node tools/controls/report.mjs C0
 node tools/controls/plot.mjs C0
 FRAMES=docs/controls/shots/C0 node tools/overlap-check.mjs "$URL" many pivot crossing
@@ -63,7 +64,7 @@ Desktop starts with four robots and has three at the timed start. Phone goes fro
 
 ## Review at the playable scale
 
-Run `node tools/controls/check.mjs S1 FIX` and repeat for S2. Each of the 18 numbered checks fails on both original builds. [C1](data/S1-check.txt) · [C2](data/S2-check.txt) · [C2 contact frames](shots/S2-fight-sheet.jpg) · [touch HUD](shots/S2-phone-hud-hose.png). A failure can be one part of a combined requirement.
+Run `node tools/controls/check.mjs S1 FIX` and repeat for S2. All 25 items now have at least one failing check on both original builds. Individual route checks that already worked are retained. Item 25 checks the disclosure only. [C1](data/S1-check.txt) · [C2](data/S2-check.txt) · [C2 contact frames](shots/S2-fight-sheet.jpg) · [touch HUD](shots/S2-phone-hud-hose.png). A failure can be one part of a combined requirement.
 
 - Two walkers hit on ticks 140 and 146. Each robot retreats independently. The phone tour reaches 88 HP after 3.7 s. Both high-pressure spray targets still have 100 HP. C2 adds visible contact markers, but lacks hit stop, sound and a distinct defeat burst.
 - Both C1 and C2 run at 48.52 px/s. A full jump takes 62 ticks and a tap reaches 68.3% of its height. An air reversal from full speed takes 12 ticks to change sign in the controlled trace. The crossing time depends on initial speed and where reversal is counted. The full-speed test uses the first opposite velocity.

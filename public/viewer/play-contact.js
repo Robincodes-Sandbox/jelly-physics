@@ -20,6 +20,7 @@ function chime(frequency){
 
 export function contactEffects(){
   const bursts=[];
+  let landing,falling=false;
   let last=-Infinity,until=-Infinity,frame,priorKick=0,spraying=false;
   function action(a,held){
     const stream=a[11]===5&&held&&a[20];
@@ -30,6 +31,7 @@ export function contactEffects(){
     if(frame)frame.style.removeProperty('--impact');
     priorKick=0;spraying=false;
     frame=null;last=until=-Infinity;bursts.length=0;
+    landing=null;falling=false;
   }
   function hit(group,defeat){
     const now=performance.now();
@@ -52,6 +54,17 @@ export function contactEffects(){
     bursts.push({x,y,tick});
   }
   function paint(ctx,d,[ox,oy],a,tick){
+    if(falling&&a[9]&&a[10]<.2)landing={x:a[0],y:a[1],tick};
+    falling=!a[9]&&a[3]<-fx.landingSpeed;
+    if(landing&&tick-landing.tick<fx.landingTicks){
+      const t=reduced.matches ? .25 : (tick-landing.tick)/fx.landingTicks;
+      ctx.fillStyle='#cfba93';
+      for(const side of [-1,1])for(let p=0;p<3;p++){
+        const u=side*(5+p*2+fx.landingWidth*t);
+        const v=1+4*t*(1-t)*(p+1);
+        ctx.fillRect(Math.round(landing.x-ox+u*d),Math.round(oy-landing.y-v*d),d*(t<.5?2:1),d);
+      }
+    }
     if(a[23]>0 && Math.floor(tick/fx.blinkTicks)%2===0){
       const x=Math.round(a[0]-ox),y=Math.round(oy-a[1]);
       ctx.fillStyle='#ff6171';

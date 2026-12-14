@@ -114,7 +114,7 @@ impl GpuView {
         let r = &mut player.state;
         let last = (r.frame, r.origin());
         let kg = r.mass(s);
-        let knock = impulse[0].hypot(impulse[1]) / kg;
+        let knock = (impulse[0].abs() / kg - r.stride_speed()).max(0.).hypot(impulse[1] / kg);
         r.health = (r.health - (knock - 3.5).max(0.) * 6.).max(0.);
         for (_, rows) in forces {
             if let Some((_, f)) = rows.iter().find(|(k, _)| *k == id)
@@ -290,7 +290,14 @@ impl GpuView {
         p.state.input.axis = axis.clamp(-1., 1.);
         p.state.input.jump |= jump;
         p.state.input.duck = duck;
-        p.state.input.face = if x < p.state.at[0] { -1. } else { 1. };
+        p.state.input.pouring = trigger && slot == 5 && p.grip.clear;
+        p.state.input.face = if axis != 0. && !trigger {
+            axis
+        } else if x < p.state.at[0] {
+            -1.
+        } else {
+            1.
+        };
         p.aim = [x, y];
         p.trigger = trigger;
         p.slot = slot.clamp(1, 5);

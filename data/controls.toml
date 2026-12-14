@@ -1,23 +1,36 @@
-# Workshop dry movement at 60 Hz. Distances are in authored sprite pixels.
-# Reach running speed in two ticks. Keep the weaker traction on yielding beds.
-ground_g = 3.8
-bed_g = 2.4
-# Change direction in the air in about eight ticks. Keep drift on release.
-steer_g = 0.94
-coast_g = 0.288
-# Preserve the swim response of ADR 0141.
-water_g = 0.912
-# Accept an edge press up to 83 ms late or a landing press 83 ms early.
+# Dry stride in authored pixels. Smaller physical sprites keep a shorter stride.
+speed_px_s = 114.0
+stride_m = 0.0375
+# Brace slightly with a flowing hose and retain three body heights per second.
+pour_stride = 0.95
+# Seconds from rest to full speed. Two ticks on rock, three on loose ground.
+ground_s = 0.032
+bed_s = 0.046
+# Cross zero in eight ticks at full run. Let go to drift.
+steer_s = 0.125
+coast_s = 0.60
+# Water needs enough steering to reach the lip during the breach.
+water_g = 1.8
+# Independent five-tick windows on either side of the edge.
 grace_ticks = 5
 buffer_ticks = 5
-# Match the old full jump and let a tap still clear a 20 pixel ledge.
-height_px = 29.0
-release_gravity = 1.48
-# Slow only the last part of a held arc so there is time to steer onto a ledge.
-apex_mps = 0.48
-apex_gravity = 0.5
-# Allow the side of the helmet to pass a lip, never a whole boot width.
-corner_px = 3
+# A 40-tick dry arc. Extra upward braking after release produces a 46% tap.
+gravity_px_s2 = 1020.0
+launch_px_s = 342.0
+release_gravity = 2.30
+# Six authored pixels per tick, swept at one cell or less per substep.
+cap_px_s = 360.0
+# A normal jump is safe. A second body height beyond it costs about 12 HP.
+safe_drop_px = 62.0
+drop_hp_px = 0.34
+# Keep toes planted on a 1:1 descent and allow a helmet-width nib on ascent.
+step_px = 4
+snap_px = 4
+# A released jump can catch one shoulder-high edge at arm's reach.
+reach_px = 15
+shoulder_px = 24
+vault_px_s = 238.0
+corner_px = 4
 
 # A shared half-second grace period prevents adjacent attackers stacking contact damage.
 contact_grace_s = 0.5

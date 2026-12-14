@@ -14,6 +14,7 @@ pub struct Input {
     pub swim_held: bool,
     pub duck: bool,
     pub face: f32,
+    pub pouring: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -92,6 +93,7 @@ pub struct Runner {
     pub temp_k: f32,
     pub input: Input,
     jump: motion::Jump,
+    fall_peak: f32,
     breached: bool,
     kick_s: f32,
     phase: f32,
@@ -106,6 +108,12 @@ pub fn spray_damage(delta_mps: f32) -> f32 {
 }
 
 impl Runner {
+    // A support reaction can return the motion we just drove into the contact.
+    // Only the excess over the planted stride is an external blow.
+    pub fn stride_speed(&self) -> f32 {
+        if self.grounded && self.input.axis * self.v[0] > 0. { self.v[0].abs() } else { 0. }
+    }
+
     pub fn robot_contact(&mut self, dir: f32) {
         if self.contact_grace_s > 0. || self.health <= 0. {
             return;
@@ -131,6 +139,7 @@ impl Runner {
             temp_k: 293.,
             input: Input::default(),
             jump: motion::Jump::default(),
+            fall_peak: at[1],
             breached: false,
             kick_s: 0.,
             phase: 0.,
@@ -179,8 +188,9 @@ impl Runner {
                     }
                 }
                 contact(c, self.at, n.map(|a| -a * closing * self.mass(s)));
+                let excess = closing - self.stride_speed();
                 self.v = [self.v[0] + closing * n[0], self.v[1] + closing * n[1]];
-                self.health = (self.health - 5. * (closing - 3.5).max(0.) - if embedded { 40. * dt } else { 0. }).max(0.);
+                self.health = (self.health - 5. * (excess - 3.5).max(0.) - if embedded { 40. * dt } else { 0. }).max(0.);
             }
         }
         let [x, y] = self.at.map(|p| p.round() as i32);
@@ -270,35 +280,50 @@ impl Runner {
         self.grounded = (support.is_some() || on_sand || contact_height.is_some()) && self.v[1] <= 0.25;
         let alive = self.health > 0.;
         let controls = if alive && !self.trapped { self.input } else { Input::default() };
-        let walk = (g * scale * 9.).sqrt();
         let under = support.unwrap_or_default();
         let tuning = motion::tuning();
+        let swim_speed = (g * scale * 9.).sqrt();
+        let walk = swim_speed.max(scale * tuning.speed_px_s * (scale / tuning.stride_m).sqrt().min(1.)).min(MAX_SPEED);
+        let launch = scale * tuning.launch_px_s;
+        let planted = self.grounded && self.v[1] <= 0.;
+        let in_water = swimming || self.breached || self.wet > 0.25;
+        let gravity_mps2 = if in_water || self.trapped { g } else { scale * tuning.gravity_px_s2 * (g / 9.81) };
         let can_jump = alive && !self.trapped && !swimming;
+        if can_jump && !self.grounded && !in_water {
+            self.vault(scale, &get);
+        }
         let gravity = if can_jump {
             self.jump.begin(self.grounded, self.v[1], controls.jump, controls.swim_held)
         } else {
             self.jump = motion::Jump::default();
             1.
         };
-        let grip = if self.grounded {
-            if on_sand || contact_height.is_some() { tuning.bed_g } else { tuning.ground_g }
-        } else if self.wet > 0.25 {
-            tuning.water_g
-        } else if controls.axis != 0. {
-            tuning.steer_g
-        } else {
-            tuning.coast_g
-        };
-        let speed = walk * if controls.duck { 0.42 } else { 1. } * (1. - drag).max(0.08);
+        let accel = dt
+            * if self.grounded {
+                walk / if on_sand || contact_height.is_some() { tuning.bed_s } else { tuning.ground_s }
+            } else if self.wet > 0.25 {
+                tuning.water_g * g
+            } else if controls.axis != 0. {
+                walk / tuning.steer_s
+            } else {
+                walk / tuning.coast_s
+            };
+        let speed =
+            walk * if controls.duck {
+                0.42
+            } else if controls.pouring && self.grounded {
+                tuning.pour_stride
+            } else {
+                1.
+            } * (1. - drag).max(0.08);
         let target = controls.axis * speed + under.velocity[0];
-        let accel = grip * g * dt;
         // A planted stride can push against this tick's grain load. When
         // idle, preserve the response to incoming material and moving floors.
         let striding = self.grounded && controls.axis != 0. && !swimming;
         if !striding {
             self.v[0] += (target - self.v[0]).clamp(-accel, accel);
         }
-        self.v[1] -= gravity * g * dt;
+        self.v[1] -= gravity * gravity_mps2 * dt;
         for (v, j) in self.v.iter_mut().zip(impulse) {
             *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
         }
@@ -306,7 +331,12 @@ impl Runner {
             self.v[0] += (target - self.v[0]).clamp(-accel, accel);
         }
         let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
-        let bed_y = bed.height.map(|h| h - 0.55 * d as f32 * yield_share);
+        let bed_y = bed.height.map(|h| {
+            let target = h - 0.55 * d as f32 * yield_share;
+            // The top row of a loose bed flickers by a fraction of a cell.
+            // Keep the planted sole still until it has a full tread to follow.
+            if striding && bed.level && (target - self.at[1]).abs() < d as f32 { self.at[1] } else { target }
+        });
         if (on_sand || contact_height.is_some()) && self.grounded {
             let settling = match bed_y {
                 Some(h) if self.at[1] <= h => 0.,
@@ -315,7 +345,7 @@ impl Runner {
             };
             self.v[1] = self.v[1].max(-settling);
         }
-        if !self.input.swim_held {
+        if !self.input.swim_held || (self.grounded && !swimming) {
             self.breached = false;
         }
         if swimming && !self.trapped {
@@ -328,12 +358,12 @@ impl Runner {
                     self.breached = true;
                     self.kick_s = 0.085;
                 } else {
-                    self.v[1] += (1.55 * walk - self.v[1]).clamp(0., g * dt * 2.4);
+                    self.v[1] += (1.55 * swim_speed - self.v[1]).clamp(0., g * dt * 2.4);
                 }
                 self.grounded = false;
             }
         } else if can_jump && self.jump.launch(self.grounded, d) {
-            self.v[1] = (2. * g * scale * tuning.height_px).sqrt().min(MAX_SPEED);
+            self.v[1] = launch;
             self.grounded = false;
         }
         // Finish the last kick while the feet still drag through water.
@@ -349,12 +379,13 @@ impl Runner {
             self.v[0] *= 0.14;
             self.v[1] = self.v[1].min(0.) * 0.14;
         }
-        let limit = MAX_SPEED.min(6. * s / dt);
-        self.v = self.v.map(|v| v.clamp(-limit, limit));
+        let limit = (tuning.cap_px_s * scale).min(6. * scale / dt);
+        self.v[0] = self.v[0].clamp(-MAX_SPEED.min(limit), MAX_SPEED.min(limit));
+        self.v[1] = self.v[1].clamp(-limit, limit);
         if striding && self.grounded && controls.axis * self.v[0] > 0. && bed.blocked[usize::from(self.v[0] > 0.)] {
             self.v[0] = 0.;
         }
-        let steps = ((self.v[0].abs().max(self.v[1].abs()) * dt / s).ceil() as usize).clamp(1, 6);
+        let steps = ((self.v[0].abs().max(self.v[1].abs()) * dt / s).ceil() as usize).clamp(1, 6 * d as usize);
         let before = self.at;
         for _ in 0..steps {
             for axis in 0..2 {
@@ -367,7 +398,9 @@ impl Runner {
                     if axis == 0
                         && self.grounded
                         && !self.trapped
-                        && let Some(rise) = (1..=d * 2).find(|&i| self.shape().hit([next[0], next[1] + i as f32], &get).is_none())
+                        && let Some(rise) = (1..=d * tuning.step_px)
+                            .take_while(|&i| self.shape().hit([self.at[0], self.at[1] + i as f32], &get).is_none())
+                            .find(|&i| self.shape().hit([next[0], next[1] + i as f32], &get).is_none())
                     {
                         self.at = [next[0], next[1] + rise as f32];
                         continue;
@@ -382,7 +415,7 @@ impl Runner {
                     if axis == 1 && dv < 0. {
                         self.grounded = true;
                     }
-                    if dv.abs() > 5.5 {
+                    if axis == 0 && dv.abs() > 5.5 {
                         self.health = (self.health - 6. * (dv.abs() - 5.5)).max(0.);
                     }
                     if c.body != 0 {
@@ -396,10 +429,29 @@ impl Runner {
                 }
             }
         }
+        // Follow descending ground only from a planted stride. Never pull a jumping
+        // player down, or snap across empty space on the far side of a ledge.
+        if planted && striding && support.is_some() && self.grounded && self.v[1] <= 0. && self.at[0] != before[0] {
+            for i in 1..=tuning.snap_px * d {
+                if self.shape().hit([self.at[0], self.at[1] - i as f32], &get).is_some() {
+                    self.at[1] -= (i - 1) as f32;
+                    self.v[1] = 0.;
+                    break;
+                }
+            }
+        }
+        self.fall_peak = self.fall_peak.max(self.at[1]);
+        if self.grounded || swimming || self.trapped {
+            let drop = ((self.fall_peak - self.at[1]) / d as f32).round();
+            if self.grounded && !in_water {
+                self.health = (self.health - (drop - tuning.safe_drop_px).max(0.) * tuning.drop_hp_px).max(0.);
+            }
+            self.fall_peak = self.at[1];
+        }
         // A sweep may reach the floor after the sole probe. Consume a waiting
         // press here so it need not survive an additional tick.
         if can_jump && self.grounded && self.jump.launch(true, d) {
-            self.v[1] = (2. * g * scale * tuning.height_px).sqrt().min(limit);
+            self.v[1] = launch.min(limit);
             self.grounded = false;
         }
         self.jump.finish();
@@ -422,7 +474,10 @@ impl Runner {
         };
         let facing = if controls.face == 0. { self.frame >= 6 } else { controls.face < 0. };
         let next = pose + usize::from(facing) * 6;
-        if next != self.frame && self.frames[next].hit(self.at, &get).is_none() {
+        // Do not animate the supporting heel out from under a descending stride.
+        let planted_pose =
+            || self.frames[next].soles.iter().any(|&[u, v]| (1..=2 * d).any(|j| get(self.at[0].round() as i32 + u, self.at[1].round() as i32 + v - j).hard));
+        if next != self.frame && self.frames[next].hit(self.at, &get).is_none() && (!striding || !self.grounded || support.is_none() || planted_pose()) {
             self.frame = next;
         }
     }

@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
-Combat and HUD pass on controls. FIX-C1 terrain and movement next, before C3. See docs/receipts/F2.json.
+Load ?setup=@workshop. Run either way over the deck. On desktop hold right and tap jump about one body width before the cube to catch its edge. Hold longer to clear the top. Try the water pit, the four pixel step and the return trip in docs/receipts/F3.json. The phone fits the full room between the controls.
 
 ## feat/workshop-robots
 

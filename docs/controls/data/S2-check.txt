@@ -1,10 +1,22 @@
 FAIL 01 spray affects both robots [0,0]
 FAIL 02 repeated contact protected and visible {"hits":[140,146],"blink":0}
 FAIL 03 safe tutorial [445,88,222]
+FAIL 03 phone help freezes time and health 0
+FAIL 03 phone choices freezes time and health 0
+FAIL 03 desktop help freezes time and health 0
+FAIL 03 desktop choices freezes time and health 0
 FAIL 04 damage, short stop, bounded motion, audible hit and defeat {"hold":0,"shake":0,"sound":0,"death":false}
 FAIL 05 walking px per second 48.52266666666667
+FAIL stop, acceleration, full reversal and forgiveness [3,3,6,[1,2,3,4,5],[1,2,3,4,5]]
 FAIL 06 airtime at 60 Hz [40,30.22,15,62]
-FAIL 07 controlled tap and gelatin foothold {"fraction":0.6826604897418928,"reach":false}
+FAIL 07 desktop bridge to left bank undefined
+pass 07 desktop bridge to right bank [110,1,0,0,268.0711,76.55,1]
+pass 07 phone bridge to left bank [68,-1,0,0,32.8944,147.55,1]
+pass 07 phone bridge to right bank [68,1,0,0,119.1054,147.55,1]
+FAIL 07 far shelf and back to bridge [null,null]
+FAIL 07 tap stands on live cube {"held":1,"standing":0,"step":6.427900000000008}
+FAIL 07 full stands on live cube {"held":40,"standing":0,"step":6.427900000000008}
+FAIL 07 controlled tap and gelatin foothold {"fraction":0.6826604897418928,"reach":false,"hp":100}
 FAIL 08 terminal fall px per second 213.33333333333334
 FAIL 09 air reversal within eight ticks 12
 FAIL 10 all 24 step approaches ["stride-0","stride-4","stride-5","stride-6","stride-7","stride-8","stride-9","stride-10","toe-0","toe-1","toe-3","toe-4","toe-5","toe-6","toe-7","toe-8","toe-9","toe-10","toe-11"]
@@ -19,6 +31,7 @@ FAIL 18 unambiguous pause key "spc"
 FAIL 19 distinct action, contact and defeat audio with hit stop and shake []
 FAIL 20 kill bracket and burst after removal false
 FAIL 21 phone hazard clear [31.67,false]
+pass 21 standing sprite retains at least 2x scale with head and feet unobstructed [92.36690512048193,92.36690512048193]
 FAIL 22 single desktop row and clear drone band ["wrap",11,true]
 FAIL 23 no HP lost during phone tour 88
 FAIL 24 amber marks visible over water {"on":12,"hit":0}

@@ -8,6 +8,7 @@ const NO_BED: i32 = -100;
 #[derive(Default)]
 pub(super) struct Bed {
     pub height: Option<f32>,
+    pub level: bool,
     pub blocked: [bool; 2],
 }
 
@@ -63,7 +64,10 @@ impl Runner {
             let upper = levels[6].min(levels[5] + 4) as f32;
             y as f32 + (0.35 * top + 0.65 * upper) * d as f32
         });
-        Bed { height, blocked }
+        // Filter a flickering top row only on broad treads. Keep the toe
+        // response on ramps, where suppressing a small rise buries the foot.
+        let level = levels[1] != NO_BED && levels[5] - levels[1] <= 3;
+        Bed { height, level, blocked }
     }
 
     pub(super) fn follow_bed(&mut self, height: f32, travel: f32, get: &impl Fn(i32, i32) -> Cell) {

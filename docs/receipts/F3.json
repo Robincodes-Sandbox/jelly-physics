@@ -1,0 +1,423 @@
+{
+  "phase": "F3",
+  "status": "complete",
+  "branch": "controls",
+  "base": "b1cb90e60cf11d694f8247879043ca522976980d",
+  "changes": [
+    "FIX-C1 movement and terrain, after combat and HUD on controls. See docs/controls/FIX-C1.md for comparison images and test commands.",
+    "Two-tick start and stop, four-tick ground reversal, eight-tick air reversal and five-tick forgiveness windows. No held apex slowdown. The free-standing tap rises 27.84 pixels and the full jump rises 60.2.",
+    "Follow descending support, clear a four-pixel step and ceiling lip, climb a shoulder-high edge when steering into it, cross granular banks, swim out and dive. Movement determines facing between actions. Fall damage tracks height and landing dust marks contact."
+  ],
+  "tests": [
+    "gate: tests: 486 passed, 0 failed, 7 ignored",
+    "tools/build-web.sh and byte comparison with the tested WebGPU build.",
+    "Browser demo, viewer, Workshop entry, touch, 28 Workshop motion cases and 11 robot cases. See docs/controls/data/F3-workshop-motion.txt and F3-robots.txt.",
+    "88 controlled trajectories, 8852 ticks plus seven actual Workshop routes with 1383 ticks. Compared F2 and F3 motion replays at every tick.",
+    "node tools/controls/check.mjs F3 FIX. Run against S1 and S2 for negative controls. Item 25 checks disclosure only."
+  ],
+  "screenshots": [
+    "docs/controls/shots/F3-compare-sheet.jpg",
+    "docs/controls/shots/F3-corner-12.png",
+    "docs/controls/shots/F3-corner-21.png",
+    "docs/controls/shots/F3-corner-28.png",
+    "docs/controls/shots/F3-corner-43.png",
+    "docs/controls/shots/F3-corner-63.png",
+    "docs/controls/shots/F3-corner-88.png",
+    "docs/controls/shots/F3-desktop-air.png",
+    "docs/controls/shots/F3-desktop-contact.png",
+    "docs/controls/shots/F3-desktop-full-sheet.png",
+    "docs/controls/shots/F3-desktop-hud-choices.png",
+    "docs/controls/shots/F3-desktop-hud-editor.png",
+    "docs/controls/shots/F3-desktop-hud-help.png",
+    "docs/controls/shots/F3-desktop-hud-hose.png",
+    "docs/controls/shots/F3-desktop-hud-start.png",
+    "docs/controls/shots/F3-desktop-jet.png",
+    "docs/controls/shots/F3-desktop-left-sheet.png",
+    "docs/controls/shots/F3-desktop-pressure.png",
+    "docs/controls/shots/F3-desktop-released.png",
+    "docs/controls/shots/F3-desktop-return-sheet.png",
+    "docs/controls/shots/F3-desktop-right-sheet.png",
+    "docs/controls/shots/F3-desktop-run.png",
+    "docs/controls/shots/F3-desktop-sheet.jpg",
+    "docs/controls/shots/F3-desktop-start.png",
+    "docs/controls/shots/F3-desktop-sustained.png",
+    "docs/controls/shots/F3-desktop-tap-sheet.png",
+    "docs/controls/shots/F3-downhill-12.png",
+    "docs/controls/shots/F3-downhill-21.png",
+    "docs/controls/shots/F3-downhill-28.png",
+    "docs/controls/shots/F3-downhill-43.png",
+    "docs/controls/shots/F3-downhill-63.png",
+    "docs/controls/shots/F3-downhill-88.png",
+    "docs/controls/shots/F3-duo-12.png",
+    "docs/controls/shots/F3-duo-21.png",
+    "docs/controls/shots/F3-duo-28.png",
+    "docs/controls/shots/F3-duo-43.png",
+    "docs/controls/shots/F3-duo-63.png",
+    "docs/controls/shots/F3-duo-88.png",
+    "docs/controls/shots/F3-face-12.png",
+    "docs/controls/shots/F3-face-21.png",
+    "docs/controls/shots/F3-face-28.png",
+    "docs/controls/shots/F3-face-43.png",
+    "docs/controls/shots/F3-face-63.png",
+    "docs/controls/shots/F3-face-88.png",
+    "docs/controls/shots/F3-fight-after.png",
+    "docs/controls/shots/F3-fight-hit.png",
+    "docs/controls/shots/F3-fight-landing.png",
+    "docs/controls/shots/F3-fight-patrol.png",
+    "docs/controls/shots/F3-fight-sheet.jpg",
+    "docs/controls/shots/F3-gel-1-12.png",
+    "docs/controls/shots/F3-gel-1-21.png",
+    "docs/controls/shots/F3-gel-1-28.png",
+    "docs/controls/shots/F3-gel-1-43.png",
+    "docs/controls/shots/F3-gel-1-63.png",
+    "docs/controls/shots/F3-gel-1-88.png",
+    "docs/controls/shots/F3-gel-40-12.png",
+    "docs/controls/shots/F3-gel-40-21.png",
+    "docs/controls/shots/F3-gel-40-28.png",
+    "docs/controls/shots/F3-gel-40-43.png",
+    "docs/controls/shots/F3-gel-40-63.png",
+    "docs/controls/shots/F3-gel-40-88.png",
+    "docs/controls/shots/F3-heap-12.png",
+    "docs/controls/shots/F3-heap-21.png",
+    "docs/controls/shots/F3-heap-28.png",
+    "docs/controls/shots/F3-heap-43.png",
+    "docs/controls/shots/F3-heap-63.png",
+    "docs/controls/shots/F3-heap-88.png",
+    "docs/controls/shots/F3-hit-12.png",
+    "docs/controls/shots/F3-hit-21.png",
+    "docs/controls/shots/F3-hit-28.png",
+    "docs/controls/shots/F3-hit-43.png",
+    "docs/controls/shots/F3-hit-63.png",
+    "docs/controls/shots/F3-hit-88.png",
+    "docs/controls/shots/F3-jelly-12.png",
+    "docs/controls/shots/F3-jelly-21.png",
+    "docs/controls/shots/F3-jelly-28.png",
+    "docs/controls/shots/F3-jelly-43.png",
+    "docs/controls/shots/F3-jelly-63.png",
+    "docs/controls/shots/F3-jelly-88.png",
+    "docs/controls/shots/F3-jet-12.png",
+    "docs/controls/shots/F3-jet-21.png",
+    "docs/controls/shots/F3-jet-28.png",
+    "docs/controls/shots/F3-jet-43.png",
+    "docs/controls/shots/F3-jet-63.png",
+    "docs/controls/shots/F3-jet-88.png",
+    "docs/controls/shots/F3-jump-1-12.png",
+    "docs/controls/shots/F3-jump-1-21.png",
+    "docs/controls/shots/F3-jump-1-28.png",
+    "docs/controls/shots/F3-jump-1-43.png",
+    "docs/controls/shots/F3-jump-1-63.png",
+    "docs/controls/shots/F3-jump-1-88.png",
+    "docs/controls/shots/F3-jump-40-12.png",
+    "docs/controls/shots/F3-jump-40-21.png",
+    "docs/controls/shots/F3-jump-40-28.png",
+    "docs/controls/shots/F3-jump-40-43.png",
+    "docs/controls/shots/F3-jump-40-63.png",
+    "docs/controls/shots/F3-jump-40-88.png",
+    "docs/controls/shots/F3-lip-12.png",
+    "docs/controls/shots/F3-lip-21.png",
+    "docs/controls/shots/F3-lip-28.png",
+    "docs/controls/shots/F3-lip-43.png",
+    "docs/controls/shots/F3-lip-63.png",
+    "docs/controls/shots/F3-lip-88.png",
+    "docs/controls/shots/F3-mob-12.png",
+    "docs/controls/shots/F3-mob-21.png",
+    "docs/controls/shots/F3-mob-28.png",
+    "docs/controls/shots/F3-mob-43.png",
+    "docs/controls/shots/F3-mob-63.png",
+    "docs/controls/shots/F3-mob-88.png",
+    "docs/controls/shots/F3-motion.svg",
+    "docs/controls/shots/F3-phase-79-12.png",
+    "docs/controls/shots/F3-phase-79-21.png",
+    "docs/controls/shots/F3-phase-79-28.png",
+    "docs/controls/shots/F3-phase-79-43.png",
+    "docs/controls/shots/F3-phase-79-63.png",
+    "docs/controls/shots/F3-phase-80-12.png",
+    "docs/controls/shots/F3-phase-80-21.png",
+    "docs/controls/shots/F3-phase-80-28.png",
+    "docs/controls/shots/F3-phase-80-43.png",
+    "docs/controls/shots/F3-phase-80-63.png",
+    "docs/controls/shots/F3-phone-air.png",
+    "docs/controls/shots/F3-phone-contact.png",
+    "docs/controls/shots/F3-phone-hud-choices.png",
+    "docs/controls/shots/F3-phone-hud-editor.png",
+    "docs/controls/shots/F3-phone-hud-help.png",
+    "docs/controls/shots/F3-phone-hud-hose.png",
+    "docs/controls/shots/F3-phone-hud-intro.png",
+    "docs/controls/shots/F3-phone-hud-start.png",
+    "docs/controls/shots/F3-phone-jet.png",
+    "docs/controls/shots/F3-phone-left-sheet.png",
+    "docs/controls/shots/F3-phone-pressure.png",
+    "docs/controls/shots/F3-phone-released.png",
+    "docs/controls/shots/F3-phone-right-sheet.png",
+    "docs/controls/shots/F3-phone-run.png",
+    "docs/controls/shots/F3-phone-sheet.jpg",
+    "docs/controls/shots/F3-phone-size.png",
+    "docs/controls/shots/F3-phone-start.png",
+    "docs/controls/shots/F3-phone-sustained.png",
+    "docs/controls/shots/F3-pit-12.png",
+    "docs/controls/shots/F3-pit-21.png",
+    "docs/controls/shots/F3-pit-28.png",
+    "docs/controls/shots/F3-pit-43.png",
+    "docs/controls/shots/F3-pit-63.png",
+    "docs/controls/shots/F3-pit-88.png",
+    "docs/controls/shots/F3-roof-12.png",
+    "docs/controls/shots/F3-roof-21.png",
+    "docs/controls/shots/F3-roof-28.png",
+    "docs/controls/shots/F3-roof-43.png",
+    "docs/controls/shots/F3-roof-63.png",
+    "docs/controls/shots/F3-roof-88.png",
+    "docs/controls/shots/F3-route-desktop-full-10.png",
+    "docs/controls/shots/F3-route-desktop-full-101.png",
+    "docs/controls/shots/F3-route-desktop-full-134.png",
+    "docs/controls/shots/F3-route-desktop-full-170.png",
+    "docs/controls/shots/F3-route-desktop-full-28.png",
+    "docs/controls/shots/F3-route-desktop-full-49.png",
+    "docs/controls/shots/F3-route-desktop-full-66.png",
+    "docs/controls/shots/F3-route-desktop-full-80.png",
+    "docs/controls/shots/F3-route-desktop-left-10.png",
+    "docs/controls/shots/F3-route-desktop-left-101.png",
+    "docs/controls/shots/F3-route-desktop-left-134.png",
+    "docs/controls/shots/F3-route-desktop-left-170.png",
+    "docs/controls/shots/F3-route-desktop-left-28.png",
+    "docs/controls/shots/F3-route-desktop-left-49.png",
+    "docs/controls/shots/F3-route-desktop-left-66.png",
+    "docs/controls/shots/F3-route-desktop-left-80.png",
+    "docs/controls/shots/F3-route-desktop-return-10.png",
+    "docs/controls/shots/F3-route-desktop-return-101.png",
+    "docs/controls/shots/F3-route-desktop-return-119.png",
+    "docs/controls/shots/F3-route-desktop-return-134.png",
+    "docs/controls/shots/F3-route-desktop-return-151.png",
+    "docs/controls/shots/F3-route-desktop-return-175.png",
+    "docs/controls/shots/F3-route-desktop-return-205.png",
+    "docs/controls/shots/F3-route-desktop-return-242.png",
+    "docs/controls/shots/F3-route-desktop-return-66.png",
+    "docs/controls/shots/F3-route-desktop-right-10.png",
+    "docs/controls/shots/F3-route-desktop-right-101.png",
+    "docs/controls/shots/F3-route-desktop-right-134.png",
+    "docs/controls/shots/F3-route-desktop-right-170.png",
+    "docs/controls/shots/F3-route-desktop-right-28.png",
+    "docs/controls/shots/F3-route-desktop-right-49.png",
+    "docs/controls/shots/F3-route-desktop-right-66.png",
+    "docs/controls/shots/F3-route-desktop-right-80.png",
+    "docs/controls/shots/F3-route-desktop-tap-10.png",
+    "docs/controls/shots/F3-route-desktop-tap-101.png",
+    "docs/controls/shots/F3-route-desktop-tap-134.png",
+    "docs/controls/shots/F3-route-desktop-tap-170.png",
+    "docs/controls/shots/F3-route-desktop-tap-28.png",
+    "docs/controls/shots/F3-route-desktop-tap-49.png",
+    "docs/controls/shots/F3-route-desktop-tap-66.png",
+    "docs/controls/shots/F3-route-desktop-tap-80.png",
+    "docs/controls/shots/F3-route-phone-left-10.png",
+    "docs/controls/shots/F3-route-phone-left-101.png",
+    "docs/controls/shots/F3-route-phone-left-134.png",
+    "docs/controls/shots/F3-route-phone-left-170.png",
+    "docs/controls/shots/F3-route-phone-left-28.png",
+    "docs/controls/shots/F3-route-phone-left-49.png",
+    "docs/controls/shots/F3-route-phone-left-66.png",
+    "docs/controls/shots/F3-route-phone-left-80.png",
+    "docs/controls/shots/F3-route-phone-right-10.png",
+    "docs/controls/shots/F3-route-phone-right-101.png",
+    "docs/controls/shots/F3-route-phone-right-134.png",
+    "docs/controls/shots/F3-route-phone-right-170.png",
+    "docs/controls/shots/F3-route-phone-right-28.png",
+    "docs/controls/shots/F3-route-phone-right-49.png",
+    "docs/controls/shots/F3-route-phone-right-66.png",
+    "docs/controls/shots/F3-route-phone-right-80.png",
+    "docs/controls/shots/F3-sand-12.png",
+    "docs/controls/shots/F3-sand-21.png",
+    "docs/controls/shots/F3-sand-28.png",
+    "docs/controls/shots/F3-sand-43.png",
+    "docs/controls/shots/F3-sand-63.png",
+    "docs/controls/shots/F3-sand-88.png",
+    "docs/controls/shots/F3-slope-12.png",
+    "docs/controls/shots/F3-slope-21.png",
+    "docs/controls/shots/F3-slope-28.png",
+    "docs/controls/shots/F3-slope-43.png",
+    "docs/controls/shots/F3-slope-63.png",
+    "docs/controls/shots/F3-slope-88.png",
+    "docs/controls/shots/F3-spray-0-12.png",
+    "docs/controls/shots/F3-spray-0-21.png",
+    "docs/controls/shots/F3-spray-0-28.png",
+    "docs/controls/shots/F3-spray-0-43.png",
+    "docs/controls/shots/F3-spray-0-63.png",
+    "docs/controls/shots/F3-spray-0-88.png",
+    "docs/controls/shots/F3-step-3-12.png",
+    "docs/controls/shots/F3-step-3-21.png",
+    "docs/controls/shots/F3-step-3-28.png",
+    "docs/controls/shots/F3-step-3-43.png",
+    "docs/controls/shots/F3-step-3-63.png",
+    "docs/controls/shots/F3-step-3-88.png",
+    "docs/controls/shots/F3-step-4-12.png",
+    "docs/controls/shots/F3-step-4-21.png",
+    "docs/controls/shots/F3-step-4-28.png",
+    "docs/controls/shots/F3-step-4-43.png",
+    "docs/controls/shots/F3-step-4-63.png",
+    "docs/controls/shots/F3-step-4-88.png",
+    "docs/controls/shots/F3-two-fingers-drag.png",
+    "docs/controls/shots/F3-two-fingers-held.png",
+    "docs/controls/shots/F3-two-fingers-sheet.jpg",
+    "docs/controls/shots/F3-water-12.png",
+    "docs/controls/shots/F3-water-21.png",
+    "docs/controls/shots/F3-water-28.png",
+    "docs/controls/shots/F3-water-43.png",
+    "docs/controls/shots/F3-water-63.png",
+    "docs/controls/shots/F3-water-88.png"
+  ],
+  "videos": [
+    "docs/controls/shots/F3-compare.webm",
+    "docs/controls/shots/F3-desktop.webm",
+    "docs/controls/shots/F3-fight.webm",
+    "docs/controls/shots/F3-phone.webm",
+    "docs/controls/shots/F3-two-fingers.webm"
+  ],
+  "measurements": "docs/controls/data/F3-summary.json",
+  "feel": "The shorter jump lands promptly, with a useful difference between tapping and holding. The tap-assisted vault visibly lifts the player at a reachable lip. On a steep descent the player can hold the supporting pose for several frames. Sand resists walking most when the sprite starts partially buried. Changing to the hose resizes the phone room by 48 CSS pixels.",
+  "open": [
+    "Two-finger release order needs a real handset. Play and touch measurements here are from Chromium on Metal.",
+    "Camera work and the separate overlap issue #411 remain outside this checkpoint."
+  ],
+  "handset": "Two-finger release order remains unverified on a real handset. The CDP replay tests simultaneous input and a joint release.",
+  "hud": {
+    "method": "Percent of visible canvas under the union of HUD rectangles at 390x844 and 1440x900. Choices and help pause the game. Editor is outside play mode. See layout.json per-control breakdown.",
+    "before": {
+      "phone": {
+        "start": 27.84,
+        "hose": 31.67,
+        "choices": 27.84
+      },
+      "desktop": {
+        "start": 5.3,
+        "hose": 9.18,
+        "choices": 5.3
+      }
+    },
+    "after": {
+      "phone": {
+        "start": 0,
+        "hose": 0,
+        "choices": 15.07,
+        "help": 43.55
+      },
+      "desktop": {
+        "start": 0,
+        "hose": 0,
+        "choices": 2.6,
+        "help": 12.13
+      }
+    },
+    "images": [
+      "docs/controls/shots/S2-phone-hud-start.png",
+      "docs/controls/shots/S2-phone-hud-hose.png",
+      "docs/controls/shots/S2-desktop-hud-start.png",
+      "docs/controls/shots/S2-desktop-hud-hose.png",
+      "docs/controls/shots/F3-phone-hud-start.png",
+      "docs/controls/shots/F3-phone-hud-hose.png",
+      "docs/controls/shots/F3-desktop-hud-start.png",
+      "docs/controls/shots/F3-desktop-hud-hose.png"
+    ]
+  },
+  "items": {
+    "10": [
+      "all 24 step approaches []"
+    ],
+    "11": [
+      "stays planted downhill [20,0]"
+    ],
+    "12": [
+      "clear a four pixel lip and respect a solid roof [60.2,4]"
+    ],
+    "13": [
+      "exit water and actively dive [201.7639,-1.8945]"
+    ],
+    "14": [
+      "traverse loose and banked sand without jumping [252.7884,130.9969]"
+    ],
+    "15": [
+      "increasing drop damage, landing feedback {\"drops\":[0,0,0,0,5.780000000000001,6.1200000000000045,6.459999999999994,19.72],\"dust\":true}"
+    ],
+    "16": [
+      "face movement while idle action points back [102,0]"
+    ],
+    "17": [
+      "touch targets at least 44 by 44 [44,44]"
+    ],
+    "18": [
+      "unambiguous pause key \"K\""
+    ],
+    "19": [
+      "distinct action, contact and defeat audio with hit stop and shake [610,360,185]"
+    ],
+    "20": [
+      "kill bracket and burst after removal true"
+    ],
+    "21": [
+      "phone hazard clear [0,true]",
+      "standing sprite retains at least 2x scale with head and feet unobstructed [79.15662650602408,73.95180722891565]"
+    ],
+    "22": [
+      "single desktop row and clear drone band [\"nowrap\",14,true]"
+    ],
+    "23": [
+      "no HP lost during phone tour 100"
+    ],
+    "24": [
+      "amber marks visible over water {\"on\":12,\"hit\":0,\"amber\":12}"
+    ],
+    "25": [
+      "Two-finger release order remains unverified on a real handset. The CDP replay tests simultaneous input and a joint release."
+    ],
+    "01": [
+      "spray affects both robots [98.6731,98.705]"
+    ],
+    "02": [
+      "repeated contact protected and visible {\"hits\":[140],\"blink\":35}"
+    ],
+    "03": [
+      "safe tutorial [445,100,0]",
+      "phone help freezes time and health 32",
+      "phone choices freezes time and health 32",
+      "desktop help freezes time and health 32",
+      "desktop choices freezes time and health 32"
+    ],
+    "04": [
+      "damage, short stop, bounded motion, audible hit and defeat {\"hold\":60.32999999999993,\"shake\":3,\"sound\":9,\"death\":true}"
+    ],
+    "05": [
+      "walking px per second 114.00000000000001"
+    ],
+    "06": [
+      "airtime at 60 Hz [40,60.2,6,41]"
+    ],
+    "07": [
+      "desktop bridge to left bank [63,-1,0,0,94.9711,76.6,1]",
+      "desktop bridge to right bank [55,1,0,0,269.4858,76.6083,1]",
+      "phone bridge to left bank [38,-1,0,0,31.8408,147.625,1]",
+      "phone bridge to right bank [38,1,0,0,120.159,147.625,1]",
+      "far shelf and back to bridge [116,190]",
+      "tap stands on live cube {\"held\":1,\"standing\":105,\"step\":5.700000000000003}",
+      "full stands on live cube {\"held\":40,\"standing\":104,\"step\":5.700000000000003}",
+      "controlled tap and gelatin foothold {\"fraction\":0.4624584717607973,\"reach\":true,\"hp\":100}"
+    ],
+    "08": [
+      "terminal fall px per second 360"
+    ],
+    "09": [
+      "air reversal within eight ticks 8"
+    ]
+  },
+  "evidence": "docs/controls/data/F3-result.txt. Each number has a failing observation on both 2464e0c3 (S1) and d8c7c522 (S2). Item 25 checks disclosure only. Both original builds already reached the phone banks.",
+  "fixtures": "The motion and extra traces run at 0.0375 m per authored pixel. Use the columns in each JSON file. See S1-check.txt, S2-check.txt and F3-summary.json. The comparison film replays F2 and the new WASM with an assertion on each x,y pair.",
+  "routes": "tools/controls/reach.mjs calls layPlayground with the actual 382×240 and 152×332 rooms and active patrols. The intact deck has a continuous bridge, with both banks at the same height. No jump over open lava is required. On desktop the cube is the raised foothold. No cube or hammer is authored on the phone. The hammer is a moving hazard, not a platform. The right-hand shelf beyond the cube and the return crossing are checked separately. A destroyed bridge or edited level is outside this proof.",
+  "portrait": {
+    "before": "C2 standing height is 92.37 CSS px in both states.",
+    "after": "79.16 px in a 334.20×730 room, 73.95 px in a 312.23×682 room with hose controls. Same 152×332 simulation. The 36-row sprite retains 2.20× or 2.05× sampling. The active controls do not intersect either room.",
+    "image": "docs/controls/shots/F3-phone-size.png",
+    "order": "Left to right at actual size, C2 normal, new normal, C2 hose, new hose.",
+    "judgement": "The visor, boots, walk direction and hose are distinct at native capture size. The 20% reduction with the hose leaves less horizontal screen space. Paused help and the equipment picker can cover the scene."
+  },
+  "assumptions": [
+    "The one-tick tap needs an edge assist to mount a 48 px cube with a 28 px arc. Steer toward a shoulder-high ledge during release for one swept vault. No extra jump in open air.",
+    "Drop height beyond 62 px costs 0.34 HP per pixel. A normal jump is safe. Grounded pouring shortens the stride by five percent.",
+    "The old honey test expected a right-facing tool after turning left. It now checks the left-facing pose, direction and full extension while keeping the existing displacement and bank clearance limits."
+  ]
+}
