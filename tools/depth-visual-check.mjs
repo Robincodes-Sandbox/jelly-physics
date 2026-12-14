@@ -54,7 +54,7 @@ async function replay({base,name}) {
   await module.default();
   const canvas=document.querySelector('canvas');
   // Bind the production overlay in an isolated page without starting a second simulation loop.
-  for(const id of ['slots','runner-material','play-toggle','runner-hud','joint-hud','work-player','work-light','hp','hp-fill','work-speed','work-power','launch','joint-close']){
+  for(const id of ['slots','runner-material','hose-power','hose-strength','hose-reading','play-toggle','runner-hud','joint-hud','work-player','work-light','hp','hp-fill','work-speed','work-power','launch','joint-close']){
     const node=document.createElement(id==='runner-material'?'select':'div');node.id=id;document.body.append(node);
   }
   const workshop=await import(new URL('viewer/workshop.js',base));

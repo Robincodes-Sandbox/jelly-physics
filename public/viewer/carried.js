@@ -84,9 +84,13 @@ export function drawHeld(g,a,d,origin) {
   const t=1-kick/.18;
   const snap=kick>0 ? Math.sin(Math.min(1,t*6)*Math.PI/2)*Math.pow(1-t,2) : 0;
   const tilt=Math.atan2(-Math.sin(angle),Math.abs(Math.cos(angle)))-snap*[0,.14,.19,.11,.08,0][slot];
-  const shift=Math.max(-tool.width+4,reach-tool.width)-snap*(slot===1?2:3);
+  // Gather the flexible hose at the shoulder. Keep both hands on the visible
+  // length, with the nozzle at the swept tip even when up against a wall.
+  const length=slot===5?Math.min(tool.width,Math.round(reach)):tool.width;
+  const shift=slot===5?0:Math.max(-tool.width+4,reach-tool.width)-snap*(slot===1?2:3);
   const wrist=(x,y)=>[(shift+x)*Math.cos(tilt)-y*Math.sin(tilt),(shift+x)*Math.sin(tilt)+y*Math.cos(tilt)];
-  const rear=wrist(7,3), front=wrist(slot===1?9:16,3);
+  const rear=wrist(slot===5?Math.min(7,length*.32):7,3);
+  const front=wrist(slot===5?Math.min(16,length*.7):slot===1?9:16,3);
   g.save();
   g.translate(Math.round(sx-origin[0]),Math.round(origin[1]-sy));
   g.scale(d*face,d);
@@ -107,7 +111,11 @@ export function drawHeld(g,a,d,origin) {
   }
   arm(0,1,4,front,'#9b482b','#e09040');
   g.save();g.rotate(tilt);
-  g.drawImage(tool,Math.round(shift),slot===3?-5:-3);
+  if(slot===5 && length<tool.width){
+    const end=Math.min(length,6);
+    if(length>end)g.drawImage(tool,0,0,tool.width-6,tool.height,0,-3,length-end,tool.height);
+    if(end)g.drawImage(tool,tool.width-end,0,end,tool.height,length-end,-3,end,tool.height);
+  }else g.drawImage(tool,Math.round(shift),slot===3?-5:-3);
   g.restore();
   glove(front,false);
   arm(-6,-1,3,rear,'#c45422','#ffad48');

@@ -43,6 +43,16 @@ export function install(v, surface, width, height, x0, y0, density) {
   const available=JSON.parse(v.materials()).filter(m=>v.runner_pourable(m.id));
   picker.replaceChildren(...available.map(m=>new Option(m.name,m.id,false,m.name==='water')));
   picker.onchange=()=>picker.blur();
+  const pressure=$('hose-strength');
+  pressure.value='6';
+  pressure.oninput=()=>{
+    const text=pressure.value+' kPa';
+    line($('hose-reading'),text);
+    pressure.setAttribute('aria-valuetext',text);
+    v.runner_hose_pressure(Number(pressure.value)*1000);
+  };
+  pressure.onpointerup=()=>pressure.blur();
+  pressure.oninput();
   layer=document.createElement('canvas');
   layer.width=width; layer.height=height;
   layer.className='over workshop';
@@ -66,7 +76,7 @@ export function place(kind,x,y,wood) {
   let id;
   if(kind==='player'){
     id=view.spawn_runner(x,y);
-    if(id!=null) {player=true;slot=1;aim=[x+40*d,y];setPlaying(true);}
+    if(id!=null) {$('hose-strength').oninput();player=true;slot=1;aim=[x+40*d,y];setPlaying(true);}
   }else if(kind==='platform'){
     id=view.platform(Math.round(x-34*d),Math.round(y-3*d),68*d,6*d,wood,config('pinned').checked);
   }else{
@@ -83,7 +93,7 @@ function drive(cycle=false) {
 }
 function switchSlot(n) {
   slot=n;
-  $('runner-material').hidden=slot!==5;
+  $('runner-material').hidden=$('hose-power').hidden=slot!==5;
   for (const btn of $('slots').children) btn.classList.toggle('on',Number(btn.value)===slot);
 }
 for(const [i, name] of buttons.entries()) {

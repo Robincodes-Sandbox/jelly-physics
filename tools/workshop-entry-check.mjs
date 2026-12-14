@@ -75,15 +75,23 @@ try {
       await page.getByRole('button',{name:'5 Hose'}).click();
       await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===5);
       assert.ok(await picker.isVisible());
+      const pressure=page.getByRole('slider',{name:'Hose pressure'});
+      assert.equal(await pressure.inputValue(),'6');
+      await pressure.click({position:{x:65,y:6}});
+      await page.waitForFunction(()=>jpDebug.view().runner_state()[22]===1000*Number(document.querySelector('#hose-strength').value)
+        && jpDebug.view().runner_state()[22]>6000);
+      assert.equal(await page.locator('#hose-reading').textContent(),await pressure.inputValue()+' kPa');
+      const power=await page.locator('#hose-power').boundingBox();
+      assert.ok(power.x>=0 && power.x+power.width<=width && power.y+power.height<=height);
       assert.equal(await picker.locator('option:checked').textContent(),'water');
-      await picker.selectOption({label:'sand'});
+      await picker.selectOption({label:'honey'});
       const bounds=await picker.boundingBox();
       assert.ok(bounds.x>=0 && bounds.x+bounds.width<=width && bounds.y+bounds.height<=height);
-      if(output)await page.screenshot({path:output+'-'+name+'-hose.png'});
+      if(output)await page.screenshot({path:output+'-'+name+'-hose.png',animations:'disabled'});
       if(mobile)await page.getByRole('button',{name:'4 Auto'}).click();
       else await page.keyboard.press('4');
       await page.waitForFunction(()=>jpDebug.view().runner_state()[11]===4);
-      assert.ok(await picker.isHidden());
+      assert.ok(await picker.isHidden() && await pressure.isHidden());
       await light.click();
       assert.equal(await light.textContent(), 'Light off');
       await light.click();

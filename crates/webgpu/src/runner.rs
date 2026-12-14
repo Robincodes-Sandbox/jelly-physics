@@ -20,6 +20,7 @@ pub(crate) struct Player {
     interval_s: f32,
     trigger: bool,
     hose: u16,
+    hose_pressure_pa: f32,
     aim: [f32; 2],
 }
 
@@ -198,7 +199,7 @@ impl GpuView {
             width_px: 4 * self.play_density() as u32,
             material: p.hose,
             aim_rad: p.grip.angle + std::f32::consts::FRAC_PI_2,
-            pressure_pa: 6000.,
+            pressure_pa: p.hose_pressure_pa,
             ..Default::default()
         })
     }
@@ -233,7 +234,7 @@ impl GpuView {
         let grip = Grip::pose(&self.world().0, id, &r, slot, aim);
         self.live.locate_under_liquid(Some(id));
         let hose = self.sim.table.id("water").map_or(0, |m| m.0);
-        self.player = Some(Player { id, hose, state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
+        self.player = Some(Player { id, hose, hose_pressure_pa: 6000., state: r, slot, cooldown: 0., trigger: false, aim, grip, interval_s: 0., kick_s: 0. });
         Some(id)
     }
 }
@@ -262,6 +263,14 @@ impl GpuView {
 
     pub fn runner_pourable(&self, material: u16) -> bool {
         self.live.particle_kg(material).is_some()
+    }
+
+    pub fn runner_hose_pressure(&mut self, pressure_pa: f32) {
+        if pressure_pa.is_finite()
+            && let Some(p) = &mut self.player
+        {
+            p.hose_pressure_pa = pressure_pa.clamp(1000., 24000.);
+        }
     }
 
     pub fn runner_hose(&mut self, material: u16) {
@@ -371,6 +380,7 @@ impl GpuView {
             p.kick_s,
             p.grip.clear as u8 as f32,
             p.cooldown / p.interval_s.max(f32::EPSILON),
+            p.hose_pressure_pa,
         ]
     }
 }

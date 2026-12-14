@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/workshop-footing
+
+Load Workshop and walk in either direction over a fresh slope of soil or sand. With 5 Hose, choose honey and adjust Pressure from 1 to 24 kPa. Walk up to a wall and back away. Compare the same walk at viewer/workshop/#footing.
+
 ## feat/workshop-motion
 
 Hold W to swim up and jump out. S dives. Try 4 Auto or 5 Hose, choose a material and hold the pointer down. Compare the swim, stream and flooded chamber at viewer/workshop/#motion. Watch the boots and waist while pouring sand over the player in shallow water.
@@ -23,7 +27,9 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 
 ## feat/rendering
 
-Load Workshop. Hold W to swim and jump out, S to dive. Choose 4 Auto or 5 Hose and select a material. The swim and depth checks are at viewer/workshop/#motion. Pour sand into shallow water up to the helmet and check the boots and waist for gaps.
+Load Workshop. Hold A or D across a fresh pile of soil. Choose 5 Hose, select honey and try the pressure slider. Compare the walk at viewer/workshop/#footing.
+
+- Hold W to swim and jump out or S to dive. See viewer/workshop/#motion. Pour sand into shallow water up to the helmet and check the boots and waist for gaps.
 
 - Hold the water tap over a tank. Water spreads in depth after landing. Try honey and sand next. See viewer/workshop/#inflow for equal pours and #coverage for close-ups of the waterline and wet sand.
 

@@ -1,4 +1,6 @@
 //! A single playable sprite. The same sampled cells supply the contact queries and the matter mask (ADR 0134).
+mod footing;
+
 const ATLAS: &[u8; 6 * 26 * 36 * 4] = include_bytes!("../../../data/runner/cells.rgba");
 const STRIDE: [usize; 4] = [1, 2, 3, 0];
 const SUFFOCATE_S: f32 = 2.;
@@ -240,7 +242,10 @@ impl Runner {
             }
         }
         let on_sand = grains * 5 >= self.shape().soles.len().max(1);
-        self.grounded = (support.is_some() || on_sand) && self.v[1] <= 0.25;
+        let bed = if !self.trapped && !swimming && self.v[1] <= 0.25 { self.bed(&get) } else { footing::Bed::default() };
+        let reach = if self.grounded { 4. } else { 2. };
+        let contact_height = bed.height.filter(|&h| h >= self.at[1] - reach * d as f32);
+        self.grounded = (support.is_some() || on_sand || contact_height.is_some()) && self.v[1] <= 0.25;
         let alive = self.health > 0.;
         let controls = if alive && !self.trapped { self.input } else { Input::default() };
         let walk = (g * scale * 9.).sqrt();
@@ -255,16 +260,28 @@ impl Runner {
         let speed = walk * if controls.duck { 0.42 } else { 1. } * (1. - drag).max(0.08);
         let target = controls.axis * speed + under.velocity[0];
         let accel = grip * g * 2.4 * dt;
-        self.v[0] += (target - self.v[0]).clamp(-accel, accel);
+        // A planted stride can push against this tick's grain load. When
+        // idle, preserve the response to incoming material and moving floors.
+        let striding = self.grounded && controls.axis != 0. && !swimming;
+        if !striding {
+            self.v[0] += (target - self.v[0]).clamp(-accel, accel);
+        }
         self.v[1] -= g * dt;
         for (v, j) in self.v.iter_mut().zip(impulse) {
             *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
         }
-        if on_sand && self.grounded {
-            // A loaded bed which can bear the player has no prescribed sink speed.
-            // As the surface moves away the same sole samples release the support.
-            let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
-            self.v[1] = self.v[1].max(-0.04 * walk * yield_share);
+        if striding {
+            self.v[0] += (target - self.v[0]).clamp(-accel, accel);
+        }
+        let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
+        let bed_y = bed.height.map(|h| h - 0.55 * d as f32 * yield_share);
+        if (on_sand || contact_height.is_some()) && self.grounded {
+            let settling = match bed_y {
+                Some(h) if self.at[1] <= h => 0.,
+                Some(h) if self.at[1] - h > 2. * d as f32 => walk,
+                _ => 0.04 * walk * yield_share,
+            };
+            self.v[1] = self.v[1].max(-settling);
         }
         if !self.input.swim_held {
             self.breached = false;
@@ -302,6 +319,9 @@ impl Runner {
         }
         let limit = MAX_SPEED.min(6. * s / dt);
         self.v = self.v.map(|v| v.clamp(-limit, limit));
+        if striding && self.grounded && controls.axis * self.v[0] > 0. && bed.blocked[usize::from(self.v[0] > 0.)] {
+            self.v[0] = 0.;
+        }
         let steps = ((self.v[0].abs().max(self.v[1].abs()) * dt / s).ceil() as usize).clamp(1, 6);
         let before = self.at;
         for _ in 0..steps {
@@ -337,6 +357,13 @@ impl Runner {
                     self.at = next;
                 }
             }
+        }
+        if striding
+            && self.grounded
+            && self.v[1] <= 0.25
+            && let Some(h) = bed_y
+        {
+            self.follow_bed(h, self.at[0] - before[0], &get);
         }
         self.phase = (self.phase + (self.at[0] - before[0]).abs() / (4.5 * d as f32)) % 4.;
         let pose = if controls.duck || !alive {

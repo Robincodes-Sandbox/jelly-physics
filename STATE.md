@@ -1,3 +1,12 @@
+# Workshop footing and Hose pressure, 14 Dec
+
+- #403–406 on feat/workshop-footing for feat/rendering, ADR 0142. Load `?setup=@workshop`. Hold A or D across fresh or settled soil. Compare the same 150 ticks of the earlier and current builds at `viewer/workshop/#footing`.
+- Jitter came from the moving sole samples losing traction and walking through a bank. Seven supported patches now guide a clearance-tested step. Gravity handles descent. The filmed run rose 23.0 px over a 21.5 px ridge and travelled 184 px, up from 1.6 px and 87 px. The fresh soil pass travelled 179 px, up from 106. The flat crossing had 150 grounded ticks and zero vertical reversals above 0.35 px.
+- 5 Hose has a 1 to 24 kPa pressure slider, initially 6. The observed water speed near the outlet ranged from 1.45 to 6.94 m/s. The sleeve stays forward on obstruction. Walk away from a wall to free the outlet. Isolated falling grains clear the hose.
+- Run `node tools/workshop-motion-check.mjs URL target/footing walk pressure` for the focused replay with motion.json and frame captures. Omit the final two words for all motion cases. Run `tools/check-depth.sh URL target/depth-visual` separately on Metal. Keep the existing wet-sand and flooded checks.
+- Idle traction remains before incoming impulses. Reversing that order at rest blocked the sand depth path. The corrected check kept all 4,191 particles with a peak of nine at the mask centre, up from zero on the intermediate build.
+- Gate passed 479 with seven ignored. Desktop, wide and phone controls, player, burial, heat, pin, ride, dense and 17 depth frames passed. All 28 motion cases and the complete depth replay passed. Mixed scene on a busy GPU (80%) used 6.35/10 ms and 1,699/2,200 dispatches. Air 0.393/0.15, heat 0.133/0.13 and view 0.477/0.33 ms OVER. #365 remains open for a quiet run.
+
 # Workshop motion and water, 14 Dec
 
 - #396–402 on feat/workshop-motion for feat/rendering, ADR 0141. Open `?setup=@workshop` or `viewer/workshop/#motion`. Hold W, Up or Space to swim and jump out once. Release to rearm. S or Down dives. Slot 4 Auto repeats the arcade action. Slot 5 Hose has a material picker and uses the same admission, momentum and outflow as a pointer hose. Setup restores the slot. Fresh viewers start the picker on water.

@@ -1,6 +1,6 @@
 //! Sprite attachment and launch. Flight, impact and burst rules live in the same modules as the other hosts.
 use crate::{
-    Flight, Matter, Play,
+    Flight, Kind, Matter, Play,
     runner::{MAX_SPEED, Runner},
 };
 
@@ -41,11 +41,24 @@ impl Grip {
         for k in 1..=(len * d * 2.) as i32 {
             let t = k as f32 * 0.5;
             let [x, y] = [shoulder[0] + cos * t, shoulder[1] + sin * t];
-            if x < 0. || y < 0. || x >= w as f32 || y >= h as f32 || m.at(x as i32, y as i32).kind.solid() {
+            if x < 0. || y < 0. || x >= w as f32 || y >= h as f32 {
+                break;
+            }
+            let (u, v) = (x as i32, y as i32);
+            let kind = m.at(u, v).kind;
+            // A flexible hose can brush past spray and flying grains. Close
+            // its valve at a bank or wall so the nozzle cannot pour through it.
+            if kind.solid() && (slot != 5 || kind == Kind::Ground || (-1..=1).filter(|dx| m.at(u + dx, v - 1).kind.solid()).count() >= 2) {
+                if slot == 5 {
+                    clear = false;
+                }
                 break;
             }
             let body = m.body_at_px(x, y);
             if body.is_some_and(|b| b != id) {
+                if slot == 5 {
+                    clear = false;
+                }
                 break;
             }
             tip = [x, y];

@@ -347,7 +347,10 @@ body:not(.phone):has(#blob-options:not([hidden])) #mat-win:has(#palette:empty){d
 #slots button.on:after{content:"";position:absolute;bottom:0;right:0;height:3px;width:var(--wait,0%);background:#845434}
 #slots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
 #runner-material{max-width:138px;border:1px solid #596372;background:#141922;color:#b9efff;border-radius:6px;font:inherit;padding:5px}
-#runner-hud:not(.playing) #runner-material{display:none}
+#runner-hud:not(.playing) :is(#runner-material,#hose-power){display:none}
+#hose-power:not([hidden]){display:flex;align-items:center;gap:6px;color:#b9efff;font-size:12px}
+#hose-power input{width:clamp(70px,9vw,112px);accent-color:var(--hose);cursor:pointer}
+#hose-power output{min-width:6ch;font-variant-numeric:tabular-nums}
 #slots button.on,#launch{background:#ffd274;color:#1a1b20;border-color:#ffd274}
 #hp-track{width:64px;background:#4d4044;margin-top:3px;height:3px}#hp-fill{height:100%}
 .move-hint,[data-help]{color:#b4bdcf;font-size:11px;line-height:1.45}
@@ -415,6 +418,10 @@ body.phone #work-light{right:82px}
   <div><strong id="hp">HP</strong><div id="hp-track"><div id="hp-fill"></div></div></div>
   <div id="slots"></div>
   <select id="runner-material" aria-label="Hose material" hidden></select>
+  <label id="hose-power" hidden>Pressure
+    <input id="hose-strength" type="range" min="1" max="24" step="1" value="6" aria-label="Hose pressure">
+    <output id="hose-reading" for="hose-strength">6 kPa</output>
+  </label>
   <span class="move-hint">A D move · Hold W to swim up and jump out · S duck / dive · Click to use</span>
   <div class="touch-motion"><button data-motion="KeyA">←</button><button data-motion="KeyD">→</button><button data-motion="KeyW">Jump / swim</button><button data-motion="KeyS">Duck / dive</button></div>
   <button id="play-toggle">Play</button>
