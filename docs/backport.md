@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Fixed pressure faces (0145) | Incoming liquid respects closed half cells | Existing pixel sweep | Apply the fixed mask threshold on cell entry only |
 | Workshop controls (0144) | Dry jump and steering | Shared jp-play movement | Feed edge and hold separately and preserve the swept mask contacts |
 | Workshop patrols and immersion (0143) | Robot masks, 120 kPa Hose, support displacement, pivot pressure and wet decks | Shared robot motion and pins | Feed the robot grid query and contact impulses, add the optional save section, route blocked edits and project pressure about the pivot. Carry lighting through submerged rims. |
 | Workshop footing (0142) | Boot support, slope replay and Hose pressure | Shared ground and obstruction rules | Supply the same patch samples to the player and route unobstructed pressure through the CPU hose. |

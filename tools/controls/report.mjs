@@ -19,6 +19,11 @@ for(const mode of ['desktop','phone']){
     flash:flash.length,startAim:a[0][19].slice(3,5),cameraSpan:[span(16),span(17)],runnerSpan:[span(2),span(3)],
     peak:fix(Math.max(...f.map(r=>r[12]))),maxSub:Math.max(...f.map(r=>r[10])),gain:f.at(-1)[9]-f[0][9]};
 }
+if(process.argv[3]==='frames'){
+  writeFileSync(stem+'load.json',JSON.stringify(out,null,2)+'\n');
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
 const {traces:t,scale=.015}=read('ticks');
 const max=(a,i)=>Math.max(...a.map(r=>r[i]));
 const jumps=[1,5,12,40].map(n=>{

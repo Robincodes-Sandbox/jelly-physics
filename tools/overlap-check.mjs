@@ -1,5 +1,6 @@
 // ADRs 0132 and 0143. The Platforms screenshot and controls with no cubes or no water.
 // node tools/overlap-check.mjs URL [rings scene dry many queued]
+import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
@@ -22,8 +23,14 @@ try {
     const url = new URL('?overlap-check', base).href;
     await page.route(url, r => r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' }));
     await page.goto(url);
-    const result = await page.evaluate(run, { base: base.href, name });
+    const result = await page.evaluate(run, { base: base.href, name, settle:process.env.SETTLE==='1' });
     const { samples, pressure } = result;
+    if (process.env.FRAMES && result.frames) {
+      for(const [key,img] of Object.entries(result.frames)){
+        await writeFile(process.env.FRAMES+'-'+name+'-'+key+'.png',Buffer.from(img.split(',')[1],'base64'));
+      }
+    }
+    if (name==='many') console.log('ledge',JSON.stringify(samples.map(({tick,water,ledge,cell,densest,crowded,rms})=>({tick,water,ledge,cell,densest,crowded,rms}))));
     if (process.env.FRAMES) await page.locator('canvas').screenshot({path:process.env.FRAMES+'-'+name+'.png'});
     const end = samples.at(-1);
     if(result.pool)console.log(name, JSON.stringify({angle:result.angle,wall:result.wall,halo:result.halo,slit:result.slit,dry:result.dry,deck:result.profile[4],rms:samples.map(s=>s.rms)}));
@@ -49,6 +56,14 @@ try {
       assert.ok(end.rms < 0.15 && end.densest < 24 && end.spin < 0.3, 'late energy or compression at support');
       if (name==='pivot') assert.ok(end.rms < 0.02 && end.spin < 0.02, 'symmetric hinge failed to settle');
     }
+    if (name==='many') {
+      console.log('shelf highlights',result.highlights);
+      assert.equal(end.water,60940,'original inventory');
+      if(process.env.SETTLE==='1')assert.ok(end.tick>=1045&&end.rms<.02,'late motion after an extra nine seconds');
+      assert.ok(samples.slice(1).every(r=>r.ledge.max<=8),'liquid entering pressure-closed shelf');
+      assert.ok(end.densest<=16 && end.crowded<=32,'persistent pressure pocket');
+      assert.ok(result.highlights<12,'light shafts through submerged wood');
+    }
     assert.equal(pressure.ruptured_cells, 0, 'placing a wall over a pool overpressurised the ring');
     // Four particles normally fill a pressure cell. Measure the tail as well
     // as total count, so a pile hidden inside a rim fails even at full mass.
@@ -62,7 +77,7 @@ try {
   await browser.close();
 }
 
-async function run({ base, name }) {
+async function run({ base, name, settle }) {
   const mod = await import(new URL('viewer/gpu/jp_webgpu.js', base).href);
   const { layPlayground } = await import(new URL('viewer/playgrounds.js', base).href);
   await mod.default();
@@ -127,7 +142,11 @@ async function run({ base, name }) {
     }
     speeds.sort((a, b) => a - b);
     const round = x => Math.round((x ?? 0) * 1000) / 1000;
+    // The 5 px shelf ends on row 72. Each pressure cell along that
+    // edge has one open row, but no pressure outlet inside the cell.
+    const ledge=name==='many' ? bins.slice(36*w/2+31,36*w/2+121) : null;
     samples.push({
+      ...(ledge?{ledge:{max:Math.max(...ledge),total:ledge.reduce((sum,n)=>sum+n,0),at192:ledge[65]}}:{}),
       tick: v.copy_tick(), water: speeds.length, crowded, densest, cell, p99Mps: round(speeds[Math.floor(speeds.length * 0.99)]),
       rms: round(Math.sqrt(square/Math.max(1,speeds.length))), top: round(heights.sort()[w>>1]), spin: round(spin),
       peakMps: round(peak), centrePx: round(shift), rimPx: round(wobble),
@@ -185,7 +204,17 @@ async function run({ base, name }) {
     v.paint(ids.wood, 62, 68, 242, 73);
     v.paint(ids.wood, 265, 61, 399, 67);
   }
-  for (const n of [5, 30, 80, 120, 120, 120]) await tick(n);
+  const frames={};
+  for (const n of [5, 30, 80, 120, 120, 120,...(settle&&name==='many'?[180,180,180]:[])]) {
+    await tick(n);
+    if(name==='many'){
+      v.present();
+      const stamp=document.createElement('canvas');
+      stamp.width=w;stamp.height=h;
+      stamp.getContext('2d').drawImage(canvas,0,0);
+      frames[samples.at(-1).tick]=stamp.toDataURL();
+    }
+  }
   v.present();
   const frame=document.createElement('canvas');
   frame.width=w;frame.height=h;
@@ -194,5 +223,14 @@ async function run({ base, name }) {
   const pixels=ctx.getImageData(0,0,w,h).data;
   if(!pixels.some((value,i)=>i%4===2 && value>50 && value<250))throw Error('empty overlap frame');
   await queue.onSubmittedWorkDone();
-  return { samples, pressure: JSON.parse(v.vessels_info()) };
+  // The right underwater shelf lies between dark water and the rim.
+  // Count blue shafts on its two faces, excluding grey concrete and wood.
+  let highlights=0;
+  if(name==='many'){
+    for(let y=132;y<155;y++)for(let x=265;x<399;x++){
+      const k=4*(w*y+x);
+      if(pixels[k+2]>86 && pixels[k+2]-pixels[k]>30)highlights++;
+    }
+  }
+  return { samples, pressure: JSON.parse(v.vessels_info()), frames, highlights };
 }

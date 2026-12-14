@@ -88,25 +88,37 @@ fn slip(p: Part, g: vec2<f32>, grain: bool) -> f32 {
     return select(speed, -speed, dr > 0.0);
 }
 
-fn solid_at(p: vec2<f32>) -> bool {
+fn solid_at(p: vec2<f32>, start: vec2<f32>, liquid: bool) -> bool {
     let px = i32(floor((p.x - P.ox) / P.s));
     let py = i32(floor((p.y - P.oy) / P.s));
     let w = 2 * i32(P.nx);
     if (px < 0 || py < 0 || px >= w || py >= 2 * i32(P.ny)) { return false; }
-    return solid_px[u32(py * w + px)] != 0u;
+    let at = py * w + px;
+    if (solid_px[u32(at)] != 0u) { return true; }
+    // A fixed half-cell is closed to pressure. Let existing occupants
+    // leave its exposed pixels, but don't feed more liquid into them.
+    if (!liquid) { return false; }
+    let src = vec2<i32>(floor((start - vec2<f32>(P.ox, P.oy)) / P.h));
+    if (all(src == vec2<i32>(px, py) / 2)) { return false; }
+    let dx = 1 - 2 * (px & 1);
+    let dy = w * (1 - 2 * (py & 1));
+    let a = solid_px[u32(at + dx)] == 1u;
+    let b = solid_px[u32(at + dy)] == 1u;
+    let c = solid_px[u32(at + dx + dy)] == 1u;
+    return (a && b) || ((a || b) && c);
 }
 
 // The move, in half-pixel steps, stopping at solid pixels by cancelling the blocked component. The steps are under
 // 2 WALK h / s + 1: the callers cap the move at WALK cells first.
-fn sweep(q: ptr<function, Part>, dx: vec2<f32>) {
+fn sweep(q: ptr<function, Part>, dx: vec2<f32>, liquid: bool) {
     var p = *q;
     let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
     let st = dx / f32(steps);
     for (var n = 0u; n < steps; n++) {
         let x1 = p.x + st;
-        if (!solid_at(x1)) { p.x = x1; }
-        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; p.cu = vec2<f32>(0.0); break; }
-        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; p.cv = vec2<f32>(0.0); break; }
+        if (!solid_at(x1, p.x, liquid)) { p.x = x1; }
+        else if (!solid_at(vec2<f32>(p.x.x, x1.y), p.x, liquid)) { p.x.y = x1.y; p.v.x = 0.0; p.cu = vec2<f32>(0.0); break; }
+        else if (!solid_at(vec2<f32>(x1.x, p.x.y), p.x, liquid)) { p.x.x = x1.x; p.v.y = 0.0; p.cv = vec2<f32>(0.0); break; }
         else { p.v = vec2<f32>(0.0); p.cu = p.v; p.cv = p.v; break; }
     }
     *q = p;
@@ -135,7 +147,7 @@ fn fly(k: u32, q: Part) {
         dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
         p.v = vec2<f32>(0.0);
     }
-    sweep(&p, dx);
+    sweep(&p, dx, false);
     parts[k] = p;
     let speed = bitcast<u32>(dot(p.v, p.v));
     atomicMax(&peak, speed);
@@ -242,7 +254,7 @@ fn advance(k: u32) {
         dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
         p.v = vec2<f32>(0.0);
     }
-    sweep(&p, dx);
+    sweep(&p, dx, !grain);
     parts[k] = p;
     let speed = bitcast<u32>(dot(p.v, p.v));
     atomicMax(&peak, speed);
