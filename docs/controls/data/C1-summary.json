@@ -1,0 +1,113 @@
+{
+  "desktop": {
+    "samples": 407,
+    "loaded": 139,
+    "tps": 60.02,
+    "ms": [
+      8.2,
+      10.2,
+      11.3
+    ],
+    "latency": [
+      13,
+      2,
+      1
+    ],
+    "flash": 23,
+    "startAim": [
+      271,
+      97
+    ],
+    "cameraSpan": [
+      0,
+      0
+    ],
+    "runnerSpan": [
+      18.39,
+      26.92
+    ],
+    "peak": 17.8,
+    "maxSub": 2,
+    "gain": 1609
+  },
+  "phone": {
+    "samples": 400,
+    "loaded": 140,
+    "tps": 60.42,
+    "ms": [
+      8.3,
+      9.7,
+      10.2
+    ],
+    "latency": [
+      5.2,
+      1,
+      1
+    ],
+    "flash": 24,
+    "startAim": [
+      0,
+      0
+    ],
+    "cameraSpan": [
+      0,
+      0
+    ],
+    "runnerSpan": [
+      13.58,
+      26.92
+    ],
+    "peak": 17.83,
+    "maxSub": 2,
+    "gain": 1902
+  },
+  "motion": {
+    "jumps": [
+      [
+        1,
+        21.23,
+        6,
+        27
+      ],
+      [
+        5,
+        24.99,
+        5,
+        30
+      ],
+      [
+        12,
+        29.26,
+        6,
+        33
+      ],
+      [
+        40,
+        31.38,
+        9,
+        42
+      ]
+    ],
+    "top": 2,
+    "stop": 2,
+    "reverse": 2,
+    "fullReverse": 4,
+    "airReverse": 8,
+    "airGain": 0.1537,
+    "corner": 31.38,
+    "edge": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "buffer": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  }
+}

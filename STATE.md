@@ -1,3 +1,7 @@
+# Workshop controls C1, 14 Dec
+
+- #412–413 on controls. Read docs/controls/AUDIT.md, PLAN.md and docs/receipts/C1.json. ADR 0144 covers the motion rules. Replay with tools/controls and tools/workshop-motion-check.mjs. Tuning is in data/controls.toml.
+
 # Workshop patrols and submerged structures, 14 Dec
 
 - #407–410 on feat/workshop-robots for feat/rendering, ADR 0143. Load `?setup=@workshop` or compare the actual frames at `viewer/workshop/#patrol`. Desktop starts with two walkers and two drones. Compact layouts have one drone. Place more under Enemies, up to twelve. They use the visible mask, retreat on contact, take hits and lava damage, and respond to the material solver. Saves have an optional BOT1 section. The CPU viewer has no Workshop controls.

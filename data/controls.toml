@@ -1,0 +1,20 @@
+# Workshop dry movement at 60 Hz. Distances are in authored sprite pixels.
+# Reach running speed in two ticks. Keep the weaker traction on yielding beds.
+ground_g = 3.8
+bed_g = 2.4
+# Change direction in the air in about eight ticks. Keep drift on release.
+steer_g = 0.94
+coast_g = 0.288
+# Preserve the swim response of ADR 0141.
+water_g = 0.912
+# Accept an edge press up to 83 ms late or a landing press 83 ms early.
+grace_ticks = 5
+buffer_ticks = 5
+# Match the old full jump and let a tap still clear a 20 pixel ledge.
+height_px = 29.0
+release_gravity = 1.48
+# Slow only the last part of a held arc so there is time to steer onto a ledge.
+apex_mps = 0.48
+apex_gravity = 0.5
+# Allow the side of the helmet to pass a lip, never a whole boot width.
+corner_px = 3

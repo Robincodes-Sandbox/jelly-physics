@@ -1,0 +1,14 @@
+FAIL independent heights and room to clear low steps [30.63,30.63,30.63,30.63]
+FAIL held apex extends time near top [40,30.63,6,36]
+FAIL first step and stop within two ticks [3,3]
+FAIL ground reverse [3,6]
+FAIL air reversal after sustained input 13
+FAIL edge early and late boundaries [1]
+pass edge 1 single response [44]
+FAIL buffer early and late boundaries []
+FAIL head clears side of lip [18.19,0]
+pass solid roof blocks jump 19.5088
+pass no second jump 19.573
+pass terrain 165.0448
+pass swim, drag and walking in sand 79.4121
+pass fall cap and landing 19.5399

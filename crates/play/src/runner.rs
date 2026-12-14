@@ -1,5 +1,6 @@
 //! A single playable sprite. The same sampled cells supply the contact queries and the matter mask (ADR 0134).
 mod footing;
+mod motion;
 
 const ATLAS: &[u8; 6 * 26 * 36 * 4] = include_bytes!("../../../data/runner/cells.rgba");
 const STRIDE: [usize; 4] = [1, 2, 3, 0];
@@ -89,6 +90,7 @@ pub struct Runner {
     pub wet: f32,
     pub temp_k: f32,
     pub input: Input,
+    jump: motion::Jump,
     breached: bool,
     kick_s: f32,
     phase: f32,
@@ -111,6 +113,7 @@ impl Runner {
             wet: 0.,
             temp_k: 293.,
             input: Input::default(),
+            jump: motion::Jump::default(),
             breached: false,
             kick_s: 0.,
             phase: 0.,
@@ -212,6 +215,7 @@ impl Runner {
         };
         self.health = (self.health - dt * (harm + if self.air_s > SUFFOCATE_S { 14. } else { 0. })).max(0.);
         if embedded {
+            self.jump = motion::Jump::default();
             self.v = [0., 0.];
             self.input.jump = false;
             return;
@@ -250,23 +254,33 @@ impl Runner {
         let controls = if alive && !self.trapped { self.input } else { Input::default() };
         let walk = (g * scale * 9.).sqrt();
         let under = support.unwrap_or_default();
-        let grip = if self.grounded {
-            1.
-        } else if self.wet > 0.25 {
-            0.38
+        let tuning = motion::tuning();
+        let can_jump = alive && !self.trapped && !swimming;
+        let gravity = if can_jump {
+            self.jump.begin(self.grounded, self.v[1], controls.jump, controls.swim_held)
         } else {
-            0.12
+            self.jump = motion::Jump::default();
+            1.
+        };
+        let grip = if self.grounded {
+            if on_sand || contact_height.is_some() { tuning.bed_g } else { tuning.ground_g }
+        } else if self.wet > 0.25 {
+            tuning.water_g
+        } else if controls.axis != 0. {
+            tuning.steer_g
+        } else {
+            tuning.coast_g
         };
         let speed = walk * if controls.duck { 0.42 } else { 1. } * (1. - drag).max(0.08);
         let target = controls.axis * speed + under.velocity[0];
-        let accel = grip * g * 2.4 * dt;
+        let accel = grip * g * dt;
         // A planted stride can push against this tick's grain load. When
         // idle, preserve the response to incoming material and moving floors.
         let striding = self.grounded && controls.axis != 0. && !swimming;
         if !striding {
             self.v[0] += (target - self.v[0]).clamp(-accel, accel);
         }
-        self.v[1] -= g * dt;
+        self.v[1] -= gravity * g * dt;
         for (v, j) in self.v.iter_mut().zip(impulse) {
             *v = (*v + (j / kg).clamp(-2., 2.)) / (1. + dt * (drag * 16. + self.wet * 2.));
         }
@@ -300,8 +314,8 @@ impl Runner {
                 }
                 self.grounded = false;
             }
-        } else if controls.jump && self.grounded {
-            self.v[1] = (2. * g * scale * 29.).sqrt().min(MAX_SPEED);
+        } else if can_jump && self.jump.launch(self.grounded, d) {
+            self.v[1] = (2. * g * scale * tuning.height_px).sqrt().min(MAX_SPEED);
             self.grounded = false;
         }
         // Finish the last kick while the feet still drag through water.
@@ -340,6 +354,12 @@ impl Runner {
                         self.at = [next[0], next[1] + rise as f32];
                         continue;
                     }
+                    if axis == 1 && self.v[1] > 0. {
+                        if c.body == 0 && self.clear_lip(next, &get) {
+                            continue;
+                        }
+                        self.jump.bonk();
+                    }
                     let dv = self.v[axis] - c.velocity[axis];
                     if axis == 1 && dv < 0. {
                         self.grounded = true;
@@ -358,6 +378,13 @@ impl Runner {
                 }
             }
         }
+        // A sweep may reach the floor after the sole probe. Consume a waiting
+        // press here so it need not survive an additional tick.
+        if can_jump && self.grounded && self.jump.launch(true, d) {
+            self.v[1] = (2. * g * scale * tuning.height_px).sqrt().min(limit);
+            self.grounded = false;
+        }
+        self.jump.finish();
         if striding
             && self.grounded
             && self.v[1] <= 0.25

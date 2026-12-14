@@ -50,6 +50,7 @@ async function run(base){
     if(kind==='step')paint('rock',103,20,265,20+val);
     if(kind==='chip')paint('rock',103,20,104,21);
     if(kind==='slope')for(let j=0;j<24;j++)paint('rock',90+4*j,20,94+4*j,21+j);
+    if(kind==='roof')paint('rock',20,68,120,80);
     if(kind==='corner')paint('rock',71,68,114,80);
     if(v.spawn_runner(64,drop?207:top+18)==null)throw Error('spawn '+name);
     if(['water','jelly','sand'].includes(kind))paint(kind,4,20,316,kind==='sand'?39:79);
@@ -59,8 +60,8 @@ async function run(base){
       let axis=0,jump=false,held=false,trigger=false;
       if(kind==='stop'||kind==='turn')axis=t<10?0:t<32?1:kind==='turn'?-1:0;
       if(['edge','step','slope','chip','sand'].includes(kind))axis=t>=10?1:0;
-      if(kind==='jump'||kind==='air'||kind==='corner'){
-        jump=t===10;held=t>=10 && t<10+(val||50);
+      if(kind==='jump'||kind==='air'||kind==='corner'||kind==='roof'||kind==='double'){
+        jump=t===10||(kind==='double'&&t===21);held=t>=10 && t<10+(val||50);
         if(kind==='air'&&t>=16)axis=t<28?1:-1;
       }
       if(edge&&left>=0)jump=t===left+val;
@@ -79,14 +80,14 @@ async function run(base){
       if(edge&&left<0&&t>10&&!r[9])left=t;
       a.push([t,axis,+jump,+held,+trigger,r[0],r[1],r[2],r[3],r[9],r[5],r[10],r[8],v.particles(),b[2]??-1,b[6]??-1,b[7]??0,r[19],r[20],r[18]].map(round));
       if(t%16===0)await new Promise(requestAnimationFrame);
-      if(['jump-1','jump-40','corner','step-3','jet','hit','water','jelly','sand','slope'].includes(name)&&[12,21,28,43,63].includes(t)){
+      if(['jump-1','jump-40','corner','roof','step-3','jet','hit','water','jelly','sand','slope'].includes(name)&&[12,21,28,43,63].includes(t)){
         v.present();const f=document.createElement('canvas');f.width=w;f.height=h;
         f.getContext('2d').drawImage(c,0,0);pics[name+'-'+t]=f.toDataURL();
       }
     }
     if(['sand','jelly','water'].includes(name)&&a[25][13]<1000)throw Error('empty material '+name);
   }
-  for(const name of ['stop','turn','jump-1','jump-5','jump-12','jump-40','air','corner','drop','chip','step-1','step-2','step-3','step-5','step-8','step-10','slope','hit','jet','water','sand','jelly'])await play(name);
+  for(const name of ['stop','turn','jump-1','jump-5','jump-12','jump-40','air','corner','roof','double','drop','chip','step-1','step-2','step-3','step-5','step-8','step-10','slope','hit','jet','water','sand','jelly'])await play(name);
   for(const delay of [1,2,3,4,5,6,7,8]){await play('edge-'+delay,68);await play('buffer-'+delay,74);}
   return {traces,pics};
 }

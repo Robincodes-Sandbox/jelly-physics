@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## controls
+
+Load Workshop. Tap Space for a short jump or hold it for height. Try turning in midair, jumping just off the edge of a platform or pressing just before landing.
+
 ## feat/workshop-robots
 
 Load Workshop for two walkers and a pair of diving drones on desktop. Place more from Place → Enemies. Try 5 Hose with water at 120 kPa. See the patrol and the submerged pivot comparison at viewer/workshop/#patrol.
