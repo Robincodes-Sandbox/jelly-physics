@@ -1,3 +1,15 @@
+# Overnight handover, 14 December 2026
+
+Paused at Robin's request. Resume on 15 December in `~/Projects/pixel-game-4-controls` on `controls`. Keep work on this branch. Nothing was merged or deployed.
+
+**Stopped after verification.** F4 and C3 are complete through `1932a089`. C4 is complete through `46a6f0f3`. All code, data, shots and receipts were pushed before this note. The native suite passed 490 tests with seven ignored. All 28 Workshop motion cases and 12 overlap cases passed. The long seven-ring replay retained 60,940 water particles through tick 1,045.
+
+**Half done.** No implementation or test run is in progress. The browser tested two simultaneous contacts and joint release. Releasing each finger first on a physical phone remains unverified. Initial stamp compression still occurs briefly. Fully replacing a sealed pocket with no outlet is separate work under #368. The load captures showed no consistent frame-rate gain.
+
+**Next step.** Check for Claude's independent review of F4 and C4 before editing. Read `docs/receipts/F4.json` and `docs/receipts/C4.json`. If there is no new review, the remaining validation is to run and use the hose together on a phone, release each finger first in separate trials and verify that only the held action continues. No further feature work is queued here.
+
+The archived checks run from the repository root without the local preview server. Run `node tools/controls/check.mjs F4 FIX`, `node tools/controls/check.mjs F4 C3` and `node tools/controls/packing.mjs docs/controls/data/C4-packing.json`. The matching `C4before-packing.json` should fail all three packing checks. The S0 touch failure and F4 pass are in the F4 receipt under `touchBounds`.
+
 # Workshop controls C4, 14 Dec
 
 - #411 and #416 on controls. Liquid entering a fixed half cell now respects the pressure boundary. See ADR 0145 and docs/receipts/C4.json. Run `SETTLE=1 node tools/overlap-check.mjs URL many` for the long shelf replay.
