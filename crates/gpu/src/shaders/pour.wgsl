@@ -82,7 +82,7 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
         q.d += f32(u) / 8388608.0 * mat._f.z;
         parts[i] = q;
         let c = u32(g.y) * P.nx + u32(g.x);
-        if (p.cu.y == SHAPE_MARK) {
+        if (abs(p.cu.y) == SHAPE_MARK) {
             // Packed by its dilation, not poured into a full cell: no volume source, and at rest.
             parts[i].cu = vec2<f32>(0.0);
             parts[i].cv = vec2<f32>(0.0);
@@ -90,7 +90,9 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
             let unset = (bitcast<u32>(p.cu.x) & 0x7f800000u) == 0x7f800000u;
             let h = select(spawn_h_at(mat, p.cu.x), spawn_h(mat), unset);
             state[i] = State(h, wet, 0u, 0);
-            atomicAdd(&src[c], 1u);
+            // Negative marks are queued matter displaced by fresh terrain.
+            // Do not charge their destination for extra inlet volume.
+            if (p.cu.y > 0.0) { atomicAdd(&src[c], 1u); }
             return;
         }
         state[i] = State(spawn_h(mat), wet, 0u, 0);

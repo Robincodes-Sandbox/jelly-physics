@@ -6,7 +6,9 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/rendering
 
-Mixed-material performance and stability, breakable props, liquid-filled gelatin cubes, varied jelly blobs, and thirteen backdrops.
+Water displacement at overlapping walls, steadier submerged gelatin, breakable props, varied jelly blobs and thirteen backdrops.
+
+- Load Platforms. Place two Medium honey cubes on neighbouring shelves, fill the box with water and draw concrete rings through the water and shelves. Watch the displaced water rise and settle around the cubes. Erase still cuts a drain.
 
 - At 2×, fill the box with sand, gravel, water and honey. Break a ring beside a large gelatin cube and aim a sustained stream at the fragments. Watch the speed, substeps and frame rate in the status bar.
 

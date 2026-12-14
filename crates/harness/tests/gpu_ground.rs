@@ -117,3 +117,34 @@ fn gpu_ground_edits_match_cpu() {
     eprintln!("placed {free}, {} particles at the end, {bad} of {} pixels differ", parts.len(), v.w * v.h);
     assert!(bad * 2000 <= v.w * v.h, "{bad} pixels differ from the CPU renderer");
 }
+
+// The interactive wall brush displaces a load, even when the fill and wall
+// were placed in one paused edit. Raw set_ground above still replaces it.
+#[test]
+fn sandbox_walls_displace_existing_and_queued_water() {
+    let sandbox = twin::STARTS.iter().position(|&n| n == "sandbox").unwrap() as u32;
+    let (sim, scene) = twin::start(sandbox, false).unwrap();
+    let v = scene.view;
+    let Ok(mut live) = Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 200_000) else { return };
+    live.show(&gpu_look(&sim, v));
+    let dt = 1.0 / sim.settings.tick_hz as f32;
+    let s = sim.settings.pixel_size_m;
+    let (x, y) = (v.x0 + 80, v.y0 + 16);
+    let initial = read(&mut live).len();
+    live.place(x, y, x + 80, y + 40, 0);
+    let total = initial + 80 * 40;
+    for bottom in [y + 20, y + 8] {
+        let wall = PixelRect { x0: x + 10, x1: x + 70, y0: bottom, y1: bottom + 5 };
+        live.paused = true;
+        live.paint_ground(wall.x0, wall.y0, 60, 5, &[Some([90; 3]); 300]);
+        live.tick(dt, Input::default()).unwrap();
+        live.paused = false;
+        for _ in 0..3 {
+            live.tick(dt, Input::default()).unwrap();
+        }
+        let water = read(&mut live);
+        assert_eq!(water.len(), total);
+        assert_eq!(inside(&water, s, wall), 0);
+        assert!(water.iter().all(|q| q[2].hypot(q[3]) < 12.0));
+    }
+}

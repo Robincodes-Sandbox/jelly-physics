@@ -40,6 +40,7 @@ impl Live {
         c.br = brush_radius;
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
         self.jet_speed = 0.0;
+        let displace = self.prepare_displacement();
         let offered = match input.rows {
             _ if self.paused => 0,
             Some(r) if self.steam_id != 0 && input.material == self.steam_id => {
@@ -64,9 +65,6 @@ impl Live {
             op.groups = particle_groups;
         }
 
-        if self.matter.has_bodies {
-            self.body_state();
-        }
         let m = &mut self.matter;
         // A weapon's matter (`emit.rs`) as the hose's: the substeps sized for the speed it was handed.
         let source = self.jet_speed.max(std::mem::take(&mut self.emit.speed));
@@ -82,6 +80,10 @@ impl Live {
         m.p.head_v2 = if m.has_bodies { drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32 } else { 0.0 };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
+        if m.has_bodies {
+            self.body_state(n);
+        }
+        let m = &mut self.matter;
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         super::flats::camera(&mut self.ctl, dt_s);
@@ -105,6 +107,9 @@ impl Live {
         let measured = n > 0 && ledger.is_some();
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
+            if displace {
+                g.encode(&mut pass, &[Op { groups: particle_groups, ..m.bodies.displace }]);
+            }
             if n > 0 {
                 g.encode(&mut pass, &m.tick_ops);
                 g.encode(&mut pass, &self.brush_ops);

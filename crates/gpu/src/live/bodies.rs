@@ -167,7 +167,7 @@ impl Live {
                     first,
                     count,
                     pad: 0,
-                    grip: [u32::from(grip_all || b.grain_grip), 0, 0, 0],
+                    grip: [u32::from(grip_all || b.grain_grip), u32::from(b.gelatin_slot.is_some()), 0, 0],
                 }
             })
             .collect();
@@ -349,9 +349,9 @@ impl Live {
     }
 
     /// Before a tick's substeps, with bodies: the frame, the pushes the CPU has applied, the bodies and entries.
-    pub(super) fn body_state(&self) {
+    pub(super) fn body_state(&self, n: u32) {
         let st = &self.stamps;
-        let words = [self.frame as u32, st.applied.max(st.floor) as u32, st.slots.len() as u32, st.entries];
+        let words = [self.frame as u32, st.applied.max(st.floor) as u32, st.slots.len() as u32, st.entries, n, st.floor as u32];
         self.matter.gpu.queue.write_buffer(&self.matter.bodies.state, 0, bytemuck::cast_slice(&words));
     }
 

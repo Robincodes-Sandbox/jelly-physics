@@ -1,3 +1,9 @@
+# Water at overlapping rings and platforms, 14 Dec
+
+- #366, #367, ADR 0132. Sandbox stamps displace existing and queued matter from the new wall footprint. The raw set_ground API and eraser retain their old semantics. Gelatin uses the previous support load at low speed and recovers embedded samples with a refined contact sweep.
+- Run `node tools/overlap-check.mjs URL`. Two rings and seven rings with extra shelves each retained all 60,940 water particles. The Platforms screenshot case retained 51,766. Its late p99 fell from 1.84 to 0.083 m/s and the dry rim from 0.68 to 0.010 px/tick. Gelatin snapshots and pressure fracture have separate regression checks.
+- #368 covers a fully enclosed pocket with its final outlet painted shut. Decide how to keep its contents without crossing an old wall. #365 remains open. The mix budget was busy at 79% GPU, 6.28 ms total, with air, heat and view above their phase budgets.
+
 # Crowded mixing and debris, 14 Dec
 
 - #362 and #363, ADR 0131. Shared cells couple up to four moving masks. Late pushes sweep against neighbours. Fragment spin and translation share the live rim budget. Gelatin reuses rigid poses during each sweep. The liquid pressure guard allows the inlet or rim speed plus the available drop.

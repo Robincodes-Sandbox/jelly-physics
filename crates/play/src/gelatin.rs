@@ -282,7 +282,18 @@ fn sweep(from: Point, to: Point, wall: &impl Fn(Point) -> Option<Wall>) -> Optio
             for direction in [out, [0., 1.], [-1., 0.], [1., 0.], [0., -1.]] {
                 let escape = add(from, mul(direction, distance));
                 if wall(escape).is_none() {
-                    return Some((escape, hit, direction, true));
+                    // A sample a fraction of a pixel inside a shelf only needs that
+                    // fraction back. A fixed half-pixel correction vents into velocity.
+                    let (mut inside, mut outside) = (from, escape);
+                    for _ in 0..6 {
+                        let mid = mix(inside, outside, 0.5);
+                        if wall(mid).is_some() {
+                            inside = mid;
+                        } else {
+                            outside = mid;
+                        }
+                    }
+                    return Some((outside, hit, direction, true));
                 }
             }
         }

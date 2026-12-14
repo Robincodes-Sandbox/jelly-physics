@@ -26,7 +26,7 @@ struct Entry { cell: u32, turn: u32, jx: f32, jy: f32, jw: f32, slot: u32, p0: u
 @group(0) @binding(9) var<storage, read_write> seen: array<i32>;
 // Per frame slot and body: the matter's change of velocity and spin over that tick as bits, and the frame.
 @group(0) @binding(10) var<storage, read_write> hist: array<vec4<u32>>;
-// The frame being run, the last the CPU has applied, bodies, entries.
+// The frame being run, the last the CPU has applied, bodies, entries, substeps and last slot change.
 @group(0) @binding(11) var<storage, read_write> state: array<u32>;
 
 const FN: f32 = 1024.0;
@@ -117,7 +117,7 @@ fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
     let since = max(state[1] + 1u, select(0u, frame - (HIST - 1u), frame >= HIST - 1u));
     for (var k = 0u; k < HIST - 1u; k++) {
         let f = since + k;
-        if (f >= frame) { break; }
+        if (f >= frame || bodies[b].grip.y != 0u) { break; }
         let h = hist[(f % HIST) * MAX_BODIES + b];
         if (h.w == f) { v += bitcast<vec2<f32>>(h.xy); w += bitcast<f32>(h.z); }
     }
@@ -126,12 +126,30 @@ fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var k = 0u; k < 4u; k++) { seen[4u * b + k] = 0; }
 }
 
-// Each substep before the faces: gravity.
+// A membrane has one constrained pose. Its four sides do not free-fall
+// independently. At rest predict the support balancing last tick's fluid
+// load, including torque. Keep finite mobility in the solve for new impacts.
+// Fade to free fall over four ticks of gravitational speed and bound the
+// reaction to eight gravities so a sharp impulse cannot be replayed in reverse.
 @compute @workgroup_size(256)
 fn fall(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = id.x;
     if (b >= min(state[2], MAX_BODIES)) { return; }
-    bodies[b].v.y -= P.g * P.dt;
+    let gravity = vec3<f32>(0.0, -P.g * P.dt, 0.0);
+    var change = gravity;
+    if (bodies[b].grip.y != 0u && state[0] > state[5]) {
+        let prev = state[0] - 1u;
+        let h = hist[(prev % HIST) * MAX_BODIES + b];
+        if (prev > state[5] && h.w == prev) {
+            let speed = length(bodies[b].cv) + abs(bodies[b].cw) * bodies[b].rim;
+            let n = f32(max(1u, state[4]));
+            let reaction = -bitcast<vec3<f32>>(h.xyz) / n;
+            let scale = min(1.0, 8.0 * abs(P.g) * P.dt / max(0.001, length(reaction.xy) + abs(reaction.z) * bodies[b].rim));
+            change = mix(reaction * scale, gravity, smoothstep(0.0, 4.0 * abs(P.g) * P.dt * n + 0.001, speed));
+        }
+    }
+    bodies[b].v += change.xy;
+    bodies[b].w += change.z;
 }
 
 // After the pressure solve and bodies.wgsl's force: the push of this substep, the sums' growth since the last kick.

@@ -39,7 +39,7 @@ pub(crate) struct BodyRow {
     pub first: u32,
     pub count: u32,
     pub pad: u32,
-    /// First word is 1 for a moving wall in the granular friction solve.
+    /// First word requests granular grip. Second marks a side of a filled gelatin chamber.
     pub grip: [u32; 4],
 }
 
@@ -72,7 +72,7 @@ pub(crate) struct GpuBodies {
     pub table: wgpu::Buffer,
     pub forces: wgpu::Buffer,
     pub entries: wgpu::Buffer,
-    /// Frame, frame applied, bodies, entries (couple.wgsl).
+    /// Frame, frame applied, bodies, entries, substeps and last slot change (couple.wgsl).
     pub state: wgpu::Buffer,
     /// Indirect arguments: a workgroup a body; the shared entries' groups, none when no cell is shared.
     pub couple_args: usize,
@@ -91,6 +91,8 @@ pub(crate) struct GpuBodies {
     /// bodies in them, in place of viscosity.rs's.
     pub stiffen: Vec<Op>,
     pub visc: Vec<Op>,
+    /// Once before stepping terrain painted through live matter.
+    pub displace: Op,
     /// After the gather.
     pub end: Vec<Op>,
     /// Clears the force sums, once a tick.
@@ -119,13 +121,14 @@ pub(crate) fn ops(
     let jd = gpu.storage("body jd", 16 * MAX_BODIES as u64);
     let seen = gpu.storage("body forces seen", 4 * u64::from(words));
     let hist = gpu.storage("body pushes", (16 * HIST * MAX_BODIES) as u64);
-    let state = gpu.storage("body state", 16);
+    let state = gpu.storage("body state", 24);
     let (couple_args, shared_args) = (gpu.indirect_args("couple args"), gpu.indirect_args("shared args"));
     let m = gpu.module("bodies", include_str!("shaders/bodies.wgsl"), 8);
     let bind = gpu.bind(&m, Cfg { a: rho_ref.to_bits(), ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x, b.parts, b.kind, &table, &forces]);
     let op = |gpu: &mut Gpu, name: &str, n: u32| Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) };
     let face = op(gpu, "faces", nf);
     let force = op(gpu, "force", nc);
+    let displace = op(gpu, "displace", capacity);
     let end = vec![op(gpu, "push", capacity)];
     let cm = gpu.module("couple", include_str!("shaders/couple.wgsl"), 10);
     let cbind = |gpu: &mut Gpu, sign: u32, vin: &wgpu::Buffer, vout: &wgpu::Buffer| {
@@ -158,6 +161,7 @@ pub(crate) fn ops(
         face,
         stiffen: Vec::new(),
         visc: Vec::new(),
+        displace,
         end,
         zero,
         open,

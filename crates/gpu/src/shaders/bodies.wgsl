@@ -111,11 +111,19 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     var p = parts[k];
     let x = i32(floor((p.x.x - P.ox) / P.s));
     let y = i32(floor((p.x.y - P.oy) / P.s));
-    let word = px_word(x, y);
+    // A deforming, filled mask seals half-cells to the pressure solve. Its
+    // exposed pixels would collect fluid indefinitely. Hollow rigid vessels
+    // need the exact pixel face to keep their load on the inside (#301).
+    var word = px_word(x, y);
+    if (word == 0u) {
+        word = cell_word(x / 2, y / 2);
+        if (word < 2u || bodies[word - 2u].grip.y == 0u) { return; }
+    }
     if (word < 2u) { return; }
     // Back along its motion through the body: where it came in. Prefer the nearest open pixel in that entry
     // half-space (dot >= 0, so perpendicular escapes like "below" at a moving tread corner keep their scan-order tie,
     // pixel-game-4#301) so a thin 3-8 px vessel wall moving onto fluid never teleports particles out the opposite face.
+    let membrane = bodies[word - 2u].grip.y != 0u;
     let back = point_v(word - 2u, p.x) - p.v;
     let has_back = dot(back, back) > 1e-4;
     var best = vec2<i32>(0); var bd = 1 << 30;
@@ -125,7 +133,7 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         if (!has_back && any_bd < (1 << 30)) { break; }
         for (var dy = -r; dy <= r; dy++) {
             for (var dx = -r; dx <= r; dx++) {
-                if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u) { continue; }
+                if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u || (membrane && cell_word((x + dx) / 2, (y + dy) / 2) != 0u)) { continue; }
                 let d2 = dx * dx + dy * dy;
                 if (d2 < any_bd) { any_bd = d2; any_best = vec2<i32>(dx, dy); }
                 if (has_back && dot(vec2<f32>(f32(dx), f32(dy)), back) >= 0.0 && d2 < bd) {
@@ -139,12 +147,34 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         if (any_bd == (1 << 30)) { return; }
         best = any_best;
     }
+    p.x = relocate(k, p.x, vec2<i32>(x, y) + best);
+    p.v = point_v(word - 2u, p.x);
+    // This is a new sample of the body's motion. Its incoming affine field belongs to the old cell.
+    p.cu = vec2<f32>(0.0);
+    p.cv = vec2<f32>(0.0);
+    parts[k] = p;
+}
+
+fn relocate(k: u32, p: vec2<f32>, dest: vec2<i32>) -> vec2<f32> {
     let o = vec2<f32>(P.ox, P.oy);
     let h = k * 747796405u + 2891336453u;
     let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;
-    p.x = o + (vec2<f32>(vec2<i32>(x, y) + best) + fract((p.x - o) / P.s + turn)) * P.s;
-    p.v = point_v(word - 2u, p.x);
-    // This is a new sample of the body's motion. Its incoming affine field belongs to the old cell.
+    return o + (vec2<f32>(dest) + fract((p - o) / P.s + turn)) * P.s;
+}
+
+// During an edit, kind holds the destination pressure cells from live/displace.rs.
+@compute @workgroup_size(256)
+fn displace(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    var p = parts[k];
+    let xy = vec2<i32>(floor((p.x - vec2<f32>(P.ox, P.oy)) / P.s));
+    if (any(xy < vec2<i32>(0)) || xy.x >= 2 * i32(P.nx) || xy.y >= 2 * i32(P.ny) || px_word(xy.x, xy.y) != 1u) { return; }
+    let src = xy / 2;
+    let dst = kind[u32(src.y) * P.nx + u32(src.x)];
+    if (dst <= 3u || dst >= P.ncell) { return; }
+    let cell = vec2<i32>(i32(dst % P.nx), i32(dst / P.nx));
+    p.x = relocate(k, p.x, 2 * cell + (xy % 2));
     p.cu = vec2<f32>(0.0);
     p.cv = vec2<f32>(0.0);
     parts[k] = p;

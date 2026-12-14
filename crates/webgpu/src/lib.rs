@@ -434,7 +434,7 @@ impl GpuView {
         match self.sim.table.family(m) {
             Some(Family::Solid) => {
                 self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
-                self.ground(x0, y0, x1, y1);
+                strike::paint_ground(&self.sim, &mut self.live, x0, y0, x1, y1);
                 self.vessels.clear_rect(x0, y0, x1, y1);
             }
             Some(Family::Liquid | Family::Granular) => {

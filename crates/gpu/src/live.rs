@@ -7,6 +7,7 @@ mod beans;
 mod bodies;
 pub use bodies::MAX_FACE_SPEED_M_S;
 mod cross;
+mod displace;
 mod edit;
 mod emit;
 pub use edit::SpawnMarks;
@@ -212,6 +213,8 @@ pub struct Live {
     surf: wgpu::Buffer,
     /// view.wgsl's flags, tags and image (`picture.rs` `read_view`).
     pixels: [wgpu::Buffer; 3],
+    /// Formerly open pixels covered by sandbox stamps this tick.
+    covered: Vec<usize>,
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<([f32; 4], [f32; 4])>,
@@ -405,6 +408,7 @@ impl Live {
             colours,
             surf,
             pixels,
+            covered: Vec::new(),
             erase_buf,
             erase: Vec::new(),
             erase_words: Vec::new(),
@@ -462,6 +466,7 @@ impl Live {
         self.np = self.initial_np;
         self.reset_count_readbacks(self.initial_np);
         self.placed.clear();
+        self.covered.clear();
         self.erase.clear();
         self.matter.vmax = 0.0;
         self.grain_peak = 0.0;
@@ -555,6 +560,7 @@ impl Live {
         self.matter.viscous = viscous;
         self.matter.heat.on = heat_on || np > 0;
         self.placed.clear();
+        self.covered.clear();
         self.erase.clear();
         self.matter.vmax = 0.0;
         self.grain_peak = 0.0;

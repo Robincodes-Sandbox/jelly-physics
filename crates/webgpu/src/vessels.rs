@@ -277,8 +277,6 @@ impl Vessels {
                     (None, true) => run_start = Some(x),
                     (Some(sx), false) => {
                         world.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0: sx, y0: y, x1: x, y1: y + 1 } });
-                        // Clear any trapped loose particles inside the newly drawn solid wall.
-                        world.live.erase(sx, y, x, y + 1);
                         painted += (x - sx) as u32;
                         run_start = None;
                     }
@@ -288,7 +286,7 @@ impl Vessels {
         }
 
         if painted > 0 {
-            strike::ground(world.sim, world.live, x0, y0, x1, y1);
+            strike::paint_ground(world.sim, world.live, x0, y0, x1, y1);
             self.clear_rect(x0, y0, x1, y1);
         }
         painted

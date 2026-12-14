@@ -250,6 +250,11 @@ pub(crate) fn ground(sim: &Sim, live: &mut Live, x0: i32, y0: i32, x1: i32, y1: 
     live.set_ground(x0, y0, (x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize, &c);
 }
 
+pub(crate) fn paint_ground(sim: &Sim, live: &mut Live, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let c = jp_scene::look::ground_colours(sim, x0, y0, x1, y1);
+    live.paint_ground(x0, y0, (x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize, &c);
+}
+
 impl GpuView {
     pub(crate) fn world(&mut self) -> (World<'_>, &mut jp_play::Play) {
         (World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed }, &mut self.play)
