@@ -1,0 +1,28 @@
+follow FAIL idle facing lead [ 0, 0, 0 ]
+follow FAIL quiet through the start of ascent [ 2, 0 ]
+follow pass no landing bounce or idle drift [ 64, 0, 0 ]
+follow pass damage actually occurred 46
+follow pass bounded contact motion and reduced setting 3
+follow FAIL close view 1
+follow FAIL follows horizontal travel 0
+follow FAIL follows vertical travel 0
+follow pass quiet at rest 0
+follow pass pointer stays over the same client pixel 0.8743470640879174
+follow pass layers locked 0
+follow pass safe controls 128
+follow FAIL restore overview on exit 1114.15625
+follow pass no exposed margin 128
+reduced pass idle facing lead [ 0, 0, 0 ]
+reduced FAIL quiet through the start of ascent [ 2, 0 ]
+reduced pass no landing bounce or idle drift [ 67, 0, 0 ]
+reduced pass damage actually occurred 47
+reduced pass bounded contact motion and reduced setting 0
+reduced FAIL close view 1
+reduced FAIL follows horizontal travel 0
+reduced FAIL follows vertical travel 0
+reduced pass quiet at rest 0
+reduced pass pointer stays over the same client pixel 0.8743470640879174
+reduced pass layers locked 0
+reduced pass safe controls 125
+reduced FAIL restore overview on exit 1114.15625
+reduced pass no exposed margin 125

@@ -1,0 +1,12 @@
+FAIL 07 jump hold in ticks 1 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 jump hold in ticks 3 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 jump hold in ticks 4 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 jump hold in ticks 5 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 jump hold in ticks 6 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 jump hold in ticks 8 {"h":30.033299999999997,"fraction":1,"air":57}
+FAIL 07 gelatin tap with mantle and held jump [0,0]
+FAIL 13 downstroke versus passive release {"depth":6.091300000000004,"speeds":[52.344,35.437333333333335]}
+FAIL 14 wading speed before surfacing {"walk":48.52266666666667,"wade":10.849499999999992,"fraction":0.22359653220488,"overall":19.73694117647059}
+FAIL 14 climb and descend separate heap [40.75,141.2721]
+FAIL 15 dust and one sound at the 80 px landing {"land":46,"dust":0,"hz":[]}
+FAIL 21 phone width and single row [[390,null],[390,null]]

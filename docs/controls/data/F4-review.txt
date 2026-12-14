@@ -1,0 +1,15 @@
+pass 07 jump hold in ticks 1 {"h":27.9708,"fraction":0.4646312292358804,"air":27}
+pass 07 jump hold in ticks 3 {"h":27.998300000000004,"fraction":0.46508803986710967,"air":26}
+pass 07 jump hold in ticks 4 {"h":27.9999,"fraction":0.4651146179401993,"air":25}
+pass 07 jump hold in ticks 5 {"h":27.9995,"fraction":0.4651079734219269,"air":23}
+pass 07 jump hold in ticks 6 {"h":29.95,"fraction":0.4975083056478405,"air":20}
+pass 07 jump hold in ticks 8 {"h":37.9982,"fraction":0.6311993355481726,"air":26}
+pass 07 gelatin tap with mantle and held jump [12,9]
+pass 07 cube assistance comparison 1 {"standing":[103,0],"unassisted":27.9708,"gelTicks":0}
+pass 07 cube assistance comparison 5 {"standing":[107,0],"unassisted":27.9995,"gelTicks":0}
+pass 07 cube assistance comparison 40 {"standing":[104,104],"unassisted":60.2,"gelTicks":9}
+pass 13 downstroke versus passive release {"depth":16.899899999999995,"speeds":[81.64,36.18666666666667]}
+pass 14 wading speed before surfacing {"walk":114.00000000000001,"wade":75.37700000000001,"fraction":0.661201754385965,"overall":98.83605882352941}
+pass 14 climb and descend separate heap [40.4,252.3092]
+pass 15 dust and one sound at the 80 px landing {"land":23,"dust":10,"hz":[105]}
+pass 21 phone width and single row [[388.6875,85.32467532467533],[388.6875,85.32467532467533]]

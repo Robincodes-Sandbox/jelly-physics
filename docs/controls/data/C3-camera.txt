@@ -1,0 +1,33 @@
+follow pass idle facing lead [ 15, -15, 15 ]
+follow pass quiet through the start of ascent [ 2, 0 ]
+follow pass no landing bounce or idle drift [ 58, 0, 0 ]
+follow pass damage actually occurred 47
+follow pass bounded contact motion and reduced setting 4
+follow pass close view 1.5
+follow pass follows horizontal travel 208.125732421875
+follow pass follows vertical travel 180.65377807617188
+follow pass quiet at rest 0
+follow pass pointer stays over the same client pixel 2.75030635676763
+follow pass layers locked 0
+follow pass safe controls 119
+follow pass restore overview on exit 1114.15625
+follow pass no exposed margin 119
+reduced pass idle facing lead [ 0, 0, 0 ]
+reduced pass quiet through the start of ascent [ 2, 0 ]
+reduced pass no landing bounce or idle drift [ 61, 0, 0 ]
+reduced pass damage actually occurred 49
+reduced pass bounded contact motion and reduced setting 0
+reduced pass close view 1.5
+reduced pass follows horizontal travel 259.661865234375
+reduced pass follows vertical travel 180.65377807617188
+reduced pass quiet at rest 0
+reduced pass pointer stays over the same client pixel 2.7502812441344298
+reduced pass layers locked 0
+reduced pass safe controls 123
+reduced pass restore overview on exit 1114.15625
+reduced pass no exposed margin 123
+pass phone start HUD 0
+pass phone hose HUD 0
+pass desktop start HUD 0
+pass desktop hose HUD 0
+pass simultaneous touch during follow [1.5,104,786]
