@@ -1245,7 +1245,7 @@ export class GpuView {
         wasm.gpuview_resize(this.__wbg_ptr, width, height);
     }
     /**
-     * Cover the separate foreground artwork at the same height as the liquid either side
+     * Cover the separate foreground artwork at the same height as the banks either side
      * of the sprite. Reuse the last contact sample, without another readback.
      * @returns {Float32Array}
      */

@@ -11,6 +11,8 @@ const BLOCK_CELLS: u32 = 4;
 
 pub(crate) struct Flatworld {
     pub on: bool,
+    /// Simulation pixels in two play pixels. Independent of view scale.
+    pub pitch_px: i32,
     fresh: bool,
     clock: wgpu::Buffer,
     /// Per block r, r0, q, w (flatworld.wgsl `state`), and the blocks across; none when off.
@@ -42,9 +44,10 @@ impl Flatworld {
         settings: &Settings,
     ) -> (Flatworld, Vec<Op>) {
         let on = settings.flatworld.on;
+        let pitch_px = 2 * (settings.play_pixel_m / settings.pixel_size_m).round().clamp(1., 4.) as i32;
         let clock = gpu.storage("flatworld clock", 8);
         if !on {
-            return (Flatworld { on, fresh: true, clock, state: None, ops: Vec::new() }, Vec::new());
+            return (Flatworld { on, pitch_px, fresh: true, clock, state: None, ops: Vec::new() }, Vec::new());
         }
         let (nx, ny) = cells;
         let across = nx.div_ceil(BLOCK_CELLS);
@@ -72,7 +75,7 @@ impl Flatworld {
             Op { pipe: gpu.pipe(&m, "keep"), bind: b, groups: groups(blocks) },
             Op { pipe: gpu.pipe(&m, "damp"), bind: b, groups: groups(capacity) },
         ];
-        (Flatworld { on, fresh: true, clock, state: Some((state, across)), ops: ops.clone() }, ops)
+        (Flatworld { on, pitch_px, fresh: true, clock, state: Some((state, across)), ops: ops.clone() }, ops)
     }
 
     /// The blocks across and each block's r, r0, q, w, for a harness to see what the law found; waits on the device.

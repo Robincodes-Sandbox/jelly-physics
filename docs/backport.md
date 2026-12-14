@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Partial depth (0139) | Pressure passages, bank shading and hand cover | Depth masks shared, fallback unchanged | Sample the same mask in the CPU grid and particle sweep. Keep full footprints for editing. Read grain banks after wet tint. |
 | Flatland depth (0138) | Local wave loss, footing reactions and foreground liquid | Shared sole rule, reference solver unchanged | Port the supported bearing test and pressure history, then composite after lighting |
 | Player sprite (0134) | Six opaque masks, ground and liquid response, injury and arcade effects | Shared jp-play motion | Supply cell, pressure and heat sampling and the colour mask |
 | Workshop (0135) | Pin, pivot, motor, hammer, catapult and WKS1 saves | Shared rigid drive and fracture | Stamp fixed mounts as ground, connect controls, arm damage and saves |

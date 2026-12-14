@@ -5,6 +5,29 @@ use serde::Deserialize;
 
 use crate::Settings;
 
+/// ADR 0139. Project how much of the world a body occupies onto connected pressure
+/// cells. Both half-depth masks displace half of a complete tile. The open fraction
+/// represents front and back together, with a shorter lateral pitch for tall cores.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BodyDepth {
+    #[default]
+    Full,
+    HalfWide,
+    HalfTall,
+}
+
+impl BodyDepth {
+    /// Coordinates in two-play-pixel cells. Anchor to the grid, so a moving
+    /// body only displaces matter at its leading edge.
+    pub fn blocks(self, x: i32, y: i32) -> bool {
+        match self {
+            Self::Full => true,
+            Self::HalfWide => x % 8 >= 2 && y % 6 >= 2,
+            Self::HalfTall => x % 6 >= 2 && y % 8 >= 2,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct FlatworldSettings {
@@ -32,7 +55,17 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
-    use crate::Settings;
+    use crate::{BodyDepth, Settings};
+
+    #[test]
+    fn half_depth_keeps_connected_passages_in_both_axes() {
+        for (mask, w, h) in [(BodyDepth::HalfWide, 8, 6), (BodyDepth::HalfTall, 6, 8)] {
+            let cells = (0..w).flat_map(|x| (0..h).map(move |y| (x, y)));
+            assert_eq!(cells.clone().filter(|&(x, y)| mask.blocks(x, y)).count() as i32, w * h / 2);
+            assert!(cells.clone().all(|(x, y)| BodyDepth::Full.blocks(x, y)));
+            assert!(cells.filter(|&(x, y)| !mask.blocks(x, y)).all(|(x, y)| { (0..h).all(|j| !mask.blocks(x, j)) || (0..w).all(|i| !mask.blocks(i, y)) }));
+        }
+    }
 
     #[test]
     fn the_world_is_as_deep_as_it_is_tall_unless_told() {

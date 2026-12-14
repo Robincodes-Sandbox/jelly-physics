@@ -346,7 +346,7 @@ impl GpuView {
 }
 
 fn mobility(spec: BlobSpec, space: Space, spin_rad_s: f32) -> PuppetMatter {
-    PuppetMatter { mass_kg: spec.mass_kg(space), inertia_kg_m2: spec.inertia_kg_m2(space), spin_rad_s }
+    PuppetMatter { depth: jp_materials::BodyDepth::Full, mass_kg: spec.mass_kg(space), inertia_kg_m2: spec.inertia_kg_m2(space), spin_rad_s }
 }
 
 fn immersion(world: &World<'_>, [x, y]: [f32; 2], radius: f32) -> f32 {

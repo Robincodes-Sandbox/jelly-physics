@@ -181,6 +181,7 @@ impl Coupling {
                     revision: b.edits,
                     fixed: sim.bodies.pinned_fixed(b.id),
                     grain_grip: sim.bodies.puppet_matter(b.id).is_some(),
+                    depth: sim.bodies.puppet_matter(b.id).map(|p| p.depth).unwrap_or_default(),
                     gelatin_slot: sim.bodies.gelatin_slot(b.id),
                     w: b.mask.w.max(0) as usize,
                     h: b.mask.h.max(0) as usize,

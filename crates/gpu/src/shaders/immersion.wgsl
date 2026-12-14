@@ -64,6 +64,12 @@ fn cover_bed(c: u32) {
     if (c < ctl.vw || !grain_at(c-ctl.vw)) { return; }
     let m = liquid_at(c);
     if (m == 0u || c+ctl.vw >= npix() || liquid_at(c+ctl.vw) != m) { return; }
+    // A pair of trapped drops in wet sand must not paint an entire column blue.
+    let pool = c + 3u * cfg.b * ctl.vw;
+    let margin = 2u * cfg.b;
+    let x = c % ctl.vw;
+    if (pool >= npix() || x < margin || x + margin >= ctl.vw ||
+        liquid_at(pool) != m || liquid_at(pool-margin) != m || liquid_at(pool+margin) != m) { return; }
     let opacity = 1.0 - exp(-0.65 * extinction(m));
     let tint = bytes_rgb(img[c]);
     for (var j = 1u; j <= 192u; j++) {
@@ -159,4 +165,84 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         front_layer(c, select(a,b,f>0.5), mix(left, right, f), alpha);
     }
+}
+
+// ADR 0139. Look for a pile touching this row, never through a wall or another
+// object. Up to six pairs of play pixels above the contact give local cover.
+fn bank(c: u32, step_x: i32, reach: u32) -> vec2<u32> {
+    let x = c % ctl.vw;
+    let room = select(x, ctl.vw - x - 1u, step_x > 0);
+    var gap_px = 0u;
+    for (var j = 1u; j <= 168u; j++) {
+        if (j > min(room, reach * cfg.b)) { break; }
+        let q = u32(i32(c) + step_x * i32(j));
+        let t = terrain(q) >> 24u;
+        if (t != 0u) {
+            let own = terrain(c) >> 24u;
+            if (t >= 254u || (t == 253u) != (own == 253u) || (own < 224u && (t >> 5u) != (own >> 5u))) { break; }
+            continue;
+        }
+        if (!grain_at(q)) {
+            gap_px++;
+            if (gap_px > 4u * cfg.b) { break; }
+            continue;
+        }
+        // Sample across the bank rather than following a single column of
+        // pores, or stopping under an overhanging arm. Ignore isolated grains.
+        var src = q;
+        var width = 0u;
+        for (var i = 1u; i <= 7u; i++) {
+            if (j+i*cfg.b > room) { break; }
+            let k = u32(i32(q) + step_x * i32(i*cfg.b));
+            if (terrain(k) != 0u) { break; }
+            if (grain_at(k)) { src = k; width++; }
+        }
+        if (width < 2u) {
+            gap_px++;
+            if (gap_px > 4u * cfg.b) { break; }
+            continue;
+        }
+        var depth = 0u;
+        for (var i = 1u; i <= 6u; i++) {
+            let above = src + i * 2u * cfg.b * ctl.vw;
+            if (above >= npix() || terrain(above) != 0u) { break; }
+            if (!grain_at(above) && !grain_at(above-cfg.b*ctl.vw)) { break; }
+            depth++;
+        }
+        return vec2<u32>(src, depth);
+    }
+    return vec2<u32>(c, 0u);
+}
+
+// Only read lit, non-body grain pixels here. The preceding liquid passes have
+// already coloured submerged grains. The stable seed keeps the crest granular.
+@compute @workgroup_size(256)
+fn bury(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= npix() || ctl.mode != 0u) { return; }
+    let t = terrain(c) >> 24u;
+    if (t != 253u && (t < 96u || t >= 224u)) { return; }
+    let reach = select(56u, 26u, t == 253u);
+    let l = bank(c, -1, reach);
+    let r = bank(c, 1, reach);
+    if (max(l.y, r.y) == 0u) { return; }
+    let x = i32(c % ctl.vw) + ctl.vx0;
+    let y = i32(c / ctl.vw) + ctl.vy0;
+    let seed = bhash(x, y, 0x65d200ceu);
+    let both = l.x != c && r.x != c;
+    var src = select(r.x, l.x, l.y > r.y || (l.y == r.y && seed < 0.5));
+    var level = f32(l.y+r.y) * 0.5;
+    if (!both) {
+        // A single bank tapers over the near flank, leaving the far side dry.
+        let distance = f32(abs(i32(src)-i32(c))) / f32(cfg.b);
+        level = f32(max(l.y,r.y)) - max(0.0, distance - 7.0) * 0.56;
+    }
+    if (level <= 0.0) { return; }
+    let alpha = smoothstep(0.0, 5.0, level + seed - 0.5);
+    let noise = bhash(x, y, 0x27d4eb2fu) - 0.5;
+    let offset = min(u32(abs(i32(src) - i32(c))) - 1u, u32(seed * 6.0 * f32(cfg.b)));
+    let sample_x = i32(src) + select(-1, 1, src < c) * i32(offset);
+    if (grain_at(u32(sample_x))) { src = u32(sample_x); }
+    let colour = clamp(bytes_rgb(img[src]) * (1.0 + 0.06 * noise), vec3<f32>(0.0), vec3<f32>(1.0));
+    front_layer(c, src, colour, alpha);
 }

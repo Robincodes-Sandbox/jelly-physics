@@ -87,7 +87,7 @@ fn only_the_wet_part_of_a_mask_and_a_sample_of_the_grain_are_hidden() {
     use jp_gpu::BodyStamp;
     use jp_sim::{Command, PixelRect};
     const S: f32 = 0.015625;
-    for liquid in ["water", "lava"] {
+    for liquid in ["water", "lava", "sand"] {
         let (mut sim, sc) = new_sandbox_with(128, 100, S, S, Table::builtin().unwrap()).unwrap();
         sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default())).unwrap();
         for (name, x0, x1, y0, y1) in [
@@ -114,6 +114,7 @@ fn only_the_wet_part_of_a_mask_and_a_sample_of_the_grain_are_hidden() {
             revision: 0,
             fixed: false,
             grain_grip: false,
+            depth: jp_materials::BodyDepth::HalfWide,
             gelatin_slot: None,
             w: 16,
             h: 48,
@@ -133,6 +134,17 @@ fn only_the_wet_part_of_a_mask_and_a_sample_of_the_grain_are_hidden() {
         let rgb = |x: usize, y: usize| pic.img[y * pic.w as usize + x] & 0xffffff;
         assert_eq!(rgb(32, 58), 0x00ff00);
         assert_eq!(rgb(106, 26), live.view_origin().2 & 0xffffff);
+        if liquid == "sand" {
+            // ADR 0139. A dry helmet, a thin crest and a buried centre. Compare the green
+            // silhouette against sand by the red channel, independent of its colour seed.
+            let red = |y| rgb(32, y) & 255;
+            eprintln!("sand cover, red at depth 0, 5 and 24 = {}, {}, {}", red(53), red(49), red(30));
+            assert_eq!(red(53), 0);
+            assert!((15..160).contains(&red(49)));
+            assert!(red(30) > 160);
+            assert!((5..20).contains(&(20..44).filter(|&y| rgb(24, y) & 255 < 90).count()));
+            continue;
+        }
         let pool = rgb(47, 30);
         let through = (60..80).filter(|&x| rgb(x, 30) != pool).count();
         eprintln!("{liquid} visible grains {through}, pool {pool:x}, sprite {:x}", rgb(32, 30));

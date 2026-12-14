@@ -112,6 +112,7 @@ fn a_body_that_requests_grip_gets_the_same_wall_law_as_the_global_setting() {
             id: 1,
             revision: 0,
             grain_grip: skin,
+            depth: jp_materials::BodyDepth::Full,
             gelatin_slot: None,
             w: 56,
             h: 4,

@@ -182,7 +182,15 @@ impl GpuView {
             kg * MAX_SPEED,
         )?;
         self.sim.bodies.expose_surface(id);
-        self.sim.bodies.set_puppet_matter(id, PuppetMatter { mass_kg: kg, inertia_kg_m2: kg * (12. * self.play_density() as f32 * s).powi(2), spin_rad_s: 0. });
+        self.sim.bodies.set_puppet_matter(
+            id,
+            PuppetMatter {
+                depth: jp_materials::BodyDepth::HalfWide,
+                mass_kg: kg,
+                inertia_kg_m2: kg * (12. * self.play_density() as f32 * s).powi(2),
+                spin_rad_s: 0.,
+            },
+        );
         if let Some(old) = self.player.take() {
             self.sim.bodies.remove(old.id);
         }
@@ -225,31 +233,56 @@ impl GpuView {
         p.trigger = trigger;
         p.slot = slot.clamp(1, 3);
     }
-    /// Cover the separate foreground artwork at the same height as the liquid either side
+    /// Cover the separate foreground artwork at the same height as the banks either side
     /// of the sprite. Reuse the last contact sample, without another readback.
     pub fn runner_cover(&self) -> Vec<f32> {
         let Some(p) = &self.player else { return Vec::new() };
         let [x, y] = p.state.at.map(|f| f.round() as i32);
         let d = self.play_density();
         let flank = |row: i32, side: i32| {
-            for i in 0..=24 {
+            // Start beyond the shared centre so a single drop cannot count as two banks.
+            let mut liquid = None;
+            let mut grains = 0;
+            for i in 5..=24 {
                 let col = x + side * i * d;
                 let index = self.sensed.pixel(col, row)?;
                 if self.sim.world.material_at(col, row).0 != 0 {
                     break;
                 }
                 let m = self.sensed.loose[index];
-                if m != 0 && self.sim.table.family(MaterialId(m)) == Some(Family::Liquid) {
-                    return Some(m);
+                if m == 0 {
+                    continue;
+                }
+                match self.sim.table.family(MaterialId(m)) {
+                    Some(Family::Liquid) => {
+                        liquid.get_or_insert(m);
+                    }
+                    Some(Family::Granular) => {
+                        grains += 1;
+                        if grains >= 3 {
+                            return Some(0);
+                        }
+                    }
+                    _ => {}
                 }
             }
-            None
+            liquid
         };
         let mut cover = vec![0.; 64];
-        for (i, a) in cover.iter_mut().enumerate() {
+        let mut depth = 0;
+        for (i, a) in cover.iter_mut().enumerate().rev() {
             let row = y + (i as i32 - 12) * d;
-            if let Some(m) = flank(row, -1)
-                && flank(row, 1) == Some(m)
+            let (left, right) = (flank(row, -1), flank(row, 1));
+            if left == Some(0) && right == Some(0) {
+                // As in immersion.wgsl, the pile goes opaque ten play pixels below its crest.
+                depth = (depth + 1).min(10);
+                let f = depth as f32 / 10.;
+                *a = f * f * (3. - 2. * f);
+                continue;
+            }
+            depth = 0;
+            if let Some(m) = left
+                && right == Some(m)
                 && let Some(liquid) = self.sim.table.get(MaterialId(m))
             {
                 let alpha = 1. - (-0.65 * liquid.absorption_per_m).exp();

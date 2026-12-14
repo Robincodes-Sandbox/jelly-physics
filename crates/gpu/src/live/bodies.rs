@@ -5,6 +5,7 @@
 use super::Live;
 use super::look::{body_word, terrain_at, terrain_word};
 use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
+use jp_materials::BodyDepth;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,6 +21,8 @@ pub struct BodyStamp<'a> {
     pub fixed: bool,
     /// Use the granular wall coupling when the global setting is off.
     pub grain_grip: bool,
+    /// Depth for loose matter only. The silhouette remains whole for contact and editing.
+    pub depth: BodyDepth,
     /// Optical slot for gelatin masks. Their RGB bytes carry rim depth, reflection and light.
     pub gelatin_slot: Option<u8>,
     pub w: usize,
@@ -44,6 +47,7 @@ struct Stamped {
     id: u32,
     revision: u32,
     fixed: bool,
+    depth: BodyDepth,
     pose: [f32; 4],
     /// Box pixels it holds, look pixels it coloured, and the world pixel rectangle x0, y0, x1, y1 they lie in.
     pixels: Vec<usize>,
@@ -138,7 +142,13 @@ impl Live {
         let st = &self.stamps;
         let moved: Vec<bool> = (0..bodies.len().max(st.slots.len()))
             .map(|k| match (bodies.get(k), st.slots.get(k)) {
-                (Some(b), Some(s)) => s.id != b.id || s.fixed != b.fixed || s.revision != b.revision || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
+                (Some(b), Some(s)) => {
+                    s.id != b.id
+                        || s.fixed != b.fixed
+                        || s.depth != b.depth
+                        || s.revision != b.revision
+                        || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin]
+                }
                 _ => true,
             })
             .collect();
@@ -240,6 +250,7 @@ impl Live {
             }
             let slot = &mut st.slots[k];
             slot.fixed = b.fixed;
+            slot.depth = b.depth;
             (slot.id, slot.revision, slot.pose) = (b.id, b.revision, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
             // Cut to the box and the look: a body thrown far away would otherwise walk billions of pixels here.
             let r = bounds(b, s_m);
@@ -248,6 +259,8 @@ impl Live {
             let rect = [r[0].clamp(lo_x, hi_x), r[1].clamp(lo_y, hi_y), r[2].clamp(lo_x, hi_x), r[3].clamp(lo_y, hi_y)];
             slot.rect = rect;
             dirty.push(rect);
+            let depth = if m.flat.on && self.ctl.nflat <= 1 && !b.fixed { b.depth } else { BodyDepth::Full };
+            let pitch = m.flat.pitch_px;
             // Each pixel's share of the mass, so the columns carry the body's mass exactly (ADR 0119).
             let pixels = b.colours.iter().filter(|c| c.is_some()).count();
             let per_px = if pixels > 0 && b.mass_kg.is_finite() { b.mass_kg / pixels as f32 } else { 0.0 };
@@ -262,9 +275,16 @@ impl Live {
                     let (bx, by) = (x - ox, y - oy);
                     if bx >= 0 && by >= 0 && bx < pw && by < ph && g.px[(by * pw + bx) as usize] == 0 {
                         let i = (by * pw + bx) as usize;
-                        g.body[i] = if b.fixed { 1 } else { k as u32 + 2 };
-                        g.kg[i] = if b.fixed { 0.0 } else { per_px };
-                        slot.pixels.push(i);
+                        // Load the entire footprint, including the space shared with loose matter.
+                        // Never clear another body's stop to open a passage through this one.
+                        let solid = depth == BodyDepth::Full || depth.blocks(bx / pitch, by / pitch);
+                        if solid || g.body[i] == 0 {
+                            if solid {
+                                g.body[i] = if b.fixed { 1 } else { k as u32 + 2 };
+                            }
+                            g.kg[i] = if b.fixed { 0.0 } else { per_px };
+                            slot.pixels.push(i);
+                        }
                     }
                     if let Some(c) = look_index(lk, x, y) {
                         let pixel = body_word(colour, b.gelatin_slot);

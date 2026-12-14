@@ -165,7 +165,7 @@ impl Cube {
             let spin_rad_s = cross(edge, dv) / dot(edge, edge).max(1.);
             let v = mul(self.mesh.side_velocity(side), mats.pixel_m);
             sim.bodies.set_puppet_velocity(&sim.settings, id, v);
-            sim.bodies.set_puppet_matter(id, PuppetMatter { mass_kg, inertia_kg_m2, spin_rad_s });
+            sim.bodies.set_puppet_matter(id, PuppetMatter { depth: jp_materials::BodyDepth::HalfTall, mass_kg, inertia_kg_m2, spin_rad_s });
         }
     }
 

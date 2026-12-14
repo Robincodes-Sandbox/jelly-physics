@@ -27,6 +27,7 @@ pub(crate) struct Puppet {
 /// The finite mobility of a puppet driven by its owner through the matter pressure solve.
 #[derive(Clone, Copy, Debug)]
 pub struct PuppetMatter {
+    pub depth: jp_materials::BodyDepth,
     pub mass_kg: f32,
     pub inertia_kg_m2: f32,
     pub spin_rad_s: f32,

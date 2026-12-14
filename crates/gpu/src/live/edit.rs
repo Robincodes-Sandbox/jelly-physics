@@ -321,7 +321,12 @@ impl Live {
             for x in x0..x1 {
                 let g = &self.matter.ground;
                 let (bx, by) = (x - ox, y - oy);
-                if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.at((by * g.w as i32 + bx) as usize) != 0 {
+                if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph {
+                    continue;
+                }
+                // The brush respects the whole body, even where material can flow past it.
+                let i = (by * g.w as i32 + bx) as usize;
+                if g.at(i) != 0 || g.kg[i] > 0.0 {
                     continue;
                 }
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));

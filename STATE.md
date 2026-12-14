@@ -1,3 +1,11 @@
+# Flow past the worker and gelatin, 14 Dec
+
+- #389 and #390 on feat/partial-depth for feat/rendering, ADR 0139. Open `?setup=@workshop` or `viewer/workshop/#burial`. Pour water on a platform to one side of the player or a gelatin cube. A pinned wall should hold it back. Pour sand until the boots disappear, then cover the helmet.
+- The worker and each chamber occupy half the depth on the loose-matter grid. The implied front and rear quarters share actual 2D pressure passages. Solid contact, editing and the sealed inventory keep their complete shapes. Flow varies with the level, friction and the obstruction. Fine films and loose grains can still catch on a contact.
+- `node tools/around-check.mjs URL` measures crossing, count, below-helmet height, loose banks, falling sand, hand opacity and double density. At twelve seconds, 1,123 of 2,794 passed the worker and 589 of 2,486 passed the chamber in the matched comparison. None passed either in 3b9c2c1c. Native gpu_flatland checks the crest gradient and dashed edge.
+- The final browser comparison counted 1,139 and 533 past the worker and cube. All water remained. At double density 5,289 of 11,176 crossed in four seconds. Removing both banks and the cap released the worker and cleared the hand cover. The serial gate passed 472, with 7 ignored. At 80% GPU load the mix peak was 6.43 ms of 10, with air, heat and view over their lines.
+- Keep #388 (first GPU wait), #365 (quiet Metal budget) and #379 (loaded float) separate. Preserve the guards and run graphics suites one at a time. #368 and #94 remain separate investigations.
+
 # Flatland depth, 14 Dec
 
 - #384 saved the prior Workshop on origin as the annotated tag \`good-2026-12-14\` at 6279b8e3.

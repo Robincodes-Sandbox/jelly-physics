@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/partial-depth
+
+Pour a shallow pool against the player or a filled gelatin cube. Water travels past them. Pack sand around the player to see the crest and the dashed outline. The comparison is at viewer/workshop/#burial.
+
 ## feat/flatland-depth
 
 Pour water or lava over the player and a column of sand. Drop a steel plate on soil and compare it with sand.
@@ -13,6 +17,7 @@ Open viewer/workshop/#depth for the same sprite and sand seen through each liqui
 
 Load Workshop to try the player, motorised arms and liquid depth in one plane.
 
+- On a platform, pour water on one side of the player or a gelatin cube, below the top. Watch it collect on the far side. Build a sand pile up to the helmet. See viewer/workshop/#burial.
 - Pour water over the player. Water tints the submerged part, while lava leaves a dashed edge. Pour sand into each pool and watch the exposed grains cross the surface. The comparison is at viewer/workshop/#depth.
 - Drop a steel platform on soil and another on sand. Watch the initial dent and the resting height. Cut the ground away to release them. Drop sand into a pool to see the wave spread and fade.
 

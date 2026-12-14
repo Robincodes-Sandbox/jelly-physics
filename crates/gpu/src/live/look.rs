@@ -168,6 +168,7 @@ impl Overlay {
 
 // These two entries dispatch over particles. Everything else in the view walks pixels or tiles.
 pub(super) const GLOW_PASSES: [usize; 4] = [14, 15, 16, 17];
+pub(super) const BURIAL_PASS: usize = 20;
 pub(super) const PARTICLE_PASSES: [usize; 2] = [1, 7];
 
 /// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
@@ -309,6 +310,8 @@ pub(super) fn build(
     if matter.flat.on && ctl.nflat <= 1 {
         view_ops.push(Op { pipe: g.pipe(&m, "curtain"), bind: b, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&m, "immerse"), bind: b, groups: groups(np) });
+        view_ops.push(Op { pipe: g.pipe(&m, "bury"), bind: b, groups: groups(np) });
+        debug_assert_eq!(g.pipe_names[view_ops[BURIAL_PASS].pipe], "view.bury");
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });

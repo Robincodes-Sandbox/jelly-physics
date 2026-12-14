@@ -7,7 +7,7 @@ pub mod air_thermo;
 mod compaction;
 mod contract;
 mod flatworld;
-pub use flatworld::FlatworldSettings;
+pub use flatworld::{BodyDepth, FlatworldSettings};
 pub mod edit;
 mod phase;
 mod pore;
