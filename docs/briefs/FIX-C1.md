@@ -34,3 +34,14 @@ AUDIT.md's tick file uses 15 mm cells (walk 1.151 m/s, fall cap −5.4 m/s). The
 18. The pause button is labelled "spc", but Space jumps. Fix the label.
 
 Report each item with its proof in the next receipt.
+
+## C2 addendum (independent review of d8c7c522, evidence /tmp/review/pixel-C2/)
+C2 did real work: the reticle and hit brackets read clearly, and two-finger touch works in a CDP replay (run and fire, run and jump and fire, hose while running). Touch buttons are now 44x44. What remains:
+
+19. **ADR 0144 rules out hit stop, shake and sound.** You wrote that ADR today, in 2464e0c3. It is your own scoping, not a project constraint, and it cuts out the two cheapest wins for game feel. Robin asked for shooting that feels good. Remove that exclusion. Hit stop can be a deterministic global pause of 2 to 4 ticks, or a freeze on the render side. Shake can live in the view. If keeping the simulation deterministic stops you doing either one, say exactly where in the next receipt, with the code reference. Audio goes through the existing context in public/viewer/play-contact.js: a sound on fire, on hit and on a kill.
+20. **Kills get no cue at all.** The bracket only fires on an HP drop while the robot still exists, so the pistol's fourth hit and a shotgun one-shot draw nothing, and the robot just blinks out. Add a kill bracket and a death burst.
+21. **Phone HUD.** It hides 26.8% of the scene, the same in C0, C1 and C2. The 94 px move made it worse: it now covers the lava surface, which is the hazard. Your receipt calls this "part of the pit". Target: under 12% of the scene, with no hazard underneath it. Slot buttons are still 21 px tall; make them at least 44 px.
+22. **Desktop bar.** It is one row of 9 to 10 px text, but it wraps to two rows when the hose is selected. Drones pinned by the hose sit at world y 237, behind the bar. No wrapping, nothing in play hidden under it, and text large enough to read at a glance.
+23. **The tutorial still drains HP on the phone,** from 100 to 88. Same as item 3.
+24. **Mint reticle on cyan water** is the closest colour pair on screen. Separate the two.
+25. **Real-device check.** Two-finger release order has only been checked by reading the code. List it in the receipt as unverified on a real handset.
