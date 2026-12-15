@@ -88,8 +88,7 @@ impl Live {
         let head_v2 = drive * drive + 2.0 * m.p.g.abs() * m.p.h * m.p.ny as f32;
         // At large world scales keep this allowance below half the viewer limit.
         let cell_speed = (m.p.h / m.max_substep_s).min(0.5 * crate::MAX_FACE_SPEED_M_S);
-        m.p.chamber_drive = if m.has_bodies && m.flat.on && m.p.g > 0.0 && m.p.chamber_regions.iter().any(|r| r[2] > 0.0) { source } else { -1.0 };
-        m.p.head_v2 = if m.has_bodies || offered > 0 { head_v2.max(cell_speed * cell_speed) } else { 0.0 };
+        m.p.head_v2 = if self.rim_speed > 0.0 || offered > 0 { head_v2.max(cell_speed * cell_speed) } else { 0.0 };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         if m.has_bodies {

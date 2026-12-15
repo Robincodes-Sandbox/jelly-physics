@@ -53,7 +53,6 @@ struct Cube {
     ground_revision: Option<u64>,
     buried: bool,
     wet: f32,
-    mask_response_s: f32,
     pressure: [Point; NODES],
 }
 
@@ -86,7 +85,6 @@ impl Cube {
             ground_revision: None,
             buried: false,
             wet: 0.,
-            mask_response_s: 0.,
             pressure: [[0.; 2]; NODES],
         }
     }
@@ -364,16 +362,7 @@ impl GpuView {
 
     pub(crate) fn step_gelatin(&mut self, input: &Input, forces: &[BodyForces]) {
         let s = self.sim.settings.pixel_size_m;
-        let mut regions = [[0.; 4]; GELATIN_SLOTS];
-        for c in &self.gelatin.cubes {
-            if c.wet > 0.6 && c.tear.is_none() && !c.buried {
-                let [x, y] = c.mesh.centre();
-                regions[c.slot as usize] = [x, y, (4. * c.side_px as f32).powi(2), length(average(&c.mesh.velocity)) * s];
-            }
-        }
-        let mut changes = 0u32;
         if self.gelatin.cubes.is_empty() {
-            self.live.set_chamber_regions(regions, changes);
             return;
         }
         let gravity_m_s2 = self.sim.settings.gravity_m_s2;
@@ -520,11 +509,6 @@ impl GpuView {
                     let previous = cube.slosh;
                     cube.slosh.step(dt, gravity_m_s2, cube.side_px as f32 * s, mats.viscosity_m2_s, acceleration, angular / radial.max(1.));
                     let moved = cube.publish(world.sim, mats);
-                    // Keep the pressure guard through delayed loads from a changing footprint.
-                    cube.mask_response_s = if moved { PRESSURE_RESPONSE_S } else { (cube.mask_response_s - dt).max(0.) };
-                    if cube.mask_response_s > 0. {
-                        changes |= 1 << cube.slot;
-                    }
                     if moved || cube.slosh != previous {
                         cube.update_flow();
                     }
@@ -542,7 +526,6 @@ impl GpuView {
             }
             cube.next < cube.cells()
         });
-        self.live.set_chamber_regions(regions, changes);
     }
 }
 

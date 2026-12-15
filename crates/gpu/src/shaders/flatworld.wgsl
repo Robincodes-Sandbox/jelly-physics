@@ -74,7 +74,12 @@ fn mark(@builtin(global_invocation_id) id: vec3<u32>) {
             let j = by * BC + dj;
             if (i >= cfg.nx || j >= cfg.ny) { continue; }
             let c = j * cfg.nx + i;
-            if (solid[c] >= 2u) { body = 1.0; }
+            if (solid[c] >= 2u) {
+                // Only moving normal faces carry a body's flow (ADR 0148).
+                let a = j * (cfg.nx + 1u) + i;
+                let b = (cfg.nx + 1u) * cfg.ny + c;
+                if (any(vec4<f32>(vel[a], vel[a+1u], vel[b], vel[b+cfg.nx]) != vec4<f32>(0.0))) { body = 1.0; }
+            }
             if (!pressed(c)) { continue; }
             let u = 0.5 * (vel[j * (cfg.nx + 1u) + i] + vel[j * (cfg.nx + 1u) + i + 1u]);
             let o = (cfg.nx + 1u) * cfg.ny;

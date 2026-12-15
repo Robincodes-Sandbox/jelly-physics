@@ -187,20 +187,26 @@ impl Live {
             .iter()
             .zip(&self.stamps.spans)
             .zip(&self.stamps.slots)
-            .map(|((b, &(first, count)), slot)| {
+            .zip(&moved)
+            .map(|(((b, &(first, count)), slot), &changed)| {
                 let rim = b.w.max(b.h) as f32 * m.p.s;
-                let (cv, cw) = bounded(if b.pivot_m.is_some() { [0.0; 2] } else { b.v_m_s }, b.spin_rad_s, rim);
+                // ADR 0148. A stationary raster has zero normal velocity.
+                let chamber = b.gelatin_slot.is_some();
+                let (cv, cw) = if chamber && !changed {
+                    ([0.; 2], 0.)
+                } else {
+                    bounded(if b.pivot_m.is_some() { [0.0; 2] } else { b.v_m_s }, b.spin_rad_s, rim)
+                };
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
-                // A pressure face moves the sealed fill. Predict its motion
-                // with the mass of all four sides acting along this edge.
-                // The stamped share of the bed load remains unchanged.
-                let share = if b.gelatin_slot.is_some() { 0.25 } else { 1.0 };
-                // Constrain fluid prediction to the same axis as the rigid joint.
-                let (im, ii) = if b.pivot_m.is_some() {
+                // The four load receivers belong to one mesh. Return their
+                // pressure to that mesh without advancing four extra bodies.
+                let (im, ii) = if chamber {
+                    (0., 0.)
+                } else if b.pivot_m.is_some() {
                     let [x, y] = slot.arm;
                     (0.0, inv(b.inertia_kg_m2 + b.mass_kg * (x * x + y * y)))
                 } else {
-                    (share * inv(b.mass_kg), share * inv(b.inertia_kg_m2))
+                    (inv(b.mass_kg), inv(b.inertia_kg_m2))
                 };
                 BodyRow {
                     com: b.pivot_m.unwrap_or(b.com_m),

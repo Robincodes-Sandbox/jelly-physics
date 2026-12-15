@@ -121,37 +121,21 @@ fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
         let h = hist[(f % HIST) * MAX_BODIES + b];
         if (h.w == f) { v += bitcast<vec2<f32>>(h.xy); w += bitcast<f32>(h.z); }
     }
+    // ADR 0148. The mesh sweep already advanced the mask. Its internal
+    // depth passages stay fixed in world coordinates during projection.
+    if (bodies[b].grip.y != 0u) { v = vec2<f32>(0.0); w = 0.0; }
     bodies[b].v = v; bodies[b].w = w;
     bounded(b);
     for (var k = 0u; k < 4u; k++) { seen[4u * b + k] = 0; }
 }
 
-// A membrane has one constrained pose. Its four sides do not free-fall
-// independently. At rest predict the support balancing last tick's fluid
-// load, including torque. Keep finite mobility in the solve for new impacts.
-// Fade to free fall over four ticks of gravitational speed and bound the
-// reaction to eight gravities so a sharp impulse cannot be replayed in reverse.
+// The mesh and pivot solvers already integrate their own gravity.
 @compute @workgroup_size(256)
 fn fall(@builtin(global_invocation_id) id: vec3<u32>) {
     let b = id.x;
     if (b >= min(state[2], MAX_BODIES)) { return; }
-    // The pivot cannot fall. The rigid joint advances its gravity torque.
-    if (bodies[b].grip.w != 0u) { return; }
-    let gravity = vec3<f32>(0.0, -P.g * P.dt, 0.0);
-    var change = gravity;
-    if (bodies[b].grip.y != 0u && state[0] > state[5]) {
-        let prev = state[0] - 1u;
-        let h = hist[(prev % HIST) * MAX_BODIES + b];
-        if (prev > state[5] && h.w == prev) {
-            let speed = length(bodies[b].cv) + abs(bodies[b].cw) * bodies[b].rim;
-            let n = f32(max(1u, state[4]));
-            let reaction = -bitcast<vec3<f32>>(h.xyz) / n;
-            let scale = min(1.0, 8.0 * abs(P.g) * P.dt / max(0.001, length(reaction.xy) + abs(reaction.z) * bodies[b].rim));
-            change = mix(reaction * scale, gravity, smoothstep(0.0, 4.0 * abs(P.g) * P.dt * n + 0.001, speed));
-        }
-    }
-    bodies[b].v += change.xy;
-    bodies[b].w += change.z;
+    if (bodies[b].grip.w != 0u || bodies[b].grip.y != 0u) { return; }
+    bodies[b].v.y -= P.g * P.dt;
 }
 
 // After the pressure solve and bodies.wgsl's force: the push of this substep, the sums' growth since the last kick.

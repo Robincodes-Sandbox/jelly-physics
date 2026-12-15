@@ -44,6 +44,14 @@ fn point_v(b: u32, x: vec2<f32>) -> vec2<f32> {
     return bodies[b].v + bodies[b].w * vec2<f32>(-r.y, r.x);
 }
 
+// A new membrane stamp transfers motion at the actual contact only.
+// cv and cw are the published mesh motion before the fixed-domain solve.
+fn sweep_v(b: u32, x: vec2<f32>) -> vec2<f32> {
+    if (bodies[b].grip.y == 0u) { return point_v(b, x); }
+    let r = x - bodies[b].com;
+    return bodies[b].cv + bodies[b].cw * vec2<f32>(-r.y, r.x);
+}
+
 // After grid.wgsl's forces: a face between a body's cell and an open one holds the body's velocity there, where
 // forces left it at zero.
 @compute @workgroup_size(256)
@@ -135,7 +143,7 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     // half-space (dot >= 0, so perpendicular escapes like "below" at a moving tread corner keep their scan-order tie,
     // pixel-game-4#301) so a thin 3-8 px vessel wall moving onto fluid never teleports particles out the opposite face.
     let filled = any(bodies[word - 2u].grip.yz != vec2<u32>(0u));
-    let back = point_v(word - 2u, p.x) - p.v;
+    let back = sweep_v(word - 2u, p.x) - p.v;
     let has_back = dot(back, back) > 1e-4;
     var best = vec2<i32>(0); var bd = 1 << 30;
     var any_best = vec2<i32>(0); var any_bd = 1 << 30;
@@ -160,8 +168,14 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         best = any_best;
     }
     p.x = relocate(k, p.x, vec2<i32>(x, y) + best);
-    p.v = point_v(word - 2u, p.x);
-    // This is a new sample of the body's motion. Its incoming affine field belongs to the old cell.
+    let wall = sweep_v(word - 2u, p.x);
+    if (bodies[word - 2u].grip.y != 0u) {
+        let normal = normalize(vec2<f32>(best));
+        p.v += max(0.0, dot(wall - p.v, normal)) * normal;
+    } else {
+        p.v = wall;
+    }
+    // The incoming affine field belongs to the old cell.
     p.cu = vec2<f32>(0.0);
     p.cv = vec2<f32>(0.0);
     parts[k] = p;

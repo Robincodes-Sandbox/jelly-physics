@@ -93,3 +93,49 @@ mean and peak speed, centre transport and spray. A jet, a wall and a
 returning wave have different velocities. Check for persistence of a head
 difference, local arrest or renewed acceleration after forcing ends.
 Keep the deep drop, mixed sand, passage and ordinary wall checks.
+
+## Implementation and follow-up
+
+Set both inverse mobilities of each chamber receiver to zero. If its stamp
+is unchanged, supply zero translation and spin. Otherwise supply the mesh
+velocity. Skip gravity prediction on the four receivers. Pressure and torque
+still accumulate for the mesh, which owns integration. A sample actually
+covered by a moving stamp keeps its separating and tangent velocities.
+The wave exclusion now checks for moving normal faces. Only a moving rim
+or an inlet can request the existing global emergency head limit.
+
+The replay initially used 45 m/s as a diagnostic maximum everywhere.
+After erasing every chamber, a second maximum-pressure jet produced
+brief peaks of 45.77 and 48.45 m/s. Keeping a four-cell CFL after
+release still gave a peak of 52.05 m/s. Retain the shipped timestep.
+Keep 45 m/s for the entire chamber run. For the separate open-water
+jet, record excursions and check the actual ADR 0051 viewer limits.
+This control contains no chamber code paths and measures a different
+impact. The pressure and proximity changes stop at the boundary.
+
+The lateral jet check measures flow before the first erase. Its HOLD mode
+omits erasure and subsequent jets, giving the pool time to rest. The
+previous test released water from above the cubes. It missed a persistent
+head across the narrow submerged passages after a horizontal jet.
+
+## CPU backport
+
+The fallback has no chamber coupling. A future implementation should
+prescribe the stamped normal velocity and integrate pressure loads on the
+shared mesh.
+
+## Applying a change of footprint once
+
+A dry cover exposed a second feedback path. One of six sand drops lost
+20 grains. Replacing the contact slip rule or changing grain friction
+still gave roughly a pixel of motion per tick. Holding the grid faces at
+the new pose reduced that to 0.20 px. The depth passages are fixed to
+world coordinates. Advancing them at each edge's velocity also pushes
+on the inside of the lattice, even though the raster has already moved.
+That pressure comes back as another impulse to the mesh.
+
+Split the moving contact from the fixed-domain solve. Use the supplied
+edge motion when a swept pixel actually covers a sample. Project through
+the resulting stationary domain for the rest of that tick, including the
+depth passages. Still integrate the pressure on the boundary. This gives
+one displacement for each change of pose and zero for a resting surface.

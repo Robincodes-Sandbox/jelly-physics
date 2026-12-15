@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
-#450. Load ?setup=@chamber, let the three cubes land, then pour water on one side. Watch the wave cross the lava cube and settle across the tank. See ADR 0147.
+#450. In ?setup=@chamber aim a 12 px water jet left across the lava cube. Stop and leave the cubes in place. Watch the current return through the submerged passages at HIGH and LOW. See ADR 0148.
 
 Use Guide to load one of ten scenes or try ?setup=@mill and ?setup=@rotors for the motor layouts. Place a Blob to adjust pressure. See docs/receipts/WORKSHOP-LIVE.md. Load ?setup=@workshop. On touch hold right and drag the hose. Release either finger and check that the other action continues. See docs/receipts/H1.json. Choose ? then Follow player for the closer view. Face left and right, run and jump. Choose Show full room in the same menu to restore the overview. Tools always returns to the full editor. See docs/receipts/F4.json, docs/controls/shots/F4-movement.mp4 and docs/controls/shots/C3-camera.mp4. Load Platforms and stamp overlapping rings in water to inspect the C4 shelf fix in docs/receipts/C4.json.
 

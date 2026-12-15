@@ -1,9 +1,14 @@
 // #450. Run the shipped Lava cube page, advancing its WebGPU world one tick at a time.
 // node tools/chamber-flow-check.mjs http://127.0.0.1:8796/ target/flow [high low]
+// HOLD=1 keeps the cubes after the first jet. LONG=1 extends that run to 25 seconds.
+// RECORD=1 records an old build without the new acceptance checks.
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const [base,dir,...qualities]=process.argv.slice(2);
+const hold=process.env.HOLD==='1';
+const ticks=hold&&process.env.LONG==='1'?1500:900;
 await mkdir(dir,{recursive:true});
 const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 try {
@@ -29,15 +34,52 @@ try {
     const wasm=await response;
     const hash=createHash('sha256').update(await wasm.body()).digest('hex');
     await page.waitForFunction(()=>globalThis.jpDebug?.view()?.gelatin_state().length===68);
-    const {frames,...run}=await page.evaluate(replay,{d,quality});
+    const {frames,...run}=await page.evaluate(replay,{d,quality,hold,ticks});
     for(const [tick,png] of Object.entries(frames))await writeFile(dir+'/'+quality+'-'+tick+'.png',Buffer.from(png.split(',')[1],'base64'));
     await writeFile(dir+'/'+quality+'.json',JSON.stringify({base,quality,hash,wasm:wasm.url(),...run})+'\n');
     await page.close();
     if(errors.length)throw Error(errors.join('\n'));
+    if(process.env.RECORD!=='1')check(run.samples,hold,quality,ticks);
   }
 }finally{await browser.close();}
 
-async function replay({d,quality}){
+function check(samples,hold,quality,ticks=900){
+  assert.equal(samples.length,ticks/10);
+  for(let i=0;i<samples.length;i++){
+    const s=samples[i];
+    assert.equal(s.frame,(i+1)*10);
+    assert.equal(s.heights.length,61);
+    assert.equal(s.bands.all.n,s.count);
+    // The unforced drop must not throw water twice the chamber height.
+    if(s.frame<=90)assert.equal(s.spray,0,quality+' launch before jet at '+s.frame);
+  }
+  // Average the last 80 ticks before erasure so a passing crest cannot decide the result.
+  const flow=samples.filter(s=>s.frame>300&&s.frame<=380);
+  assert.equal(flow.length,8);
+  const mean=f=>flow.reduce((a,s)=>a+f(s),0)/flow.length;
+  const tilt=mean(s=>Math.abs(s.tilt)),vx=mean(s=>s.vx);
+  assert.ok(tilt<8,quality+' sustained end difference '+tilt+' px');
+  // One nozzle width transported in the two seconds following the trough.
+  assert.ok(vx>12*0.0375/2,quality+' stalled centre '+vx+' m/s');
+  const far=mean(s=>s.bands.far.mean);
+  for(const key of ['lava','honey','clear']){
+    const near=mean(s=>s.bands[key].mean);
+    assert.ok(near>far/3&&near<3*far,quality+' '+key+' mean '+near+' vs far '+far);
+  }
+  if(!hold){
+    assert.ok(samples.slice(-40).every(s=>s.cubes.length===0));
+    return;
+  }
+  const tail=samples.slice(-6);
+  for(const s of tail){
+    assert.equal(s.cubes.length,3);
+    assert.equal(s.count,tail[0].count);
+    assert.ok(Math.abs(s.tilt)<=4&&s.spray===0,quality+' residual head or spray at '+s.frame);
+    for(const k of ['lava','honey','clear','far'])assert.ok(s.bands[k].mean<0.15,quality+' late current '+k);
+  }
+}
+
+async function replay({d,quality,hold,ticks}){
   const v=jpDebug.view(),pad=jpDebug.pad();
   const c=document.querySelector('.view canvas'),o=document.querySelector('.view canvas.over');
   const w=o.width/d,h=o.height/d;
@@ -104,11 +146,13 @@ async function replay({d,quality}){
     if(t%40===0)console.log('flow',t,stats.all.n,tilt,trough,bands.lava.mean,bands.far.mean,bands.all.max,row.top,row.sleep.join(','));
   }
   console.log('flow',quality,w,h,r,pressure,c.width,c.height);
-  for(let t=1;t<=900;t++){
+  const openJet={peak:0,above45:[]};
+  let fastTicks=0;
+  for(let t=1;t<=ticks;t++){
     // Reload at 19:36:01. Leftward jet over the surface, erase the middle,
     // left and right chambers, then repeat the leftward sweep in open water.
-    const first=t>90&&t<=136,second=t>590&&t<=622,last=t>870&&t<=878;
-    if([390,410,470].includes(t)){
+    const first=t>90&&t<=136,second=!hold&&t>590&&t<=622,last=!hold&&t>870&&t<=878;
+    if(!hold&&[390,410,470].includes(t)){
       const b=centres().find(b=>b.name===(t===390?'lava':t===410?'honey':'clear'));
       if(!b)throw Error('missing chamber at '+t);
       v.erase(...[b.x-6,b.y-6,b.x+6,b.y+6].map(x=>Math.round(x*d)));
@@ -120,8 +164,17 @@ async function replay({d,quality}){
     if([90,120,150,180,220,260,300,380,450,540,610,670,740,840,880].includes(t))capture(t);
     const start=performance.now();
     await flowQueue.onSubmittedWorkDone();
-    if(v.failed()||v.ticks()!==t||v.substeps()>=v.substep_cap()||!(Math.max(v.vmax(),v.body_speed())<45)||performance.now()-start>1800)throw Error('unsafe tick '+t+' '+v.vmax());
+    // Preserve the strict 45 m/s probe with chambers. After all three erases
+    // the separate open-water jet uses the viewer's ADR 0051 safety rule.
+    const speed=v.vmax(),open=!hold&&t>590;
+    if(open){
+      openJet.peak=Math.max(openJet.peak,speed);
+      if(speed>=45)openJet.above45.push([t,speed]);
+      fastTicks=speed>Math.hypot(30*2.5,1.5*v.hose_speed(1e30,water,1))?fastTicks+1:0;
+    }
+    if(v.failed()||v.ticks()!==t||v.substeps()>=v.substep_cap()||!(v.body_speed()<45)||
+       !(speed<(open?200*2.5:45))||fastTicks>30||performance.now()-start>1800)throw Error('unsafe tick '+t+' '+speed);
     if(t%10===0)sample(t);
   }
-  return {w,h,d,r,pressure,frames,samples};
+  return {w,h,d,r,pressure,hold,openJet,frames,samples};
 }
