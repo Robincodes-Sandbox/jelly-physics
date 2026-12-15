@@ -110,6 +110,20 @@ if (twin.ON) namecard.enable();
 const saved = prefs.load();
 const blobOptions = $('blob-options');
 const blobSize = blobOptions.querySelector('[data-blob-size]');
+const blobPressure = blobOptions.querySelector('[data-blob-pressure]');
+function bindPressure(input) {
+  input.value = blobPressure.value;
+  input.oninput = () => {
+    blobPressure.value = input.value;
+    for (const el of [input, blobPressure]) {
+      el.nextElementSibling.value = input.value + '%';
+      el.setAttribute('aria-valuetext', input.value + '%');
+    }
+  };
+  input.oninput();
+}
+blobPressure.value = String(saved.blob?.pressure ?? 125);
+bindPressure(blobPressure);
 const blobColour = blobOptions.querySelector('[data-blob-colour]');
 const blobShape = blobOptions.querySelector('[data-blob-shape]');
 const entityKind = blobOptions.querySelector('[data-entity-kind]');
@@ -126,7 +140,7 @@ entityKind.value = saved.blob?.kind ?? 'blob';
 if (!entityKind.value) entityKind.value = 'blob';
 function showEntityOptions(panel, kind) {
   workshop.options(panel,kind);
-  for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
+  for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob' || (!enabled('pressure') && !!row.querySelector('[data-blob-pressure]'));
   for (const row of panel.querySelectorAll('[data-gelatin-only]')) row.hidden = kind !== 'gelatin';
 }
 entityKind.onchange = () => showEntityOptions(blobOptions, entityKind.value);
@@ -135,6 +149,7 @@ showEntityOptions(blobOptions, entityKind.value);
 function mobileBlobOptions() {
   const options = blobOptions.cloneNode(true);
   options.removeAttribute('id');
+  bindPressure(options.querySelector('[data-blob-pressure]'));
   options.hidden = false;
   for (const [selector, original, field] of [
     ...['spin','strength','pinned'].map(k=>['[data-'+k+']',blobOptions.querySelector('[data-'+k+']'),k==='pinned'?'checked':'value']),
@@ -703,7 +718,7 @@ async function start(bytes, playground) {
       let id;
       if (workshop.place(kind,x,y,materialId(h,'wood'))) { needPresent = dirty = true; return; }
       if (kind === 'gelatin') id = view.spawn_gelatin_sized(x, y, materialId(h, gelatinFill.value), Number(gelatinSize.value));
-      else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value));
+      else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value), enabled('pressure') ? Number(blobPressure.value) / 100 : undefined);
       else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
       $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
       needPresent = true;
@@ -1663,7 +1678,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
-  blob: { size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid, gelatinSize: Number(gelatinSize.value) },
+  blob: { pressure: Number(blobPressure.value), size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid, gelatinSize: Number(gelatinSize.value) },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

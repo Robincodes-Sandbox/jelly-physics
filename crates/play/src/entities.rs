@@ -128,6 +128,21 @@ impl BlobSpec {
         }
     }
 
+    /// Relative gel pressure. Rebound and recovery rate follow the square root of stiffness.
+    /// Limit the flattened radius and keep restitution below one for repeated contacts.
+    pub fn pressurized(self, pressure: f32) -> Option<Self> {
+        if !(0.1825..=2.5).contains(&pressure) {
+            return None;
+        }
+        let rate = dmath::sqrt(pressure);
+        Some(Self {
+            restitution: (self.restitution * rate).min(0.9),
+            squash_half_life_s: self.squash_half_life_s / rate,
+            squash_limit: (self.squash_limit / rate).min(0.4),
+            ..self
+        })
+    }
+
     pub fn with_shape(self, shape: Shape) -> Self {
         Self { shape, ..self }
     }

@@ -78,9 +78,11 @@ export function wrap(view, log) {
       if (id != null) log.event('blob_variant', [x, y, size, colour]);
       return id;
     },
-    spawn_blob_shape(x, y, size, colour, shape) {
-      const id = view.spawn_blob_shape(x, y, size, colour, shape);
-      if (id != null) log.event('blob_shape', [x, y, size, colour, shape]);
+    spawn_blob_shape(x, y, size, colour, shape, pressure) {
+      const args = [x, y, size, colour, shape];
+      if (pressure != null) args.push(pressure);
+      const id = view.spawn_blob_shape(...args);
+      if (id != null) log.event('blob_shape', args);
       return id;
     },
     spawn_prop(kind, x, y) {

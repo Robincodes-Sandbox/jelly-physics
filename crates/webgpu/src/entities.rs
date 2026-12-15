@@ -247,11 +247,11 @@ impl GpuView {
 
     /// Place an individual. Size is 0 small, 1 medium or 2 large; palette is 0 green, 1 varied.
     pub fn spawn_blob_variant(&mut self, x: f32, y: f32, size: u8, palette: u8) -> Option<u32> {
-        self.spawn_blob_shape(x, y, size, palette, 0)
+        self.spawn_blob_shape(x, y, size, palette, 0, None)
     }
 
     /// Place an individual with circle, cube, triangle or pentagon outline (0 through 3).
-    pub fn spawn_blob_shape(&mut self, x: f32, y: f32, size: u8, palette: u8, shape: u8) -> Option<u32> {
+    pub fn spawn_blob_shape(&mut self, x: f32, y: f32, size: u8, palette: u8, shape: u8, pressure: Option<f32>) -> Option<u32> {
         let shape = Shape::from_index(shape)?;
         if palette > 1 {
             return None;
@@ -267,7 +267,10 @@ impl GpuView {
             let stride = if draw & 1 == 0 { 1 } else { n - 1 };
             types.colours[((draw % n + stride * (serial % n)) % n) as usize]
         });
-        let id = self.place_blob(x, y, types.spec.varied(size, personality).with_shape(shape), colour)?;
+        let spec = types.spec.varied(size, personality).with_shape(shape);
+        // Omitted by recordings made before the placement slider.
+        let spec = if let Some(p) = pressure { spec.pressurized(p)? } else { spec };
+        let id = self.place_blob(x, y, spec, colour)?;
         self.entities.serial += 1;
         Some(id)
     }

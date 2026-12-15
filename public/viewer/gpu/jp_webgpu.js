@@ -1616,10 +1616,11 @@ export class GpuView {
      * @param {number} size
      * @param {number} palette
      * @param {number} shape
+     * @param {number | null} [pressure]
      * @returns {number | undefined}
      */
-    spawn_blob_shape(x, y, size, palette, shape) {
-        const ret = wasm.gpuview_spawn_blob_shape(this.__wbg_ptr, x, y, size, palette, shape);
+    spawn_blob_shape(x, y, size, palette, shape, pressure) {
+        const ret = wasm.gpuview_spawn_blob_shape(this.__wbg_ptr, x, y, size, palette, shape, isLikeNone(pressure) ? Number.MAX_SAFE_INTEGER : Math.fround(pressure));
         return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
     }
     /**

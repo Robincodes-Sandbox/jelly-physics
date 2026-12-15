@@ -19,7 +19,7 @@ async function open(query='',phone=false,hide=true){
 }
 try{
   if(!only||only==='flags'){
-    for(const off of ['', 'player','lighting','enemies','machinery','gelatin','intro','presets','player,-machinery,-lighting,-enemies,-gelatin,-intro,-presets']){
+    for(const off of ['', 'player','lighting','enemies','machinery','gelatin','pressure','intro','presets','player,-machinery,-lighting,-enemies,-gelatin,-intro,-presets']){
       const page=await open('flags=-'+off+'&setup=@workshop',false, !off.includes('intro'));
       const on=key=>!off.includes(key);
       const has=(sel)=>page.locator(sel).count().then(n=>n>0);
@@ -35,11 +35,60 @@ try{
       });
       const workshop=on('player')&&on('machinery')&&on('presets');
       assert.deepEqual([player,robots,cube],[workshop,workshop&&on('enemies'),workshop&&on('gelatin')],off);
+      assert.equal(await page.locator('#blob-options [data-blob-pressure]').evaluate(el=>el.parentElement.hidden),!on('pressure'));
       if(!on('intro'))assert.equal(await has('#intro-card, #mob-tour, #intro-btn'),false);
       if(!on('presets'))assert.equal(await has('[data-preset]'),false);
       await page.close();
       console.log('pass',off||'defaults');
     }
+  }
+  if(!only||only==='pressure'){
+    const page=await open('start=empty');
+    await page.click('#m-blob');
+    const pressure=page.locator('#blob-options [data-blob-pressure]');
+    await pressure.waitFor();
+    assert.deepEqual(await pressure.evaluate(e=>[e.min,e.value,e.max]),['18.25','125','250']);
+    const traces=[];
+    for(const key of ['Home','End']){
+      await pressure.press(key);
+      const percent=Number(await pressure.inputValue());
+      assert.equal(await pressure.evaluate(e=>e.nextElementSibling.value),percent+'%');
+      const probe=await browser.newPage();
+      const url=new URL('?pressure',base).href;
+      await probe.route(url,r=>r.fulfill({contentType:'text/html',body:'<canvas width="176" height="136"></canvas>'}));
+      await probe.goto(url);
+      const result=await probe.evaluate(async({base,percent})=>{
+        const gpu=await import(new URL('viewer/gpu/jp_webgpu.js',base));await gpu.default();
+        let q;
+        const submit=GPUQueue.prototype.submit;
+        GPUQueue.prototype.submit=function(...args){q=this;return submit.apply(this,args);};
+        const v=await gpu.GpuView.create_sandbox(document.querySelector('canvas'),168,132,.0375,.0375,12000);
+        v.game_world(176,136);
+        const rock=JSON.parse(v.materials()).find(m=>m.name==='rock').id;
+        v.paint(rock,4,4,172,19);
+        const id=v.spawn_blob_shape(88,110,1,0,0,percent/100);
+        if(id==null)throw Error('blob placement');
+        const samples=[];
+        for(let t=0;t<240;t++){
+          v.sense();v.step(0,0,false,false,0,0,0,0);await q.onSubmittedWorkDone();
+          const a=v.entity_pose_v1(id);
+          const speed=Math.hypot(a[2],a[3]);
+          if(a.length!==8 || !a.every(Number.isFinite) || speed>8 || v.failed() || v.substeps()>=v.substep_cap() || a[1]-a[4]<18 || a[0]<4 || a[0]>172)throw Error('unsafe tick '+t+' '+a);
+          samples.push([t,...[a[0],a[1]-a[4],speed,a[3],a[6]].map(n=>+n.toFixed(4))]);
+        }
+        return {percent,restitution:+v.entity_profile_v1(id)[1].toFixed(4),samples};
+      },{base,percent});
+      await probe.close();
+      const min=Math.min(...result.samples.map(a=>a[2]));
+      assert.ok(min<21);
+      console.log(percent,result.restitution,min,...[3,4,5].map(i=>Math.max(...result.samples.map(a=>a[i]))));
+      traces.push(result);
+    }
+    const peak=(trace,i)=>Math.max(...trace.samples.map(a=>a[i]));
+    assert.ok(peak(traces[0],5)>peak(traces[1],5) && peak(traces[0],4)<peak(traces[1],4));
+    await mkdir(dir,{recursive:true});
+    await writeFile(dir+'/pressure.json',JSON.stringify({hz:60,fields:['tick','xPx','bottomPx','speedMps','vyMps','squash'],traces})+'\n');
+    await page.close();
   }
 }finally{await browser.close();}
 assert.deepEqual(errors,[]);

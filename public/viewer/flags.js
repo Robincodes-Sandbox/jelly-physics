@@ -4,6 +4,7 @@ export const features = Object.freeze({
   enemies: 'Place walkers and drones and include the Workshop patrol.',
   machinery: 'Place platforms, pins, motors, hammers and catapults.',
   gelatin: 'Place liquid-filled gelatin cubes.',
+  pressure: 'Adjust how firmly a newly placed blob rebounds.',
   lighting: 'Show material lighting and its toolbar switch.',
   presets: 'Offer built-in scenes alongside saved setups.',
   intro: 'Show the first-visit guide and its reopen control.',
