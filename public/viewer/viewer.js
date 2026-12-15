@@ -1754,7 +1754,6 @@ mobile.setup({
     return { mode, currentId: material, items };
   },
 });
-modal.mountIntro({ simpleOn: simple.ON, phoneOn: phone.on });
 crash.init({
   phoneOn: phone.on,
   snapshot: () => ({
@@ -1816,6 +1815,12 @@ const wantSetup = new URLSearchParams(location.search).get('setup');
 // A built-in link needs only one sandbox and no saved-setup request.
 const initialPlayground = scene === '3' && !replaying && PLAYGROUNDS.find(p => p.id === wantSetup);
 start(null, initialPlayground?.id).then(() => {
+  modal.mountIntro({
+    simpleOn: simple.ON, phoneOn: phone.on,
+    presets: blobAvailable() ? PLAYGROUNDS : [],
+    auto: !wantSetup && !replaying,
+    onLoad: id => setups.loadById(id).catch(error => { $('notice').textContent = error.message; }),
+  });
   if (initialPlayground && blobAvailable()) setups.selectPlayground(initialPlayground);
   else if (wantSetup && !wantSetup.startsWith('@')) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
 });

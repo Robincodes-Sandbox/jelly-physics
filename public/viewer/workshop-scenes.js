@@ -15,7 +15,7 @@ export const scenes = [
   },
   {
     id: '@rotors', name: 'Water wheels', requires: ['machinery'], sky: 'cavern', material: 'water',
-    description: 'Pour water between the two paddles.',
+    description: 'Pour between the paddles.',
     build({w,h,box,rotor}) {
       const r = Math.floor(Math.min(46,w*.19,h*.23));
       const y = Math.round(h*.39);
@@ -26,7 +26,7 @@ export const scenes = [
   },
   {
     id: '@pegs', name: 'Particle sorter', sky: 'observatory', material: 'sand',
-    description: 'Pour sand through the gaps in the pegs.',
+    description: 'Pour sand over the pegs.',
     build({w,h,disc}) {
       const n=w<210?3:5, pitch=w/n;
       const radius=Math.floor(Math.min(pitch*.36,h*.11));
@@ -39,7 +39,7 @@ export const scenes = [
   },
   {
     id: '@lagoon', name: 'Blob lagoon', sky: 'aurora', material: 'water',
-    description: 'Make a wave to lift the floating blobs.',
+    description: 'Lift the blobs with a wave.',
     build({w,h,box,blob}) {
       box('water',0,0,w,h*.26);
       for(const x of [0,.82])box('water',x*w,h*.26,(x+.18)*w,h*.58);
@@ -49,7 +49,7 @@ export const scenes = [
   },
   {
     id: '@chamber', name: 'Lava cube', requires: ['gelatin'], sky: 'city', material: 'water',
-    description: 'Push the lava cube with a jet of water.',
+    description: 'Push the cube with water.',
     build({w,h,box,cube}) {
       box('water',0,0,w,h*.17);
       const size=Math.min(w,h)>=185?2:0;
@@ -59,7 +59,7 @@ export const scenes = [
   },
   {
     id: '@spillway', name: 'Twin falls', sky: 'forest', material: 'water',
-    description: 'Wash the sand off the centre ledge.',
+    description: 'Wash sand off the ledge.',
     build({w,h,box}) {
       for(const left of [0,.76]){
         box('rock',w*left,0,w*(left+.24),h*.54);

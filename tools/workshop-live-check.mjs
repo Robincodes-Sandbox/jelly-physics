@@ -9,6 +9,7 @@ const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-w
 const errors=[];
 async function open(query='',phone=false,hide=true){
   const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1440,height:900},isMobile:phone,hasTouch:phone});
+  page.on('request',r=>{if(r.url().includes('setups.php'))errors.push('Unexpected PHP request');});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'||/device lost|While validating|setup load failed/i.test(m.text()))errors.push(m.text().slice(0,150));});
   page.setDefaultTimeout(12000);
@@ -123,6 +124,11 @@ try{
       }
       if(!['@platforms','@levels'].includes(id))assert.ok(a.particles>0);
       if(id==='@platforms'||id==='@levels')assert.equal(a.particles,0);
+      if(!phone && process.env.THUMBS){
+        await page.mouse.move(2,2);
+        await page.waitForFunction(()=>jpDebug.view().ticks()>=22);
+        await page.locator('#panes').screenshot({path:'target/scene-'+id.slice(1)+'.png'});
+      }
       await page.screenshot({path:'target/live-'+(phone?'phone':'desktop')+id+'.png'});
       if(!a.player)assert.ok(await page.evaluate(phone=>{
         const r=document.querySelector('.pane canvas:not(.over)').getBoundingClientRect();
@@ -130,6 +136,48 @@ try{
       },phone),id+' framing');
       if(a.player)await page.click('#play-toggle');
       await btn.click();
+    }
+    await page.close();
+  }
+  if(!only||only==='intro')for(const phone of [false,true]){
+    const page=await open('start=empty',phone,false);
+    const modal=page.locator('#intro-card');
+    await modal.waitFor();
+    await page.waitForFunction(()=>[...document.querySelectorAll('#intro-card img')].every(img=>img.naturalWidth>0));
+    const ids=await modal.locator('[data-scene]').evaluateAll(rows=>rows.map(row=>row.dataset.scene));
+    assert.equal(ids.length,10);
+    const rect=await modal.locator('.jp-modal').boundingBox();
+    assert.ok(await modal.locator('.scene-row').evaluateAll(rows=>rows.every(r=>{
+      const description=r.querySelector('div');
+      return description.offsetHeight < 43 && r.scrollWidth<=r.clientWidth;
+    })), 'single-line hints');
+    assert.ok(rect.y>=0 && rect.y+rect.height<=page.viewportSize().height);
+    await mkdir(dir,{recursive:true});
+    await page.screenshot({path:dir+'/'+(phone?'phone':'desktop')+'.png'});
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#intro-card .jp-m-x:focus').count(),1);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator('#intro-card .jp-m-ok:focus').count(),1);
+    await page.keyboard.press('Escape');
+    await modal.waitFor({state:'detached'});
+    assert.equal(await page.locator('#intro-btn:focus').count(),1);
+    const guide=page.locator('#intro-btn');
+    const r=await guide.boundingBox();
+    assert.ok(r.x>=0 && r.x+r.width<=page.viewportSize().width);
+    await guide.click();
+    await page.check('#intro-dont-show');
+    await page.reload();
+    await guide.waitFor();
+    assert.equal(await modal.count(),0);
+    for(const id of ids){
+      await guide.click();
+      const button=modal.locator('[data-scene="'+id+'"]');
+      const name=await button.locator('..').locator('strong').textContent();
+      if(phone)await button.tap();else await button.press('Enter');
+      await modal.waitFor({state:'detached'});
+      await page.waitForFunction(name=>document.querySelector('#setups-btn .now').textContent===name&&jpDebug.view()?.ticks()>4,name);
+      console.log(phone?'tap':'enter',name);
+      if(id==='@workshop')await page.click('#play-toggle');
     }
     await page.close();
   }

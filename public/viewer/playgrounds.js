@@ -4,9 +4,9 @@ import { scenes, buildScene } from './workshop-scenes.js';
 export const PLAYGROUNDS = [
   { requires: ['player','machinery'], id: '@workshop', name: 'Workshop', sky: 'ruins', description: 'Cross the bridge above the lava.' },
   ...scenes,
-  { id: '@levels', name: 'Levels', sky: 'city', material: 'water', description: 'Flood the shelves from the top left.' },
-  { requires: ['machinery'], id: '@platforms', name: 'Platforms', sky: 'mountain', material: 'gravel', description: 'Drop gravel onto the pinned beams.' },
-  { id: '@landscape', name: 'Landscape', sky: 'coast', material: 'water', description: 'Pour water down the hills into the pond.' },
+  { id: '@levels', name: 'Levels', sky: 'city', material: 'water', description: 'Flood the top left shelf.' },
+  { requires: ['machinery'], id: '@platforms', name: 'Platforms', sky: 'mountain', material: 'gravel', description: 'Drop gravel on the beams.' },
+  { id: '@landscape', name: 'Landscape', sky: 'coast', material: 'water', description: 'Fill the pond from the hill.' },
 ].filter(p => enabled('presets') && (p.requires || []).every(enabled));
 
 export function layPlayground(id, view, worldW, worldH, wall) {

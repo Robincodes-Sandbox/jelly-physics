@@ -58,7 +58,7 @@ function releaseScene(){
   fire=false;
   scenePointer=null;
 }
-const modals = () => !$('ask').hidden || !!document.querySelector('dialog[open]');
+const modals = () => !$('ask').hidden || !!document.querySelector('dialog[open], .jp-m-bg');
 const config = kind => document.querySelector('#blob-options [data-'+kind+']');
 
 export function options(panel,kind) {

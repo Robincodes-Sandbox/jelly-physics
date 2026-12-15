@@ -1,4 +1,4 @@
-// Unified pixel-style modal format for desktop and phone, plus the non-blocking controls intro on load.
+// Unified pixel-style modal format for desktop and phone, including the scene guide on load.
 // Every new dialog (confirm, intro/help, phone material picker, stuck restart) shares the same sharp frame.
 
 import { enabled } from './flags.js';
@@ -69,14 +69,41 @@ function ensureStyle() {
 .jp-m-chk input { margin: 0; accent-color: var(--hot); cursor: pointer; }
 .jp-m-ok { background: var(--hot); color: var(--bg); border-color: var(--hot); }
 
-/* Non-blocking controls card on load, using the exact same pixel modal frame. */
-#intro-card {
-  position: fixed; right: var(--pad); bottom: var(--pad); z-index: 9;
-  width: min(312px, calc(100vw - 24px));
+#intro-btn { color:var(--hot); height:32px; border-color:#776438; font-weight:600 }
+body.phone #intro-btn { height:26px; padding:0 5px; font-size:11px }
+#intro-card { background:#05080fc7 }
+#intro-card .jp-modal { width:min(628px,100%); border-color:#57606e; background:#151821; box-shadow:0 12px 50px #0009 }
+#intro-card .jp-m-head { padding:12px 16px; border-top:3px solid var(--hot) }
+#intro-card .jp-m-title { font:bold 21px/1.2 system-ui,sans-serif; letter-spacing:-.02em; text-transform:none; color:var(--ink) }
+#intro-card .jp-m-x { width:34px; height:34px; font-size:16px }
+#intro-card .jp-m-body { padding:0; overscroll-behavior:contain }
+#intro-card .scene-row {
+  display:grid; grid-template-columns:86px 1fr auto; align-items:center; gap:14px;
+  padding:7px 16px; font:14px/1.3 system-ui,sans-serif; color:#abb6c7;
 }
-body.phone #intro-card {
-  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
-  width: auto; z-index: 13;
+#intro-card .scene-row + .scene-row { border-top:1px solid var(--line) }
+#intro-card .scene-row:is(:hover,:focus-within) { background:#212737 }
+#intro-card img { display:block; width:100%; height:47px; object-fit:cover }
+#intro-card strong { display:block; color:#f6f7fb; font-size:15px; margin-bottom:2px }
+#intro-card .scene-row button { background:#202938; border-color:#41516b; color:#bce4ff; font:600 13px system-ui,sans-serif; min-height:36px; padding:0 14px; box-shadow:none }
+#intro-card .scene-row button:hover { background:#314564 }
+#intro-card :focus-visible { outline:2px solid #ffce58; outline-offset:2px }
+#intro-card .jp-m-foot { background:var(--bg); padding:11px 16px }
+#intro-card .jp-m-chk { font:14px system-ui,sans-serif; color:#cbd2df; gap:8px }
+#intro-card input { width:17px; height:17px }
+#intro-card .jp-m-ok { font:600 14px system-ui,sans-serif; height:36px; padding:0 18px }
+@media(max-width:600px), (max-height:760px) {
+  #intro-card { padding:8px }
+  #intro-card .jp-m-head,#intro-card .jp-m-foot { padding:8px 10px }
+  #intro-card .jp-m-title { font-size:18px }
+  #intro-card .scene-row { grid-template-columns:56px 1fr auto; gap:9px; font-size:12px; padding:7px 10px }
+  #intro-card strong { font-size:14px }
+  #intro-card .scene-row button { min-height:44px; padding:0 10px }
+  #intro-card img { height:44px }
+}
+@media(max-width:355px) {
+  #intro-card .scene-row { grid-template-columns:1fr auto }
+  #intro-card img { display:none }
 }
 body.simple #hint-win { display: none !important; }
 .intro-sec { display: flex; flex-direction: column; gap: 6px; }
@@ -165,8 +192,22 @@ export function openModal({ id = '', title = '', body, actions = [], width = '',
 
   const onKey = (e) => {
     if (e.key === 'Escape' && dismissible) { e.preventDefault(); e.stopPropagation(); closeModal(); }
-    else if (e.key === 'Enter' && primaryBtn) { e.preventDefault(); e.stopPropagation(); primaryBtn.click(); }
-    else if (e.key !== 'Tab') e.stopPropagation();
+    else if (e.key === 'Tab') {
+      const stops = [...box.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+        .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+      const first = stops[0], last = stops.at(-1);
+      if (!box.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+      e.stopPropagation();
+    } else {
+      e.stopPropagation();
+      if (e.key === 'Enter' && primaryBtn && !e.target.closest?.('button,a,select,textarea')) {
+        e.preventDefault();
+        primaryBtn.click();
+      }
+    }
   };
   addEventListener('keydown', onKey, true);
   document.body.append(bg);
@@ -258,7 +299,7 @@ const INTRO_HIDE_KEY = 'jp.intro.hide';
 const introHidden = () => { try { return localStorage.getItem(INTRO_HIDE_KEY) === '1'; } catch { return false; } };
 const setIntroHidden = (hide) => { try { if (hide) localStorage.setItem(INTRO_HIDE_KEY, '1'); else localStorage.removeItem(INTRO_HIDE_KEY); } catch { /* ignore */ } };
 
-export function mountIntro({ simpleOn, phoneOn }) {
+export function mountIntro({ simpleOn, phoneOn, presets, onLoad, auto }) {
   if (!simpleOn) return;
   ensureStyle();
   // Add a ? help button right before the info button in the top bar.
@@ -276,87 +317,65 @@ export function mountIntro({ simpleOn, phoneOn }) {
     icons.fill(helpBtn.parentElement);
   }
 
-  // On mobile, show the 3-step spotlight + arrow + animated GIF tour on load (unless dismissed permanently).
-  // On desktop, show the non-blocking floating pixel card on load so the user can pour immediately while reading controls.
-  let card = null;
-  let chk = null;
-  const dismiss = () => { if (card) card.hidden = true; tour.closeTour(); };
-
-  if (enabled('intro') && phoneOn) {
-    if (!introHidden()) tour.openTour({ getHide: introHidden, setHide: setIntroHidden });
-  } else if (enabled('intro')) {
-    card = document.createElement('aside');
-    card.id = 'intro-card';
-    card.className = 'jp-modal';
-    card.setAttribute('aria-label', 'controls');
-    card.hidden = introHidden();
-
-    const head = document.createElement('div');
-    head.className = 'jp-m-head';
-    const title = document.createElement('span');
-    title.className = 'jp-m-title';
-    title.textContent = 'controls';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'jp-m-x';
-    closeBtn.textContent = 'x';
-    closeBtn.setAttribute('aria-label', 'dismiss controls');
-    head.append(title, closeBtn);
-
-    const body = document.createElement('div');
-    body.className = 'jp-m-body';
-    body.append(controlsContent(false));
-
-    const foot = document.createElement('div');
-    foot.className = 'jp-m-foot';
-    const chkWrap = document.createElement('label');
-    chkWrap.className = 'jp-m-chk';
-    chk = document.createElement('input');
-    chk.id = 'intro-dont-show';
-    chk.type = 'checkbox';
-    chk.checked = introHidden();
-    chk.onchange = () => setIntroHidden(chk.checked);
-    chkWrap.append(chk, "don't show again");
-    foot.append(chkWrap);
-    const ok = document.createElement('button');
-    ok.type = 'button';
-    ok.className = 'jp-m-ok';
-    ok.textContent = 'got it';
-    foot.append(ok);
-
-    card.append(head, body, foot);
-    closeBtn.onclick = dismiss;
-    ok.onclick = dismiss;
-    document.body.append(card);
-
-    // Light the arrow/WASD caps live while held.
-    for (const [type, down] of [['keydown', true], ['keyup', false]]) {
-      addEventListener(type, (e) => {
-        if (card.hidden) return;
-        const k = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' }[e.key.toLowerCase()] ?? e.key;
-        card.querySelector(`.cap[data-k="${k}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
+  if (enabled('intro') && presets.length) {
+    const guide = document.createElement('button');
+    guide.id = 'intro-btn';
+    guide.textContent = 'Guide';
+    guide.setAttribute('aria-haspopup', 'dialog');
+    helpBtn.before(guide);
+    const show = () => {
+      tour.closeTour();
+      const rows = document.createElement('div');
+      for (const {id, name, description} of presets) {
+        const row = document.createElement('div');
+        row.className = 'scene-row';
+        const image = document.createElement('img');
+        image.alt = '';
+        image.src = new URL('./scenes/' + id.slice(1) + '.webp', import.meta.url);
+        const text = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = name;
+        text.append(title, description);
+        const load = document.createElement('button');
+        load.textContent = 'Load this';
+        load.dataset.scene = id;
+        load.setAttribute('aria-label', 'Load this scene, ' + name);
+        load.onclick = () => {
+          closeModal();
+          onLoad(id);
+        };
+        row.append(image, text, load);
+        rows.append(row);
+      }
+      const dialog = openModal({
+        id: 'intro-card',
+        title: 'Choose a scene',
+        body: rows,
+        actions: [{label: 'Play now', primary: true}],
+        onClose: () => guide.focus({preventScroll:true}),
       });
-    }
-    addEventListener('blur', () => { for (const c of card.querySelectorAll('.cap.down')) c.classList.remove('down'); });
+      const label = document.createElement('label');
+      label.className = 'jp-m-chk';
+      const check = document.createElement('input');
+      check.id = 'intro-dont-show';
+      check.type = 'checkbox';
+      check.checked = introHidden();
+      check.onchange = () => setIntroHidden(check.checked);
+      label.append(check, "Don't show again");
+      dialog.querySelector('.jp-m-foot').prepend(label);
+    };
+    guide.onclick = show;
+    if (auto && !introHidden()) show();
   }
 
   function openControls() {
-    dismiss();
+    tour.closeTour();
     if (helpBtn) helpBtn.setAttribute('aria-pressed', 'true');
     const bodyEl = controlsContent(phoneOn);
     const srcSec = document.createElement('div');
     srcSec.className = 'intro-sec';
     srcSec.innerHTML = `<div class="intro-h">source</div><dl class="intro-grid"><dt>github</dt><dd><a id="repo-link" href="https://github.com/Robincodes-Sandbox/jelly-physics" target="_blank" rel="noopener">Robincodes-Sandbox/jelly-physics</a> (MIT)</dd></dl>`;
     bodyEl.append(srcSec);
-    const toggle = document.createElement('label');
-    toggle.className = 'jp-m-chk';
-    toggle.style.marginTop = '10px';
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = introHidden();
-    box.onchange = () => { setIntroHidden(box.checked); if (chk) chk.checked = box.checked; };
-    toggle.append(box, "don't show on load");
-    bodyEl.append(toggle);
     const actions = phoneOn
       ? [
         { label: 'show tour', onClick: () => { closeModal(); tour.openTour({ getHide: introHidden, setHide: setIntroHidden }); return true; } },

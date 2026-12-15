@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const shotsIdx = args.indexOf('--shots');
 const shotsDir = shotsIdx >= 0 ? args[shotsIdx + 1] : null;
-const url = args.find((a, i) => !a.startsWith('--') && i !== shotsIdx + 1) ?? 'https://pixel-game-4-upload.projects.localhost/';
+const url = args.find((a, i) => !a.startsWith('--') && (shotsIdx < 0 || i !== shotsIdx + 1)) ?? 'https://pixel-game-4-upload.projects.localhost/';
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 const browser = await chromium.launch({
@@ -81,7 +81,7 @@ try {
         backdrops: [...document.querySelectorAll('#bkd [role=option]')].map((b) => b.dataset.value),
         toolsW: Math.round(document.getElementById('tools').getBoundingClientRect().width),
         hiddenAll: ['#scl', '#smooth', '#scn', 'footer', '#map-temp', '#map-pressure', '#hdr', '#m-heat', '#m-gun', '#shape-set'].every(hidden),
-        introVisible: !document.getElementById('intro-card')?.hidden,
+        introVisible: !!document.querySelector('#intro-card [role=dialog]'),
         introText: document.getElementById('intro-card')?.textContent ?? '',
       };
     });
@@ -90,30 +90,35 @@ try {
     check('desktop: 13 backdrop choices in the dropdown', ui.backdrops.length === 13 && ui.backdrops.includes('forest'), ui.backdrops);
     check('desktop: left panel width stays 316px', ui.toolsW === 316, ui.toolsW);
     check('desktop: developer controls hidden', ui.hiddenAll);
-    check('desktop: intro card explains velocity, direction, size and controller', ui.introVisible && /velocity/i.test(ui.introText) && /direction/i.test(ui.introText) && /size/i.test(ui.introText) && /controller/i.test(ui.introText));
+    check('desktop: first visit offers Workshop scenes', ui.introVisible && /Sand mill/.test(ui.introText) && /Water wheels/.test(ui.introText) && (ui.introText.match(/Load this/g) || []).length === 10);
 
     // Check "don't show again" persists across reload, and ? button still opens unified controls modal.
     await page.check('#intro-dont-show');
     await page.click('#intro-card .jp-m-ok');
-    check('desktop: intro card dismisses visually', await page.evaluate(() => getComputedStyle(document.getElementById('intro-card')).display === 'none'));
+    check('desktop: intro card dismisses visually', await page.evaluate(() => !document.getElementById('intro-card')));
     await page.reload();
     await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
     await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-    check('desktop: "don\'t show again" keeps intro hidden on reload', await page.evaluate(() => getComputedStyle(document.getElementById('intro-card')).display === 'none'));
+    check('desktop: "don\'t show again" keeps intro hidden on reload', await page.evaluate(() => !document.getElementById('intro-card')));
     await page.click('#help-btn');
     check('desktop: ? button opens unified controls modal', await page.evaluate(() => !!document.querySelector('#controls-modal .jp-modal')));
     await page.keyboard.press('Escape');
     check('desktop: Escape closes controls modal', await page.evaluate(() => !document.getElementById('controls-modal')));
 
-    // Hidden keys H, X, T, P, Y do nothing.
-    for (const key of ['KeyH', 'KeyX', 'KeyT', 'KeyP', 'KeyY']) await page.keyboard.press(key);
+    // P is the vessel stress map shortcut in the simple viewer.
+    for (const key of ['KeyH', 'KeyX', 'KeyT', 'KeyY']) await page.keyboard.press(key);
     const afterKeys = await page.evaluate(() => ({
       mode: jpDebug.pad().mode,
       temp: document.getElementById('map-temp').getAttribute('aria-pressed'),
       pres: document.getElementById('map-pressure').getAttribute('aria-pressed'),
       hdr: document.getElementById('hdr').getAttribute('aria-pressed'),
     }));
-    check('desktop: hidden keys H X T P Y do nothing', afterKeys.mode === 'drop' && afterKeys.temp === 'false' && afterKeys.pres === 'false' && afterKeys.hdr === 'false', afterKeys);
+    check('desktop: hidden keys H X T Y do nothing', afterKeys.mode === 'drop' && afterKeys.temp === 'false' && afterKeys.pres === 'false' && afterKeys.hdr === 'false', afterKeys);
+
+    for (const state of ['true','false']) {
+      await page.keyboard.press('KeyP');
+      check('P toggles vessel stress to '+state, await page.getAttribute('#map-pressure','aria-pressed')===state);
+    }
 
     // Every material: read offered list per tool, and tool selected when picking each material.
     const lists = {};
@@ -121,16 +126,16 @@ try {
       await page.click(id);
       lists[m] = await page.evaluate(() => [...document.querySelectorAll('#palette button')].map((b) => b.textContent));
     }
-    check('materials list in fixed (draw) is solids only', lists.draw.join(',') === 'wood,steel,concrete', lists.draw);
-    check('materials list in hose (drop) has 30 materials', lists.drop.length === 30, lists.drop.length);
-    check('materials list in fall has 30 materials', lists.fall.length === 30, lists.fall.length);
-    check('materials list in erase has 30 materials', lists.erase.length === 30, lists.erase.length);
+    check('materials list in fixed (draw) is solids only', lists.draw.join(',') === 'wood,steel,concrete,packed soil', lists.draw);
+    check('materials list in hose offers the 32 loose materials', lists.drop.length === 32 && !lists.drop.some(n=>lists.draw.includes(n)), lists.drop.length);
+    check('materials list in fall has all 36 materials', lists.fall.length === 36 && [...lists.draw,...lists.drop].every(n=>lists.fall.includes(n)), lists.fall.length);
+    check('materials list in erase has all 36 materials', lists.erase.length === 36 && lists.fall.every(n=>lists.erase.includes(n)), lists.erase.length);
 
-    // Click every material from hose (drop) and verify tool selected.
-    const SOLIDS = new Set(['wood', 'steel', 'concrete']);
+    // Check the liquid and solid palettes separately.
+    const SOLIDS = new Set(['wood', 'steel', 'concrete', 'packed soil']);
     const mappingMismatches = [];
-    for (const name of lists.drop) {
-      await page.click('#m-drop');
+    for (const name of lists.fall) {
+      await page.click(SOLIDS.has(name)?'#m-draw':'#m-drop');
       await page.evaluate((n) => {
         const b = [...document.querySelectorAll('#palette button')].find((x) => x.textContent === n);
         b.click();
@@ -139,7 +144,7 @@ try {
       const wantMode = SOLIDS.has(name) ? 'draw' : 'drop';
       if (got.mode !== wantMode || got.material !== name) mappingMismatches.push({ name, wantMode, got });
     }
-    check('every material selects hose (sprayable) or fixed (solid)', mappingMismatches.length === 0, mappingMismatches.length ? mappingMismatches : `30/30 ok (27 drop, 3 draw)`);
+    check('every material selects hose (sprayable) or fixed (solid)', mappingMismatches.length === 0, mappingMismatches.length ? mappingMismatches : `36/36 ok (32 drop, 4 draw)`);
 
     // Fall mode keeps fall on liquid, grain, and solid, and spawns falling matter.
     await page.click('#m-fall');
@@ -163,13 +168,13 @@ try {
     await page.mouse.click(750, 420, { button: 'right' });
     await page.waitForTimeout(100);
     const rState = await page.evaluate(() => jpDebug.radial());
-    check('right-click wheel opens with 3 rings (10+10+10)', rState.open && rState.rings.length === 3 && rState.rings.map((r) => r.length).join(',') === '10,10,10', rState.rings.map((r) => r.length));
+    check('right-click wheel opens with 3 rings (10+10+16)', rState.open && rState.rings.length === 3 && rState.rings.map((r) => r.length).join(',') === '10,10,16', rState.rings.map((r) => r.length));
     await shot(page, '02-desktop-wheel.png');
-    // Pick a material directly from ring 3 (top sector of ring 3 = foam at angle 0, radius ~198 above center).
+    // Pick a material directly from ring 3 (top sector of ring 3 = concrete at angle 0, radius ~198 above center).
     await page.mouse.click(750, 420 - 198, { button: 'left' });
     await page.waitForTimeout(100);
     const afterWheel = await page.evaluate(() => ({ open: jpDebug.radial().open, mode: jpDebug.pad().mode, material: jpDebug.pad().material }));
-    check('clicking ring 3 sector selects material and closes wheel', !afterWheel.open && afterWheel.material === 'foam' && afterWheel.mode === 'drop', afterWheel);
+    check('clicking ring 3 sector selects material and closes wheel', !afterWheel.open && afterWheel.material === 'concrete' && afterWheel.mode === 'draw', afterWheel);
 
     // Pause sign: manual pause, guard pause #1, #2, #3 -> stuck restart dialog!
     await page.keyboard.press('Space');
@@ -234,6 +239,7 @@ try {
   {
     const { ctx, page, errors, failed } = await openPage({ viewport: { width: 1720, height: 660 } });
     await checkCanvasCovers(page, 'short wide 1720x660', 1720, 660);
+    await page.keyboard.press('Escape');
     await page.click('#bkd .drop-btn');
     await page.click('#bkd [role=option][data-value="mountain"]');
     await page.waitForTimeout(150);
@@ -272,7 +278,10 @@ try {
     check('phone portrait: square wider material button with "material" label', mob.matSquare);
     check('phone portrait: 4 tool buttons with icon + text labels', mob.tools.every((t) => t.svg && t.label) && mob.tools.map((t) => t.label).join(',') === 'hose,fixed,fall,erase', mob.tools);
 
-    // Verify 3-step mobile tour on load: material -> tools -> brush & aim, with spotlight, arrow, and loaded GIFs
+    // The guide owns first launch. The original three-step tour stays available from controls.
+    await page.tap('#intro-card .jp-m-ok');
+    await page.tap('#help-btn');
+    await page.getByRole('button',{name:'show tour'}).tap();
     for (const [idx, expectedId, targetSel, shotName] of [
       [0, 'material', '#mob-mat', '07a-phone-tour-1.png'],
       [1, 'tools', '#mob-drop', '07b-phone-tour-2.png'],
@@ -313,7 +322,7 @@ try {
       const rows = [...(m?.querySelectorAll('.mob-mat-row') ?? [])].map((r) => r.dataset.material);
       return { open: !!m, scrollable: body ? body.scrollHeight > body.clientHeight : false, count: rows.length };
     });
-    check('phone: materials button opens scrollable modal with all 30 materials', matModal.open && matModal.scrollable && matModal.count === 30, matModal);
+    check('phone: materials button opens scrollable modal with all 32 loose materials', matModal.open && matModal.scrollable && matModal.count === 32, matModal);
     await shot(page, '08-phone-materials.png');
 
     // Pick lava -> modal closes and selects lava on hose
@@ -327,7 +336,7 @@ try {
     await page.tap('#mob-mat');
     await page.waitForTimeout(100);
     const fixedMats = await page.evaluate(() => [...document.querySelectorAll('#mob-mat-modal .mob-mat-row')].map((r) => r.dataset.material));
-    check('phone: fixed mode materials modal offers solids only', fixedMats.join(',') === 'wood,steel,concrete', fixedMats);
+    check('phone: fixed mode materials modal offers solids only', fixedMats.join(',') === 'wood,steel,concrete,packed soil', fixedMats);
     await page.tap('#mob-mat-modal .jp-m-x');
 
     // Tap size/aim control -> panel opens with size, strength, temperature, and draggable circular direction dial
@@ -361,6 +370,9 @@ try {
     const { ctx, page, errors, failed } = await openPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await checkCanvasCovers(page, 'phone landscape 844x390', 844, 390);
     await page.waitForTimeout(120);
+    await page.tap('#intro-card .jp-m-ok');
+    await page.tap('#help-btn');
+    await page.getByRole('button',{name:'show tour'}).tap();
     await shot(page, '10-phone-landscape-tour.png');
     const lTour = await page.evaluate(() => {
       const card = document.getElementById('mob-tour-card')?.getBoundingClientRect();
@@ -374,7 +386,7 @@ try {
     await ctx.close();
   }
 } catch (e) {
-  results.push(`MISS  exception: ${e.message.split('\n')[0]}`);
+  results.push(`MISS  exception: ${e.message.slice(0,420)}`);
   ok = false;
 }
 

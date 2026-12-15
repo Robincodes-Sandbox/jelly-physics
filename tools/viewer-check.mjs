@@ -22,6 +22,7 @@ page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' 
 page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
 let ok = true;
 try {
+  await page.addInitScript(()=>localStorage.setItem('jp.intro.hide','1'));
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
