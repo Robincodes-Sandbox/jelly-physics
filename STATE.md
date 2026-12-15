@@ -1,3 +1,7 @@
+# Waterline, 15 December 2026
+
+#450 on controls, fix df74b66f. The host handles integration. No deployment or master changes. See docs/receipts/450/README.md for the matched captures and measurements. The native gate, 51 upload checks, viewer checks, 28 Workshop cases and ten flood repeats passed. Earlier intermittent non-chamber checks are recorded separately as #451, #452 and #453.
+
 # Workshop release candidate, 15 December 2026
 
 #449 complete on controls. Deployable viewer commit bc6420ee. See docs/receipts/WORKSHOP-LIVE.md for the static release checks, pressure interpretation and scene links. Remote master is the only master ref to advance. No deployment by this session. Water and smoke work remains paused.
