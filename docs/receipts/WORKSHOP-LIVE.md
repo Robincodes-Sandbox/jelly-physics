@@ -60,3 +60,4 @@ Six new scenes in `public/viewer/workshop-scenes.js` join four existing layouts 
 - `node tools/workshop-live-check.mjs http://127.0.0.1:8796/` passed. The ten scenes loaded through both paths on both viewports. No PHP request or console error. Both motor layouts changed shaft angle by more than 0.02 radians. The mill fits two hammers on desktop and one on a narrow phone. Both paddles turned on both sizes.
 - Defaults, each flag, combined overrides, keyboard activation, Tab in both directions, Escape, focus return, reload persistence and touch activation passed. Phone checks used emulation.
 - `tools/upload-check.mjs` passed 51 checks on the local static viewer. The checker now honours its supplied URL without a screenshot argument and covers the current 32 loose and four fixed materials, wheel and stress toggle.
+Default blob pressure raised from 125% to 250%, the top of the range (Robin, 15 Dec 2026: "pressure yes please"). Saved preferences keep their own value.

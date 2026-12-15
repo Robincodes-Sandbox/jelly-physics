@@ -48,7 +48,7 @@ try{
     await page.click('#m-blob');
     const pressure=page.locator('#blob-options [data-blob-pressure]');
     await pressure.waitFor();
-    assert.deepEqual(await pressure.evaluate(e=>[e.min,e.value,e.max]),['18.25','125','250']);
+    assert.deepEqual(await pressure.evaluate(e=>[e.min,e.value,e.max]),['18.25','250','250']);
     const traces=[];
     for(const key of ['Home','End']){
       await pressure.press(key);

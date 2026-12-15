@@ -40,7 +40,7 @@ export function load() {
   if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
   if ([0, 1, 2].includes(o.blob?.size) && typeof o.blob?.random === 'boolean') out.blob = {
     size: o.blob.size,
-    pressure: Number.isFinite(o.blob.pressure) ? o.blob.pressure : 125,
+    pressure: Number.isFinite(o.blob.pressure) ? o.blob.pressure : 250,
     random: o.blob.random,
     shape: [0, 1, 2, 3].includes(o.blob.shape) ? o.blob.shape : 0,
     kind: ['blob', 'crate', 'barrel', 'gelatin', 'player', 'drone', 'walker', 'platform', 'pin', 'pivot', 'release', 'motor', 'hammer', 'catapult'].includes(o.blob.kind) ? o.blob.kind : 'blob',

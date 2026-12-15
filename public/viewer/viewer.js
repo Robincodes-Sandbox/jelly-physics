@@ -122,7 +122,7 @@ function bindPressure(input) {
   };
   input.oninput();
 }
-blobPressure.value = String(saved.blob?.pressure ?? 125);
+blobPressure.value = String(saved.blob?.pressure ?? 250);
 bindPressure(blobPressure);
 const blobColour = blobOptions.querySelector('[data-blob-colour]');
 const blobShape = blobOptions.querySelector('[data-blob-shape]');
