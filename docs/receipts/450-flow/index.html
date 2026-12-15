@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jelly Physics · Water across the lava cube</title>
+<style>
+:root{color-scheme:dark;background:#101422;color:#eef2ff;font:16px/1.5 system-ui}
+body{margin:32px auto;max-width:1050px;padding:0 16px}h1,h2{letter-spacing:-.035em;line-height:1.1}h1{font-size:clamp(32px,5vw,52px);margin:8px 0 18px}p,small{color:#bac8dc;max-width:78ch}a{color:#86e7da}select{font:inherit;padding:5px;margin-left:6px}nav{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+svg,img{width:100%;height:auto;display:block}text{fill:#adbed6;font:14px system-ui}section{margin:24px 0;border-top:1px solid #334056;padding-top:12px}input{width:100%;accent-color:#79e1cd}#legend{display:flex;gap:18px;flex-wrap:wrap;font-weight:600}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font:14px/1.55 ui-monospace,monospace;text-align:right}th,td{padding:5px 9px;border-bottom:1px solid #293444}th{background:#202c43;position:sticky;top:0}td:first-child,th:first-child{text-align:left}tr:hover{background:#1b2840}.grid{overflow:auto;max-height:380px}summary{cursor:pointer;margin:16px 0}output{font-weight:bold}strong{color:#fff}
+</style>
+<small>JELLY PHYSICS &nbsp; / &nbsp; #450 &nbsp; / &nbsp; 15 DEC 2026</small>
+<h1>Water across the lava cube</h1>
+<p>On the deployed build, water stops moving with a steep slope still in place. The new boundary lets the return current through. Compare the same leftward jet and the separate run that leaves all three cubes in the tank.</p>
+<nav>
+<label>Quality<select id="quality"><option value="high">HIGH</option><option value="low">LOW</option></select></label>
+<label>Run<select id="mode"><option value="keep">Leave cubes in place</option><option value="erase">Erase cubes and spray again</option><option value="long">Leave cubes for 25 s (LOW)</option></select></label>
+<a href="../?setup=@chamber">Play the candidate</a>
+</nav>
+<section>
+<div id="legend"></div>
+<h2>End difference over time</h2>
+<p>Absolute difference between the left and right 64 px banks, in play pixels. The early peaks include airborne sheets. Use the slider to compare the full width at any sample.</p>
+<svg viewBox="0 0 960 202" id="trend" aria-label="Surface difference over time"></svg>
+<label><output id="stamp"></output><input type="range" id="frame" min="10" max="900" step="10" value="900" aria-label="Frame"></label>
+<h2>Surface across the tank</h2>
+<svg viewBox="0 0 960 195" id="profile" aria-label="Measured height in each of 61 strips"></svg>
+<p>Each band shows mean / maximum water speed in m/s. Centre flow is signed horizontal velocity. Positive means rightward.</p>
+<div class="grid"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<details><summary>All samples and raw profiles</summary><p id="links"></p><div class="grid"><table><thead id="allhead"></thead><tbody id="all"></tbody></table></div></details>
+</section>
+<section>
+<h2>Live and local frames</h2>
+<p>The first three rows compare live with the candidate. The last row compares the two local runs with cubes retained.</p>
+<a id="full"><img id="strip" alt="Leftward jet, return current and settled tank, before on left and after on right"></a>
+</section>
+<details><summary>What the measurements cover</summary>
+<p>Twilight City, Lava cube preset. A 12 px water jet at 414.72 kPa points left on ticks 91–136. The erasure run removes lava, honey and water at 390, 410 and 470 and sprays again on 591–622 and 871–878. Timing was reconstructed from sparse frames. One tick is 1/60 s. GPU readback trails by about two ticks.</p>
+<p>The height is the upper edge of two consecutive half-filled rows in each 8 px strip. Bands are within 48 px of each centre or at least 72 px from every centre in view. Spray includes droplets above 90 px over the lava position. Water counts include overhead particles. Erasure and open-boundary escape can change the totals. HIGH has four times the particle density.</p>
+</details>
+<script type="module">
+const el=id=>document.getElementById(id);
+const labels={live:'Live',base:'Local base',after:'Candidate','hold-base':'Local base','hold-final':'Candidate'};
+const colors={live:'#ffb65d',base:'#c4a2ff',after:'#79e1cd','hold-base':'#ffb65d','hold-final':'#79e1cd'};
+const keys=['live','base','after','hold-base','hold-final'];
+const data={};
+for(const q of ['high','low']){
+  data[q]={};
+  await Promise.all(keys.map(async k=>{data[q][k]=(await (await fetch(k+'/'+q+'.json')).json()).samples}));
+}
+for(const k of ['hold-base','hold-final'])data.low[k+'-long']=(await (await fetch(k+'/extended-low.json')).json()).samples;
+const columns=['Run','Tick','L−R px','Honey','Lava','Water','Far','Centre','Count','Spray'];
+for(const id of ['head','allhead'])el(id).innerHTML='<tr>'+columns.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+const fmt=x=>x==null?'–':x.toFixed(3);
+function row(k,r){
+  let values=[labels[k],r.tick,r.tilt,...['honey','lava','clear','far'].map(b=>{
+    const v=r.bands[b];return v.n?fmt(v.mean)+' / '+fmt(v.max):'–';
+  }),fmt(r.vx),r.count,r.spray];
+  return '<tr><td style="color:'+colors[k]+'">'+values.join('</td><td>')+'</td></tr>';
+}
+let runs;
+function plot(id,get,max,marks,idx){
+  const x=f=>46+f*888,y=v=>157-141*v/max;
+  let out='';
+  for(let i=0;i<=3;i++){
+    const v=i*max/3;
+    out+='<path d="M46 '+y(v)+'h888" stroke="#344158"/><text x="0" y="'+(y(v)+5)+'">'+Math.round(v)+'</text>';
+  }
+  for(const [frac,label] of marks)out+='<text text-anchor="middle" x="'+x(frac)+'" y="182">'+label+'</text>';
+  for(const [k,s] of runs){
+    const a=get(s);
+    const points=a.map((v,i)=>x(i/(a.length-1))+','+y(v)).join(' ');
+    out+='<polyline fill="none" stroke="'+colors[k]+'" stroke-width="2.5" points="'+points+'"/>';
+  }
+  if(idx!==undefined)out+='<path d="M'+x(idx/(runs[0][1].length-1))+' 10v147" stroke="white" stroke-dasharray="4 4"/>';
+  el(id).innerHTML=out;
+}
+function draw(){
+  const t=+el('frame').value,i=t/10-1;
+  el('stamp').textContent='Frame '+t+' · '+(t/60).toFixed(2)+' seconds';
+  plot('trend',s=>s.map(r=>Math.abs(r.tilt)),Math.max(30,Math.ceil(Math.max(...runs.flatMap(([,s])=>s.map(r=>Math.abs(r.tilt))))/15)*15),[0,1,2,3,4,5].map(v=>[v/5,v*runs[0][1].length/30+' s']),i);
+  plot('profile',s=>s[i].heights,Math.ceil(Math.max(...runs.flatMap(([,s])=>s[i].heights))/15)*15,[[0,'Left'],[.18,'Honey'],[.5,'Lava'],[.82,'Water'],[1,'Right']]);
+  el('rows').innerHTML=runs.map(([k,s])=>row(k,s[i])).join('');
+}
+function reset(){
+  const long=el('mode').value==='long',keep=el('mode').value!=='erase';
+  el('quality').disabled=long;
+  if(long)el('quality').value='low';
+  const q=el('quality').value;
+  runs=(keep?keys.slice(3):keys.slice(0,3)).map(k=>[k,data[q][long?k+'-long':k]]);
+  el('frame').max=runs[0][1].length*10;
+  el('legend').innerHTML=runs.map(([k])=>'<span style="color:'+colors[k]+'">'+labels[k]+'</span>').join('');
+  el('links').innerHTML=runs.map(([k])=>'<a href="'+k+'/'+(long?'extended-low':q)+'.json">'+labels[k]+' JSON</a>').join(' · ');
+  el('frame').value=keep?el('frame').max:380;
+  el('strip').src=el('full').href=q+'.png';
+  el('all').innerHTML=runs[0][1].map((_,i)=>runs.map(([k,s])=>row(k,s[i])).join('')).join('');
+  draw();
+}
+el('mode').onchange=el('quality').onchange=reset;
+el('frame').oninput=draw;
+reset();
+</script></html>

@@ -1,3 +1,7 @@
+# Chamber boundary, 15 December 2026
+
+Reopened #450 on controls. Fix 381a8170 replaces ADR 0147. See ADR 0148 and docs/receipts/450-flow/README.md. The native gate passed (490, 7 ignored), along with all 51 upload assertions, viewer, 28 Workshop cases, gelatin, deep drop and matched HIGH and LOW chamber replays. The unrelated dry runner fixture in around-check also fails unchanged on 5e61e2f and is tracked as #454. Waiting for host integration. No deployment or master changes.
+
 # Waterline, 15 December 2026
 
 #450 on controls, fix df74b66f. The host handles integration. No deployment or master changes. See docs/receipts/450/README.md for the matched captures and measurements. The native gate, 51 upload checks, viewer checks, 28 Workshop cases and ten flood repeats passed. Earlier intermittent non-chamber checks are recorded separately as #451, #452 and #453.
