@@ -1,3 +1,7 @@
+# Workshop release candidate, 15 December 2026
+
+#449 complete on controls. Deployable viewer commit bc6420ee. See docs/receipts/WORKSHOP-LIVE.md for the static release checks, pressure interpretation and scene links. Remote master is the only master ref to advance. No deployment by this session. Water and smoke work remains paused.
+
 # Workshop promo, 15 December 2026
 
 #448 delivered separately from the paused game changes. The local 25-second export is in tools/promo/jelly-physics-x.mp4. The replay and preview commands are in tools/promo/README.md. No game or viewer edits. #446 and #447 remain paused.
