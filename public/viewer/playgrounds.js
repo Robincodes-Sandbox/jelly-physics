@@ -1,16 +1,20 @@
 // Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
 import { enabled } from './flags.js';
+import { scenes, buildScene } from './workshop-scenes.js';
 export const PLAYGROUNDS = [
-  { requires: ['player','machinery'], id: '@workshop', name: 'Workshop', description: 'Player, patrols and a bridge over lava' },
-  { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
-  { requires: ['machinery'], id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
-  { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
+  { requires: ['player','machinery'], id: '@workshop', name: 'Workshop', sky: 'ruins', description: 'Cross the bridge above the lava.' },
+  ...scenes,
+  { id: '@levels', name: 'Levels', sky: 'city', material: 'water', description: 'Flood the shelves from the top left.' },
+  { requires: ['machinery'], id: '@platforms', name: 'Platforms', sky: 'mountain', material: 'gravel', description: 'Drop gravel onto the pinned beams.' },
+  { id: '@landscape', name: 'Landscape', sky: 'coast', material: 'water', description: 'Pour water down the hills into the pond.' },
 ].filter(p => enabled('presets') && (p.requires || []).every(enabled));
 
 export function layPlayground(id, view, worldW, worldH, wall) {
   const innerW = worldW - 2 * wall;
   const innerH = worldH - wall;
   const ids = Object.fromEntries(JSON.parse(view.materials()).map(({ id, name }) => [name, id]));
+  const scene = scenes.find(p => p.id === id);
+  if (scene) return buildScene(scene, view, ids, innerW, innerH, wall);
   const X = (x) => wall + Math.round(x * innerW);
   const Y = (y) => wall + Math.round(y * innerH);
   const rect = (material, x, y, right, top) => {

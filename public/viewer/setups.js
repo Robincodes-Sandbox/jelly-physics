@@ -13,7 +13,8 @@ let ctx = null;
 let items = [];
 let activeId = null;
 let pendingCapture = null;
-let serverMode = null; // null = probe once, true = PHP disk storage, false = localStorage fallback
+// Static releases have no PHP endpoint. Keep disk saves on the local project host.
+let serverMode = location.hostname.endsWith('.projects.localhost') || new URLSearchParams(location.search).get('setups') === 'server' ? null : false;
 
 function slugify(name) {
   const s = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 64);

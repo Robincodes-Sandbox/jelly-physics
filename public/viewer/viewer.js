@@ -557,6 +557,12 @@ async function start(bytes, playground) {
   // Fit a fresh Workshop to the playable rectangle, including safe areas.
   // Loaded worlds retain their authored dimensions.
   const room = [null, null];
+  const framed = simple.ON && !!playground && playground !== '@workshop';
+  document.body.classList.toggle('framed', framed);
+  if (framed) {
+    room[0] = $('panes').clientWidth;
+    room[1] = $('panes').clientHeight;
+  }
   if (simple.ON && phone.on && playground === '@workshop') {
     const [width, height] = simple.viewport();
     const strips = document.createElement('div');
@@ -647,12 +653,12 @@ async function start(bytes, playground) {
   const fit = () => {
     const [vw, vh] = simple.ON ? simple.viewport() : [window.innerWidth, window.innerHeight];
     // If a phone flips portrait <-> landscape while the sandbox is empty, rebuild to the new native aspect.
-    if (sandboxBox && phone.on && (vh > vw) !== initPortrait && (!view || view.particles() === 0)) {
+    if (!playground && sandboxBox && phone.on && (vh > vw) !== initPortrait && (!view || view.particles() === 0)) {
       start();
       return;
     }
     needPresent = true;
-    if (document.body.classList.contains('play-controls')) {
+    if (framed || document.body.classList.contains('play-controls')) {
       zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
     } else if (simple.ON) {
       zoom = Math.max(vw / w, vh / ht);
@@ -832,6 +838,10 @@ async function start(bytes, playground) {
   $('res').hidden = scene !== '3';
   $('scl').hidden = scene !== '3';
   if (playground && view) {
+    const preset = PLAYGROUNDS.find(p => p.id === playground);
+    backdrop.choose(preset.sky);
+    bkd.show(backdrop.current());
+    if (preset.material) choose('drop', materialId(h, preset.material));
     layPlayground(playground, view, w, ht, 4 * DENSITY);
     if (playground === '@workshop' && view.runner_state().length) workshop.setPlaying(true);
   } else if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {

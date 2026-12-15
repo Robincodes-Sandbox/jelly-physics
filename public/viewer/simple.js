@@ -54,6 +54,18 @@ body.simple #panes {
   justify-content: center;
   background: var(--bg);
 }
+body.simple.framed:not(.play-controls) #panes {
+  inset: calc(var(--bar) + var(--pad)) var(--pad) var(--pad) calc(var(--tools) + 2 * var(--pad));
+  width:auto; height:auto; align-items:center;
+}
+body.simple.phone.framed:not(.play-controls) #panes {
+  inset: calc(92px + env(safe-area-inset-top)) 0 calc(46px + env(safe-area-inset-bottom));
+}
+body.simple.phone header #res-lbl {display:none}
+body.simple.phone #setup-save {height:26px;font-size:10px;padding:0 4px}
+body.simple.phone #bkd .drop-btn {max-width:64px}
+body.simple.phone #bkd .now {overflow:hidden;text-overflow:ellipsis}
+body.simple.phone #setups-list {position:fixed;top:calc(90px + env(safe-area-inset-top));right:8px;max-height:calc(100dvh - 116px)}
 body.simple .pane { flex: none; margin: 0; }
 body.simple .pane canvas:not(.over) { outline: 0; }
 

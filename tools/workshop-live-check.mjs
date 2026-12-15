@@ -90,5 +90,48 @@ try{
     await writeFile(dir+'/pressure.json',JSON.stringify({hz:60,fields:['tick','xPx','bottomPx','speedMps','vyMps','squash'],traces})+'\n');
     await page.close();
   }
+  if(!only||only==='presets')for(const phone of [false,true]){
+    const page=await open('start=empty',phone);
+    const btn=page.locator('#setups-btn');
+    await btn.click();
+    const ids=await page.locator('#setups-list [data-preset]').evaluateAll(rows=>rows.map(row=>row.dataset.id));
+    assert.equal(ids.length,10);
+    for(const id of ids){
+      const row=page.locator('#setups-list [data-id="'+id+'"]');
+      const name=await row.locator('.nm').textContent();
+      console.log('load',id,name);
+      await row.locator('button').click();
+      await page.waitForFunction(n=>document.querySelector('#setups-btn .now').textContent===n,name).catch(async e=>{
+        console.log(errors,await page.locator('#notice').textContent(),await btn.textContent());throw e;
+      });
+      await page.waitForFunction(()=>jpDebug.view()?.ticks()>10);
+      const inspect=()=>page.evaluate(()=>{
+        const v=jpDebug.view();
+        if(v.failed()||v.substeps()>=v.substep_cap())throw Error('solver failure');
+        return {player:!!v.runner_state().length,particles:v.particles(),joints:[...v.mounts()],cube:v.gelatin_state().length>2};
+      });
+      const a=await inspect();
+      console.log(phone?'phone':'desktop',id,a.particles,a.joints.length/14,a.joints[5]);
+      assert.equal(a.player,id==='@workshop');
+      if(id==='@chamber')assert.ok(a.cube);
+      if(id==='@mill'||id==='@rotors'){
+        assert.equal(a.joints.length,14*(phone&&id==='@mill'?1:2));
+        const t=await page.evaluate(()=>jpDebug.view().ticks());
+        await page.waitForFunction(t=>jpDebug.view().ticks()>t+12,t);
+        const b=await inspect();
+        for(let i=4;i<a.joints.length;i+=14)assert.ok(Math.abs(a.joints[i]-b.joints[i])>.02,id+' rotation');
+      }
+      if(!['@platforms','@levels'].includes(id))assert.ok(a.particles>0);
+      if(id==='@platforms'||id==='@levels')assert.equal(a.particles,0);
+      await page.screenshot({path:'target/live-'+(phone?'phone':'desktop')+id+'.png'});
+      if(!a.player)assert.ok(await page.evaluate(phone=>{
+        const r=document.querySelector('.pane canvas:not(.over)').getBoundingClientRect();
+        return r.left>=(phone?-1:document.querySelector('#tools').getBoundingClientRect().right) && r.right<=innerWidth+1 && r.top>=(phone?89:50) && r.bottom<=innerHeight+1;
+      },phone),id+' framing');
+      if(a.player)await page.click('#play-toggle');
+      await btn.click();
+    }
+    await page.close();
+  }
 }finally{await browser.close();}
 assert.deepEqual(errors,[]);
