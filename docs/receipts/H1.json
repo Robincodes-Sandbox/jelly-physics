@@ -1,0 +1,150 @@
+{
+  "phase": "H1",
+  "branch": "controls",
+  "base": "fd9bcb79",
+  "ticket": 445,
+  "status": "Browser verification complete. Physical device pending.",
+  "handset": "Two-finger release order remains unverified on a real handset. Xcode reported no connected or paired target and no phone appeared on USB.",
+  "changes": [
+    "Extended the browser replay to lift individual contacts. Recorded trusted touch pointer events, capture loss and one input sample per simulation tick. No gameplay or HUD changes."
+  ],
+  "method": "Chromium on Metal, 390 by 844 CSS pixels. One trial for each combination of camera, finger pressed first and finger lifted first. The event tick is excluded from each interval. The checker requires the remaining pointer to keep the matching action and both actions to end on final lift. A trusted browser event alone does not establish hardware input.",
+  "tests": [
+    "gate: tests: 490 passed, 0 failed, 7 ignored",
+    "Viewer, demo and Workshop entry passed. 28 Workshop motion cases and 11 robot cases passed. Archived F4 FIX, F4 C3 and C4 packing checks passed.",
+    "node tools/controls/check.mjs H1 RELEASE passes all eight trials. bash tools/controls/release.sh BASE TAG captures new trials. Use a fresh output tag.",
+    "node tools/controls/check.mjs F4 RELEASE rejects the earlier joint release because the trace never transitions from two held actions to one. This is an evidence gap in the earlier check.",
+    "Separate in-memory fault injections rejected 32 altered traces. Each trial was changed once per fault to leave an input stuck, lose the surviving input, swap release identity or shorten the independent interval to one tick."
+  ],
+  "observations": [
+    "After releasing movement, the player stopped. The hose followed a second drag by 34 to 50 world pixels and total particle count rose by 54 to 74.",
+    "After releasing the hose, the trigger remained off and the runner continued for 9.67 to 18.49 world pixels. The total particle count did not increase.",
+    "The independent interval lasted 15 to 18 recorded ticks. Both actions remained off for five to seven recorded ticks after the final release."
+  ],
+  "fields": "Trace events are tick, event type, browser pointer ID, target role and isTrusted. Each trace describes its runner fields. Distances are world pixels. Particle deltas are net counts across the scene.",
+  "trials": [
+    {
+      "mode": "full",
+      "firstDown": "move",
+      "firstUp": "move",
+      "both": 28,
+      "single": 15,
+      "idle": 5,
+      "dx": 0,
+      "aimDelta": -50,
+      "particleDelta": 68,
+      "trace": "docs/controls/data/H1-full-move-move-touch.json",
+      "video": "docs/controls/shots/H1-full-move-move-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-full-move-move-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-full-move-move-two-fingers-single.png"
+    },
+    {
+      "mode": "full",
+      "firstDown": "move",
+      "firstUp": "hose",
+      "both": 28,
+      "single": 16,
+      "idle": 6,
+      "dx": 9.67,
+      "aimDelta": 0,
+      "particleDelta": -11,
+      "trace": "docs/controls/data/H1-full-move-hose-touch.json",
+      "video": "docs/controls/shots/H1-full-move-hose-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-full-move-hose-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-full-move-hose-two-fingers-single.png"
+    },
+    {
+      "mode": "full",
+      "firstDown": "hose",
+      "firstUp": "move",
+      "both": 29,
+      "single": 18,
+      "idle": 5,
+      "dx": 0,
+      "aimDelta": -50,
+      "particleDelta": 70,
+      "trace": "docs/controls/data/H1-full-hose-move-touch.json",
+      "video": "docs/controls/shots/H1-full-hose-move-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-full-hose-move-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-full-hose-move-two-fingers-single.png"
+    },
+    {
+      "mode": "full",
+      "firstDown": "hose",
+      "firstUp": "hose",
+      "both": 27,
+      "single": 17,
+      "idle": 5,
+      "dx": 18.49,
+      "aimDelta": 0,
+      "particleDelta": -22,
+      "trace": "docs/controls/data/H1-full-hose-hose-touch.json",
+      "video": "docs/controls/shots/H1-full-hose-hose-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-full-hose-hose-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-full-hose-hose-two-fingers-single.png"
+    },
+    {
+      "mode": "follow",
+      "firstDown": "move",
+      "firstUp": "move",
+      "both": 28,
+      "single": 17,
+      "idle": 7,
+      "dx": 0,
+      "aimDelta": -34,
+      "particleDelta": 74,
+      "trace": "docs/controls/data/H1-follow-move-move-touch.json",
+      "video": "docs/controls/shots/H1-follow-move-move-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-follow-move-move-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-follow-move-move-two-fingers-single.png"
+    },
+    {
+      "mode": "follow",
+      "firstDown": "move",
+      "firstUp": "hose",
+      "both": 28,
+      "single": 17,
+      "idle": 5,
+      "dx": 9.67,
+      "aimDelta": 0,
+      "particleDelta": -29,
+      "trace": "docs/controls/data/H1-follow-move-hose-touch.json",
+      "video": "docs/controls/shots/H1-follow-move-hose-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-follow-move-hose-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-follow-move-hose-two-fingers-single.png"
+    },
+    {
+      "mode": "follow",
+      "firstDown": "hose",
+      "firstUp": "move",
+      "both": 27,
+      "single": 16,
+      "idle": 5,
+      "dx": 0,
+      "aimDelta": -34,
+      "particleDelta": 54,
+      "trace": "docs/controls/data/H1-follow-hose-move-touch.json",
+      "video": "docs/controls/shots/H1-follow-hose-move-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-follow-hose-move-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-follow-hose-move-two-fingers-single.png"
+    },
+    {
+      "mode": "follow",
+      "firstDown": "hose",
+      "firstUp": "hose",
+      "both": 30,
+      "single": 17,
+      "idle": 6,
+      "dx": 12.91,
+      "aimDelta": 0,
+      "particleDelta": -27,
+      "trace": "docs/controls/data/H1-follow-hose-hose-touch.json",
+      "video": "docs/controls/shots/H1-follow-hose-hose-two-fingers.webm",
+      "sheet": "docs/controls/shots/H1-follow-hose-hose-two-fingers-sheet.jpg",
+      "singleContact": "docs/controls/shots/H1-follow-hose-hose-two-fingers-single.png"
+    }
+  ],
+  "open": [
+    "Repeat both release orders on a physical handset. Check for the pending independent review before starting more game work."
+  ]
+}

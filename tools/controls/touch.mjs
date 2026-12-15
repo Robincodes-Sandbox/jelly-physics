@@ -1,9 +1,10 @@
-// Real overlapping touch contacts. Drag while the movement finger stays put.
+// Chromium touch emulation. Record pointer identity as well as game input.
 import {createRequire} from 'node:module';
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire('/Users/robin/Projects/node_modules/')('playwright');
-const [base,tag,mode]=process.argv.slice(2);
+const [base,tag,mode,firstUp='both',firstDown='move']=process.argv.slice(2);
+assert.ok(['move','hose','both'].includes(firstUp)&&['move','hose'].includes(firstDown));
 const browser=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 const size={width:390,height:844}, stem='docs/controls/shots/'+tag+'-two-fingers';
 const page=await browser.newPage({viewport:size,deviceScaleFactor:1,isMobile:true,hasTouch:true,ignoreHTTPSErrors:true,recordVideo:{dir:'target',size}});
@@ -28,6 +29,14 @@ try {
   await page.evaluate(()=>{
     const v=jpDebug.view(),input=v.runner_input.bind(v);
     window.rows=[];
+    window.contacts=[];
+    for(const event of ['pointerdown','pointerup','pointercancel','lostpointercapture']){
+      document.addEventListener(event,e=>{
+        if(e.pointerType!=='touch')return;
+        const role=e.target.closest?.('[data-motion]')?'move':e.target.tagName==='CANVAS'?'hose':'other';
+        contacts.push([v.ticks(),event,e.pointerId,role,e.isTrusted]);
+      },true);
+    }
     v.runner_input=(...args)=>{
       const a=v.runner_state();
       if(v.failed()||v.substeps()>=v.substep_cap()||Math.max(v.vmax(),v.body_speed())>=35)throw Error('unsafe');
@@ -35,29 +44,45 @@ try {
       input(...args);
     };
   });
-  const wait=async n=>page.evaluate(n=>new Promise(resolve=>{
-    const v=jpDebug.view(),start=v.ticks();
-    function go(){if(v.ticks()>=start+n)resolve();else requestAnimationFrame(go);}
+  const wait=async n=>page.evaluate(n=>new Promise((resolve,reject)=>{
+    const v=jpDebug.view(),start=v.ticks(),ms=performance.now();
+    function go(){
+      if(v.ticks()>=start+n)resolve();
+      else if(performance.now()-ms>6000)reject(Error('touch replay stalled'));
+      else requestAnimationFrame(go);
+    }
     go();
   }),n);
-  await touch('touchStart',[key]);
+  const active=firstDown==='move'?[key,finger]:[finger,key];
+  await touch('touchStart',active.slice(0,1));
   await wait(6);
-  await touch('touchStart',[key,finger]);
+  await touch('touchStart',active);
   await wait(10);
   await page.screenshot({path:stem+'-held.png'});
-  await touch('touchMove',[key,{...finger,y:225}]);
+  finger.y=225;
+  await touch('touchMove',active);
   await wait(10);
   await page.screenshot({path:stem+'-drag.png'});
-  await touch('touchEnd',[]);
-  await wait(5);
-  const frames=await page.evaluate(()=>rows);
+  if(firstUp==='both')await touch('touchEnd',[]);
+  else{
+    // A nonempty touchEnd names the lifted contact in Chromium.
+    // Check the actual pointer IDs and surviving input in the recording.
+    await touch('touchEnd',[firstUp==='move'?key:finger]);
+    await wait(4);
+    if(firstUp==='move')await touch('touchMove',[{...finger,y:345}]);
+    await wait(9);
+    await page.screenshot({path:stem+'-single.png'});
+    await touch('touchEnd',[]);
+  }
+  await wait(6);
+  const {frames,events}=await page.evaluate(()=>({frames:rows,events:contacts}));
   const camera=await page.locator('canvas.workshop').evaluate(c=>{
     const b=c.getBoundingClientRect(),frame=c.closest('.pane').getBoundingClientRect();
     const hud=document.querySelector('#runner-hud').getBoundingClientRect();
     const pad=document.querySelector('.touch-motion').getBoundingClientRect();
     return [b.width/frame.width,frame.top,frame.bottom,hud.bottom,pad.top];
   });
-  await writeFile('docs/controls/data/'+tag+'-touch.json',JSON.stringify({fields:'tick x y vx vy axis jump duck aimX aimY trigger slot particles',frames,camera})+'\n');
+  await writeFile('docs/controls/data/'+tag+'-touch.json',JSON.stringify({fields:'tick x y vx vy axis jump duck aimX aimY trigger slot particles',frames,camera,events,firstUp,firstDown})+'\n');
   if(mode==='follow'){
     console.log('zoom, frame top and bottom, status bottom and movement top',camera);
     assert.ok(camera[1]>=camera[3]&&camera[2]<=camera[4]&&camera[2]-camera[1]>=720,'tracking remains between the phone controls');

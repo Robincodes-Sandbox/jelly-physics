@@ -3,6 +3,20 @@ import {checkCamera} from './camera-check.mjs';
 import {readFileSync,existsSync} from 'node:fs';
 const [tag,phase=tag]=process.argv.slice(2);
 const read=k=>JSON.parse(readFileSync('docs/controls/data/'+tag+'-'+k+'.json'));
+if(phase==='RELEASE'){
+  const {checkRelease}=await import('./release-check.mjs');
+  const runs=[];
+  if(existsSync('docs/controls/data/'+tag+'-touch.json')){
+    // Historical recordings have one movement-first trial with a joint lift.
+    checkRelease(read('touch'),'follow','move','move');
+    throw Error('missing other release orders');
+  }
+  for(const mode of ['full','follow'])for(const down of ['move','hose'])for(const up of ['move','hose']){
+    runs.push(checkRelease(read([mode,down,up,'touch'].join('-')),mode,down,up));
+  }
+  console.log(JSON.stringify(runs,null,2));
+  process.exit(0);
+}
 if(phase==='C3'||tag==='C3before'){
   const failures=[];
   for(const mode of ['follow','reduced'])checkCamera(read(mode),mode,failures);

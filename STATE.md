@@ -1,3 +1,11 @@
+# Workshop handset checks, 15 December 2026
+
+Resumed from fd9bcb79 on `controls` for #445. The eight 390 by 844 browser trials cover both press orders, both release orders and both camera modes. Each remaining action continued until its own pointer lifted. Run `node tools/controls/check.mjs H1 RELEASE` on the committed recordings. The older F4 joint lift fails this evidence check. See docs/receipts/H1.json. No gameplay change.
+
+**Remaining work.** Physical release order is still unverified. Xcode listed no available phone and USB found none. When a handset is available, open `?setup=@workshop`, select the hose, hold right and drag on the scene. Lift right and keep dragging, then repeat lifting the hose first. Verify each surviving action and the final stop, repeat in Follow player and record the device and outcome against #445.
+
+**Next brief.** Read any new independent review under docs/briefs before further game changes. The latest at restart was FIX-F3.md. C3, F4 and C4 are already on this branch. The earlier overnight notes below are historical.
+
 # Overnight handover, 14 December 2026
 
 Paused at Robin's request. Resume on 15 December in `~/Projects/pixel-game-4-controls` on `controls`. Keep work on this branch. Nothing was merged or deployed.
