@@ -1,6 +1,7 @@
 // Unified pixel-style modal format for desktop and phone, plus the non-blocking controls intro on load.
 // Every new dialog (confirm, intro/help, phone material picker, stuck restart) shares the same sharp frame.
 
+import { enabled } from './flags.js';
 import * as icons from './icons.js';
 import * as tour from './tour.js';
 export { tourState } from './tour.js';
@@ -281,9 +282,9 @@ export function mountIntro({ simpleOn, phoneOn }) {
   let chk = null;
   const dismiss = () => { if (card) card.hidden = true; tour.closeTour(); };
 
-  if (phoneOn) {
+  if (enabled('intro') && phoneOn) {
     if (!introHidden()) tour.openTour({ getHide: introHidden, setHide: setIntroHidden });
-  } else {
+  } else if (enabled('intro')) {
     card = document.createElement('aside');
     card.id = 'intro-card';
     card.className = 'jp-modal';

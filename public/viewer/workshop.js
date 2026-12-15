@@ -1,4 +1,5 @@
 // Sandbox player and background joints. The simulation supplies positions and collision masks.
+import { enabled } from './flags.js';
 import { contactEffects,enableAudio } from './play-contact.js';
 import { followCamera } from './play-camera.js';
 import { playFeedback } from './play-feedback.js';
@@ -75,8 +76,8 @@ export function install(v, surface, width, height, x0, y0, density, fit) {
   active=playing=player=fire=jump=pending=false;
   aim=null; prior=selected=null; keys.clear(); mounts=[]; slot=1;
   $('runner-hud').hidden=$('joint-hud').hidden=true;
-  $('work-player').hidden=!v?.entities_supported();
-  $('work-light').hidden=!v;
+  $('work-player').hidden=!enabled('player') || !v?.entities_supported();
+  $('work-light').hidden=!v || !enabled('lighting');
   camera=null;
   if(!v) return;
   camera=followCamera(surface,width,height,d,origin);
@@ -121,6 +122,7 @@ $('follow-camera')?.addEventListener('click',e=>{
 export function following(){return camera?.active();}
 export function isPlaying() { return !!playing; }
 export function setPlaying(on) {
+  if(on && !enabled('player'))return;
   if(on&&!playing){aim=null;pointed=false;cues=playFeedback();}
   if(!on)effects.clear();
   const changed=playing!==on;
@@ -189,7 +191,7 @@ function lighting(on) {
   view?.set_lighting(on);
   view?.present();
 }
-lighting(new URLSearchParams(location.search).get('light')!=='0');
+lighting(enabled('lighting') && new URLSearchParams(location.search).get('light')!=='0');
 $('work-light').onclick=()=>{
   lighting($('work-light').getAttribute('aria-pressed')!=='true');
   $('work-light').blur();
@@ -269,7 +271,7 @@ function displayJoint(m) {
 }
 export function draw(){
   if(!view)return;
-  const pins=view.mounts(), a=view.runner_state();
+  const pins=enabled('machinery')?view.mounts():[], a=enabled('player')?view.runner_state():[];
   if(!active && !a.length && !pins.length)return;
   const paths=view.runner_paths_v1(), objects=view.runner_objects_v1(), wakes=view.runner_wakes_v1();
   mounts=[];

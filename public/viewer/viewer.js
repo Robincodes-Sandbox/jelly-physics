@@ -4,6 +4,7 @@
 // browser has WebGPU (gpu.js); everything else runs the CPU reference in wasm.
 
 import * as workshop from './workshop.js';
+import { enabled, filterPlacements } from './flags.js';
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay, download } from './tools.js';
@@ -120,7 +121,9 @@ gelatinFill.onchange = () => { gelatinLiquid = gelatinFill.value; };
 blobSize.value = String(saved.blob?.size ?? 1);
 blobColour.checked = saved.blob?.random ?? true;
 blobShape.value = String(saved.blob?.shape ?? 0);
+filterPlacements(entityKind);
 entityKind.value = saved.blob?.kind ?? 'blob';
+if (!entityKind.value) entityKind.value = 'blob';
 function showEntityOptions(panel, kind) {
   workshop.options(panel,kind);
   for (const row of panel.querySelectorAll('[data-blob-only]')) row.hidden = kind !== 'blob';
@@ -1060,7 +1063,7 @@ $('m-heat').onclick = () => setMode('heat');
 $('m-gun').onclick = () => setMode('gun');
 $('m-blob').onclick = () => setMode('blob');
 $('work-player').onclick = () => {
-  if (!blobAvailable()) return;
+  if (!enabled('player') || !blobAvailable()) return;
   $('work-player').blur();
   if (pane.view.runner_state()[5] > 0) {
     workshop.setPlaying(true);
@@ -1789,6 +1792,6 @@ const wantSetup = new URLSearchParams(location.search).get('setup');
 const initialPlayground = scene === '3' && !replaying && PLAYGROUNDS.find(p => p.id === wantSetup);
 start(null, initialPlayground?.id).then(() => {
   if (initialPlayground && blobAvailable()) setups.selectPlayground(initialPlayground);
-  else if (wantSetup) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
+  else if (wantSetup && !wantSetup.startsWith('@')) setups.loadById(wantSetup).catch((e) => console.warn('setup load failed:', e));
 });
 requestAnimationFrame(frame);

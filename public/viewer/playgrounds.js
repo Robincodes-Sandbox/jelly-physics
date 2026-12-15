@@ -1,10 +1,11 @@
 // Built-in setups use fractions of the playable box so they fit the same way on a phone or desktop.
+import { enabled } from './flags.js';
 export const PLAYGROUNDS = [
-  { id: '@workshop', name: 'Workshop', description: 'Player, patrols and a bridge over lava' },
+  { requires: ['player','machinery'], id: '@workshop', name: 'Workshop', description: 'Player, patrols and a bridge over lava' },
   { id: '@levels', name: 'Levels', description: 'Tiered shelves and drop shafts' },
-  { id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
+  { requires: ['machinery'], id: '@platforms', name: 'Platforms', description: 'Pinned ledges and stepping stones' },
   { id: '@landscape', name: 'Landscape', description: 'Hills, a valley and a pond' },
-];
+].filter(p => enabled('presets') && (p.requires || []).every(enabled));
 
 export function layPlayground(id, view, worldW, worldH, wall) {
   const innerW = worldW - 2 * wall;
@@ -28,8 +29,9 @@ export function layPlayground(id, view, worldW, worldH, wall) {
     view.platform(left, deck - 5*d, right - left, 5*d, ids.wood, true);
     view.paint(ids.lava, left, wall, right, Math.min(deck - 22*d, wall + 16*d));
     view.spawn_runner(X(0.5), deck + 21*d);
-    if (width >= 225) view.spawn_gelatin_sized(X(0.84), deck + 27*d, ids.lava, 0);
+    if (enabled('gelatin') && width >= 225) view.spawn_gelatin_sized(X(0.84), deck + 27*d, ids.lava, 0);
     if (width >= 320 && height >= 190) view.workshop_place(4, X(0.2), deck + 63*d, 0.65, 1);
+    if (!enabled('enemies')) return;
     const compact = width < 225;
     view.spawn_robot(0, X(compact ? 0.16 : 0.30), deck + 11*d);
     view.spawn_robot(0, X(compact ? 0.84 : 0.68), deck + 11*d);
