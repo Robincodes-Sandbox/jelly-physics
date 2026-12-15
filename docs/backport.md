@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Chamber waterline (0147) | Separate liquid flow from contact and pressure spikes | No chamber coupling | Track changed chamber masks through the pressure response. Compare grid transfer with free fall and limit the returning vertical pulse by its kinetic head. |
 | Fixed pressure faces (0145) | Incoming liquid respects closed half cells | Existing pixel sweep | Apply the fixed mask threshold on cell entry only |
 | Workshop controls (0144) | Dry jump and steering | Shared jp-play movement | Feed edge and hold separately and preserve the swept mask contacts |
 | Workshop patrols and immersion (0143) | Robot masks, 120 kPa Hose, support displacement, pivot pressure and wet decks | Shared robot motion and pins | Feed the robot grid query and contact impulses, add the optional save section, route blocked edits and project pressure about the pivot. Carry lighting through submerged rims. |

@@ -10,6 +10,7 @@ struct Params {
     top: f32, ceil: f32, kd: f32, head_v2: f32,
     chamber_regions: array<vec4<f32>, 4>,
     chamber_drive: f32,
+    chamber_changes: u32,
 }
 
 // Per dispatch: the grid level's size and a few kernel-specific words.

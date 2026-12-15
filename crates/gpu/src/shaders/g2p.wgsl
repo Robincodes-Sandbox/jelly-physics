@@ -195,29 +195,56 @@ fn advance(k: u32) {
     // A fast corner elsewhere does not drive this pool.
     var allowance = P.head_v2;
     if (P.chamber_drive >= 0.0 && allowance > 0.0) {
-        let free = incoming - vec2<f32>(0.0, P.g * P.dt);
-        let gain = max(length(free), P.chamber_drive) + 0.20 * abs(P.g) * P.dt;
+        let gdt = P.g * P.dt;
+        let free = incoming - vec2<f32>(0.0, gdt);
         let px = p.x / P.s;
         var drift = -1.0;
         var near = 0.0;
+        var contact = 0.0;
+        var changing = false;
         for (var i=0u; i<4u; i++) {
             let region = P.chamber_regions[i];
             let delta = px - region.xy;
             let r2 = dot(delta, delta);
             if (r2 < region.z) {
                 drift = max(drift, region.w);
-                // Fade across one to three side lengths. Overlapping chambers
-                // share the same water, so charge the loss only once.
-                near = max(near, 1.0 - smoothstep(0.0625, 0.5625, r2 / region.z));
+                changing = changing || (P.chamber_changes & (1u << i)) != 0u;
+                // region.z is (4 * side)^2. Fade direct drag from the
+                // face to just past the corners. Affine spin travels farther.
+                // Overlapping chambers charge each loss only once.
+                let sides2 = 16.0 * r2 / region.z;
+                near = max(near, 1.0 - smoothstep(1.0, 9.0, sides2));
+                contact = max(contact, 1.0 - smoothstep(0.25, 0.5625, sides2));
             }
         }
-        if (drift >= 0.0) { allowance = min(allowance, max(gain*gain, drift*drift)); }
+        // ADR 0147. Away from contact, free fall and hydrostatic support
+        // cost zero and one gravity step. Only brake exceptional impulses
+        // (four to eight gravity steps), or the pool stalls on a slope.
+        let pool = P.chamber_drive == 0.0 && !grain && !in_pore;
+        var brake = 1.0;
+        if (drift >= 0.0) {
+            if (pool) {
+                let impulse = p.v - free;
+                let force2 = dot(impulse, impulse) / (gdt * gdt);
+                // Retain the stronger guard while a changed mask's load
+                // is still in flight, except for unsupported falling water.
+                let response = select(0.0, smoothstep(0.0, 0.25, force2), changing);
+                brake = max(contact, max(response, smoothstep(16.0, 64.0, force2)));
+            }
+            let gain = max(length(free), P.chamber_drive) + mix(0.6, 0.2, brake) * gdt;
+            allowance = min(allowance, max(gain*gain, drift*drift));
+        }
         // Short eddies at a quiet mask otherwise feed their affine spin
         // back into its next pressure solve. Leave direct jets alone.
-        if (near > 0.0 && P.chamber_drive == 0.0 && !grain && !in_pore) {
+        if (near > 0.0 && pool) {
             let quiet = 1.0 - smoothstep(0.25, 0.75, drift);
             let decay = exp(-12.0 * P.dt * near * quiet);
-            p.v *= decay;
+            // A returning pulse can lift water across the tank. Keep
+            // horizontal flow and free fall out of this loss.
+            let rise = max(0.0, p.v.y);
+            let lift = smoothstep(0.0, P.g * P.h, rise * rise);
+            p.v.x *= mix(1.0, decay, brake);
+            p.v.y *= mix(1.0, decay, max(brake, lift));
             p.cu *= decay * decay;
             p.cv *= decay * decay;
         }

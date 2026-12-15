@@ -250,7 +250,9 @@ pub struct Live {
 
 impl Live {
     /// Per sealed chamber, centre in world pixels, squared reach in pixels and centre speed in m/s.
-    pub fn set_chamber_regions(&mut self, regions: [[f32; 4]; GELATIN_SLOTS]) {
+    /// Each set bit marks a slot whose pressure mask changed in the last response time.
+    pub fn set_chamber_regions(&mut self, regions: [[f32; 4]; GELATIN_SLOTS], changes: u32) {
+        self.matter.p.chamber_changes = changes;
         self.matter.p.chamber_regions = regions;
     }
 

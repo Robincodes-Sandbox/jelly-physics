@@ -88,7 +88,8 @@ struct Params {
     head_v2: f32,
     chamber_regions: [[f32; 4]; GELATIN_SLOTS],
     chamber_drive: f32,
-    _reserve: [f32; 3],
+    chamber_changes: u32,
+    _reserve: [f32; 2],
 }
 
 #[repr(C)]
@@ -322,7 +323,8 @@ impl GpuMatter {
             head_v2: 0.0,
             chamber_regions: [[0.0; 4]; GELATIN_SLOTS],
             chamber_drive: -1.0,
-            _reserve: [0.0; 3],
+            chamber_changes: 0,
+            _reserve: [0.0; 2],
         };
         let params = gpu.storage_uniform(&p);
 

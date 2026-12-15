@@ -26,6 +26,7 @@ const MAX_DENSITY: i32 = 4;
 const SIDES: usize = 4;
 const SPILL_PER_TICK: u32 = 768;
 const SPEED_M_S: f32 = 7.0;
+const PRESSURE_RESPONSE_S: f32 = 0.15;
 const BRUSH_ACCEL_M_S2: f32 = 34.0;
 
 #[derive(Default)]
@@ -52,6 +53,7 @@ struct Cube {
     ground_revision: Option<u64>,
     buried: bool,
     wet: f32,
+    mask_response_s: f32,
     pressure: [Point; NODES],
 }
 
@@ -84,6 +86,7 @@ impl Cube {
             ground_revision: None,
             buried: false,
             wet: 0.,
+            mask_response_s: 0.,
             pressure: [[0.; 2]; NODES],
         }
     }
@@ -368,8 +371,9 @@ impl GpuView {
                 regions[c.slot as usize] = [x, y, (4. * c.side_px as f32).powi(2), length(average(&c.mesh.velocity)) * s];
             }
         }
-        self.live.set_chamber_regions(regions);
+        let mut changes = 0u32;
         if self.gelatin.cubes.is_empty() {
+            self.live.set_chamber_regions(regions, changes);
             return;
         }
         let gravity_m_s2 = self.sim.settings.gravity_m_s2;
@@ -478,7 +482,7 @@ impl GpuView {
                 let loss = 1. / (1. + dt * (78. * wet + 720. * pooled));
                 // Spread each pressure reply over the entrained water's
                 // response time. Retain the remainder. Direct hits bypass it.
-                let share = dt / (dt + 0.15 * wet);
+                let share = dt / (dt + PRESSURE_RESPONSE_S * wet);
                 for (change, pending) in dv.iter_mut().zip(&mut cube.pressure) {
                     let total = add(*pending, *change);
                     *change = mul(total, share);
@@ -516,6 +520,11 @@ impl GpuView {
                     let previous = cube.slosh;
                     cube.slosh.step(dt, gravity_m_s2, cube.side_px as f32 * s, mats.viscosity_m2_s, acceleration, angular / radial.max(1.));
                     let moved = cube.publish(world.sim, mats);
+                    // Keep the pressure guard through delayed loads from a changing footprint.
+                    cube.mask_response_s = if moved { PRESSURE_RESPONSE_S } else { (cube.mask_response_s - dt).max(0.) };
+                    if cube.mask_response_s > 0. {
+                        changes |= 1 << cube.slot;
+                    }
                     if moved || cube.slosh != previous {
                         cube.update_flow();
                     }
@@ -533,6 +542,7 @@ impl GpuView {
             }
             cube.next < cube.cells()
         });
+        self.live.set_chamber_regions(regions, changes);
     }
 }
 
