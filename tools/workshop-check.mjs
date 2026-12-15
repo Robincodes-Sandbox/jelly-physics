@@ -63,7 +63,7 @@ try {
       case 'save':assert.ok(end[0]===2 && end[1]===1 && end[2]===3 && end[3]===3 && end[4]===1 && end[5]<0);break;
       case 'dense':assert.ok(end[0]>85 && end[1]>18 && end[2]===2 && end[3]===5 && end[4]>1);break;
       case 'lift':assert.ok(s[0][1]===2 && Math.abs(s[0][4])>.2 && s[1].length===0 && end[0]<66);break;
-      case 'ride':assert.ok(s[0][9] && s[0][1]>60 && end[1]<10);break;
+      case 'ride':assert.ok(s[0][9] && s[0][1]>60 && end[1]<10 && end[9] && end[5]>0);break;
     }
     assert.deepEqual(errors, []);
     await page.close();
@@ -187,7 +187,8 @@ async function run({ base, name }) {
       v.runner_input(1,false,false,215,20,false,1);
       await step(42);
       v.runner_input(1,true,false,230,20,false,1);
-      await step(45);
+      // Sample the tap in flight. At 45 ticks even a full jump has landed.
+      await step(12);
       for(const slot of [1,2,3]){
         v.runner_input(0,false,false,230,55,true,slot);
         await step(45);
@@ -238,8 +239,8 @@ async function run({ base, name }) {
     v.platform(66,72,83,6,ids.wood,true);
     if(v.spawn_runner(99,124)==null) throw Error('spawn failed');
     await step(65);
-    v.workshop_place(0,80,75,1,1);
-    await step(100);
+    if(v.workshop_place(0,80,75,1,1)==null)throw Error('unpin failed');
+    await step(160);
   }else if(name==='save'){
     v.platform(56,55,72,7,ids.wood,true);
     v.spawn_runner(95,120);
