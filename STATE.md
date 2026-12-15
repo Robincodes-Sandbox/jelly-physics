@@ -1,3 +1,12 @@
+# Paused at Robin's request, 15 December 2026 morning
+
+Wait for an explicit restart. Work only in `~/Projects/pixel-game-4-controls` on `controls`. H1 is accepted and pushed at `97b15ee9`. No gameplay edits, baseline series or smoke measurements yet. I reviewed the local recording frames and located the existing Workshop checks and shader paths. No test is in progress. The local preview was at http://127.0.0.1:8796/b/controls/?setup=@workshop when paused. Nothing merged or deployed.
+
+**Morning instructions override the older handovers below.** Robin wants faster iterations and will judge by playing. One simple measured check per change, short receipts in docs/receipts, commit and push each verified step and keep this file current. No new trace tooling, fault injection suites or further handset evidence work. H1 is enough. Claude is independently reviewing F4, C3 and C4. Check docs/briefs for follow-up instructions when resuming.
+
+1. Resume tix pixel-game-4#446 first. Read comments and capture the unchanged baseline before rebuilding. Robin's local read-only frames in ~/Notes/voice/2026-12-15-091706/shots/ at +6 s show a stepped slope after running through shallow water. Keep them local. Use the existing tools/workshop-motion-check.mjs waves case as the starting point. At Workshop scale (0.0375 m/px), measure the exposed surface height spread across one connected pool every tick after a wade. Assert it settles and stays within a small justified tolerance in under one to two seconds. Record both series in the short receipt. ADR 0141 covers sandbox slow-wave loss. Avoid levelling across barriers.
+2. Then resume pixel-game-4#447. Halve smoke particle emissions and make smoke more transparent. Compare emission count and alpha for the same input in one check. Inspect crates/gpu/src/shaders/gas.wgsl and gasview.wgsl plus the separate airview.wgsl haze. Record the result and push separately.
+
 # Workshop handset checks, 15 December 2026
 
 Resumed from fd9bcb79 on `controls` for #445. The eight 390 by 844 browser trials cover both press orders, both release orders and both camera modes. Each remaining action continued until its own pointer lifted. Run `node tools/controls/check.mjs H1 RELEASE` on the committed recordings. The older F4 joint lift fails this evidence check. See docs/receipts/H1.json. No gameplay change.
