@@ -1,3 +1,7 @@
+# Workshop promo, 15 December 2026
+
+#448 delivered separately from the paused game changes. The local 25-second export is in tools/promo/jelly-physics-x.mp4. The replay and preview commands are in tools/promo/README.md. No game or viewer edits. #446 and #447 remain paused.
+
 # Paused at Robin's request, 15 December 2026 morning
 
 Wait for an explicit restart. Work only in `~/Projects/pixel-game-4-controls` on `controls`. H1 is accepted and pushed at `97b15ee9`. No gameplay edits, baseline series or smoke measurements yet. I reviewed the local recording frames and located the existing Workshop checks and shader paths. No test is in progress. The local preview was at http://127.0.0.1:8796/b/controls/?setup=@workshop when paused. Nothing merged or deployed.

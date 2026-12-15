@@ -8,6 +8,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 Load ?setup=@workshop. On touch hold right and drag the hose. Release either finger and check that the other action continues. See docs/receipts/H1.json. Choose ? then Follow player for the closer view. Face left and right, run and jump. Choose Show full room in the same menu to restore the overview. Tools always returns to the full editor. See docs/receipts/F4.json, docs/controls/shots/F4-movement.mp4 and docs/controls/shots/C3-camera.mp4. Load Platforms and stamp overlapping rings in water to inspect the C4 shelf fix in docs/receipts/C4.json.
 
+The 25-second Workshop film uses this build. See tools/promo/README.md to replay the capture.
+
 ## feat/workshop-robots
 
 Load Workshop for two walkers and a pair of diving drones on desktop. Place more from Place → Enemies. Try 5 Hose with water at 120 kPa. See the patrol and the submerged pivot comparison at viewer/workshop/#patrol.
