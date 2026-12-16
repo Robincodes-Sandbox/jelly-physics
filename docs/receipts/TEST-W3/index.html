@@ -16,8 +16,19 @@ figure{margin:0}img{display:block;width:100%;image-rendering:pixelated;backgroun
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid #32404c;padding:8px 8px 8px 0;vertical-align:top}
 .wrap{overflow:auto}svg{background:#17212b;width:100%;display:block;margin-top:14px}input[type=range]{width:100%;accent-color:#80dbed}
 </style>
-<nav><b>JELLY PHYSICS / W3</b><a href="../?setup=@chamber">Play</a><a href="transport/">Flow and contact</a><a href="coverage/">Moving edges</a><a href="#lab">Lake runs</a><a href="#pairs">Comparisons</a><a href="#issues">Findings</a><a href="#checks">Checklist</a><a href="#replay">Replay</a></nav>
-<h1>Inside a water tank</h1><p>All 470 thickness checks and 446 crest checks passed on the moving-edge build. <a href="coverage/">Compare eight pairs and inspect 54 remaining motion flags</a>. Original sweep below. <a href="transport/">Read the follow-up on the 57 flagged pulses</a>.</p>
+<nav><b>JELLY PHYSICS / W3</b><a href="../?setup=@chamber">Play</a><a href="transport/">Flow and contact</a><a href="coverage/">Moving edges</a><a href="timing/">Timing</a><a href="transfers/">Mass</a><a href="energy/">Energy and motion</a><a href="#lab">Lake runs</a><a href="#pairs">Comparisons</a><a href="#issues">Findings</a><a href="#checks">Checklist</a><a href="#replay">Replay</a></nav>
+<h1>Inside a water tank</h1>
+<section id="latest" hidden>
+<div class="mono bad" id="verdict"></div>
+<p id="now"></p><p><a id="disposition">All original flags by setup and rule</a> · <a id="series1">Latest LOW series</a> · <a id="series2">Latest HIGH series</a></p>
+<p>Water crosses every tested vessel, runner and chamber from both sides. <a href="transport/">Compare the raised pulse and the plain wall</a> for the cohesive jams. See <a href="coverage/">the thirteen frame pairs</a> for the crate, turf, rim and chamber fixes.</p>
+<p>The <a href="transfers/">mass ledger</a> compares the matter remaining with gas and exhaust. In <a href="energy/">the longer drops</a>, compare full chamber lifting work with the displaced slice. Neither estimate accounts for all internal energy.</p>
+<details><summary>Inspect each remaining flag</summary>
+<p>Filter by material ID, setup or rule. Motion counts include translucent pixels, open surface depressions, detached sheets and small enclosed gaps. A flag shows where the alpha test failed. The images distinguish a visible fault from a real opening.</p>
+<label>Filter <input type="search" id="query"></label><div id="explanations"></div>
+</details>
+</section>
+<h2>Original sweep</h2>
 <div class="mono bad" id="status">Loading measurements</div>
 <p>In five seconds a lava cube now travels the last 15 px to the floor. An oil cube floats with its top above water. Water crosses a chamber from either side at 73–84% of the open control. A separate long run flags a 1.43% mechanical energy rebound as the large oil cube rises.</p>
 <h2 id="lab">Lake experiments</h2>
@@ -47,6 +58,29 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 <script type="module">
 const el=id=>document.getElementById(id),get=async name=>(await fetch(name+'.json')).json();
 const [v,lakes,all]=await Promise.all(['summary','lakes','results'].map(get));
+if(v.latest){
+ const a=v.latest,details=await get(a.stage+'/explained');
+ el('latest').hidden=false;
+ el('disposition').href=a.evidence.baseline;
+ for(const d of [1,2])el('series'+d).href=a.stage+'/ticks-'+d+'.json.gz';
+ el('verdict').textContent=a.verdict+' / '+a.flags+' flagged setups across '+a.runs+' runs';
+ el('now').textContent=a.timing===null?'The original sweep flagged '+v.nonTiming+' setups outside timing. We replayed all 298 timing candidates separately. Both counts exclude timing because the host stayed busy.':a.timing+' repeated timing flags from the 298 original candidates are included. A setup with several flags counts once.';
+ const filter=()=>{
+  el('explanations').replaceChildren();
+  const term=el('query').value.trim().toLowerCase();
+  for(const [key,reasons] of Object.entries(details)){
+   if(!(key+JSON.stringify(reasons)).toLowerCase().includes(term))continue;
+   const row=document.createElement('details');
+   const title=document.createElement('summary');title.textContent=key+' · '+Object.keys(reasons).join(', ');row.append(title);
+   for(const [name,r] of Object.entries(reasons)){
+    const p=document.createElement('p');p.textContent=name+' — '+r.reason+' '+JSON.stringify(r.detail);row.append(p);
+   }
+   const code=document.createElement('code');code.textContent=(key.startsWith('bank-30-ring')?'PREFIX=1 ':'')+'node tools/front-plane/run.mjs --replay '+key;row.append(code);
+   el('explanations').append(row);
+  }
+ };
+ el('query').oninput=filter;filter();
+}
 const ext=v.extended.filter(r=>Object.values(r.tests).some(t=>t.length)).length;
 el('status').textContent='WRONG   /   '+v.failed+' flags in '+v.runs+' runs   /   '+ext+' in '+v.extended.length+' extended runs';
 el('totals').innerHTML='<p>'+v.nonTiming+' standard cases flagged outside the timing check. '+v.groups.performance[0]+' exceeded the timing budget. Some failed both. Six open pulses did not cross.</p>';

@@ -10,9 +10,19 @@ The wake sweep is in docs/receipts/TEST-W3/coverage. Subsequent frame
 pairs show the turf, crate wake, honey, nested board and bean corrections.
 a076f529 fixed the final vapour debit. Metering is in 1cad40c7, gas
 evidence in 40f399fc, placement replay in e3026fdb. Final WASM 52186183.
-The next step is the energy sweep receipt, followed by #470 on an idle
-machine. The first two host windows did not qualify. No performance
-tuning or change of thresholds. Keep #454 and #457 separate.
+Final viewer b2e998f1. All 490 native tests passed, 7 ignored. Nine
+browser suites passed. In the final full sweep, 117 of 1260 cases flag
+outside timing, down from 143. See docs/receipts/TEST-W3/energy/explained.json
+and http://127.0.0.1:8796/b/controls/w3/. Preserve raw flags and #454
+and #457 separately. No deployment.
+
+#470 remains blocked on host activity. Three idle windows recorded 180
+samples without a qualifying start. The standalone replay selected all
+298 original pairs. Its timings are excluded. No performance tuning.
+Next on a quiet Mac, follow the isolate.py and performance.py commands
+in tools/front-plane/README.md. Run the full sweep afterwards, then
+review.py and findings.py. Never feed noisy full-run timing directly to
+the final table. Keep the original 120% comparison.
 
 # TEST-W3 · 16 December 2026
 

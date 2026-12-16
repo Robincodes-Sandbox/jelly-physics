@@ -956,6 +956,355 @@
           64
         ]
       }
+    },
+    "energy": {
+      "stage": "energy",
+      "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
+      "runs": 1260,
+      "nonTiming": 117,
+      "flags": "energy/flags.json",
+      "groups": {
+        "identity": [
+          0,
+          138
+        ],
+        "mass": [
+          9,
+          1248
+        ],
+        "safety": [
+          0,
+          1248
+        ],
+        "thickness": [
+          0,
+          470
+        ],
+        "surface": [
+          0,
+          446
+        ],
+        "colour": [
+          1,
+          266
+        ],
+        "flux": [
+          57,
+          212
+        ],
+        "residence": [
+          20,
+          212
+        ],
+        "drain": [
+          0,
+          82
+        ],
+        "layer": [
+          0,
+          22
+        ],
+        "phase": [
+          7,
+          26
+        ],
+        "motion": [
+          58,
+          278
+        ],
+        "state": [
+          0,
+          114
+        ],
+        "mirror": [
+          0,
+          228
+        ],
+        "density": [
+          0,
+          1248
+        ],
+        "variants": [
+          0,
+          12
+        ],
+        "lake": [
+          0,
+          76
+        ],
+        "fuzz": [
+          0,
+          64
+        ]
+      }
+    }
+  },
+  "latest": {
+    "stage": "energy",
+    "runs": 1260,
+    "flags": 117,
+    "groups": {
+      "flux": 57,
+      "motion": 58,
+      "residence": 20,
+      "colour": 1,
+      "mass": 9,
+      "phase": 7
+    },
+    "timing": null,
+    "original": 395,
+    "details": "energy/explained.json",
+    "verdict": "WRONG",
+    "originalStatus": {
+      "awaiting idle host": 298,
+      "flagged": 151,
+      "passed this sweep": 36
+    },
+    "newCases": [],
+    "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
+    "gates": {
+      "commit": "b2e998f1",
+      "wasm": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
+      "native": {
+        "passed": 490,
+        "failed": 0,
+        "ignored": 7
+      },
+      "viewer": [
+        "viewer",
+        "volume",
+        "depth-visual",
+        "close-plane",
+        "upload",
+        "gelatin",
+        "workshop-motion",
+        "chamber-level",
+        "chamber-flow"
+      ],
+      "volumeCases": 30
+    },
+    "ledger": {
+      "pairs": 26,
+      "frames": 2196,
+      "airErrors": 0,
+      "evaporationErrors": 0,
+      "phaseErrors": 0,
+      "massFlags": 9
+    },
+    "extended": [
+      {
+        "label": "Original",
+        "key": "lake-02-chamber-0-water-300",
+        "raw": 0.09745130974227477,
+        "coupled": 0.3871017907181188,
+        "endPercent": 0.07406469672298416,
+        "fluidK": [
+          0.08436,
+          0.01094,
+          0.19525,
+          0.03208
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-15-chamber-0-water-300",
+        "raw": 0.025817028865324866,
+        "coupled": 0.12231819367993799,
+        "endPercent": 0.06783960857055918,
+        "fluidK": [
+          0.03937,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-02-none-0-water-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": 0.0,
+        "fluidK": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-02-none-0-water+jelly+oil-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": 0.0,
+        "fluidK": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-15-chamber-0-water+jelly+oil-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": -1.3484045173866135,
+        "fluidK": [
+          49.43186,
+          0.52483,
+          5.15719,
+          3.32477
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-05-chamber-2-water-300",
+        "raw": 1.4293481900202745,
+        "coupled": 0.20530855540530643,
+        "endPercent": -0.013526807244768027,
+        "fluidK": [
+          0.49614,
+          0.01164,
+          1.15102,
+          0.13807
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-15-chamber-2-water-300",
+        "raw": 0.0,
+        "coupled": 0.1124529395463239,
+        "endPercent": -1.8803938314333024,
+        "fluidK": [
+          0.34999,
+          0.01232,
+          1.5354,
+          0.19623
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-07-chamber-2-water-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": -0.11191138225405033,
+        "fluidK": [
+          1.9414,
+          0.03207,
+          2.69832,
+          0.13415
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-15-chamber-0-mercury+honey+water+oil-300",
+        "raw": 0.032854730596389214,
+        "coupled": 0.0,
+        "endPercent": -0.3533779347831936,
+        "fluidK": [
+          5.36348,
+          0.97197,
+          8.34951,
+          6.06939
+        ]
+      },
+      {
+        "label": "Original",
+        "key": "lake-07-chamber-0-mercury+honey+water+oil-300",
+        "raw": 0.23045554558572512,
+        "coupled": 0.11778018673830258,
+        "endPercent": -0.27028783532696665,
+        "fluidK": [
+          7.91732,
+          4.2794,
+          20.49836,
+          11.05221
+        ]
+      },
+      {
+        "label": "Repeat",
+        "key": "lake-05-chamber-2-water-300",
+        "raw": 1.5752857430819662,
+        "coupled": 0.20530855540530643,
+        "endPercent": -0.13843372042660163,
+        "fluidK": [
+          0.49614,
+          0.00501,
+          0.63153,
+          0.41352
+        ]
+      },
+      {
+        "label": "Follow-up",
+        "key": "lake-05-chamber-2-water-300",
+        "raw": 1.5752857430819662,
+        "coupled": 0.20530855540530643,
+        "endPercent": -0.13856468821405488,
+        "fluidK": [
+          0.49614,
+          0.00501,
+          0.63153,
+          0.41352
+        ]
+      },
+      {
+        "label": "Follow-up",
+        "key": "lake-07-chamber-0-mercury+honey+water+oil-300",
+        "raw": 0.1854767973518903,
+        "coupled": 0.1429468239423564,
+        "endPercent": -0.20857252092268713,
+        "fluidK": [
+          9.77475,
+          4.38624,
+          20.87798,
+          12.95583
+        ]
+      },
+      {
+        "label": "Follow-up",
+        "key": "lake-02-none-0-water+jelly+oil-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": 0.0,
+        "fluidK": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "Follow-up",
+        "key": "lake-15-chamber-0-water+jelly+oil-300",
+        "raw": 0.0,
+        "coupled": 0.0,
+        "endPercent": -1.1994458194769484,
+        "fluidK": [
+          48.91548,
+          0.3919,
+          3.97912,
+          1.88718
+        ]
+      }
+    ],
+    "energyUnits": "Recovery in percent of initial energy since tick 300, kinetic energy in joules.",
+    "extendedFlags": [
+      "lake-05-chamber-2-water-300"
+    ],
+    "evidence": {
+      "motion": "coverage/",
+      "transport": "transport/",
+      "transfer": "transfers/",
+      "energy": "energy/",
+      "timing": "timing/",
+      "baseline": "energy/baseline.json"
+    },
+    "timingEvidence": {
+      "selection": "timing/selection.json",
+      "cases": 298,
+      "idleSamples": 180,
+      "status": "Host busy. Standalone times excluded."
     }
   }
 }

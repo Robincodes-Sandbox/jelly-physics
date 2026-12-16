@@ -1,0 +1,1826 @@
+{
+  "flow-09-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          90,
+          606,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 90 vs 606 open. Raised control 660 vs 660."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          30,
+          100
+        ]
+      ],
+      "reason": "1 of 36 frames, worst at tick 35. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 30."
+    }
+  },
+  "flow-09-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          523,
+          2433,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 523 vs 2433 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          248,
+          560
+        ]
+      ],
+      "reason": "13 of 36 frames, worst at tick 20. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. open 403, detached 1023."
+    }
+  },
+  "flow-09-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          93,
+          609,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 93 vs 609 open. Raised control 660 vs 660."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          45,
+          120
+        ]
+      ],
+      "reason": "7 of 36 frames, worst at tick 33. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 210."
+    }
+  },
+  "flow-09-vessel-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          93,
+          320
+        ]
+      ],
+      "reason": "8 of 36 frames, worst at tick 19. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 465."
+    }
+  },
+  "flow-11-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          1,
+          628,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 1 vs 628 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-11-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          55,
+          2498,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 55 vs 2498 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-11-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          3,
+          632,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 3 vs 632 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-11-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          71,
+          2484,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 71 vs 2484 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-14-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          645,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 0 vs 645 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          154,
+          22,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 0 vs 645 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-14-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          646,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 0 vs 646 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          162,
+          22,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 0 vs 646 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-16-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          2,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-16-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2482,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2482 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          24,
+          161,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2482 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-16-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          54,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-16-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2634,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2634 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          176,
+          6,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2634 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-21-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          54,
+          607,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 54 vs 607 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-21-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          413,
+          2444,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 413 vs 2444 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          434,
+          720
+        ]
+      ],
+      "reason": "19 of 36 frames, worst at tick 25. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 2201, detached 1643."
+    }
+  },
+  "flow-21-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          39,
+          609,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 39 vs 609 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-21-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          492,
+          2414,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 492 vs 2414 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          558,
+          880
+        ]
+      ],
+      "reason": "19 of 36 frames, worst at tick 25. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 2573, detached 1860."
+    }
+  },
+  "flow-26-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          50,
+          606,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 50 vs 606 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-26-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          447,
+          2431,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 447 vs 2431 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          775,
+          1120
+        ]
+      ],
+      "reason": "20 of 36 frames, worst at tick 25. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 5549, detached 2108."
+    }
+  },
+  "flow-26-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          51,
+          606,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 51 vs 606 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-26-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          509,
+          2418,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 509 vs 2418 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          837,
+          1240
+        ]
+      ],
+      "reason": "19 of 36 frames, worst at tick 25. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 4278, detached 1922."
+    }
+  },
+  "flow-28-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          146,
+          44,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-28-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          503,
+          2458,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 503 vs 2458 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-28-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          157,
+          39,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-28-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          554,
+          2458,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, rate-dependent viscosity. Peak downstream 554 vs 2458 open. Raised control 2640 vs 2640."
+    }
+  },
+  "bank-30-ring-2": {
+    "colour": {
+      "detail": [
+        [
+          49.6667,
+          0
+        ]
+      ],
+      "reason": "The two 3 by 3 play-pixel patches contain different proportions of suspended beans."
+    }
+  },
+  "flow-32-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          5,
+          616,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 5 vs 616 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-32-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          116,
+          2442,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 116 vs 2442 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-32-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          7,
+          621,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 7 vs 621 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-32-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          151,
+          2433,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 151 vs 2433 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-33-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          30,
+          624,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 30 vs 624 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-33-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          375,
+          2451,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 375 vs 2451 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          682,
+          1080
+        ]
+      ],
+      "reason": "13 of 36 frames, worst at tick 32. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 2201, detached 1953."
+    }
+  },
+  "flow-33-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          31,
+          620,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 31 vs 620 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-33-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          364,
+          2435,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 364 vs 2435 open. Raised control 2640 vs 2640."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          465,
+          800
+        ]
+      ],
+      "reason": "15 of 36 frames, worst at tick 30. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. open 1426, detached 2170."
+    }
+  },
+  "flow-38-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          12,
+          644,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 12 vs 644 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-38-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          14,
+          644,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, viscous contact. Peak downstream 14 vs 644 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-39-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          0,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-39-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2640,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2640 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          41,
+          0,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2640 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-39-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          0,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-39-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2607,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2607 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          215,
+          33,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2607 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-49-vessel--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          0,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-49-vessel--1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2611,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2611 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          151,
+          30,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2611 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-49-vessel-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          660,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          5,
+          0,
+          660
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 660 open. Raised control 660 vs 660."
+    }
+  },
+  "flow-49-vessel-1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          2624,
+          36
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2624 open. Raised control 2640 vs 2640."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          153,
+          16,
+          2640
+        ]
+      ],
+      "reason": "Contact with vessel, cohesion and friction. Peak downstream 0 vs 2624 open. Raised control 2640 vs 2640."
+    }
+  },
+  "flow-50-vessel--1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          15,
+          120
+        ]
+      ],
+      "reason": "1 of 36 frames, worst at tick 31. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 15."
+    }
+  },
+  "pour-02-crate-beside-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          4,
+          360
+        ]
+      ],
+      "reason": "2 of 42 frames, worst at tick 39. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 5."
+    }
+  },
+  "pour-02-ring-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          8,
+          140
+        ]
+      ],
+      "reason": "1 of 42 frames, worst at tick 33. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 5, enclosed 3."
+    }
+  },
+  "pour-02-ring-onto-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          58,
+          480
+        ]
+      ],
+      "reason": "1 of 42 frames, worst at tick 24. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 58."
+    }
+  },
+  "pour-03-ring-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          15,
+          60
+        ]
+      ],
+      "reason": "15 of 42 frames, worst at tick 26. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. open 21, detached 45, enclosed 24."
+    }
+  },
+  "pour-03-ring-onto-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          93,
+          280
+        ]
+      ],
+      "reason": "5 of 42 frames, worst at tick 26. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 176, enclosed 33."
+    }
+  },
+  "pour-02-runner-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          20,
+          140
+        ]
+      ],
+      "reason": "5 of 42 frames, worst at tick 23. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 19, detached 13, enclosed 19."
+    }
+  },
+  "pour-03-runner-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          16,
+          240
+        ]
+      ],
+      "reason": "6 of 42 frames, worst at tick 27. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. open 5, detached 3, enclosed 26."
+    }
+  },
+  "pour-02-blob-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          10,
+          80
+        ]
+      ],
+      "reason": "3 of 42 frames, worst at tick 26. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 20."
+    }
+  },
+  "pour-02-blob-onto-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          50,
+          160
+        ]
+      ],
+      "reason": "4 of 42 frames, worst at tick 28. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. translucent 1, open 13, detached 5, enclosed 55."
+    }
+  },
+  "pour-03-blob-onto-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          15,
+          120
+        ]
+      ],
+      "reason": "7 of 42 frames, worst at tick 27. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 35."
+    }
+  },
+  "pour-03-blob-onto-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          24,
+          320
+        ]
+      ],
+      "reason": "12 of 42 frames, worst at tick 32. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. open 1, enclosed 139."
+    }
+  },
+  "move-02-runner-walk-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          3,
+          240
+        ]
+      ],
+      "reason": "2 of 60 frames, worst at tick 13. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 4."
+    }
+  },
+  "move-02-runner-walk-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          6,
+          960
+        ]
+      ],
+      "reason": "18 of 60 frames, worst at tick 11. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 47."
+    }
+  },
+  "move-02-runner-run-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          5,
+          240
+        ]
+      ],
+      "reason": "4 of 60 frames, worst at tick 20. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. translucent 1, enclosed 11."
+    }
+  },
+  "move-02-runner-run-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          15,
+          960
+        ]
+      ],
+      "reason": "11 of 60 frames, worst at tick 13. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 22, enclosed 11."
+    }
+  },
+  "move-02-runner-jump-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          3,
+          280
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 37. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 3."
+    }
+  },
+  "move-02-runner-jump-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          180,
+          1160
+        ]
+      ],
+      "reason": "9 of 60 frames, worst at tick 9. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. translucent 8, open 257, detached 1, enclosed 163."
+    }
+  },
+  "move-02-runner-land-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          4,
+          320
+        ]
+      ],
+      "reason": "3 of 60 frames, worst at tick 19. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. open 2, enclosed 6."
+    }
+  },
+  "move-02-runner-land-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          12,
+          1120
+        ]
+      ],
+      "reason": "7 of 60 frames, worst at tick 29. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. translucent 9, enclosed 18."
+    }
+  },
+  "move-02-runner-exit-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          19,
+          240
+        ]
+      ],
+      "reason": "7 of 60 frames, worst at tick 5. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. translucent 4, open 4, detached 4, enclosed 42."
+    }
+  },
+  "move-02-runner-exit-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          220,
+          960
+        ]
+      ],
+      "reason": "7 of 60 frames, worst at tick 8. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. translucent 28, open 430, detached 51, enclosed 215."
+    }
+  },
+  "move-02-crate-fall-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          4,
+          260
+        ]
+      ],
+      "reason": "3 of 60 frames, worst at tick 35. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 8."
+    }
+  },
+  "move-02-crate-fall-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          13,
+          1240
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 27. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 13."
+    }
+  },
+  "move-02-crate-drag-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          176,
+          320
+        ]
+      ],
+      "reason": "21 of 60 frames, worst at tick 4. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 1539."
+    }
+  },
+  "move-02-crate-drag-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          617,
+          960
+        ]
+      ],
+      "reason": "19 of 60 frames, worst at tick 6. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. translucent 60, open 4946, enclosed 1."
+    }
+  },
+  "move-02-crate-eject-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          67,
+          260
+        ]
+      ],
+      "reason": "8 of 60 frames, worst at tick 11. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. open 219, detached 2, enclosed 109."
+    }
+  },
+  "move-02-crate-eject-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          313,
+          960
+        ]
+      ],
+      "reason": "10 of 60 frames, worst at tick 9. The surface dips between the two banks and stays open above. Below 240 alpha, cumulative samples. translucent 25, open 785, detached 100, enclosed 390."
+    }
+  },
+  "move-02-ring-sleep-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          4,
+          440
+        ]
+      ],
+      "reason": "37 of 690 frames, worst at tick 339. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 70."
+    }
+  },
+  "through-02-runner-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          1,
+          600
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 17. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 1."
+    }
+  },
+  "through-05-chamber--1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          17,
+          160
+        ]
+      ],
+      "reason": "4 of 60 frames, worst at tick 18. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 35."
+    }
+  },
+  "through-05-chamber--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          40,
+          640
+        ]
+      ],
+      "reason": "15 of 60 frames, worst at tick 12. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 513."
+    }
+  },
+  "through-05-chamber-1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          20,
+          180
+        ]
+      ],
+      "reason": "17 of 60 frames, worst at tick 12. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 147."
+    }
+  },
+  "through-05-chamber-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          40,
+          480
+        ]
+      ],
+      "reason": "9 of 60 frames, worst at tick 13. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 332."
+    }
+  },
+  "through-05-runner--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          6,
+          520
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 11. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 6."
+    }
+  },
+  "through-05-runner-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          8,
+          720
+        ]
+      ],
+      "reason": "2 of 60 frames, worst at tick 8. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 11."
+    }
+  },
+  "through-03-chamber--1-1": {
+    "flux": {
+      "detail": [
+        [
+          40,
+          220,
+          56
+        ]
+      ],
+      "reason": "Contact with chamber, friction. Peak downstream 40 vs 220 open. Raised control 600 vs 600."
+    },
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          6,
+          60
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 39. Partial opacity on the sheet or silhouette. Below 240 alpha, cumulative samples. translucent 6."
+    }
+  },
+  "through-03-chamber--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          6,
+          400
+        ]
+      ],
+      "reason": "9 of 60 frames, worst at tick 32. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 28."
+    }
+  },
+  "through-03-chamber-1-1": {
+    "flux": {
+      "detail": [
+        [
+          54,
+          218,
+          56
+        ]
+      ],
+      "reason": "Contact with chamber, friction. Peak downstream 54 vs 218 open. Raised control 600 vs 600."
+    }
+  },
+  "through-03-chamber-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          16,
+          400
+        ]
+      ],
+      "reason": "13 of 60 frames, worst at tick 38. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 91."
+    }
+  },
+  "through-03-runner--1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          318,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 0 vs 318 open. Raised control 600 vs 600."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          169,
+          127,
+          600
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 0 vs 318 open. Raised control 600 vs 600."
+    }
+  },
+  "through-03-runner--1-2": {
+    "flux": {
+      "detail": [
+        [
+          19,
+          1257,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 19 vs 1257 open. Raised control 2400 vs 2400."
+    }
+  },
+  "through-03-runner-1-1": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          316,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 0 vs 316 open. Raised control 600 vs 600."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          213,
+          129,
+          600
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 0 vs 316 open. Raised control 600 vs 600."
+    }
+  },
+  "through-03-runner-1-2": {
+    "flux": {
+      "detail": [
+        [
+          38,
+          1263,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, friction. Peak downstream 38 vs 1263 open. Raised control 2400 vs 2400."
+    }
+  },
+  "through-15-chamber--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          6,
+          1000
+        ]
+      ],
+      "reason": "4 of 60 frames, worst at tick 41. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. translucent 2, enclosed 13."
+    }
+  },
+  "through-15-chamber-1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          8,
+          240
+        ]
+      ],
+      "reason": "4 of 60 frames, worst at tick 20. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 27."
+    }
+  },
+  "through-15-chamber-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          11,
+          960
+        ]
+      ],
+      "reason": "11 of 60 frames, worst at tick 37. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 61."
+    }
+  },
+  "through-15-runner--1-1": {
+    "flux": {
+      "detail": [
+        [
+          92,
+          384,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, viscous contact. Peak downstream 92 vs 384 open. Raised control 600 vs 600."
+    }
+  },
+  "through-15-runner--1-2": {
+    "flux": {
+      "detail": [
+        [
+          242,
+          1475,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, viscous contact. Peak downstream 242 vs 1475 open. Raised control 2400 vs 2400."
+    }
+  },
+  "through-15-runner-1-1": {
+    "flux": {
+      "detail": [
+        [
+          92,
+          384,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, viscous contact. Peak downstream 92 vs 384 open. Raised control 600 vs 600."
+    }
+  },
+  "through-15-runner-1-2": {
+    "flux": {
+      "detail": [
+        [
+          305,
+          1475,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, viscous contact. Peak downstream 305 vs 1475 open. Raised control 2400 vs 2400."
+    }
+  },
+  "through-54-chamber--1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          1,
+          260
+        ]
+      ],
+      "reason": "2 of 60 frames, worst at tick 12. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 2."
+    }
+  },
+  "through-54-chamber--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          5,
+          1160
+        ]
+      ],
+      "reason": "3 of 60 frames, worst at tick 20. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 9."
+    }
+  },
+  "through-54-chamber-1-1": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          1,
+          280
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 13. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 1."
+    }
+  },
+  "through-54-chamber-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          12,
+          1200
+        ]
+      ],
+      "reason": "14 of 60 frames, worst at tick 25. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 98."
+    }
+  },
+  "through-54-runner--1-1": {
+    "flux": {
+      "detail": [
+        [
+          53,
+          327,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 53 vs 327 open. Raised control 600 vs 600."
+    }
+  },
+  "through-54-runner--1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          3,
+          360
+        ]
+      ],
+      "reason": "2 of 60 frames, worst at tick 10. A sheet has air beneath it. This may include detached rows. Below 240 alpha, cumulative samples. detached 3, enclosed 1."
+    }
+  },
+  "through-54-runner-1-1": {
+    "flux": {
+      "detail": [
+        [
+          45,
+          327,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 45 vs 327 open. Raised control 600 vs 600."
+    }
+  },
+  "through-54-runner-1-2": {
+    "motion": {
+      "detail": [
+        [
+          "missing under flanks",
+          3,
+          480
+        ]
+      ],
+      "reason": "1 of 60 frames, worst at tick 14. Opaque above and below within four pixels. The check cannot distinguish bubbles from gaps in the projection. Below 240 alpha, cumulative samples. enclosed 3."
+    }
+  },
+  "through-28-runner--1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          180,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 0 vs 180 open. Raised control 2400 vs 2400."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          605,
+          606,
+          2400
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 0 vs 180 open. Raised control 2400 vs 2400."
+    }
+  },
+  "through-28-runner-1-2": {
+    "flux": {
+      "detail": [
+        [
+          0,
+          141,
+          60
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 0 vs 141 open. Raised control 2400 vs 2400."
+    },
+    "residence": {
+      "detail": [
+        [
+          null,
+          635,
+          631,
+          2400
+        ]
+      ],
+      "reason": "Contact with runner, rate-dependent viscosity. Peak downstream 0 vs 141 open. Raised control 2400 vs 2400."
+    }
+  },
+  "change-46-ring-1": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          0,
+          "source blocked"
+        ]
+      ],
+      "reason": "Blocked source. The gas stock balances but the requested source emitted nothing."
+    },
+    "phase": {
+      "detail": [
+        [
+          null,
+          0,
+          "",
+          ""
+        ]
+      ],
+      "reason": "Source occluded by the coarse ring mask."
+    }
+  },
+  "change-47-ring-1": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          5,
+          "stock 47"
+        ],
+        [
+          "open",
+          8,
+          "stock 47"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    },
+    "phase": {
+      "detail": [
+        [
+          5,
+          null,
+          "47,8",
+          "47"
+        ]
+      ],
+      "reason": "Different event onset near the breakable wall."
+    }
+  },
+  "change-47-ring-2": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          6,
+          "stock 47"
+        ],
+        [
+          "open",
+          8,
+          "stock 47"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    },
+    "phase": {
+      "detail": [
+        [
+          6,
+          null,
+          "47,8",
+          "47"
+        ]
+      ],
+      "reason": "Different event onset near the breakable wall."
+    }
+  },
+  "change-49-ring-1": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          5,
+          "stock 49"
+        ],
+        [
+          "open",
+          5,
+          "stock 49"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    },
+    "phase": {
+      "detail": [
+        [
+          5,
+          5,
+          "49,8",
+          "49"
+        ]
+      ],
+      "reason": "Gravel from the damaged wall changes the observed set of products."
+    }
+  },
+  "change-49-ring-2": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          5,
+          "stock 49"
+        ],
+        [
+          "open",
+          5,
+          "stock 49"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    },
+    "phase": {
+      "detail": [
+        [
+          5,
+          5,
+          "49,8",
+          "49"
+        ]
+      ],
+      "reason": "Gravel from the damaged wall changes the observed set of products."
+    }
+  },
+  "change-48-ring-1": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          5,
+          "stock 48"
+        ],
+        [
+          "open",
+          5,
+          "stock 48"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    }
+  },
+  "change-48-ring-2": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          5,
+          "stock 48"
+        ],
+        [
+          "open",
+          5,
+          "stock 48"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    }
+  },
+  "change-50-ring-1": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          10,
+          "stock 1",
+          "stock 7"
+        ],
+        [
+          "open",
+          10,
+          "stock 1",
+          "stock 7"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    }
+  },
+  "change-50-ring-2": {
+    "mass": {
+      "detail": [
+        [
+          "object",
+          10,
+          "stock 1",
+          "stock 7"
+        ],
+        [
+          "open",
+          10,
+          "stock 1",
+          "stock 7"
+        ]
+      ],
+      "reason": "Reagent consumed without an independent mass tally. See rock, body and product inventory by tick."
+    }
+  },
+  "contact-07-ring-water-1": {
+    "phase": {
+      "detail": [
+        [
+          26,
+          15,
+          "2,7",
+          "2,7"
+        ]
+      ],
+      "reason": "Water exposure changes when the wall redirects the two materials."
+    }
+  },
+  "contact-07-ring-water-2": {
+    "phase": {
+      "detail": [
+        [
+          29,
+          18,
+          "2,32,7",
+          "2,32,7"
+        ]
+      ],
+      "reason": "Water exposure changes when the wall redirects the two materials."
+    }
+  }
+}

@@ -97,3 +97,100 @@ Geometry includes pixel, two, wide, nested, stack, gap, legacy, saved, placed, s
 | 53 | barrel staves | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-53.json) |
 | 54 | jelly | liquid, viscous, aqueous, gel, shear | bank, drain, edit, flow, geometry, lake, layer, single, through | FAIL | [data](../receipts/TEST-W3/id-54.json) |
 | 55 | gelatin membrane | solid, gel | fixed, single | PASS | [data](../receipts/TEST-W3/id-55.json) |
+
+## Follow-up sweeps
+
+All thresholds above are unchanged. The first table and material matrix preserve the original sweep. Each later stage retains both raw sample archives by quality. The performance row uses only isolated repeats.
+
+| Stage | Runs | Flagged outside timing | Evidence |
+|---|---|---|---|
+| transport | 1260 | 139 | [Sweep](../receipts/TEST-W3/transport/sweep.json) |
+| boundaries | 1260 | 128 | [Sweep](../receipts/TEST-W3/boundaries/sweep.json) |
+| coverage | 1260 | 122 | [Sweep](../receipts/TEST-W3/coverage/sweep.json) |
+| meters | 1260 | 117 | [Sweep](../receipts/TEST-W3/meters/sweep.json) |
+| transfers | 1260 | 118 | [Sweep](../receipts/TEST-W3/transfers/sweep.json) |
+| energy | 1260 | 117 | [Sweep](../receipts/TEST-W3/energy/sweep.json) |
+
+| Check | Latest flagged / tested | Evidence |
+|---|---|---|
+| identity | 0 / 138 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| mass | 9 / 1248 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| safety | 0 / 1248 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| thickness | 0 / 470 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| surface | 0 / 446 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| colour | 1 / 266 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| flux | 57 / 212 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| residence | 20 / 212 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| drain | 0 / 82 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| layer | 0 / 22 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| phase | 7 / 26 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| motion | 58 / 278 | [Details](../receipts/TEST-W3/energy/explained.json) |
+| state | 0 / 114 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| mirror | 0 / 228 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| density | 0 / 1248 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| performance | Pending idle window | [Details](../receipts/TEST-W3/timing/) |
+| variants | 0 / 12 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| lake | 0 / 76 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+| fuzz | 0 / 64 | [Details](../receipts/TEST-W3/energy/sweep.json) |
+
+## Latest per material
+
+A multi-material run contributes to every named input. Counts exclude unverified timings. [Original flagged cases by rule](../receipts/TEST-W3/energy/baseline.json).
+
+| ID | Material | Flagged / tested | Rules |
+|---|---|---|---|
+| 1 | rock | 0 / 4 | Pass |
+| 2 | water | 26 / 218 | motion, phase |
+| 3 | sand | 13 / 104 | flux, motion, residence |
+| 4 | brine | 0 / 30 | Pass |
+| 5 | oil | 6 / 122 | motion |
+| 6 | crude | 0 / 16 | Pass |
+| 7 | lava | 2 / 38 | phase |
+| 8 | gravel | 0 / 52 | Pass |
+| 9 | soil | 4 / 18 | flux, motion |
+| 10 | loam | 0 / 14 | Pass |
+| 11 | snow | 4 / 32 | flux |
+| 12 | wood | 0 / 4 | Pass |
+| 13 | brick | 0 / 4 | Pass |
+| 14 | tar | 2 / 14 | flux, residence |
+| 15 | honey | 7 / 106 | flux, motion |
+| 16 | ice | 4 / 20 | flux, residence |
+| 17 | salt | 0 / 14 | Pass |
+| 18 | plaster | 0 / 4 | Pass |
+| 19 | concrete | 0 / 4 | Pass |
+| 20 | steel | 0 / 4 | Pass |
+| 21 | turf | 4 / 14 | flux, motion |
+| 22 | packed sand | 0 / 4 | Pass |
+| 23 | packed soil | 0 / 4 | Pass |
+| 24 | sod | 0 / 4 | Pass |
+| 25 | packed gravel | 0 / 4 | Pass |
+| 26 | loose soil | 4 / 14 | flux, motion |
+| 27 | mercury | 0 / 42 | Pass |
+| 28 | oobleck | 6 / 38 | flux, residence |
+| 29 | liquid nitrogen | 0 / 16 | Pass |
+| 30 | baked beans | 1 / 14 | colour |
+| 31 | bean | 0 / 14 | Pass |
+| 32 | basalt | 4 / 14 | flux |
+| 33 | foam | 4 / 20 | flux, motion |
+| 34 | bromine | 0 / 14 | Pass |
+| 35 | clerici solution | 0 / 18 | Pass |
+| 36 | galinstan | 0 / 18 | Pass |
+| 37 | flour | 0 / 16 | Pass |
+| 38 | molten glass | 2 / 18 | flux |
+| 39 | glass | 4 / 16 | flux, residence |
+| 40 | orange juice | 0 / 14 | Pass |
+| 41 | creamed corn | 0 / 14 | Pass |
+| 42 | corn kernel | 0 / 18 | Pass |
+| 43 | coffee | 0 / 14 | Pass |
+| 44 | engine oil | 0 / 16 | Pass |
+| 45 | purple sea | 0 / 14 | Pass |
+| 46 | steam | 1 / 20 | mass, phase |
+| 47 | gunpowder | 2 / 18 | mass, phase |
+| 48 | nitroglycerin | 2 / 18 | mass |
+| 49 | c4 | 6 / 20 | flux, mass, phase, residence |
+| 50 | thermite | 3 / 16 | mass, motion |
+| 51 | sandbox boundary | 0 / 4 | Pass |
+| 52 | crate boards | 0 / 4 | Pass |
+| 53 | barrel staves | 0 / 4 | Pass |
+| 54 | jelly | 8 / 78 | flux, motion |
+| 55 | gelatin membrane | 0 / 4 | Pass |
