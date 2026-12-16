@@ -220,7 +220,7 @@ impl GpuView {
         self.sim.bodies.set_puppet_matter(
             id,
             PuppetMatter {
-                depth: jp_materials::BodyDepth::HalfWide,
+                depth: jp_materials::BodyDepth::Standing { contact_px: jp_play::runner::FOOT_CONTACT_PX },
                 mass_kg: kg,
                 inertia_kg_m2: kg * (12. * self.play_density() as f32 * s).powi(2),
                 spin_rad_s: 0.,

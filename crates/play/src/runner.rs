@@ -1,5 +1,6 @@
 //! A single playable sprite. The same sampled cells supply the contact queries and the matter mask (ADR 0134).
 mod footing;
+pub use footing::FOOT_CONTACT_PX;
 mod motion;
 
 const ATLAS: &[u8; 6 * 26 * 36 * 4] = include_bytes!("../../../data/runner/cells.rgba");

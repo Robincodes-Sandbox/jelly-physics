@@ -17,8 +17,8 @@ then the whole tank. Record the turns. Refuse to certify a dam if a
 single-pixel spur could change the result. This measures connectivity,
 not the energy needed to climb to the rim.
 
-The HIGH player lets 1,100 and 1,133 water samples through in 60 steps,
-1,075 and 1,053 for oil, against 2,400 raised. HalfWide puts solid bars
+The HIGH player lets 1,100 and 1,096 water samples through in 60 steps,
+1,080 and 1,046 for oil in the full W3 sweep, against 2,400 raised. HalfWide puts solid bars
 across the silhouette. Their spacing is comparable to the sprite width.
 The apparent aperture changes with pose and alignment even when the
 depth fraction is constant. Test replacing the bars with the connected
@@ -26,6 +26,24 @@ half section already used by the chamber (0149). Keep the same outline,
 load, actor collisions and reaction impulse. Check both directions,
 both densities, the other player materials and Workshop movement.
 Reject any shortcut that changes source speed, counts or the exit gate.
+
+## Initial state of a wading player
+
+With the section open, the HIGH wading fixture measured a 7 px wake
+at frame 16 (limit 6). The rectangle brush omitted every sample across
+the standing player. A freshly filled tank therefore started with a
+player-shaped void even in the connected half. Match initial occupancy
+to available volume in the actor section using two diagonal samples
+per full 2 by 2 cell. Respect every full stop. Keep sealed vessel and
+chamber placement exclusion, live pours and existing particles intact.
+
+## Bearing on loose ground
+
+A connected section down to the last foot pixel let the HIGH walker
+drive into a soil ridge. It climbed only 1.32 px of 21.74. Keep the
+existing stops in the boot contact band, including the seven play pixels
+of step reach and the three rows that detect a tall face (0142). Apply the connected section to
+the rest of the silhouette. Verify the walk and the pulse together.
 
 ## CPU backport
 

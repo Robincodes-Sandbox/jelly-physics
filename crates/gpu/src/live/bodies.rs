@@ -125,6 +125,10 @@ impl Stamps {
 }
 
 impl Live {
+    pub(super) fn standing_section(&self, owner: u32) -> bool {
+        owner >= 2 && self.stamps.slots.get((owner - 2) as usize).is_some_and(|b| matches!(b.depth, BodyDepth::Standing { .. }))
+    }
+
     /// Mark just the controlled silhouette for a locator under opaque liquid (terrain tag 253).
     pub fn locate_under_liquid(&mut self, id: Option<u32>) {
         if self.stamps.locator != id {
@@ -314,7 +318,12 @@ impl Live {
                         let i = (by * pw + bx) as usize;
                         // Load the entire footprint, including the space shared with loose matter.
                         // Never clear another body's stop to open a passage through this one.
-                        let thin = depth == BodyDepth::HalfTall;
+                        // Keep grain contacts in the boot probes. Pitch is two play pixels (ADR 0155).
+                        let thin = match depth {
+                            BodyDepth::HalfTall => true,
+                            BodyDepth::Standing { contact_px } => v >= (contact_px * pitch / 2) as f32,
+                            _ => false,
+                        };
                         let solid = !thin && (depth == BodyDepth::Full || depth.blocks(bx / pitch, by / pitch));
                         if solid || g.body[i] == 0 {
                             if thin {

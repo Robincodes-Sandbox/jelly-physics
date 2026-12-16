@@ -2,6 +2,8 @@
 use super::{Cell, Runner};
 
 const STEP_PX: i32 = 7;
+/// The highest toe probe includes the three packed rows above a climbable step.
+pub const FOOT_CONTACT_PX: i32 = STEP_PX + 3;
 pub(super) const TOE_PX: i32 = 11;
 const NO_BED: i32 = -100;
 
@@ -30,11 +32,11 @@ impl Runner {
         let mut levels = [-TOE_PX, -8, -4, 0, 4, 8, TOE_PX].map(|u| {
             // A tall face cannot be climbed one step each tick. Require a crest
             // within reach, with filled rows supporting it from below.
-            let mut samples = [(0, 0); 17];
+            let mut samples = [(0, 0); (FOOT_CONTACT_PX + 7) as usize];
             for (i, sample) in samples.iter_mut().enumerate() {
                 *sample = row(u, i as i32 - 6);
             }
-            if samples[14..].iter().all(|r| r.0 >= 2) {
+            if samples[(STEP_PX + 7) as usize..].iter().all(|r| r.0 >= 2) {
                 if u.abs() == TOE_PX {
                     blocked[usize::from(u > 0)] = true;
                 }

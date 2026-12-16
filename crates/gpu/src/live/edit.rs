@@ -334,9 +334,11 @@ impl Live {
                 if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph {
                     continue;
                 }
-                // The brush respects the whole body, even where material can flow past it.
+                // A rectangular fill occupies the connected half in front of the player (ADR 0155).
+                // Leave sealed chambers and full-depth stops untouched.
                 let i = (by * g.w as i32 + bx) as usize;
-                if g.at(i) != 0 || g.kg[i] > 0.0 {
+                let shared = (bx ^ by) & 1 == 0 && self.standing_section(g.close[i]);
+                if g.at(i) != 0 || (g.kg[i] > 0.0 && !shared) {
                     continue;
                 }
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));

@@ -14,6 +14,10 @@ pub enum BodyDepth {
     Full,
     HalfWide,
     HalfTall,
+    /// Discrete contact over the foot probes, a continuous half section above (ADR 0155).
+    Standing {
+        contact_px: i32,
+    },
 }
 
 impl BodyDepth {
@@ -22,7 +26,7 @@ impl BodyDepth {
     pub fn blocks(self, x: i32, y: i32) -> bool {
         match self {
             Self::Full => true,
-            Self::HalfWide => x % 8 >= 2 && y % 6 >= 2,
+            Self::HalfWide | Self::Standing { .. } => x % 8 >= 2 && y % 6 >= 2,
             // Centre the horizontal opening on the tile seam. This shares
             // the shallowest crossing between adjacent rows of cores.
             Self::HalfTall => x % 6 >= 2 && (1..7).contains(&(y % 8)),

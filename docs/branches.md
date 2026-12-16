@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#467. Run water or oil past the player at HIGH. Check the wake while wading and walk up a sand bank. Compare the paired pulses and collision paths in w3/paths/.
+
 #458. Try dragging a crate through water, lowering the pool around a honey chamber and pouring oil over a box inside a ring. The TEST-W3 report in w3/ includes paired frames, transport, evaporation, 20 s energy traces and repeat commands. See docs/receipts/TEST-W3.json and tools/front-plane/README.md.
 
 #463. Drop equal-size oil, honey and lava chambers in a deep lake. Compare late motion against empty and layered controls with the lake recipes in tools/front-plane/.
