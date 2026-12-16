@@ -1761,10 +1761,10 @@
     "after": {
       "cases": 1248,
       "frames": 24966,
-      "seams": 180806,
-      "strands": 136148,
-      "rawSeams": 199624,
-      "rawStrands": 145827
+      "seams": 181566,
+      "strands": 135047,
+      "rawSeams": 200712,
+      "rawStrands": 145276
     },
     "frame35": {
       "before": {
@@ -1793,7 +1793,7 @@
       },
       "after": {
         "1": {
-          "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+          "sha": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99",
           "count": {
             "3": 660
           },
@@ -1804,7 +1804,7 @@
           "rawStrands": 5
         },
         "2": {
-          "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+          "sha": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99",
           "count": {
             "3": 2640
           },
@@ -1816,7 +1816,19 @@
         }
       }
     },
-    "scope": "Matched inspector samples only. Preserve the W3 verdict and review queues. Timing not isolated."
+    "scope": "Matched inspector samples only. Preserve the W3 verdict and review queues. Timing not isolated.",
+    "builds": [
+      "22c76aa1",
+      "c5322cd8"
+    ],
+    "flankReplay": {
+      "ticket": 464,
+      "file": "wake/flanks.json",
+      "motionBefore": 54,
+      "motionAfter": 56,
+      "nonTimingCasesBefore": 100,
+      "nonTimingCasesAfter": 102
+    }
   },
   "stride": {
     "ticket": 478,

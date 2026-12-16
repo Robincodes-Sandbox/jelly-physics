@@ -1,0 +1,166 @@
+{
+  "move-02-runner-land-1": {
+    "before": [],
+    "after": [
+      {
+        "t": 18,
+        "missing": 1,
+        "supported": 300,
+        "gaps": {
+          "translucent": 1,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        }
+      }
+    ],
+    "repeatBefore": [
+      {
+        "t": 18,
+        "missing": 1,
+        "supported": 260,
+        "gaps": {
+          "translucent": 1,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        }
+      },
+      {
+        "t": 24,
+        "missing": 2,
+        "supported": 80,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 2
+        }
+      }
+    ],
+    "repeatAfter": [
+      {
+        "t": 18,
+        "missing": 2,
+        "supported": 260,
+        "gaps": {
+          "translucent": 1,
+          "open": 1,
+          "detached": 0,
+          "enclosed": 0
+        }
+      },
+      {
+        "t": 21,
+        "missing": 1,
+        "supported": 220,
+        "gaps": {
+          "translucent": 1,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        }
+      },
+      {
+        "t": 25,
+        "missing": 1,
+        "supported": 220,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        }
+      }
+    ]
+  },
+  "move-02-crate-fall-1": {
+    "before": [],
+    "after": [
+      {
+        "t": 27,
+        "missing": 1,
+        "supported": 120,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        }
+      },
+      {
+        "t": 36,
+        "missing": 9,
+        "supported": 60,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 9
+        }
+      }
+    ],
+    "repeatBefore": [
+      {
+        "t": 28,
+        "missing": 1,
+        "supported": 100,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        }
+      }
+    ],
+    "repeatAfter": []
+  },
+  "through-05-runner--1-2": {
+    "before": [],
+    "after": [
+      {
+        "t": 24,
+        "missing": 16,
+        "supported": 400,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 16
+        }
+      }
+    ],
+    "repeatBefore": [
+      {
+        "t": 24,
+        "missing": 16,
+        "supported": 400,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 16
+        }
+      }
+    ],
+    "repeatAfter": []
+  },
+  "through-54-runner-1-2": {
+    "before": [],
+    "after": [
+      {
+        "t": 24,
+        "missing": 1,
+        "supported": 520,
+        "gaps": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        }
+      }
+    ],
+    "repeatBefore": [],
+    "repeatAfter": []
+  }
+}

@@ -29,9 +29,13 @@ table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-colla
 <tbody><tr><td>LOW</td><td>123 → 11</td><td>11 → 2</td><td>394 → 394</td><td>660</td></tr>
 <tr><td>HIGH</td><td>345 → 20</td><td>43 → 12</td><td>1,626 → 1,626</td><td>2,640</td></tr></tbody></table></section>
 <h2>W3 · matched samples</h2>
-<p>Each run scored at the same ticks before and after. The lake samples every fifth tick. The 12 interface checks have no comparable grid. Counts are marked pixels across time, so a stationary line can contribute on many frames.</p>
+<p>The baseline (22c76aa1) and combined fix (c5322cd8) use the same cases and ticks. The lake samples every fifth tick. The 12 interface checks have no comparable grid. Counts are marked pixels across time, so a stationary line can contribute on many frames.</p>
 <section><table><thead><tr><th>Set</th><th>Runs</th><th>Frames</th><th>Seams</th><th>Strands</th></tr></thead>
 <tbody id="matrix"></tbody></table></section>
+<h2>Where flags remain</h2>
+<p>Motion flags rose from 54 to 56 of 278 tests. The leftward sand and gravel pulses cleared. Four scenes with water, oil or jelly flagged in the combined run. In <a href="flanks.json">a separate replay</a> three of those four also flagged on the baseline, and only the water landing flagged on the combined build. The result varies between runs.</p>
+<p>Across all W3 rules except timing, 102 of 1,260 cases flagged, up from 100. Moving objects and lake scenes also have more marker pixels. The counts above measure a net reduction across the suite.</p>
+<p>The extra inspector draw affects timing. Use this run to compare the picture only. Other W3 flags still appear in the original verdicts.</p>
 <p><a href="frame.json">Frame data</a> · <a href="matrix.json">Matrix and original verdicts</a> · <a href="markers.json.gz">Per-frame counts (gzip)</a> · <a href="../paths/">Flow cases for review</a></p>
 <script>
 const el=id=>document.getElementById(id);

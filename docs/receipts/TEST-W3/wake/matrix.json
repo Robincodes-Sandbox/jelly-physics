@@ -235,23 +235,23 @@
     }
   },
   "after": {
-    "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+    "sha": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99",
     "groups": {
       "all": {
         "cases": 1248,
         "frames": 24966,
-        "seams": 180806,
-        "strands": 136148,
-        "rawSeams": 199624,
-        "rawStrands": 145827
+        "seams": 181566,
+        "strands": 135047,
+        "rawSeams": 200712,
+        "rawStrands": 145276
       },
       "low": {
         "cases": 624,
         "frames": 12483,
-        "seams": 53140,
-        "strands": 26162,
-        "rawSeams": 59465,
-        "rawStrands": 28368
+        "seams": 51508,
+        "strands": 24803,
+        "rawSeams": 57953,
+        "rawStrands": 26931
       },
       "single": {
         "cases": 110,
@@ -264,10 +264,10 @@
       "high": {
         "cases": 624,
         "frames": 12483,
-        "seams": 127666,
-        "strands": 109986,
-        "rawSeams": 140159,
-        "rawStrands": 117459
+        "seams": 130058,
+        "strands": 110244,
+        "rawSeams": 142759,
+        "rawStrands": 118345
       },
       "fixed": {
         "cases": 28,
@@ -288,10 +288,10 @@
       "flow": {
         "cases": 164,
         "frames": 5904,
-        "seams": 123945,
-        "strands": 113184,
-        "rawSeams": 133546,
-        "rawStrands": 119606
+        "seams": 124425,
+        "strands": 112784,
+        "rawSeams": 134220,
+        "rawStrands": 119810
       },
       "drain": {
         "cases": 82,
@@ -320,58 +320,58 @@
       "pour": {
         "cases": 40,
         "frames": 1680,
-        "seams": 6835,
-        "strands": 1251,
-        "rawSeams": 10472,
-        "rawStrands": 1455
+        "seams": 6773,
+        "strands": 1271,
+        "rawSeams": 10397,
+        "rawStrands": 1465
       },
       "edit": {
         "cases": 112,
         "frames": 1008,
-        "seams": 206,
-        "strands": 1,
-        "rawSeams": 206,
-        "rawStrands": 1
+        "seams": 208,
+        "strands": 2,
+        "rawSeams": 208,
+        "rawStrands": 2
       },
       "move": {
         "cases": 26,
         "frames": 2820,
-        "seams": 6526,
-        "strands": 3290,
-        "rawSeams": 6825,
-        "rawStrands": 3461
+        "seams": 7047,
+        "strands": 3968,
+        "rawSeams": 7300,
+        "rawStrands": 4163
       },
       "fuzz": {
         "cases": 64,
         "frames": 768,
-        "seams": 748,
-        "strands": 240,
-        "rawSeams": 756,
-        "rawStrands": 256
+        "seams": 752,
+        "strands": 243,
+        "rawSeams": 760,
+        "rawStrands": 259
       },
       "through": {
         "cases": 48,
         "frames": 2880,
-        "seams": 11835,
-        "strands": 9509,
-        "rawSeams": 16391,
-        "rawStrands": 10555
+        "seams": 10412,
+        "strands": 7144,
+        "rawSeams": 14942,
+        "rawStrands": 8202
       },
       "change": {
         "cases": 24,
         "frames": 1008,
-        "seams": 11521,
-        "strands": 2619,
-        "rawSeams": 11829,
-        "rawStrands": 4262
+        "seams": 11080,
+        "strands": 2353,
+        "rawSeams": 11422,
+        "rawStrands": 3859
       },
       "contact": {
         "cases": 2,
         "frames": 90,
-        "seams": 767,
-        "strands": 70,
-        "rawSeams": 769,
-        "rawStrands": 70
+        "seams": 724,
+        "strands": 125,
+        "rawSeams": 734,
+        "rawStrands": 125
       },
       "reset": {
         "cases": 2,
@@ -384,10 +384,10 @@
       "lake": {
         "cases": 76,
         "frames": 4636,
-        "seams": 15063,
-        "strands": 2384,
-        "rawSeams": 15470,
-        "rawStrands": 2561
+        "seams": 16785,
+        "strands": 3557,
+        "rawSeams": 17369,
+        "rawStrands": 3791
       }
     },
     "originalJudge": {
@@ -432,11 +432,11 @@
         22
       ],
       "phase": [
-        6,
+        7,
         26
       ],
       "motion": [
-        52,
+        56,
         278
       ],
       "state": [
@@ -452,7 +452,7 @@
         1248
       ],
       "performance": [
-        211,
+        227,
         1060
       ],
       "variants": [
