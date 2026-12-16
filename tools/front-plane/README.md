@@ -34,3 +34,11 @@ node tools/front-plane/transfers.mjs target/reactions
 ```
 
 The second command requires both densities and writes cases.json and totals.json under the transfers receipt. It can also read a complete run.
+
+Measure only the original timing selection on a quiet Mac. This starts one browser at a time. The scheduler waits for two successive samples with CPU idle at least 85% and GPU use at most 15%. If the host stays busy it fails without publishing a result. IDLE_SAMPLES sets the maximum wait in samples. Every trial must include the original 298 keys and meet the safety guards. A repeat exceeds the original 120% bound at least twice in three trials.
+
+```sh
+python3.12 tools/front-plane/isolate.py http://127.0.0.1:8796/ target/isolated
+python3.12 tools/front-plane/performance.py target/isolated
+cp tools/front-plane/timing.html docs/receipts/TEST-W3/timing/index.html
+```

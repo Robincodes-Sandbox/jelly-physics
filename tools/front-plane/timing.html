@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isolated timing · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1060px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+p{max-width:80ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}input,code{background:#1b2531;color:inherit;max-width:100%;padding:9px;border:1px solid #425266}code{display:block;user-select:all}
+</style>
+<a href="../">Experiments</a> / #470
+<h1>Isolated frame times</h1>
+<p id="tally"></p><p id="method"></p>
+<p>Each pair shows the object and open medians in milliseconds. Rows are sorted by the median extra time. Short frames can have high ratios for small absolute differences. Select the recipe to get its replay command.</p>
+<p id="setup"></p>
+<p><label>Filter by material, quality or scenario <input id="filter" type="search"></label></p>
+<div class="wrap"><table><thead><tr><th>Recipe</th><th>Extra ms</th><th>Ratio</th><th>Trial 1</th><th>Trial 2</th><th>Trial 3</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><a href="survivors.json">Repeated flags</a> · <a href="machine.json">Host load</a> · <a href="measurement.json">Summary</a></p>
+<script type="module">
+const get=id=>document.getElementById(id),load=async file=>(await fetch(file+'.json')).json();
+const [v,runs,host]=await Promise.all(['measurement','survivors','machine'].map(load));
+get('tally').innerHTML='<strong>'+v.survived+' of '+v.selected+' selected cases</strong> repeatedly exceeded budget. '+v.allThree+' did so in every trial. '+v.subMillisecond+' of the repeats added under one millisecond.';
+get('method').textContent=v.method;
+get('setup').textContent='The three runs used one browser at a time with no other sweep running. Start samples required at least 85% CPU idle and no more than 15% GPU utilisation twice in succession. '+host.length+' load samples recorded.';
+function show(){
+ const term=get('filter').value.trim().toLowerCase();
+ get('rows').replaceChildren();
+ for(const [k,r] of Object.entries(runs)){
+  const text=k+' '+r.material+(r.d===1?' low':' high');
+  if(!text.includes(term))continue;
+  const row=get('rows').insertRow();
+  row.insertCell().innerHTML='<details><summary>'+text+'</summary><code>node tools/front-plane/run.mjs --replay '+k+'</code></details>';
+  row.insertCell().textContent=r.delta.toFixed(2);row.insertCell().textContent=r.ratio.toFixed(2)+'×';
+  for(const [a,b] of r.trials){const cell=row.insertCell();cell.textContent=a+' / '+b;if(a>1.2*b)cell.style.color='#ffb477'}
+ }
+}
+get('filter').oninput=show;show();
+</script></html>

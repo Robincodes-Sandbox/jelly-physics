@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isolated timing · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1060px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+p{max-width:80ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}input,code{background:#1b2531;color:inherit;max-width:100%;padding:9px;border:1px solid #425266}code{display:block;user-select:all}
+</style>
+<a href="../">Experiments</a> / #470
+<h1>Isolated frame times</h1>
+<p><strong>Pending an idle machine.</strong> No timing verdict published. The only candidates are the original 298 flagged pairs. Both initial attempts reached the host limit before launching Chromium. Other processes kept the machine busy even with all controls work stopped.</p>
+<p>Two consecutive readings must show at least 85% idle CPU and at most 15% GPU use before each trial. The first attempt read macOS top. The second used Mach host ticks directly to avoid the cost of starting top. We ran no other controls tests during those readings. The original 120% threshold remains in force.</p>
+<table><thead><tr><th>Host window</th><th>Samples</th><th>Highest CPU idle with GPU ≤15%</th><th>Qualified starts</th></tr></thead><tbody id="rows"></tbody></table>
+<p>The command below waits for a quiet start, then runs the exact 298 selections three times serially. Only cases above the budget in at least two trials count as repeated flags. No frame-time conclusions are drawn from the full sweeps.</p>
+<code>python3.12 tools/front-plane/isolate.py http://127.0.0.1:8796/ target/isolated</code>
+<script type="module">
+for (const i of [1,2]){
+ const file='host-'+i+'.json',list=await(await fetch(file)).json();
+ const row=document.getElementById('rows').insertRow();
+ row.insertCell().innerHTML='<a href="'+file+'">'+list[0].time+'</a>';
+ row.insertCell().textContent=list.length;
+ row.insertCell().textContent=Math.max(...list.filter(x=>x.gpu<=15).map(x=>x.cpuIdle))+'%';
+ const quiet=s=>s.gpu<=15&&s.cpuIdle>=85;
+ row.insertCell().textContent=list.filter((v,i)=>i>0&&quiet(v)&&quiet(list[i-1])).length;
+}
+</script></html>
