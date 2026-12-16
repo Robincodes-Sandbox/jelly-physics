@@ -1529,5 +1529,176 @@
       "paths/flanks.json",
       "paths/player.json"
     ]
+  },
+  "grains": {
+    "commit": "1c2cad5d",
+    "visual": "Open #479. Stripes in the left-hand sand wake of flow-03-vessel--1 at tick 35, both qualities. Flux counts particles, independent of this rendering fault.",
+    "baseline": "9b746576",
+    "beforeSha": "22cc19e17949a16254260e524457eea31f7edc84caad0261fd288c45108a8ba1",
+    "afterSha": "0ff213bd21a9f3b2be2549ddfa5df19b2acbf5d78fae953e28ae151b7023bcb7",
+    "scope": "96 contact and 96 raised pulses per build. 80 granular, 16 viscous. Both directions, both densities. No narrower than four and no wet sand or ash in this matrix.",
+    "rule": "Minimum of widest face-connected square over the pulse band and all 36 or 60 frames. Play pixels. Require 2 x peak downstream gain >= raised gain for dry, unbonded loose grains and catalogue powders at widths of 4 or more.",
+    "widths": {
+      "chamber": [
+        20.0
+      ],
+      "runner": [
+        10.0,
+        12.0
+      ],
+      "vessel": [
+        17.0,
+        18.0
+      ]
+    },
+    "before": {
+      "dry": {
+        "total": 32,
+        "below": 24,
+        "narrow": 0,
+        "originalFlux": 6
+      },
+      "powder": {
+        "total": 12,
+        "below": 8,
+        "narrow": 0,
+        "originalFlux": 0
+      },
+      "cohesive": {
+        "total": 36,
+        "below": 36,
+        "narrow": 0,
+        "originalFlux": 35
+      },
+      "viscous": {
+        "total": 16,
+        "below": 12,
+        "narrow": 0,
+        "originalFlux": 4
+      },
+      "required": {
+        "total": 44,
+        "below": 32,
+        "narrow": 0,
+        "originalFlux": 6
+      }
+    },
+    "after": {
+      "dry": {
+        "total": 32,
+        "below": 0,
+        "narrow": 0,
+        "originalFlux": 6
+      },
+      "powder": {
+        "total": 12,
+        "below": 0,
+        "narrow": 0,
+        "originalFlux": 0
+      },
+      "cohesive": {
+        "total": 36,
+        "below": 36,
+        "narrow": 0,
+        "originalFlux": 35
+      },
+      "viscous": {
+        "total": 16,
+        "below": 12,
+        "narrow": 0,
+        "originalFlux": 4
+      },
+      "required": {
+        "total": 44,
+        "below": 0,
+        "narrow": 0,
+        "originalFlux": 6
+      }
+    },
+    "verdict": "44 of 44 required pass, minimum 52.67%. 36 bonded and 12 viscous remain below half. Prior W3 whole-suite verdict unchanged.",
+    "peakGain": "Chamber sand LOW left 40 to 317 of 600, right 54 to 316. HIGH left 438 to 1577 of 2400, right 414 to 1619.",
+    "belowHalf": {
+      "basalt": [
+        0.76,
+        4.39,
+        1.06,
+        5.72
+      ],
+      "c4": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "foam": [
+        4.55,
+        14.2,
+        4.7,
+        13.79
+      ],
+      "glass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ice": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lava": [
+        37.27,
+        41.89,
+        37.42,
+        41.36
+      ],
+      "loose soil": [
+        7.58,
+        16.93,
+        7.73,
+        19.28
+      ],
+      "molten glass": [
+        1.82,
+        33.45,
+        2.12,
+        32.2
+      ],
+      "snow": [
+        0.15,
+        2.08,
+        0.45,
+        2.69
+      ],
+      "soil": [
+        13.64,
+        19.81,
+        14.09,
+        23.03
+      ],
+      "tar": [
+        0.0,
+        30.57,
+        0.0,
+        29.13
+      ],
+      "turf": [
+        8.18,
+        15.64,
+        5.91,
+        18.64
+      ]
+    },
+    "order": "Within each material, left LOW, left HIGH, right LOW, right HIGH. Exact gate and frame counts in grains/after.json.",
+    "checks": "490 native passed, 7 ignored. Viewer, volume, depth-visual, close-plane, upload, gelatin, chamber-level and chamber-flow passed. Workshop-motion initially had one fresh sand bobbing miss (7 reversals). Three isolated repeats and the full 28-case rerun passed (5 reversals each). Tracked under #478. No timing verdict.",
+    "evidence": [
+      "grains/index.html",
+      "grains/before.json",
+      "grains/after.json",
+      "grains/before-ticks.json.gz",
+      "grains/after-ticks.json.gz"
+    ]
   }
 }

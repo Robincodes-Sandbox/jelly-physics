@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clearance and flow · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{background:#10151b;color:#edf3f5;font:16px/1.5 system-ui;max-width:1220px;margin:auto;padding:2vw 4vw 6em}
+a{color:#80dbed;text-underline-offset:.22em}p{color:#bed0d9;max-width:76ch}h1{letter-spacing:-.045em;line-height:1.05;font-size:clamp(30px,4vw,54px);margin:24px 0 10px}
+nav,small,label,select,th{font:14px/1.5 ui-monospace,monospace}nav{display:flex;gap:1em;flex-wrap:wrap;border-bottom:1px solid #394554;padding-bottom:14px}
+select{background:#1b2531;color:#edf3f5;padding:8px;border:1px solid #425266;max-width:100%}#case{scroll-margin-top:12px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 12px}
+img{display:block;width:100%;image-rendering:pixelated;background:#202e3c}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{white-space:nowrap;text-align:right;border-bottom:1px solid #32404c;padding:7px}th:first-child,td:first-child{text-align:left}
+tr:has([aria-current]),tbody tr:hover{background:#203140}.pass{color:#83e2c1}.low{color:#ffb477}small{color:#bdd1df}
+@media(max-width:650px){.strip{grid-template-columns:repeat(2,1fr)}}
+</style>
+<nav>W3 / 467 <a href="../">Experiments</a><a href="../paths/#cohesive">Honey, jelly and oobleck</a><a href="before.json">Before</a><a href="after.json">After</a><a href="before-ticks.json.gz">Before ticks</a><a href="after-ticks.json.gz">After ticks</a></nav>
+<h1>How much gets through?</h1>
+<p id="result"></p>
+<p class="low">Known visual defect #479 · The left pile shows stripes at tick 35. The flow score uses particles crossing the gate and cannot detect this.</p>
+<section id="case" aria-live="polite"></section>
+<label>Filter <select id="filter"><option value="">All 96 pulses</option><option value="required">Loose grains and powders</option><option value="cohesive">Bonded grains</option><option value="viscous">Viscous liquids</option><option value="below">Below half after</option></select></label>
+<p>Select a row to compare the same ticks. The final tile raises the obstruction clear of the pulse. Fractions show peak downstream gain over that raised control. Width is the smallest clearance across all ticks in play pixels. Orange marks less than 50%.</p>
+<div style="overflow:auto"><table><thead><tr><th>Material / obstacle</th><th>Quality</th><th>Width</th><th>Before</th><th>%</th><th>After</th><th>%</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script type="module">
+const [b,a]=await Promise.all(['before','after'].map(n=>fetch(n+'.json').then(r=>r.json())));
+const $=s=>document.getElementById(s), filter=$('filter');
+$('result').textContent= b.summary.required.below+' of '+b.summary.required.total+' loose-grain and powder pulses missed half the raised control before. '+a.summary.required.below+' miss it now. '+a.summary.cohesive.below+' bonded-grain and '+a.summary.viscous.below+' viscous cases remain below half.';
+const name=v=>v.material+' · '+v.shape+' '+(v.side===1?'→':'←'), quality=v=>v.d===1?'LOW':'HIGH';
+function show(){
+ const list=Object.entries(a.cases).filter(([,v])=>!filter.value||v.group===filter.value||v[filter.value]===true);
+ const id=list.find(([k])=>k===location.hash.slice(1))?.[0]??list[0][0], v=a.cases[id];
+ const score=x=>'<td>'+x.gain+' / '+x.raised+'</td><td class="'+(x.below?'low':'pass')+'">'+x.pct+'%</td>';
+ $('rows').innerHTML=list.map(([k,x])=>'<tr><td><a href="#'+k+'" '+(id===k?'aria-current="true"':'')+'>'+name(x)+'</a></td><td>'+quality(x)+'</td><td>'+x.width+'</td>'+score(b.cases[k])+score(x)+'</tr>').join('');
+ $('case').innerHTML='<h2>'+name(v)+' · '+quality(v)+' · '+v.width+' px</h2>'+['before','after'].map(n=>{
+  const x=(n==='before'?b:a).cases[id];
+  return '<strong>'+n.toUpperCase()+' · '+x.gain+' / '+x.raised+' ('+x.pct+'%)</strong><div class="strip">'+[...x.ticks,'raised'].map(t=>{
+   const file=n+'-'+(t==='raised'?'raised-'+id:id+'-'+t)+'.png', caption=t==='raised'?'Raised · '+x.ticks.at(-1):'Tick '+t;
+   return '<a href="'+file+'"><img alt="'+n+' '+name(x)+' '+caption+'" src="'+file+'"><small>'+caption+'</small></a>';
+  }).join('')+'</div>';
+ }).join('');
+}
+filter.onchange=show;
+$('rows').onclick=e=>{if(e.target.closest('a'))$('case').scrollIntoView()};
+onhashchange=show;
+show();
+</script></html>

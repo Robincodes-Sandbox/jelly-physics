@@ -107,3 +107,27 @@ bits] in row-major order, end exclusive. Bit 1 marks a pressure stop,
 points are cell coordinates at direction changes. Each pressure cell is
 two native pixels wide. Shortest paths use only faces. A path within the
 launch height also proves a path in the unrestricted grid.
+
+## Dry clearance and paired discharge (#467, ADR 0156)
+
+Use an empty output directory per hash. BEFORE is the 9b746576 viewer,
+AFTER the changed build. Keep the raised run separate even for powders.
+
+```sh
+rx='^(flow-(03|07|08|09|10|11|14|16|17|21|26|31|32|33|37|38|39|41|42|47|49|50)-|through-03-)'
+python3.12 tools/front-plane/clearance.py
+for stage in before after; do
+  url=$BEFORE
+  if [ "$stage" = after ]; then url=$AFTER; fi
+  dst=target/grains-$stage
+  RECORD=1 PATH_GRID=1 SHOTS=6,15,35,59 node tools/front-plane/run.mjs "$url" "$dst" "$rx"
+  RECORD=1 CONTRAST=clear SHOTS=35,59 node tools/front-plane/run.mjs "$url" "$dst-raised" "$rx"
+  python3.12 tools/front-plane/grains.py "$stage" "$dst" "$dst-raised"
+done
+```
+
+The four-pixel check uses the narrowest width over time, in play pixels.
+See grains/index.html for every gain and the per-tick compressed archives.
+The dry/powder gate compares integer counts before rounding. The original
+empty-lane judge remains separate. Run volume-check (dig), depth-visual-check
+(wet) and workshop-motion-check (walk-fresh-sand and swim-2x) as controls.

@@ -1,6 +1,6 @@
 """W3 dry transport check, with the original gate, directions and durations."""
 from pathlib import Path
-import sys, tomllib
+import shutil, sys, tomllib
 from clearance import clearance
 from review import read, root, save_gzip, write
 
@@ -30,7 +30,7 @@ def measure(src,control):
         d=run['d']
         assert fs[0]['count']==up['frames'][0]['count']
         assert len(fs)==len(up['frames'])==(36 if c['kind']=='flow' else 60)
-        assert not any(f['held'] for f in fs),k
+        wet=any(f['held'] or len(f['count'])!=1 for f in fs)
         assert all(not row['tests'][name] for name in ['mass','safety','density']),k
         widths=[clearance(f['grid'],c['shape']=='vessel',d) for f in fs]
         def flux(frames):
@@ -40,12 +40,13 @@ def measure(src,control):
         b=flux(up['frames'])
         assert a==row['stats']['gain'] and b==raised[k]['stats']['gain'] and b>0
         co=catalogue[c['m']].get('cohesion_pa')
+        powder=catalogue[c['m']].get('dry_powder',False)
         px=min(widths)/d
         result[k]=dict(material=c['m'],shape=c['shape'],d=d,side=c['side'],cohesionPa=co,
-            viscosity=v['mu'],group='viscous' if not grain else 'cohesive' if co else 'dry',
+            viscosity=v['mu'],group='viscous' if not grain else 'wet' if wet else 'powder' if powder else 'cohesive' if co else 'dry',
             minNative=min(widths),width=px,maxWidth=max(widths)/d,
             gain=a,raised=b,open=row['stats']['open'],pct=round(100*a/b,2),below=2*a<b,
-            required=grain and co==0 and px>=4,flags=v['flags'])
+            required=grain and not wet and (co==0 or powder) and px>=4,flags=v['flags'])
         raw[k]=dict(widthNative=widths,past=[f['past'] for f in fs],
             lifted=[f['past'] for f in up['frames']],empty=[f['past'] for f in run['control']],
             inside=[f['inside'] for f in fs],count=[sum(f['count'].values()) for f in fs],
@@ -55,7 +56,7 @@ def measure(src,control):
 
 def stats(rows):
     result={}
-    for group in ['dry','cohesive','viscous','required']:
+    for group in ['dry','powder','cohesive','viscous','required']:
         cases=[v for v in rows.values() if (v['required'] if group=='required' else v['group']==group)]
         result[group]=dict(total=len(cases),below=sum(v['below'] for v in cases),
                            narrow=sum(v['width']<4 for v in cases),
@@ -70,10 +71,16 @@ if __name__=='__main__':
     summary=stats(data['cases'])
     print(name,summary)
     data['summary']=summary
+    for k,v in data['cases'].items():
+        ts=[6,15,35] if v['shape']=='vessel' else [15,35,59]
+        for t in ts:
+            shutil.copyfile(src/f'{k}-{t}.png',out/f'{name}-{k}-{t}.png')
+        shutil.copyfile(control/f'{k}-{ts[-1]}.png',out/f'{name}-raised-{k}.png')
+        v['ticks']=ts
     write(out/(name+'.json'),data)
     save_gzip(out/(name+'-ticks.json.gz'),raw)
     if name=='before':
-        assert summary['dry']['below']==24 and summary['cohesive']['below']==44
+        assert summary['dry']['below']==24 and summary['cohesive']['below']+summary['powder']['below']==44
         assert summary['viscous']['below']==12
     else:
         old=read(out/'before.json')['cases']

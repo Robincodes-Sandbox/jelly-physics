@@ -1,0 +1,2447 @@
+{
+  "sha": "0ff213bd21a9f3b2be2549ddfa5df19b2acbf5d78fae953e28ae151b7023bcb7",
+  "cases": {
+    "flow-03-vessel--1-1": {
+      "material": "sand",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 394,
+      "raised": 660,
+      "open": 634,
+      "pct": 59.7,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-03-vessel--1-2": {
+      "material": "sand",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1626,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 61.59,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-03-vessel-1-1": {
+      "material": "sand",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 634,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-03-vessel-1-2": {
+      "material": "sand",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1573,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 59.58,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-07-vessel--1-1": {
+      "material": "lava",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 300.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 246,
+      "raised": 660,
+      "open": 616,
+      "pct": 37.27,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-07-vessel--1-2": {
+      "material": "lava",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 300.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1106,
+      "raised": 2640,
+      "open": 2456,
+      "pct": 41.89,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-07-vessel-1-1": {
+      "material": "lava",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 300.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 247,
+      "raised": 660,
+      "open": 616,
+      "pct": 37.42,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-07-vessel-1-2": {
+      "material": "lava",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 300.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1092,
+      "raised": 2640,
+      "open": 2456,
+      "pct": 41.36,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-08-vessel--1-1": {
+      "material": "gravel",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 389,
+      "raised": 660,
+      "open": 635,
+      "pct": 58.94,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-08-vessel--1-2": {
+      "material": "gravel",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1613,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 61.1,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-08-vessel-1-1": {
+      "material": "gravel",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 635,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-08-vessel-1-2": {
+      "material": "gravel",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1542,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 58.41,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-09-vessel--1-1": {
+      "material": "soil",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 90,
+      "raised": 660,
+      "open": 606,
+      "pct": 13.64,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-09-vessel--1-2": {
+      "material": "soil",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 523,
+      "raised": 2640,
+      "open": 2431,
+      "pct": 19.81,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-09-vessel-1-1": {
+      "material": "soil",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 93,
+      "raised": 660,
+      "open": 609,
+      "pct": 14.09,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-09-vessel-1-2": {
+      "material": "soil",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 608,
+      "raised": 2640,
+      "open": 2419,
+      "pct": 23.03,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-10-vessel--1-1": {
+      "material": "loam",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 394,
+      "raised": 660,
+      "open": 634,
+      "pct": 59.7,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-10-vessel--1-2": {
+      "material": "loam",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1623,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 61.48,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-10-vessel-1-1": {
+      "material": "loam",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 634,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-10-vessel-1-2": {
+      "material": "loam",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1577,
+      "raised": 2640,
+      "open": 2528,
+      "pct": 59.73,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-11-vessel--1-1": {
+      "material": "snow",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 1000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 1,
+      "raised": 660,
+      "open": 627,
+      "pct": 0.15,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-11-vessel--1-2": {
+      "material": "snow",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 1000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 55,
+      "raised": 2640,
+      "open": 2497,
+      "pct": 2.08,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-11-vessel-1-1": {
+      "material": "snow",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 1000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 3,
+      "raised": 660,
+      "open": 632,
+      "pct": 0.45,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-11-vessel-1-2": {
+      "material": "snow",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 1000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 71,
+      "raised": 2640,
+      "open": 2484,
+      "pct": 2.69,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-14-vessel--1-1": {
+      "material": "tar",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 100000.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 645,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-14-vessel--1-2": {
+      "material": "tar",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 100000.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 807,
+      "raised": 2640,
+      "open": 2475,
+      "pct": 30.57,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-14-vessel-1-1": {
+      "material": "tar",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 100000.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 646,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-14-vessel-1-2": {
+      "material": "tar",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 100000.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 769,
+      "raised": 2640,
+      "open": 2475,
+      "pct": 29.13,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-16-vessel--1-1": {
+      "material": "ice",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-16-vessel--1-2": {
+      "material": "ice",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2472,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-16-vessel-1-1": {
+      "material": "ice",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-16-vessel-1-2": {
+      "material": "ice",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2634,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-17-vessel--1-1": {
+      "material": "salt",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 394,
+      "raised": 660,
+      "open": 634,
+      "pct": 59.7,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-17-vessel--1-2": {
+      "material": "salt",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1622,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 61.44,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-17-vessel-1-1": {
+      "material": "salt",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 634,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-17-vessel-1-2": {
+      "material": "salt",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1582,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 59.92,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-21-vessel--1-1": {
+      "material": "turf",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 54,
+      "raised": 660,
+      "open": 607,
+      "pct": 8.18,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-21-vessel--1-2": {
+      "material": "turf",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 413,
+      "raised": 2640,
+      "open": 2445,
+      "pct": 15.64,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-21-vessel-1-1": {
+      "material": "turf",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 39,
+      "raised": 660,
+      "open": 609,
+      "pct": 5.91,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-21-vessel-1-2": {
+      "material": "turf",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 492,
+      "raised": 2640,
+      "open": 2414,
+      "pct": 18.64,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-26-vessel--1-1": {
+      "material": "loose soil",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 50,
+      "raised": 660,
+      "open": 606,
+      "pct": 7.58,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-26-vessel--1-2": {
+      "material": "loose soil",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 447,
+      "raised": 2640,
+      "open": 2431,
+      "pct": 16.93,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-26-vessel-1-1": {
+      "material": "loose soil",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 51,
+      "raised": 660,
+      "open": 606,
+      "pct": 7.73,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-26-vessel-1-2": {
+      "material": "loose soil",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 3000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 509,
+      "raised": 2640,
+      "open": 2418,
+      "pct": 19.28,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-31-vessel--1-1": {
+      "material": "bean",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 391,
+      "raised": 660,
+      "open": 633,
+      "pct": 59.24,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-31-vessel--1-2": {
+      "material": "bean",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1621,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 61.4,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-31-vessel-1-1": {
+      "material": "bean",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 633,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-31-vessel-1-2": {
+      "material": "bean",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1572,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 59.55,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-32-vessel--1-1": {
+      "material": "basalt",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 5,
+      "raised": 660,
+      "open": 618,
+      "pct": 0.76,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-32-vessel--1-2": {
+      "material": "basalt",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 116,
+      "raised": 2640,
+      "open": 2442,
+      "pct": 4.39,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-32-vessel-1-1": {
+      "material": "basalt",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 7,
+      "raised": 660,
+      "open": 621,
+      "pct": 1.06,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-32-vessel-1-2": {
+      "material": "basalt",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 10000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 151,
+      "raised": 2640,
+      "open": 2433,
+      "pct": 5.72,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-33-vessel--1-1": {
+      "material": "foam",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 30,
+      "raised": 660,
+      "open": 620,
+      "pct": 4.55,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-33-vessel--1-2": {
+      "material": "foam",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 375,
+      "raised": 2640,
+      "open": 2458,
+      "pct": 14.2,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-33-vessel-1-1": {
+      "material": "foam",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 31,
+      "raised": 660,
+      "open": 620,
+      "pct": 4.7,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-33-vessel-1-2": {
+      "material": "foam",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 364,
+      "raised": 2640,
+      "open": 2435,
+      "pct": 13.79,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-37-vessel--1-1": {
+      "material": "flour",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 689.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 356,
+      "raised": 660,
+      "open": 633,
+      "pct": 53.94,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-37-vessel--1-2": {
+      "material": "flour",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 689.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1458,
+      "raised": 2640,
+      "open": 2530,
+      "pct": 55.23,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-37-vessel-1-1": {
+      "material": "flour",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 689.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 362,
+      "raised": 660,
+      "open": 633,
+      "pct": 54.85,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-37-vessel-1-2": {
+      "material": "flour",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 689.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1427,
+      "raised": 2640,
+      "open": 2530,
+      "pct": 54.05,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-38-vessel--1-1": {
+      "material": "molten glass",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 2000.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 12,
+      "raised": 660,
+      "open": 644,
+      "pct": 1.82,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-38-vessel--1-2": {
+      "material": "molten glass",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 2000.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 883,
+      "raised": 2640,
+      "open": 2477,
+      "pct": 33.45,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-38-vessel-1-1": {
+      "material": "molten glass",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 2000.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 14,
+      "raised": 660,
+      "open": 644,
+      "pct": 2.12,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-38-vessel-1-2": {
+      "material": "molten glass",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 2000.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 850,
+      "raised": 2640,
+      "open": 2477,
+      "pct": 32.2,
+      "below": true,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-39-vessel--1-1": {
+      "material": "glass",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 50000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-39-vessel--1-2": {
+      "material": "glass",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 50000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2640,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-39-vessel-1-1": {
+      "material": "glass",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 50000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-39-vessel-1-2": {
+      "material": "glass",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 50000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2607,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-41-vessel--1-1": {
+      "material": "creamed corn",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 110.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 377,
+      "raised": 660,
+      "open": 617,
+      "pct": 57.12,
+      "below": false,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-41-vessel--1-2": {
+      "material": "creamed corn",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": null,
+      "viscosity": 110.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1559,
+      "raised": 2640,
+      "open": 2487,
+      "pct": 59.05,
+      "below": false,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-41-vessel-1-1": {
+      "material": "creamed corn",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 110.0,
+      "group": "viscous",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 385,
+      "raised": 660,
+      "open": 628,
+      "pct": 58.33,
+      "below": false,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-41-vessel-1-2": {
+      "material": "creamed corn",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": null,
+      "viscosity": 110.0,
+      "group": "viscous",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1518,
+      "raised": 2640,
+      "open": 2440,
+      "pct": 57.5,
+      "below": false,
+      "required": false,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-42-vessel--1-1": {
+      "material": "corn kernel",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 391,
+      "raised": 660,
+      "open": 633,
+      "pct": 59.24,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-42-vessel--1-2": {
+      "material": "corn kernel",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1621,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 61.4,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-42-vessel-1-1": {
+      "material": "corn kernel",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 406,
+      "raised": 660,
+      "open": 633,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-42-vessel-1-2": {
+      "material": "corn kernel",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1573,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 59.58,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-47-vessel--1-1": {
+      "material": "gunpowder",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 80.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 396,
+      "raised": 660,
+      "open": 633,
+      "pct": 60.0,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-47-vessel--1-2": {
+      "material": "gunpowder",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 80.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1641,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 62.16,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-47-vessel-1-1": {
+      "material": "gunpowder",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 80.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 407,
+      "raised": 660,
+      "open": 633,
+      "pct": 61.67,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-47-vessel-1-2": {
+      "material": "gunpowder",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 80.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1603,
+      "raised": 2640,
+      "open": 2529,
+      "pct": 60.72,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-49-vessel--1-1": {
+      "material": "c4",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 22000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-49-vessel--1-2": {
+      "material": "c4",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 22000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2606,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-49-vessel-1-1": {
+      "material": "c4",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 22000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 0,
+      "raised": 660,
+      "open": 660,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-49-vessel-1-2": {
+      "material": "c4",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 22000.0,
+      "viscosity": null,
+      "group": "cohesive",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 0,
+      "raised": 2640,
+      "open": 2624,
+      "pct": 0.0,
+      "below": true,
+      "required": false,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-50-vessel--1-1": {
+      "material": "thermite",
+      "shape": "vessel",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 394,
+      "raised": 660,
+      "open": 633,
+      "pct": 59.7,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-50-vessel--1-2": {
+      "material": "thermite",
+      "shape": "vessel",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1624,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 61.52,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-50-vessel-1-1": {
+      "material": "thermite",
+      "shape": "vessel",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 17,
+      "width": 17.0,
+      "maxWidth": 17.0,
+      "gain": 404,
+      "raised": 660,
+      "open": 633,
+      "pct": 61.21,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "flow-50-vessel-1-2": {
+      "material": "thermite",
+      "shape": "vessel",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 300.0,
+      "viscosity": null,
+      "group": "powder",
+      "minNative": 36,
+      "width": 18.0,
+      "maxWidth": 18.0,
+      "gain": 1593,
+      "raised": 2640,
+      "open": 2527,
+      "pct": 60.34,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
+    },
+    "through-03-chamber--1-1": {
+      "material": "sand",
+      "shape": "chamber",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 20,
+      "width": 20.0,
+      "maxWidth": 20.0,
+      "gain": 317,
+      "raised": 600,
+      "open": 554,
+      "pct": 52.83,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-chamber--1-2": {
+      "material": "sand",
+      "shape": "chamber",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 40,
+      "width": 20.0,
+      "maxWidth": 20.0,
+      "gain": 1577,
+      "raised": 2400,
+      "open": 2231,
+      "pct": 65.71,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-chamber-1-1": {
+      "material": "sand",
+      "shape": "chamber",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 20,
+      "width": 20.0,
+      "maxWidth": 20.0,
+      "gain": 316,
+      "raised": 600,
+      "open": 554,
+      "pct": 52.67,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-chamber-1-2": {
+      "material": "sand",
+      "shape": "chamber",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 40,
+      "width": 20.0,
+      "maxWidth": 20.0,
+      "gain": 1619,
+      "raised": 2400,
+      "open": 2228,
+      "pct": 67.46,
+      "below": false,
+      "required": true,
+      "flags": [],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-runner--1-1": {
+      "material": "sand",
+      "shape": "runner",
+      "d": 1,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 10,
+      "width": 10.0,
+      "maxWidth": 10.0,
+      "gain": 331,
+      "raised": 600,
+      "open": 559,
+      "pct": 55.17,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-runner--1-2": {
+      "material": "sand",
+      "shape": "runner",
+      "d": 2,
+      "side": -1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 24,
+      "width": 12.0,
+      "maxWidth": 12.0,
+      "gain": 1335,
+      "raised": 2400,
+      "open": 2275,
+      "pct": 55.62,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-runner-1-1": {
+      "material": "sand",
+      "shape": "runner",
+      "d": 1,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 10,
+      "width": 10.0,
+      "maxWidth": 10.0,
+      "gain": 358,
+      "raised": 600,
+      "open": 559,
+      "pct": 59.67,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux",
+        "residence"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    },
+    "through-03-runner-1-2": {
+      "material": "sand",
+      "shape": "runner",
+      "d": 2,
+      "side": 1,
+      "cohesionPa": 0.0,
+      "viscosity": null,
+      "group": "dry",
+      "minNative": 24,
+      "width": 12.0,
+      "maxWidth": 12.0,
+      "gain": 1358,
+      "raised": 2400,
+      "open": 2274,
+      "pct": 56.58,
+      "below": false,
+      "required": true,
+      "flags": [
+        "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
+    }
+  },
+  "summary": {
+    "dry": {
+      "total": 32,
+      "below": 0,
+      "narrow": 0,
+      "originalFlux": 6
+    },
+    "powder": {
+      "total": 12,
+      "below": 0,
+      "narrow": 0,
+      "originalFlux": 0
+    },
+    "cohesive": {
+      "total": 36,
+      "below": 36,
+      "narrow": 0,
+      "originalFlux": 35
+    },
+    "viscous": {
+      "total": 16,
+      "below": 12,
+      "narrow": 0,
+      "originalFlux": 4
+    },
+    "required": {
+      "total": 44,
+      "below": 0,
+      "narrow": 0,
+      "originalFlux": 6
+    }
+  }
+}

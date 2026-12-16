@@ -18,7 +18,12 @@
       "pct": 45.0,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-03-vessel--1-2": {
       "material": "sand",
@@ -37,7 +42,12 @@
       "pct": 47.95,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-03-vessel-1-1": {
       "material": "sand",
@@ -56,7 +66,12 @@
       "pct": 44.85,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-03-vessel-1-2": {
       "material": "sand",
@@ -75,7 +90,12 @@
       "pct": 47.84,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-07-vessel--1-1": {
       "material": "lava",
@@ -94,7 +114,12 @@
       "pct": 37.27,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-07-vessel--1-2": {
       "material": "lava",
@@ -113,7 +138,12 @@
       "pct": 41.89,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-07-vessel-1-1": {
       "material": "lava",
@@ -132,7 +162,12 @@
       "pct": 37.42,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-07-vessel-1-2": {
       "material": "lava",
@@ -151,7 +186,12 @@
       "pct": 41.36,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-08-vessel--1-1": {
       "material": "gravel",
@@ -170,7 +210,12 @@
       "pct": 40.61,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-08-vessel--1-2": {
       "material": "gravel",
@@ -189,7 +234,12 @@
       "pct": 43.98,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-08-vessel-1-1": {
       "material": "gravel",
@@ -208,7 +258,12 @@
       "pct": 40.3,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-08-vessel-1-2": {
       "material": "gravel",
@@ -227,7 +282,12 @@
       "pct": 44.05,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-09-vessel--1-1": {
       "material": "soil",
@@ -248,6 +308,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-09-vessel--1-2": {
@@ -269,6 +334,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-09-vessel-1-1": {
@@ -290,6 +360,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-09-vessel-1-2": {
@@ -309,7 +384,12 @@
       "pct": 23.03,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-10-vessel--1-1": {
       "material": "loam",
@@ -328,7 +408,12 @@
       "pct": 47.27,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-10-vessel--1-2": {
       "material": "loam",
@@ -347,7 +432,12 @@
       "pct": 49.66,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-10-vessel-1-1": {
       "material": "loam",
@@ -366,7 +456,12 @@
       "pct": 46.97,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-10-vessel-1-2": {
       "material": "loam",
@@ -385,7 +480,12 @@
       "pct": 49.32,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-11-vessel--1-1": {
       "material": "snow",
@@ -406,6 +506,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-11-vessel--1-2": {
@@ -427,6 +532,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-11-vessel-1-1": {
@@ -448,6 +558,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-11-vessel-1-2": {
@@ -469,6 +584,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-14-vessel--1-1": {
@@ -491,6 +611,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-14-vessel--1-2": {
@@ -510,7 +635,12 @@
       "pct": 30.57,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-14-vessel-1-1": {
       "material": "tar",
@@ -532,6 +662,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-14-vessel-1-2": {
@@ -551,7 +686,12 @@
       "pct": 29.13,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-16-vessel--1-1": {
       "material": "ice",
@@ -573,6 +713,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-16-vessel--1-2": {
@@ -595,6 +740,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-16-vessel-1-1": {
@@ -617,6 +767,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-16-vessel-1-2": {
@@ -639,6 +794,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-17-vessel--1-1": {
@@ -658,7 +818,12 @@
       "pct": 45.61,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-17-vessel--1-2": {
       "material": "salt",
@@ -677,7 +842,12 @@
       "pct": 48.45,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-17-vessel-1-1": {
       "material": "salt",
@@ -696,7 +866,12 @@
       "pct": 45.76,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-17-vessel-1-2": {
       "material": "salt",
@@ -715,7 +890,12 @@
       "pct": 48.37,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-21-vessel--1-1": {
       "material": "turf",
@@ -736,6 +916,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-21-vessel--1-2": {
@@ -757,6 +942,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-21-vessel-1-1": {
@@ -778,6 +968,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-21-vessel-1-2": {
@@ -799,6 +994,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-26-vessel--1-1": {
@@ -820,6 +1020,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-26-vessel--1-2": {
@@ -841,6 +1046,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-26-vessel-1-1": {
@@ -862,6 +1072,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-26-vessel-1-2": {
@@ -883,6 +1098,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-31-vessel--1-1": {
@@ -902,7 +1122,12 @@
       "pct": 51.06,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-31-vessel--1-2": {
       "material": "bean",
@@ -921,7 +1146,12 @@
       "pct": 53.22,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-31-vessel-1-1": {
       "material": "bean",
@@ -940,7 +1170,12 @@
       "pct": 51.52,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-31-vessel-1-2": {
       "material": "bean",
@@ -959,7 +1194,12 @@
       "pct": 52.84,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-32-vessel--1-1": {
       "material": "basalt",
@@ -980,6 +1220,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-32-vessel--1-2": {
@@ -1001,6 +1246,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-32-vessel-1-1": {
@@ -1022,6 +1272,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-32-vessel-1-2": {
@@ -1043,6 +1298,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-33-vessel--1-1": {
@@ -1064,6 +1324,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-33-vessel--1-2": {
@@ -1085,6 +1350,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-33-vessel-1-1": {
@@ -1106,6 +1376,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-33-vessel-1-2": {
@@ -1127,6 +1402,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-37-vessel--1-1": {
@@ -1136,7 +1416,7 @@
       "side": -1,
       "cohesionPa": 689.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1145,8 +1425,13 @@
       "open": 614,
       "pct": 33.48,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-37-vessel--1-2": {
       "material": "flour",
@@ -1155,7 +1440,7 @@
       "side": -1,
       "cohesionPa": 689.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1164,8 +1449,13 @@
       "open": 2477,
       "pct": 37.08,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-37-vessel-1-1": {
       "material": "flour",
@@ -1174,7 +1464,7 @@
       "side": 1,
       "cohesionPa": 689.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1183,8 +1473,13 @@
       "open": 616,
       "pct": 31.52,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-37-vessel-1-2": {
       "material": "flour",
@@ -1193,7 +1488,7 @@
       "side": 1,
       "cohesionPa": 689.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1202,8 +1497,13 @@
       "open": 2463,
       "pct": 37.12,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-38-vessel--1-1": {
       "material": "molten glass",
@@ -1224,6 +1524,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-38-vessel--1-2": {
@@ -1243,7 +1548,12 @@
       "pct": 33.45,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-38-vessel-1-1": {
       "material": "molten glass",
@@ -1264,6 +1574,11 @@
       "required": false,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-38-vessel-1-2": {
@@ -1283,7 +1598,12 @@
       "pct": 32.2,
       "below": true,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-39-vessel--1-1": {
       "material": "glass",
@@ -1305,6 +1625,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-39-vessel--1-2": {
@@ -1327,6 +1652,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-39-vessel-1-1": {
@@ -1349,6 +1679,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-39-vessel-1-2": {
@@ -1371,6 +1706,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-41-vessel--1-1": {
@@ -1390,7 +1730,12 @@
       "pct": 57.12,
       "below": false,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-41-vessel--1-2": {
       "material": "creamed corn",
@@ -1409,7 +1754,12 @@
       "pct": 59.05,
       "below": false,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-41-vessel-1-1": {
       "material": "creamed corn",
@@ -1428,7 +1778,12 @@
       "pct": 58.33,
       "below": false,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-41-vessel-1-2": {
       "material": "creamed corn",
@@ -1447,7 +1802,12 @@
       "pct": 57.5,
       "below": false,
       "required": false,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-42-vessel--1-1": {
       "material": "corn kernel",
@@ -1466,7 +1826,12 @@
       "pct": 51.06,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-42-vessel--1-2": {
       "material": "corn kernel",
@@ -1485,7 +1850,12 @@
       "pct": 53.22,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-42-vessel-1-1": {
       "material": "corn kernel",
@@ -1504,7 +1874,12 @@
       "pct": 51.36,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-42-vessel-1-2": {
       "material": "corn kernel",
@@ -1523,7 +1898,12 @@
       "pct": 52.77,
       "below": false,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-47-vessel--1-1": {
       "material": "gunpowder",
@@ -1532,7 +1912,7 @@
       "side": -1,
       "cohesionPa": 80.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1541,8 +1921,13 @@
       "open": 619,
       "pct": 48.94,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-47-vessel--1-2": {
       "material": "gunpowder",
@@ -1551,7 +1936,7 @@
       "side": -1,
       "cohesionPa": 80.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1560,8 +1945,13 @@
       "open": 2466,
       "pct": 52.42,
       "below": false,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-47-vessel-1-1": {
       "material": "gunpowder",
@@ -1570,7 +1960,7 @@
       "side": 1,
       "cohesionPa": 80.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1579,8 +1969,13 @@
       "open": 619,
       "pct": 50.0,
       "below": false,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-47-vessel-1-2": {
       "material": "gunpowder",
@@ -1589,7 +1984,7 @@
       "side": 1,
       "cohesionPa": 80.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1598,8 +1993,13 @@
       "open": 2467,
       "pct": 51.25,
       "below": false,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-49-vessel--1-1": {
       "material": "c4",
@@ -1621,6 +2021,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-49-vessel--1-2": {
@@ -1643,6 +2048,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-49-vessel-1-1": {
@@ -1665,6 +2075,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-49-vessel-1-2": {
@@ -1687,6 +2102,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        6,
+        15,
+        35
       ]
     },
     "flow-50-vessel--1-1": {
@@ -1696,7 +2116,7 @@
       "side": -1,
       "cohesionPa": 300.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1705,8 +2125,13 @@
       "open": 616,
       "pct": 46.82,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-50-vessel--1-2": {
       "material": "thermite",
@@ -1715,7 +2140,7 @@
       "side": -1,
       "cohesionPa": 300.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1724,8 +2149,13 @@
       "open": 2470,
       "pct": 50.76,
       "below": false,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-50-vessel-1-1": {
       "material": "thermite",
@@ -1734,7 +2164,7 @@
       "side": 1,
       "cohesionPa": 300.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 17,
       "width": 17.0,
       "maxWidth": 17.0,
@@ -1743,8 +2173,13 @@
       "open": 616,
       "pct": 47.88,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "flow-50-vessel-1-2": {
       "material": "thermite",
@@ -1753,7 +2188,7 @@
       "side": 1,
       "cohesionPa": 300.0,
       "viscosity": null,
-      "group": "cohesive",
+      "group": "powder",
       "minNative": 36,
       "width": 18.0,
       "maxWidth": 18.0,
@@ -1762,8 +2197,13 @@
       "open": 2454,
       "pct": 49.43,
       "below": true,
-      "required": false,
-      "flags": []
+      "required": true,
+      "flags": [],
+      "ticks": [
+        6,
+        15,
+        35
+      ]
     },
     "through-03-chamber--1-1": {
       "material": "sand",
@@ -1784,6 +2224,11 @@
       "required": true,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     },
     "through-03-chamber--1-2": {
@@ -1803,7 +2248,12 @@
       "pct": 18.25,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
     },
     "through-03-chamber-1-1": {
       "material": "sand",
@@ -1824,6 +2274,11 @@
       "required": true,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     },
     "through-03-chamber-1-2": {
@@ -1843,7 +2298,12 @@
       "pct": 17.25,
       "below": true,
       "required": true,
-      "flags": []
+      "flags": [],
+      "ticks": [
+        15,
+        35,
+        59
+      ]
     },
     "through-03-runner--1-1": {
       "material": "sand",
@@ -1865,6 +2325,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     },
     "through-03-runner--1-2": {
@@ -1886,6 +2351,11 @@
       "required": true,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     },
     "through-03-runner-1-1": {
@@ -1908,6 +2378,11 @@
       "flags": [
         "flux",
         "residence"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     },
     "through-03-runner-1-2": {
@@ -1929,6 +2404,11 @@
       "required": true,
       "flags": [
         "flux"
+      ],
+      "ticks": [
+        15,
+        35,
+        59
       ]
     }
   },
@@ -1939,9 +2419,15 @@
       "narrow": 0,
       "originalFlux": 6
     },
+    "powder": {
+      "total": 12,
+      "below": 8,
+      "narrow": 0,
+      "originalFlux": 0
+    },
     "cohesive": {
-      "total": 48,
-      "below": 44,
+      "total": 36,
+      "below": 36,
       "narrow": 0,
       "originalFlux": 35
     },
@@ -1952,8 +2438,8 @@
       "originalFlux": 4
     },
     "required": {
-      "total": 32,
-      "below": 24,
+      "total": 44,
+      "below": 32,
       "narrow": 0,
       "originalFlux": 6
     }
