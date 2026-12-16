@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Picture inspector · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../grains/">Grain clearance</a><a href="../../?setup=@workshop&amp;glitches=all">Open live inspector</a></nav>
+<h1>Stripes in the sand</h1>
+<p>A pulse hits the square vessel from the right. At tick 35 the left pile has vertical slits and long, horizontal bands. Switch between <b>Seams</b> and <b>Depth outline</b> to see which edges follow the foreground fill. The square vessel has an intentionally empty interior.</p>
+<div class="controls">
+<select id="quality" aria-label="Quality"><option value="1">LOW</option><option value="2">HIGH</option></select>
+<select id="layer" aria-label="Inspection layer">
+<option value="all">All suspects</option><option value="seams">Seams</option><option value="depth">Depth outline</option><option value="holes">Pinholes</option><option value="strands">Strands</option><option value="specks">Specks</option><option value="gaps">Depth gaps</option>
+</select>
+<button id="compare">Hide pink</button>
+</div>
+<figure><div class="crop"><img id="frame" alt="Magnified sand wake after impact"></div><figcaption id="caption" aria-live="polite"></figcaption></figure>
+<div class="pair"><a id="unmarked"><img id="base" alt="Unmarked replay">Full frame</a><a id="marked"><img id="mark" alt="Highlighted replay">Marked frame</a></div>
+<h2>Inspect a live scene</h2>
+<p>Press <b>Shift+G</b> on the WebGPU viewer, then <b>K</b> to pause. Pick a class and use Hide pink to compare. Single-pixel defects have small crosses around them. A real droplet can look like a stray pixel. The depth outline traces every foreground boundary, even a deliberate one.</p>
+<div class="pair"><a href="plain.png"><img src="plain.png" alt="Paused water around a player">Hidden</a><a href="depth.png"><img src="depth.png" alt="Pink foreground edges around the submerged player">Depth outline</a></div>
+<p><a href="all.png">See the speck and strand test</a> · <a href="../summary.json">Receipt</a></p>
+<script>
+const $=id=>document.getElementById(id);
+const words={all:'Five suspect classes combined. The depth outline is separate.',seams:'One-pixel air channels with material on both sides.',depth:'Edges of all borrowed foreground pixels, including intentional cover.',holes:'Single empty pixels surrounded on four sides.',strands:'One-pixel strands of material.',specks:'A material pixel surrounded by eight air samples.',gaps:'One unfilled sample surrounded by foreground fill.'};
+let hidden=false;
+function show(){
+ const q=$('quality').value, k=$('layer').value;
+ const p='flow-03-vessel--1-'+q+'-35';
+ $('unmarked').href=$('base').src=p+'.png';
+ $('marked').href=$('mark').src=p+'-'+k+'.png';
+ $('frame').src=hidden?$('base').src:$('mark').src;
+ $('caption').textContent=hidden?'Unmarked frame at tick 35.':words[k];
+ $('compare').textContent=hidden?'Show pink':'Hide pink';
+}
+$('layer').onchange=$('quality').onchange=()=>{hidden=false;show()};
+$('compare').onclick=()=>{hidden=!hidden;show()};
+show();
+</script></html>

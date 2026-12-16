@@ -3,7 +3,7 @@ import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
 import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items,play=.015,meter=true,paths=false}){
+export async function init({base,d,items,play=.015,meter=true,paths=false,inspect=false}){
   const masks=paths?(await import('./paths.mjs')).watchMasks(d):null;
   const read=meter?(await import('./ledger.mjs')).watchTransfers():null;
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
@@ -85,7 +85,20 @@ export async function init({base,d,items,play=.015,meter=true,paths=false}){
       if(!(row.speed<40))throw Error('velocity guard '+row.speed);
       frames.push(frame);
       log?.state('tick',v.ticks());log?.perf('frame',ms,'ms');
-      if(pictures?.includes(t))shots[t]=ctx.canvas.toDataURL();
+      if(pictures?.includes(t)){
+        shots[t]=ctx.canvas.toDataURL();
+        if(inspect){
+          const tick=v.ticks();
+          for(const [name,mask] of Object.entries({all:31,holes:1,seams:2,strands:4,specks:8,gaps:16,depth:32})){
+            v.set_inspection(mask);
+            image();
+            shots[t+'-'+name]=ctx.canvas.toDataURL();
+          }
+          v.set_inspection(0);
+          image();
+          if(v.ticks()!==tick||ctx.canvas.toDataURL()!==shots[t])throw Error('inspection changed the frame');
+        }
+      }
       s.last=bytes;
     }
     return {frames,shots};

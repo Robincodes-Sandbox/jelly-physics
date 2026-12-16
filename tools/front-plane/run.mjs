@@ -45,7 +45,9 @@ const routes=!focus&&!replay&&match==='.*'&&densities.length===2;
 const fingerprint=createHash('sha256');
 for(const f of ['scenes','lake','raster','probe','world','ledger','paths'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
 const paths=process.env.PATH_GRID==='1';
-fingerprint.update(JSON.stringify([plan.items,paths]));
+const inspect=process.env.INSPECT==='1';
+if(inspect&&(focus||selected.some(c=>c.kind==='lake')))throw Error('Use INSPECT with selected non-lake runs only');
+fingerprint.update(JSON.stringify([plan.items,paths,inspect]));
 const recipe=fingerprint.digest('hex');
 if(!selected.length)throw Error('No matching cases');
 if(process.env.LAKE_TICKS){
@@ -75,7 +77,7 @@ try{
   });
   await page.goto(url);
   const wasm=page.waitForResponse(r=>r.url().endsWith('jp_webgpu_bg.wasm'));
-  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,meter:!focus,play:contrast==='workshop'?.0375:.015});
+  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,inspect,meter:!focus,play:contrast==='workshop'?.0375:.015});
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';

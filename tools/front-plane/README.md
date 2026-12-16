@@ -131,3 +131,15 @@ See grains/index.html for every gain and the per-tick compressed archives.
 The dry/powder gate compares integer counts before rounding. The original
 empty-lane judge remains separate. Run volume-check (dig), depth-visual-check
 (wet) and workshop-motion-check (walk-fresh-sand and swim-2x) as controls.
+
+## Inspect one frame (#477)
+
+```sh
+node tools/inspection-check.mjs "$AFTER" target/picture-check
+INSPECT=1 RECORD=1 SHOTS=35 node tools/front-plane/run.mjs "$AFTER" target/marked '^flow-03-vessel--1$'
+```
+
+INSPECT adds seven presentations of the same selected frame to SHOTS.
+Measurements use the original frame. The script turns off the markers
+and compares the restored PNG byte for byte before it can advance.
+Use this with selected non-lake cases only. Do timing separately.

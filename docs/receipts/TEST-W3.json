@@ -1700,5 +1700,44 @@
       "grains/before-ticks.json.gz",
       "grains/after-ticks.json.gz"
     ]
+  },
+  "inspection": {
+    "commit": "0efe9baa",
+    "ticket": 477,
+    "replay": "inspection/index.html",
+    "gallery": "http://127.0.0.1:8796/b/controls/w3/inspection/",
+    "keys": "Shift+G opens or closes. K pauses. Hide pink compares the same frame.",
+    "checks": "490 native passed, 7 ignored. Viewer and 17 depth frames passed. Six independent masks and three negative controls (solid, smoke, large sealed cavity) on Metal. Workshop paused at tick 13, presentation crop had 3962 depth pixels, 243 combined suspect pixels and 0 pink pixels when hidden.",
+    "case": "flow-03-vessel--1 tick 35, both densities. Original and restored PNG identical within each replay. Mark counts include the cross around specks and holes. They are not counts of confirmed bugs.",
+    "pinkPixels": {
+      "order": [
+        "all",
+        "seams",
+        "holes",
+        "specks",
+        "strands",
+        "gaps",
+        "depth"
+      ],
+      "LOW": [
+        182,
+        154,
+        10,
+        0,
+        20,
+        0,
+        609
+      ],
+      "HIGH": [
+        527,
+        404,
+        45,
+        28,
+        59,
+        0,
+        1445
+      ]
+    },
+    "open": "#479. Vertical air slits and stepped horizontal bands. LOW also has 45 missing under flanks out of 100 at the W3 motion check. This is a diagnostic, with no normal rendering correction."
   }
 }
