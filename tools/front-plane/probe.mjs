@@ -3,7 +3,8 @@ import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
 import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items,play=.015,meter=true}){
+export async function init({base,d,items,play=.015,meter=true,paths=false}){
+  const masks=paths?(await import('./paths.mjs')).watchMasks(d):null;
   const read=meter?(await import('./ledger.mjs')).watchTransfers():null;
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
   await mod.default();
@@ -63,6 +64,7 @@ export async function init({base,d,items,play=.015,meter=true}){
       const {row}=state;
       if(c.kind==='flow'||c.kind==='through'){
         Object.assign(row,transport(s,state,img));
+        if(masks&&!open)row.grid=await masks();
         if(!open&&c.shape==='chamber'&&v.gelatin_state().length<9)throw Error('missing chamber');
         if(!open&&c.shape==='runner'&&!v.runner_state().length)throw Error('missing runner');
       }
