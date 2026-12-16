@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Material depth · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1019;color:#eef1fa;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1184px;margin:auto;padding:26px 18px 50px}header,nav,.controls,figcaption,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,figcaption{justify-content:space-between}header{border-bottom:1px solid #313649;padding-bottom:16px}
+a{color:#93ded3;text-underline-offset:4px}a:hover{color:white}
+small,header,button,select,td,th,.legend{font:13px/1.55 ui-monospace,monospace}
+header,small{letter-spacing:.05em;color:#aeb8d1}h1{font-size:clamp(25px,4vw,41px);letter-spacing:-.035em;line-height:1.15;margin:26px 0 8px}
+p{color:#b6c1d8;margin:8px 0 18px;max-width:78ch}button,select{background:#191e30;color:inherit;border:1px solid #444a60;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#a9efdc}button[aria-pressed=true]{background:#a9efdc;color:#11141f;border-color:#a9efdc}
+.controls{justify-content:space-between;margin:8px 0 14px}#steps{display:flex;flex-wrap:wrap;gap:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}figure{margin:0;min-width:0}
+img,svg{display:block;width:100%;background:#181b30}img{image-rendering:pixelated;aspect-ratio:288/160}
+figcaption{padding:9px 0 8px}#old{color:#ffc199}#now{color:#a9efdc}
+svg{height:148px;background:repeating-linear-gradient(#141827 0 36px,#252b3b 36px 37px)}
+.legend{margin:16px 0 6px;color:#bcc5d9}.legend span:first-child{color:#ffc199}.legend span:nth-child(2){color:#a9efdc}
+h2{margin:24px 0 8px;font-size:20px}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{text-align:right;padding:7px 9px;border-bottom:1px solid #2c3245}
+td:first-child,th:first-child{text-align:left}th{color:#a1afcc}tr.pick{background:#212a38}tbody button{padding:1px 0;border:0;background:none;color:#a9efdc}
+@media(max-width:660px){.pair{grid-template-columns:1fr;gap:8px}main{padding:14px}button{padding:7px 9px}.controls{gap:8px}svg{height:102px}}
+</style>
+<main>
+<header><b>JELLY PHYSICS / 456</b><nav><a href="../?setup=@chamber">Play the chamber</a><a href="../w1/">Chamber flow</a><a href="FIX-W2.json">Receipt</a></nav></header>
+<h1>Material depth</h1>
+<p id="desc"></p>
+<div class="controls">
+<select aria-label="Scene" id="scene"></select>
+<div id="steps" aria-label="Recorded ticks"></div>
+<div><button id="low">LOW</button> <button id="high">HIGH</button></div>
+</div>
+<div id="compare" style="margin-bottom:12px"><button id="original">Original</button> <button id="lid">First pass</button></div>
+<div class="pair">
+<figure><img id="a" alt="Before the change"><figcaption><b id="old">Before</b><small id="am"></small></figcaption></figure>
+<figure><img id="b" alt="With the optical section"><figcaption><b id="now">After</b><small id="bm"></small></figcaption></figure>
+</div>
+<div class="legend"><span id="keyA">Before</span><span>After</span><span>Connected surface · x 42–246 · y 30–104 play px</span></div>
+<svg viewBox="0 0 1000 148" preserveAspectRatio="none" role="img" aria-label="Height of the continuous material above the floor by column">
+<path id="pre" stroke="#ffc199" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+<path id="post" stroke="#a9efdc" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+</svg>
+<p id="readout"></p>
+<h2>Original and final results</h2>
+<div class="scroll"><table>
+<thead><tr><th>Scene</th><th>Leaks before</th><th>Leaks after</th><th>Dry px after</th><th>Crest error</th><th>Before ms</th><th>After ms</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<p>Each timing shows median / p95 from frame submission through GPU completion. The pour, cut and walking tests run freely. The other scenes hold the banks still, raise one side at tick 16 and remove it at tick 32. Each frame uses a flat backdrop after the alpha check.</p>
+<p>Leaks count background under the tested contour. Dry pixels retain their original object colour. Crest error compares height to the two banks across an object. For the walking test it measures the change from the nearby wave to the visible flanks. The graph follows material up from the floor, excluding airborne drops.</p>
+<small id="refs"></small>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const names={pour:'Top pour',dig:'Cut sand',sand:'Player in sand',water:'Player in water',wade:'Walking through water',ring:'Ring in water',box:'Crate in gravel',gravel:'Ring in gravel',soil:'Ring in soil',snow:'Ring in snow',salt:'Ring in salt',oil:'Ring in oil',jelly:'Ring in jelly',honey:'Ring in honey',lava:'Ring in lava'};
+const report=await fetch('FIX-W2.json').then(r=>r.json());
+let mode='high',tick=60,rev=0,lid=true;
+for(const [key,label] of Object.entries(names))$('scene').add(new Option(label,key));
+const fmt=q=>q.median.toFixed(1)+' / '+q.p95.toFixed(1);
+function choose(key){
+ $('scene').value=key;tick=key==='pour'?60:key==='dig'?8:24;show();
+}
+function button(text,run,on){
+ const b=document.createElement('button');b.textContent=text;b.onclick=run;
+ if(on!==undefined)b.setAttribute('aria-pressed',on);return b;
+}
+async function show(){
+ const serial=++rev,name=$('scene').value,key=name+'-'+mode;
+ for(const m of ['low','high'])$(m).setAttribute('aria-pressed',m===mode);
+ const first=name==='pour'&&tick===60&&lid;
+ $('compare').hidden=name!=='pour'||tick!==60;
+ $('original').setAttribute('aria-pressed',!first);
+ $('lid').setAttribute('aria-pressed',first);
+ $('keyA').textContent=$('old').textContent=first?'First pass':'Before';
+ $('desc').textContent=name==='pour'?'Follow the falling column at tick 24, the dip at 60 and the rebound at 84. At tick 60, compare the first flat surface with the new curve.':
+ name==='wade'?'The player walks to the right through moving water. Watch the bow wave and the space between the boots. The graph omits the body where it hides the waterline.':
+ name==='dig'?'A 38 px cut opens from above, then a second pocket opens under the left bank. Watch both as the pile settles.':
+ 'The left bank rises six pixels, then drops again. Follow the surface across the silhouette as the two sides change height.';
+ $('steps').replaceChildren(...report.frames[name].map(t=>button('T'+t,()=>{tick=t;show()},t===tick)));
+ $('rows').replaceChildren();
+ for(const [k,label] of Object.entries(names)){
+   const {before:u,after:v}=report.results[k+'-'+mode];
+   const row=$('rows').insertRow();
+   if(k===name)row.className='pick';
+   row.insertCell().append(button(label,()=>choose(k)));
+   for(const value of [u.through,v.through,v.exposed,['pour','dig'].includes(k)?'—':v.seam+' px',fmt(u),fmt(v)])row.insertCell().textContent=value;
+ }
+ const dirs=[first?'lid':'before','after'];
+ const data=await Promise.all(dirs.map(dir=>fetch(dir+'/'+key+'.json').then(r=>r.json())));
+ if(serial!==rev)return;
+ for(const [i,dir] of dirs.entries()){
+   const frame=data[i].series.find(f=>f.t===tick);
+   $(i?'b':'a').src=dir+'/'+key+'-'+tick+'.png';
+   $(i?'bm':'am').textContent=frame.through+' leaks · '+frame.exposed+' dry px';
+   let move=true;
+   $(i?'post':'pre').setAttribute('d',frame.profile.map((y,j,p)=>{
+     if(name==='wade'&&Math.abs(42+j/data[i].d-frame.cx)<15){move=true;return ''}
+     const cmd=move?'M':'L';move=false;
+     return cmd+(1000*j/(p.length-1)).toFixed(2)+' '+(104-y)*2;
+   }).join(' '));
+ }
+ const f=data[1].series.find(f=>f.t===tick);
+ $('readout').textContent='Tick '+tick+' · '+(name==='dig'?f.crater+' px below the lower shoulder':name==='pour'?Math.min(...f.profile)+' px minimum surface height':f.seam+' px maximum crest error')+' · '+f.profile.length+' columns';
+ if(name==='pour'&&tick===60){
+   const old=data[0].summary;
+   $('readout').textContent='Dip at tick 60 · '+old.dip+' → '+f.dip+' px. Longest flat stretch · '+old.plateau+' → '+f.plateau+' px.';
+ }
+ if(name==='wade')$('readout').textContent='Tick '+tick+' · player at x '+f.cx.toFixed(1)+' px · '+data[1].summary.travel+' px travelled · '+f.through+' submerged leaks.';
+ $('refs').replaceChildren();
+ for(const dir of dirs){
+   const a=document.createElement('a');a.href=dir+'/'+key+'.json';a.textContent=dir+' series';$('refs').append(a,'   ');
+ }
+}
+$('lid').onclick=()=>{lid=true;show()};
+$('original').onclick=()=>{lid=false;show()};
+$('scene').onchange=()=>choose($('scene').value);
+for(const m of ['low','high'])$(m).onclick=()=>{mode=m;show()};
+show();
+</script>
+</html>

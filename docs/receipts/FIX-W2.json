@@ -1,0 +1,1471 @@
+{
+  "brief": "FIX-W2",
+  "ticket": "pixel-game-4#456",
+  "branch": "controls",
+  "deployed": false,
+  "design": "e7ed73be",
+  "reference": "70715d74bf6442eefba9cb79b6b41b4844fb51ab",
+  "silhouettes": "7f8f0557",
+  "volume": "839dd45a",
+  "sealedCeiling": "eda0c335",
+  "flatPass": "7de41081",
+  "curveAndStride": "0e40e600",
+  "build": "203be9a398cd5d7a3186eaae42ec6ad3fb05383b",
+  "referenceWasm": "0bf8f625ee57046b5ede8fb79f64f551375327efd1bc40eb2ece85f84c591c3c",
+  "buildWasm": "ec4a7a88246efdc91ae57679973d9778b75d83daf6c41502a7467c91683a8f92",
+  "preview": "http://127.0.0.1:8796/b/controls/w2/",
+  "game": "http://127.0.0.1:8796/b/controls/?setup=@chamber",
+  "implementation": "Design in docs/design/close-plane.md. See ADR 0150. Saved vessel provenance, one more view tag word, two single-plane picture dispatches. No solver or gas changes.",
+  "method": [
+    "Run node tools/volume-check.mjs URL OUT. RECORD=1 on the reference retains failing observations. Matched Chromium Metal replays. No frame of the camera backdrop participates in a measurement.",
+    "LOW 288 by 160 at 15 mm. HIGH 576 by 320 at 7.5 mm, same play area. Unlit clear canvas, no smoothing. The dark backdrop in the pairs is composited after sampling. In the stationary silhouette tests the side banks are held, then lifted on the left by 6 play px at tick 16, removed at tick 32 with one mobile tick and held again. The pour, excavation and moving wade run freely.",
+    "Each side contains 1584 timed frames and 396 captured profiles. trace rows give scene tick, copy tick, particle count, elapsed ms. Median and p95 time frame submission through queue completion, excluding the first four ticks. Readback and encoding take place outside the timer. This is frame cost including simulation, not display FPS.",
+    "Every fourth tick, sample x from 42 inclusive to 246 exclusive, starting at floor y 30, in play pixels. heights is the highest visible sample, profile the contiguous top from below. gaps counts interrupted runs, including air under flying spray. The pour scan stops at 96 to exclude the supply. Each array is in increasing x at native resolution.",
+    "through counts alpha below 240 beneath lowerBound. For the pour the protected core extends to y 55, allowing 13 px of open depression from rest. Object fixtures allow a 2 px margin under the interpolated surface. exposed counts dry opaque pixels there with less than five levels of RGB change. Gravel uses a brick ring to distinguish it from grey rock. seam is the worst profile error in play px including the ramp. band measures RGB error in the ring opening against the pool at the same height.",
+    "The first excavation diagnostic used the initial y 84 everywhere. That counted open sky as the whole bank slumped. The paired series now count all holes below the actual sand top and independently require a dish no deeper than 12 px below the lower shoulder at x 106 and 182 across the 52 px cut. Tick 18 adds an enclosed 36 by 22 px pocket. crater is the maximum recession. entry counts broken highlights above red 104 in the impact core at tick 24. floating counts stray paint above both banks.",
+    "At tick 60 the measured dip is the mean connected height at x 117 and 171 minus the mean at x 142,144,146 in play pixels. Require 3 to 11 px of dip and no more than 12 continuous flat pixels inside x 118..169. Count highlight samples over red 126 in the first two pixels under that moving crest. The original air interface also catches light, so the highlight count is only a proxy. The gallery includes the flat 7de41081 comparison at tick 60.",
+    "Wade starts at x 92 in a 16 px bath and holds right. Require >20 px travel and an immersion reading above 0.15. Track the water on both sides using the median at offsets 18..24, with up to 6 px of wave rise at offsets 15..18. Count air below 7 px under the lower of both bank heights and the initial level, including the gaps between the moving feet. The static dry-colour metric applies to the held fixtures only. The moving sprite occludes the centre of the optical profile.",
+    "Reference and current viewer use the same check. Results are worst sampled frames for each metric. Full arrays and paired frames live under FIX-W2/{before,after}/CASE-QUALITY. Each profile is named .json and each recorded shot -TICK.png."
+  ],
+  "results": {
+    "box-high": {
+      "before": {
+        "median": 0.7,
+        "p95": 1,
+        "through": 0,
+        "exposed": 2912,
+        "floating": 0,
+        "seam": 27.95,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.1,
+        "p95": 1.4,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.27,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "box-low": {
+      "before": {
+        "median": 0.6,
+        "p95": 0.8,
+        "through": 0,
+        "exposed": 720,
+        "floating": 0,
+        "seam": 27.91,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1,
+        "p95": 1.7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.53,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "dig-high": {
+      "before": {
+        "median": 9.5,
+        "p95": 10.2,
+        "through": 7284,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 38,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 10.3,
+        "p95": 12.3,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 8,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "dig-low": {
+      "before": {
+        "median": 6.1,
+        "p95": 6.4,
+        "through": 1785,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 38,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 6.6,
+        "p95": 11,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 8,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "gravel-high": {
+      "before": {
+        "median": 0.6,
+        "p95": 0.8,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.7,
+        "p95": 2.1,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "gravel-low": {
+      "before": {
+        "median": 0.9,
+        "p95": 1,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.1,
+        "p95": 1.6,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "honey-high": {
+      "before": {
+        "median": 0.7,
+        "p95": 0.9,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.2,
+        "p95": 1.4,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "honey-low": {
+      "before": {
+        "median": 0.8,
+        "p95": 1.1,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.5,
+        "p95": 1.9,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "jelly-high": {
+      "before": {
+        "median": 0.7,
+        "p95": 1,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.4,
+        "p95": 1.7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "jelly-low": {
+      "before": {
+        "median": 0.6,
+        "p95": 0.9,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 0.7,
+        "p95": 1.1,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "lava-high": {
+      "before": {
+        "median": 1,
+        "p95": 1.2,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.3,
+        "p95": 1.7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "lava-low": {
+      "before": {
+        "median": 0.8,
+        "p95": 1,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.3,
+        "p95": 1.6,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "oil-high": {
+      "before": {
+        "median": 0.9,
+        "p95": 1.1,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.3,
+        "p95": 1.6,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "oil-low": {
+      "before": {
+        "median": 0.5,
+        "p95": 0.6,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.1,
+        "p95": 1.2,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "pour-high": {
+      "before": {
+        "median": 6.8,
+        "p95": 7.5,
+        "through": 1056,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "dip": 12.25,
+        "plateau": 17.5,
+        "foam": 114
+      },
+      "after": {
+        "median": 7.5,
+        "p95": 8,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 18,
+        "dip": 8.17,
+        "plateau": 3.5,
+        "foam": 71
+      },
+      "maxParticleCountDifference": 0,
+      "firstPass": {
+        "median": 7.8,
+        "p95": 9.1,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 18,
+        "dip": 0.75,
+        "plateau": 48.5,
+        "foam": 0
+      }
+    },
+    "pour-low": {
+      "before": {
+        "median": 4.5,
+        "p95": 5.1,
+        "through": 277,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "dip": 8,
+        "plateau": 32,
+        "foam": 51
+      },
+      "after": {
+        "median": 5.2,
+        "p95": 7.8,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 7,
+        "dip": 6.67,
+        "plateau": 8,
+        "foam": 26
+      },
+      "maxParticleCountDifference": 0,
+      "firstPass": {
+        "median": 5.3,
+        "p95": 7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0,
+        "crater": 0,
+        "band": 0,
+        "entry": 6,
+        "dip": 0.67,
+        "plateau": 19,
+        "foam": 0
+      }
+    },
+    "ring-high": {
+      "before": {
+        "median": 0.8,
+        "p95": 1.1,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 195,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.2,
+        "p95": 1.5,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 2,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "ring-low": {
+      "before": {
+        "median": 0.6,
+        "p95": 0.8,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 195,
+        "entry": 0
+      },
+      "after": {
+        "median": 0.8,
+        "p95": 1.2,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 2,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "salt-high": {
+      "before": {
+        "median": 0.9,
+        "p95": 1.1,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.6,
+        "p95": 2,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "salt-low": {
+      "before": {
+        "median": 0.5,
+        "p95": 0.6,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1,
+        "p95": 1.3,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "sand-high": {
+      "before": {
+        "median": 1.4,
+        "p95": 1.9,
+        "through": 195,
+        "exposed": 212,
+        "floating": 0,
+        "seam": 9.94,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.6,
+        "p95": 1.7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.25,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "sand-low": {
+      "before": {
+        "median": 1,
+        "p95": 1.1,
+        "through": 36,
+        "exposed": 11,
+        "floating": 0,
+        "seam": 9.88,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1,
+        "p95": 1.1,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 1.27,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "snow-high": {
+      "before": {
+        "median": 1.1,
+        "p95": 1.5,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.6,
+        "p95": 1.8,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.5,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "snow-low": {
+      "before": {
+        "median": 0.4,
+        "p95": 0.6,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.1,
+        "p95": 1.4,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 1,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "soil-high": {
+      "before": {
+        "median": 0.8,
+        "p95": 0.9,
+        "through": 2827,
+        "exposed": 1579,
+        "floating": 0,
+        "seam": 29.32,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.1,
+        "p95": 1.3,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.3,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "soil-low": {
+      "before": {
+        "median": 0.5,
+        "p95": 0.7,
+        "through": 678,
+        "exposed": 412,
+        "floating": 0,
+        "seam": 29.4,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1,
+        "p95": 1.3,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.6,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "wade-high": {
+      "before": {
+        "median": 6.4,
+        "p95": 6.9,
+        "through": 6,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 4.54,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "travel": 53.58,
+        "immersion": 0.472
+      },
+      "after": {
+        "median": 9,
+        "p95": 10.7,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 4.54,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "travel": 53.54,
+        "immersion": 0.443
+      },
+      "maxParticleCountDifference": 0
+    },
+    "wade-low": {
+      "before": {
+        "median": 4.4,
+        "p95": 4.9,
+        "through": 14,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 3.19,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "travel": 53.86,
+        "immersion": 0.415
+      },
+      "after": {
+        "median": 5.4,
+        "p95": 6.2,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 3.2,
+        "crater": 0,
+        "band": 0,
+        "entry": 0,
+        "travel": 53.94,
+        "immersion": 0.432
+      },
+      "maxParticleCountDifference": 0
+    },
+    "water-high": {
+      "before": {
+        "median": 0.9,
+        "p95": 1.3,
+        "through": 1007,
+        "exposed": 1047,
+        "floating": 0,
+        "seam": 24.94,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.3,
+        "p95": 1.6,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.25,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    },
+    "water-low": {
+      "before": {
+        "median": 0.8,
+        "p95": 1,
+        "through": 248,
+        "exposed": 259,
+        "floating": 0,
+        "seam": 24.88,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "after": {
+        "median": 1.2,
+        "p95": 1.4,
+        "through": 0,
+        "exposed": 0,
+        "floating": 0,
+        "seam": 0.5,
+        "crater": 0,
+        "band": 0,
+        "entry": 0
+      },
+      "maxParticleCountDifference": 0
+    }
+  },
+  "frames": {
+    "box": [
+      4,
+      24,
+      40
+    ],
+    "dig": [
+      4,
+      8,
+      24,
+      32,
+      40
+    ],
+    "gravel": [
+      4,
+      24,
+      40
+    ],
+    "honey": [
+      4,
+      24,
+      40
+    ],
+    "jelly": [
+      4,
+      24,
+      40
+    ],
+    "lava": [
+      4,
+      24,
+      40
+    ],
+    "oil": [
+      4,
+      24,
+      40
+    ],
+    "pour": [
+      4,
+      8,
+      24,
+      32,
+      40,
+      56,
+      60,
+      84
+    ],
+    "ring": [
+      4,
+      24,
+      40
+    ],
+    "salt": [
+      4,
+      24,
+      40
+    ],
+    "sand": [
+      4,
+      24,
+      40
+    ],
+    "snow": [
+      4,
+      24,
+      40
+    ],
+    "soil": [
+      4,
+      24,
+      40
+    ],
+    "wade": [
+      4,
+      8,
+      24,
+      32,
+      40
+    ],
+    "water": [
+      4,
+      24,
+      40
+    ]
+  },
+  "regression": {
+    "gate": [
+      "gate: test ok, 239 s",
+      "gate: tests: 490 passed, 0 failed, 7 ignored",
+      "gate: green at 203be9a3"
+    ],
+    "viewerExitCodes": {
+      "viewer": "0",
+      "upload": "0",
+      "depth-visual": "0",
+      "close-plane": "0",
+      "gelatin": "0",
+      "chamber-level": "0",
+      "chamber-flow": "0",
+      "workshop-motion": "0"
+    },
+    "upload": 51,
+    "depthVisual": 17,
+    "workshop": 28,
+    "finalWalkAndHoney": {
+      "walk-sand": {
+        "sampleAges": {
+          "1": 299,
+          "2": 1
+        },
+        "firstMs": 186.1,
+        "firstDrain": 178,
+        "laterMs": 9.4,
+        "peak": 2.5456,
+        "count": 1892,
+        "crest": 21.5328,
+        "progress": 183.9426,
+        "high": 23.4263,
+        "low": 17.1,
+        "climb": 23.4263,
+        "hop": 1.5344,
+        "dy": 53.2685,
+        "flips": 3,
+        "ground": 125,
+        "idle": 0,
+        "short": 0,
+        "samples": [
+          [
+            26.666,
+            15.7167,
+            1,
+            24
+          ],
+          [
+            39.4527,
+            15.575,
+            1,
+            24
+          ],
+          [
+            52.2242,
+            17.6438,
+            1,
+            24
+          ],
+          [
+            64.6409,
+            20.275,
+            1,
+            24
+          ],
+          [
+            76.7457,
+            19.9573,
+            1,
+            24
+          ],
+          [
+            88.3367,
+            23.8075,
+            1,
+            24
+          ],
+          [
+            99.3452,
+            30.1204,
+            1,
+            24
+          ],
+          [
+            110.8987,
+            35.05,
+            1,
+            24
+          ],
+          [
+            122.866,
+            38.9317,
+            1,
+            24
+          ],
+          [
+            134.853,
+            39.2809,
+            1,
+            24
+          ],
+          [
+            147.1716,
+            38.8713,
+            1,
+            24
+          ],
+          [
+            159.7462,
+            36.0178,
+            0,
+            24
+          ],
+          [
+            172.3847,
+            31.8431,
+            0,
+            24
+          ],
+          [
+            185.0424,
+            27.3113,
+            0,
+            24
+          ],
+          [
+            197.8217,
+            20.5576,
+            1,
+            24
+          ],
+          [
+            209.9426,
+            15.5729,
+            1,
+            23
+          ],
+          [
+            209.9426,
+            15.5729,
+            1,
+            23
+          ],
+          [
+            209.9426,
+            15.5729,
+            1,
+            23
+          ],
+          [
+            209.9426,
+            15.5729,
+            1,
+            23
+          ],
+          [
+            209.9426,
+            15.5729,
+            1,
+            23
+          ]
+        ]
+      },
+      "hose-honey": {
+        "sampleAges": {
+          "1": 164,
+          "2": 1
+        },
+        "firstMs": 191,
+        "firstDrain": 184.3,
+        "laterMs": 12.4,
+        "peak": 3.5092,
+        "stop": 112.9349,
+        "tip": 139.9348,
+        "face": 151,
+        "shortest": 23.9976,
+        "wet": 962,
+        "back": 71.0694,
+        "reach": -23.9989
+      }
+    },
+    "chamber": {
+      "low": {
+        "seam": {
+          "peak": 2,
+          "p99": 1,
+          "missing": 0
+        },
+        "air": {
+          "hole": 0,
+          "sky": 0,
+          "n": 10880
+        },
+        "delta": 0,
+        "joined": 28,
+        "left": 183,
+        "right": 106,
+        "initial": 8960,
+        "after": 5126,
+        "final": 8882,
+        "median": 5.9,
+        "p95": 7.8
+      },
+      "low-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 151,
+        "right": 73,
+        "initial": 8960,
+        "after": 5440,
+        "final": 5440,
+        "median": 4.7,
+        "p95": 6.3
+      },
+      "high": {
+        "seam": {
+          "peak": 1.5,
+          "p99": 0.5,
+          "missing": 0
+        },
+        "air": {
+          "hole": 0,
+          "sky": 0,
+          "n": 43520
+        },
+        "delta": 0,
+        "joined": 28,
+        "left": 181,
+        "right": 102,
+        "initial": 35840,
+        "after": 20493,
+        "final": 35517,
+        "median": 8.6,
+        "p95": 12.9
+      },
+      "high-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 153,
+        "right": 74,
+        "initial": 35840,
+        "after": 21760,
+        "final": 21760,
+        "median": 6.8,
+        "p95": 11.2
+      }
+    },
+    "deepTank": [
+      "clear sample 1200 38400 7 87 0.0037 0 87,84,85,83,82,82,84,81 ",
+      "blocks sample 1200 38400 6 93 0.0015 0 92,92,91,90,90,90,90,92 244,28,90,28,397,28"
+    ],
+    "notes": [
+      "Full Workshop run on eda0c335 hit #457 (walk-sand 1.381 px idle, limit 1.1). A full repeat with concurrent GPU load returned 0 idle but missed the ridge (#453) and exceeded the honey threshold (#452). The unchanged walk-sand and hose-honey cases passed together on a focused rerun.",
+      "The earlier 839dd45a run hit #452 at 113.1776 px with a strict 113 px limit. The full final rerun uses the original thresholds. An intermediate tank check lost its module while the viewer was rebuilding. The final pass used a stable viewer.",
+      "The earlier full run without concurrent simulations passed all 28 cases on eda0c335. The first native run caught the direct-contact powder crest, the second the two-level RGB shift at a sealed ceiling. Both original tests run unchanged."
+    ]
+  },
+  "limits": [
+    "The foreground is a bounded optical approximation. Open sky, detached droplets and dry slots are intentional. The zero counts apply to the measured contours, not every possible edit.",
+    "An older static ring saved without provenance remains terrain. The CPU fallback retains its previous picture. #454 is separate."
+  ],
+  "sha256": {
+    "after/box-high-24.png": "01c4246171b5456e862f09c7a6c041a120de0d2868561d40351be259d184b0ca",
+    "after/box-high-4.png": "8aaaa0daed47cbc5c46972d253bd8173c1a76641493ff4d30d2c50e3110e19fb",
+    "after/box-high-40.png": "8aaaa0daed47cbc5c46972d253bd8173c1a76641493ff4d30d2c50e3110e19fb",
+    "after/box-high.json": "ff7157d756d22428fc12f9d326a21e92c628885017e6f98e70d0c09d7db8f1c1",
+    "after/box-low-24.png": "be8ae3cd06a5c94ef2423fff763fbdb475da3617bf1713f7728cf7b2f9fbc5ea",
+    "after/box-low-4.png": "a6e6932d4e9475e984bfa1ec07cafe9cd990abaa588f6644c20b04b27b96d387",
+    "after/box-low-40.png": "a6e6932d4e9475e984bfa1ec07cafe9cd990abaa588f6644c20b04b27b96d387",
+    "after/box-low.json": "1702d2fe99467cde98106152c4a739441e8ecd49251964e82b3f1b99d62b1e02",
+    "after/dig-high-24.png": "89909c6f8b3c79ab68e6d5b2bb94fc2dfd1d3052a7fe9a53ad75b1ec51e4cbc1",
+    "after/dig-high-32.png": "599df893aabb94bc20e49b76157dca63cf568831ee0d5fe1bfbe525f3dfba0a3",
+    "after/dig-high-4.png": "599cac803d0d42d3253ac135740276503c788873d7e6152b4c89e77afc427dfe",
+    "after/dig-high-40.png": "c5ee15357b10310a1e258a031791cd0ed9dfdc8e1c21548c8e0e4bd61be2b3a4",
+    "after/dig-high-8.png": "015d18769d2911b5c60b155754de16ac7ae8e5af4e057987feef19ae6f7c45fc",
+    "after/dig-high.json": "959250555f31b7dc95d1aba384c9215e04a9a7d28e91430f88161de1b802fd08",
+    "after/dig-low-24.png": "3139b30fe9ddaf6e76f63a2e2c708fb12ff21af29bf50ab944a235b7fe28f6d9",
+    "after/dig-low-32.png": "b46a29b68eea491236d2609a9daaf10b9e7a5058cc863c58abde28f3bac70dd0",
+    "after/dig-low-4.png": "df360db9b8d1e4e4df0e2b59c4e7f34bd9261679610c88142c769b36c59c98b9",
+    "after/dig-low-40.png": "4a8cc9432d41fe8e351da5e702db22db77f6b1f405d25418c7c557f01e83e32a",
+    "after/dig-low-8.png": "1618ac690c1ba66fd75a83b6d0c1165ed5566c1a3c29ec7af2404a70549ee7c9",
+    "after/dig-low.json": "366da6a2ad8ab15fb5e4382ecfcf92a23cb43e755239141c5455b1bdc23b881c",
+    "after/gravel-high-24.png": "fcae4fba0f3f11a187b3420b75ce1d687ede2f0fefddc8dc920d3c8ddfb6cdd0",
+    "after/gravel-high-4.png": "4208aa45e6128bf7452b6f2ebaea2387214d47cdd0c229440aea341ddbb6385b",
+    "after/gravel-high-40.png": "f80e7f8afa90ced7b8187c81aeefdf5ea6c3bb422f4b22af0f0a6852a4fae501",
+    "after/gravel-high.json": "ba42a5df8e9fe473b95f20d2ce957e73ec16e2598ef448ef39350366f011793a",
+    "after/gravel-low-24.png": "ff3774f8ce84bf0839a2e9ea2d0f3e4ba5426428a8beb454fc56c4d9770b21fa",
+    "after/gravel-low-4.png": "73b5c04b0c01f3ad7cb61f04cc196ab83d90f6e8e7bab14b28e0fd639907c8f7",
+    "after/gravel-low-40.png": "f41a9d45cb60c28dc639ebe3350be54afb5374fe644019eed1c26595bd6e893d",
+    "after/gravel-low.json": "6b4deb29ae0ba57dfa807329d542645c8c5c7396e3720f8b731ee283148bb4fa",
+    "after/honey-high-24.png": "21eed3a8a2bde915ec4ccc225a128806f4a772b7b54c66047b991274aa9988d6",
+    "after/honey-high-4.png": "9f1908bc5c24893a1e0a6b14505c860a261b179ddc95abaf5a19b1fd34b4d18e",
+    "after/honey-high-40.png": "eb18be32c68f5485705085e809cbe9882948aa95f6e65e815fe65988a0f6cb49",
+    "after/honey-high.json": "3e492579a2901932226e31cc4d84d325a492c3dd354e7ea2c819002918067585",
+    "after/honey-low-24.png": "e4ec11489d10c75a60cd8ff64099c9eee2371ad190cbad5e5745dbc3eb935ab3",
+    "after/honey-low-4.png": "b384124c50bace361474f0b05483b60aca1a4e67622fcd15bbb8522b7c577aed",
+    "after/honey-low-40.png": "f59add22899baa5ad41ec264466b2b70fc8183cf4e1568731464c8fa6cfa53a4",
+    "after/honey-low.json": "3dcea8db4e85d6637ce90ce31263920f5b43246f418488671c6dfd51648cdc4d",
+    "after/jelly-high-24.png": "5538662cc42ab82d1e437055b9944fdc25ccc639f1770ca6d73fe9ea0ba9aec0",
+    "after/jelly-high-4.png": "66195cce598db8cfe13ea0bfc357c6093eba8e6ca581e8663aafa75061fca368",
+    "after/jelly-high-40.png": "0f9a02fcb6d7c5eb71b8c4425663835b36af9e69ffbdaa7922e73881df6cd3bb",
+    "after/jelly-high.json": "bd048e28f485ce0de94d204adea563eaa470dd294ff2376f6d77cb9d092d0f5d",
+    "after/jelly-low-24.png": "a22cc5a503194d794cf3e429a1374f1c01443dd9a0663046b47c3bd20f73b114",
+    "after/jelly-low-4.png": "a806f26e0e1b3692ae0ee5498937a10070a047047d5f852ebd9d14b11427f3a3",
+    "after/jelly-low-40.png": "3b94d025b690ae000f5d8b10b2d7336acc927298ba3658c6a28711b67e94878d",
+    "after/jelly-low.json": "7e8edbc428dcc2edff8090b054104a4b88972995028dac77133bdb8b8101d80d",
+    "after/lava-high-24.png": "aaa6f572692c4cc06230159b366ffafdf0cad4f4e6ca675d1416d89aa323fcc5",
+    "after/lava-high-4.png": "281aed4dc5a0056dd568e8eadcbd300d97070531267b0cb3a87f27817cd0e517",
+    "after/lava-high-40.png": "e0cc481647caebf18db4a1ac07c131fb1703beb5603777a08788cef249304933",
+    "after/lava-high.json": "18c72baccde744a04cbaecbc3f02ae76a3b455d953b7683a0cd9c553378a939a",
+    "after/lava-low-24.png": "af374b29f983297220d762ff62c178977bd1b0f48b43845182458be0c7f8fca9",
+    "after/lava-low-4.png": "5fb53b4a0f6179c33f0adcee764586b3e6ec1a2deb36cc6205f0f75a4182bcb8",
+    "after/lava-low-40.png": "736e987b9003ab50514bbb27df5deba15f7df10b8bc2e5950b7b568ea212b9b9",
+    "after/lava-low.json": "a0c43696521b5db46be08d6fff9b02c77b1d4d51b166e5003208f59dfb72afc8",
+    "after/oil-high-24.png": "498ee85da42349a93ff86b8c535ace8089c43efff3489e3f4c9622df341ded1a",
+    "after/oil-high-4.png": "594c4cb4f23b46841d0d44d705cee9ce91608aab96eb0c0d8dd57d1bf50c9d2a",
+    "after/oil-high-40.png": "4063765b1f137c4775dcf24889646c2339fd036c0e2651deb8e22cd582429e49",
+    "after/oil-high.json": "6b032d414a1217df4bcaf0875cdef884ad7db0156710eeed92488a6540052292",
+    "after/oil-low-24.png": "696121367b9431e230ef1b7b9c42e3b18d6e4a13423dbb484c31cd251deaff20",
+    "after/oil-low-4.png": "14179cb748befe5b8ee5ebeb1254f2398eb82006b8fc6090a52ec26b6be98736",
+    "after/oil-low-40.png": "0b0208652f78f2f9792da68f71efc3359d839a1941cc20f869dd3e6c96578c72",
+    "after/oil-low.json": "1084e15ae01d52718b46c36dc77b5ea1aae33ce483a4bad61ddb304c8e08dc15",
+    "after/pour-high-24.png": "b260b2a454d1342ee1e0453e1c842bc874b2252317978a5031ce9aaae18bbcb6",
+    "after/pour-high-32.png": "e520559dd153f58b6e153c4770a826fd48dcd72452c1d0c3d311aece8366befb",
+    "after/pour-high-4.png": "fa120fcda3a1e21a8dfd30bda00f2cbe12e0f5f36217789f2db10211f4bf208d",
+    "after/pour-high-40.png": "57e1f5084915d79ef63d7c1256168da1e2a9580b529ca3baaddc8e60a9c878c3",
+    "after/pour-high-56.png": "9cb11050a57464c6a9566278f220ac96a0e83e458ef70d2fa20cbd895641054e",
+    "after/pour-high-60.png": "9e9b69a2bc458fc4e7af37373ba1c9b8560b068739c2193bca6813533ff4e284",
+    "after/pour-high-8.png": "2d12591ebc66cd11c085646397f72449e731580ef6db09b5902d92e60d35124b",
+    "after/pour-high-84.png": "f86855e54751684f240af57d6d75c2d7da0374a3fa1fe0d40a779bd622107245",
+    "after/pour-high.json": "698d4237de07aec4e51a0222bcf9618891205967c78fdf82208ce208cf8b225d",
+    "after/pour-low-24.png": "5f9e0034e58cefc87d83d0e9e44cefce14f80353dc51b39f8a469ed2e008b70e",
+    "after/pour-low-32.png": "cf39be73557d07e7da30591ba2237879be9643ba8a1291d43c687c3c6b6deccc",
+    "after/pour-low-4.png": "958f93513df4695334231522a11d086aa57e5f1b17199782d869dfce866d62ee",
+    "after/pour-low-40.png": "b24ac63e7cfd9a13a789904c999dc502cf1bce4b1cec491ec1d82e8f28649373",
+    "after/pour-low-56.png": "1e9f9050b82bd988bcb5c2e42dad3c95898923b3f8ed8b2d7645631f27cdc928",
+    "after/pour-low-60.png": "ee97cec0952abcf37eab97058d19c67092c9bbca574c503780cb50414bfc0a46",
+    "after/pour-low-8.png": "fc0b552a09d4af63691ec7977f7b5246451c727bd279ecdc3af68c947d9cad4c",
+    "after/pour-low-84.png": "b3ca9a1fca0401f8e7993046e0febacfd111fbcb4f5131d9476ce4751e355a58",
+    "after/pour-low.json": "391217780b98035e7c4ed0b1c0d4616eb47534cce45f62c4d479200f6811a3d5",
+    "after/ring-high-24.png": "77277659284c33a5837dc80e24bca615f5d561393b33b59c66e7503e24934d70",
+    "after/ring-high-4.png": "de2659c5efcfca2166f642d3c26a467ac785f5fdc6caa1e823c1c37b78316d46",
+    "after/ring-high-40.png": "8d5ed01b2ce9394205885b1ec0ff539bf6d54862ac3d4b9f5478cfa7b73b01c5",
+    "after/ring-high.json": "ca9107e2fc52dc80ecdbc4930f7fb0dc6825ec1565953d5bbcc419e9b56e0462",
+    "after/ring-low-24.png": "a4e46b7020de2d5c1e1df4e51a90ecca8e56f76c37e4f77601cc919fdfa1ef14",
+    "after/ring-low-4.png": "dfad94de8cdb1bfc3e1f60ad0a28312cc13abcf454fa457671e682a71317b6f5",
+    "after/ring-low-40.png": "678cbfb075a00519da08ea3ae89c5e14c4e523b17d17f274c40ffedfbbeb565f",
+    "after/ring-low.json": "754da2fb2cc5a5e101f06e4f15145dd90b1015cc4abb915041b20a22e5f60d6b",
+    "after/salt-high-24.png": "26b56d5579f4f51a40c23c59e7f6a5f612944c99f52b251ef187070c26c0153b",
+    "after/salt-high-4.png": "bfd942387ef53dc6856adfaf0c51d8795c67314b30e368b64431e05e81a7444c",
+    "after/salt-high-40.png": "6877382c09f833a9bf81155aaf202d58ed908a06320ad19398872993157b63aa",
+    "after/salt-high.json": "35f0aef98d1f8fd74ce16559ac8df1dd1033df9d19b9553c1aa5ae946e4962a1",
+    "after/salt-low-24.png": "0e0a942c6a2e1e0e3d74a64cbc39b974b1b3cd2bdc0057b073ffe46afbd4c9a5",
+    "after/salt-low-4.png": "95b8a5b66ea3325107f3ad9fa4642fcd776e86e40c509dec0ed9d38b009e5015",
+    "after/salt-low-40.png": "bbcd8200b322f97495793a24927196dac6903d3c1a27ed8c9f39e114d025baf2",
+    "after/salt-low.json": "139d8b15e68323528ad9abb84e44fed38f4648bb1e95c359a49da91566497258",
+    "after/sand-high-24.png": "d34fcb0c533eecad6d2a1471c56d27764ca463cf7e429cb9db4e4d8c1f9d11be",
+    "after/sand-high-4.png": "5ea5270b70131a035925d2f9da340a8752c6d38c840d6ed7f220bf14d71e635c",
+    "after/sand-high-40.png": "5ea5270b70131a035925d2f9da340a8752c6d38c840d6ed7f220bf14d71e635c",
+    "after/sand-high.json": "6ab55ca6b9ee0213b6a7ab0b400804b22ff6b66e7aff90499f41b42458458c59",
+    "after/sand-low-24.png": "a71032d2f4482423aee2a5eefe2e1dbe35574702dc520dd5b2fdadd69f1faa8a",
+    "after/sand-low-4.png": "a5909443557e672e0dbce6fd3ffc678bd331bbece540aa23c441ade4f071eba3",
+    "after/sand-low-40.png": "a5909443557e672e0dbce6fd3ffc678bd331bbece540aa23c441ade4f071eba3",
+    "after/sand-low.json": "3ec6f08abba7d35485f2a63cef12cf873c9c53c27213b826ad5fe29089a567e2",
+    "after/snow-high-24.png": "093990db8a3ad6397852f14d997accf4a7f60e7b29a057c5a341ec45f672f4da",
+    "after/snow-high-4.png": "551b1a810b5a506709cc8aa4564aa53ffca24826e084d1e7ff9b3a427f791add",
+    "after/snow-high-40.png": "11d850046f0757afb0ba3a5cf484b969b4f13163c832feedef2f7b966a7e11a8",
+    "after/snow-high.json": "30f37f77b44ea9a61ca36777c55c84adfae032e3be8f89a8539ebae972b8e6c9",
+    "after/snow-low-24.png": "aa1dba85650a6a0d64eff3e130e14a4c2cc977872ab510b459dcefbd876317d4",
+    "after/snow-low-4.png": "178af9b26fdee212349ae7a0ae8f249739c56ac289c1d2ac1faf2a17ebf05f40",
+    "after/snow-low-40.png": "ddb36e0f30b4e794d27b6d97858d6e5d86be76bc185e01988ed97485a1db66e0",
+    "after/snow-low.json": "d9c6f1d0b8e221fd177915dac18b3ac7f9e3e7b6b9ce057cac28efe87b7a8604",
+    "after/soil-high-24.png": "a115482abcefa22942138c8ae87858cc830e0ab41f81b71a250db929b0926f08",
+    "after/soil-high-4.png": "f9cc4191c8a94234366fe9a9b461dc2dffce9a56694c963565906bcc00e40a43",
+    "after/soil-high-40.png": "80fe91ff8d65200cc22eeb1655d5a24ace6e3d081bc1f43225772f2e11f37810",
+    "after/soil-high.json": "3d994bbbb41a97e424a9d4909f1d26ca81f1c24af4d9755d4d5f8c3787b2f553",
+    "after/soil-low-24.png": "2db58955810cb02cbcc6ebeeea15669f30218c581b521d3655ad118a339c98e5",
+    "after/soil-low-4.png": "dc03b9c662bb355df0f72139877bda13f7433199c076c20884ab1becfb939b27",
+    "after/soil-low-40.png": "df0678123d7478810ed976a0330b4d4818613b99cddc72b39a65e0a826bdf2cd",
+    "after/soil-low.json": "8587c2dec509569f9433cdab272a11b5acc405fcd72e226278d7b34cb61b146a",
+    "after/wade-high-24.png": "995a6b0f0865a168717a623ff02261400917acf4baf0fd99eb4761c81d2e8eca",
+    "after/wade-high-32.png": "f8db8688244a33bd872558467b3c26c5f918fc4e4339bf37947f6426bb74de8d",
+    "after/wade-high-4.png": "8943f177c3fa31882eb770a1dcde28a1a7a404a6734e5b0523edb8039b52f3a5",
+    "after/wade-high-40.png": "f621e5c3b1ebbbb12e9720409531682f689fe6ac05cdeb677f7a620164991a35",
+    "after/wade-high-8.png": "4229afec7a2768464b61f1a985c3350cc425dda38c574e8e4f784a2dcc823c17",
+    "after/wade-high.json": "3b3073e7f51326b2e916779bceca976a82f19186d5b5523a3fca3e5a789405a5",
+    "after/wade-low-24.png": "486ab388025e7a47e61bd32dba8671c8d863d036bd5bb9deadc367578f45ef19",
+    "after/wade-low-32.png": "8c62f10a871a445143ab27f464cd6ec5961faa507b3fc79b9d99cf19f9a1ad0a",
+    "after/wade-low-4.png": "26f040be0567c3914c294341089274f1f20242cce7b8b10d17d5d8b2e79c0b4b",
+    "after/wade-low-40.png": "d4252f686f3a08be6412e2a77f43dd2b924bd81371bebf4174b629121b546a86",
+    "after/wade-low-8.png": "3bd6b7dff591a10d382c8d0b3410f0df72a289a97407984e39f66a56a84d60bc",
+    "after/wade-low.json": "4b059b7aa75056e308cd17c83f56d22425402c1353c4de26665cb67541a50b33",
+    "after/water-high-24.png": "020131292232b06792d7583487e03ece8fbc020f863dd58ef1a7b945bfebd8a7",
+    "after/water-high-4.png": "448f1d2dd30dd2d946df8847f11001e3b6ac1f5a53c0b06f192ceb42759e4b71",
+    "after/water-high-40.png": "91d16c07481a0abb5141762665c9f6eed29b7daf11981c52397d593c3fd0f0f7",
+    "after/water-high.json": "ef1076aae59cc0f9bc2cfd16c537e49d75ed9c57fd6af821bfd206052d80e1ff",
+    "after/water-low-24.png": "c871f13875a41972067a37f0e064d42ff0859ce07f84b8760aad21b9b44006d0",
+    "after/water-low-4.png": "867fa4fc9d85c4df555fb5458f136cd84911c854a37f014cea3f4a1215a542da",
+    "after/water-low-40.png": "d81aa0120ab37edb5bb1354644337962a6e35951a8d62a33a28171f34dea54f5",
+    "after/water-low.json": "dc0c6cb04b1e98b6ca6ddaebebd67cd2bcf49388687a00463acf661f3130be19",
+    "before/box-high-24.png": "2acb2571175f8681c90b1e195f5e1cc29c396777bcfbfe6ec886dd5b2cd89839",
+    "before/box-high-4.png": "3854131f9c2bc5afa3f52f8682d7c989f2a0bf2a268b573316b7f75075ed969f",
+    "before/box-high-40.png": "3854131f9c2bc5afa3f52f8682d7c989f2a0bf2a268b573316b7f75075ed969f",
+    "before/box-high.json": "0fb1235dd4406cd95b7741323fb87041af2c5f4e49c4a27ada2f6978a9b0518e",
+    "before/box-low-24.png": "b130a77adbe8c2c9fed19e6a50a5dfcb3b4e73877d858ea103bfe08d2c245f25",
+    "before/box-low-4.png": "9995a6122163376b996e03e725ccbc9af2734db29f52c8246ed6f25c7997b97e",
+    "before/box-low-40.png": "9995a6122163376b996e03e725ccbc9af2734db29f52c8246ed6f25c7997b97e",
+    "before/box-low.json": "92fb0c1ca17556750a36db5133056461274f479b297f77c79f6e4d11dddef0cf",
+    "before/dig-high-24.png": "2720eafff04998999c0ad4fb2ffc82b17f9b80b9f19d436c7bd239033d54d837",
+    "before/dig-high-32.png": "2f0194fdbe131153547ba8e53d2968ff3312bcbd19b5e30fc013411064991cb3",
+    "before/dig-high-4.png": "f778747599303656263ddf4af780de5876b4e8cc0f6d686eae556195bd943d54",
+    "before/dig-high-40.png": "7badaf974abcee7c5fb98d1ccd75ab5cb204970fb49e72cd4f66c4d058aac571",
+    "before/dig-high-8.png": "5b078e1778dd81d3561b175ab5adb74a1b5a1e9dc6f2b064d77715ee0605c9cc",
+    "before/dig-high.json": "58769f3695086c495398799f6bd7af6436682ff885dbcfe1fb88fb61640d6bcf",
+    "before/dig-low-24.png": "f3cfa07a0fff5363bdf684055689fe8a4a04a67d47f4b91b1631a2d72dd1dd2f",
+    "before/dig-low-32.png": "5b53a70b7f54848a0086b43e24ade423f8bbc44cada20fdec8bd1577da230a55",
+    "before/dig-low-4.png": "4fcd34ec747c011d1747ed917e0dd7de1680aa739c1294fb860f663e39bf2361",
+    "before/dig-low-40.png": "e272506c6f467ac32097e8a22083b218d30446178c66713172fe69ce0c29eafc",
+    "before/dig-low-8.png": "f0281f40825599155b5de4117aed6d6cd627035c32e8b6765f8339842e292b44",
+    "before/dig-low.json": "d8bd0c4b421b7b31923f8ef1362244a425755c511506c68cf46ac310185a3990",
+    "before/gravel-high-24.png": "02db60729970670ddc98a2d171023a0be7dfce52c1bbb74209a43548fd39e16d",
+    "before/gravel-high-4.png": "b4acd775fb52788f97064548043e7ff020fa713d8ae1be71f859b001deeec99b",
+    "before/gravel-high-40.png": "505e5327bf4eb9e42a9cb70f6ceeeabe887b2360d0a9667c194152279b33ee21",
+    "before/gravel-high.json": "ff02b36ac45b0cf066ab0bb83cdf9f915cbeccc3896c450f8c14efba9805c8f7",
+    "before/gravel-low-24.png": "fcea2cd6a414885c1558e745f785367e35cb818c2fad705000c2754d6f0e4028",
+    "before/gravel-low-4.png": "296bc91f9a966bc7cd5e025ac8beed0172d738a6ae47b27b320e6186623c1166",
+    "before/gravel-low-40.png": "b0399770ced7383c2fbe9b47a7d60c9ff3b74b985e99057438066e2374f37099",
+    "before/gravel-low.json": "4e02a60835264db9e97750941aeda2f36e9941c49dfe850eb65dde20cc3777e1",
+    "before/honey-high-24.png": "72320d99ecf3a23799c13568889b1a4dd5afb8e20b0d9bb2a3785bd2396bb097",
+    "before/honey-high-4.png": "63eb18d3d6e4f5c49e00f506ed19a8155085243baacdb8d58a3a60401a68e1b1",
+    "before/honey-high-40.png": "7846182c8f01a51a4900289680296e4db3f8ee162839f96153a88db7e8c69f2f",
+    "before/honey-high.json": "580c150aef6ee81637603eba8f8e46a064bb6102df9a2cf37886bfddfa0826fc",
+    "before/honey-low-24.png": "61564975d984c26fdf3a72dd0e21bfd09ed012ed819ae8630881469ffff53907",
+    "before/honey-low-4.png": "b9e8399cb20c2d15782ec014a34525fe8b05635f884011bf98f4f65a02aefdcc",
+    "before/honey-low-40.png": "88df155acc2468d0e38a6953500c361b261eb725ed3271604e4bbcd49b6df4ea",
+    "before/honey-low.json": "6edaadec32b2b727da162ca0932a528ae42f88139d45c4335edd4ce2b6e27e7f",
+    "before/jelly-high-24.png": "c40c3926f257001bb27d0b470b8a2ad41ca67ce0b2847a7f7d1142358f747741",
+    "before/jelly-high-4.png": "4a184f0b29ca3818c71f57cd088babf5214582c9da8d70e80c6e2e70af4f28de",
+    "before/jelly-high-40.png": "51b17a2ddd365068f233734132d2b7f54561fcc3199c81b1f473f276f9679154",
+    "before/jelly-high.json": "613515d405516500f98fbc966f3028f946904bc93677710bf69f0c01975ace98",
+    "before/jelly-low-24.png": "7ff90c45c655708d85b866dedf15f6b49912c4d4a02c35a3e7bcc5c99f949ed0",
+    "before/jelly-low-4.png": "829f132b81a7f22414479934d8648dd41cf291ad2c28a0b70128576d52f1f778",
+    "before/jelly-low-40.png": "4648f1773d3bdbd1d4a401abaeba48d6e676b08375a9fb9a5c94c62028779c2c",
+    "before/jelly-low.json": "1d55bd2c224ca229c3ab2db054a68236115de1c25a961d65b5db3239433205a7",
+    "before/lava-high-24.png": "7e3d94b63e89ccc88e10912a737e8cc8147de2400448db5a94db4b7f81524153",
+    "before/lava-high-4.png": "a9447ac6032851f865679c1feaf71698084f61ca724dcfd9e0e4a97a49b371d0",
+    "before/lava-high-40.png": "d0aa79938e758a1d81b01e5c1128a2ab0b834b84e757d9c43160005825282163",
+    "before/lava-high.json": "bb8d515551213913f768f4d0f926d8f6a8f6e8532d668e4cd217d86d2115c9c6",
+    "before/lava-low-24.png": "72c1bd1ae1b99612393f9f9963f19adf62a1852e913f192b1419a884d00884e4",
+    "before/lava-low-4.png": "e47689605a76d73755dd63428f1befaff78482f0db7a77baee9bbc23f3c9b28b",
+    "before/lava-low-40.png": "d4e3fa94971f9c968b27463aed6c773881e8b4911d408fe4c7d8a83d57dc892b",
+    "before/lava-low.json": "4507f55aa0eb25329fd6891a6ddb2c11273cd5c068f5832318f6cd823e2615c3",
+    "before/oil-high-24.png": "3a44c9b2edbcab9675876fe0990d6a700cf05a8c20a1cb1959f1b1a52f201a3a",
+    "before/oil-high-4.png": "a18b1455af370ab05731aaa2d004700e7361fe3eef249ce2488e503ae04f8796",
+    "before/oil-high-40.png": "948c07f4027c59919daefcd1b56531095883cbd7572ce7b067bb1fc4cfb20753",
+    "before/oil-high.json": "c6dba1253fda58761fe3debc2a02723eaa31478bd238cf8e3724772f6387a989",
+    "before/oil-low-24.png": "d6f0284167f0f95b776f4bb97390487cd7e3e69df9aa665bf1a1753a3d83d4da",
+    "before/oil-low-4.png": "3fbeba5d3ebb6b1ee1b69241bdb02a336a09f59c77b409ff23627e3c18a480ef",
+    "before/oil-low-40.png": "9230e4dfd3a99180df16b5c25e110b89b5c9ad41fa112722f3816958875ad5f9",
+    "before/oil-low.json": "b39b9ed84748ce2bd8139901dad0f076274d252966acd2bacee901ab17d86282",
+    "before/pour-high-24.png": "4747f63ebce47c6f588ed2361551a87c4506c3ccac686b1ea51324ee6b73bf32",
+    "before/pour-high-32.png": "f16a4f5bf3e0afa01e270aa396624648a410bae022fef19edada7bdca438fd9d",
+    "before/pour-high-4.png": "6e093b32b69fe23fddbe332da065aeef9e442b13e5e371d7e4f51a1663f5ede8",
+    "before/pour-high-40.png": "028eaced800ec7925cb70767777e5c6702b7290119a6c6a7359ce3f825f5484d",
+    "before/pour-high-56.png": "93208c0d488124e843a1b19b9561770831408544504f328aa4179784b560d555",
+    "before/pour-high-60.png": "fcf567b89321dc8cef30874bc7abb1c00e7f862eb24b702a74eca82896937ab1",
+    "before/pour-high-8.png": "be1ccc4fcab8a8b283587cd279a60e73b34bdfe9dc352a585107efc31d237465",
+    "before/pour-high-84.png": "38f23a1b02b2ca4ff35684adfa36ff8c185ec848e2756089ad215bc25acb539d",
+    "before/pour-high.json": "9abfc673252264ca15dd42db9b51a1ad04de06bec453f4f8f00bd615dfe531de",
+    "before/pour-low-24.png": "2422fcdf039891800a6b66714d596876e565a69c42f865f3c26b644f5b1bdb7c",
+    "before/pour-low-32.png": "0e60f6cfdf4cf03d713a2ca92292a850d282b00af97f7a240a258664ab872a34",
+    "before/pour-low-4.png": "6631688a25d609392ab8d5bcf7626ed615cf27c348007a2d37e3618490ca55c9",
+    "before/pour-low-40.png": "96e751414894d90b86faecb33686dc6722463d3d935d636b87c5114387b0cf3a",
+    "before/pour-low-56.png": "97289d46a176b1e59c558aa1474dae11fc65381ad284ce177f646b5e5c91cad8",
+    "before/pour-low-60.png": "fa7eb49fab20977d4a171242bc54d423298047482e692932413b686a4ee3371b",
+    "before/pour-low-8.png": "1921e276dc714caa94cb1d167e270ba62ef40768531846121972196f13e3f8f6",
+    "before/pour-low-84.png": "c593ca1ab6a536c00cffc233a6d5299d5e5b10417686af1042cab0e729d22ac9",
+    "before/pour-low.json": "7e1e8427ded0e53736141d68c0af1125ede954e36545ca514cb1af42abce861f",
+    "before/ring-high-24.png": "9f9612c5aa61301115707ba9293ce368fa2b7547b407ae60ac73fc2469906525",
+    "before/ring-high-4.png": "493a188c9ff21ca92406a0aa351514689ef63799038a75439c74956f3e05f332",
+    "before/ring-high-40.png": "ef4ec67d2d38faa27fa5de07a58e9d8e850a48735b3ad53542dbd374dd9499a2",
+    "before/ring-high.json": "07861cb235d3872c35def25d2ae531364a4fb63f5f892eadeac03f99c7983469",
+    "before/ring-low-24.png": "b75c89ac26547ab3f109a1f12c575d907f980969438e76e4a256c03f34d923dc",
+    "before/ring-low-4.png": "75ed64d8070d8e6d748de0a97f62045034df7761b2995a716cb66cb49df64e07",
+    "before/ring-low-40.png": "82aded6ef253fb22a3d7a330029416480897c65afeb3ae52b292328d02e57a0a",
+    "before/ring-low.json": "972c2701eda731424ad9574b07063ef554bb813f0b9d016938c78056ddec0f0e",
+    "before/salt-high-24.png": "ae24ff9ba6747bb5ed75996ed11b1d52c7ca00c345e4cee95809d65dc40e46e8",
+    "before/salt-high-4.png": "1c2ee8b5b1328809371b55750ad9900092aa752169bed81c0cb414d8e6545c41",
+    "before/salt-high-40.png": "a26174ee24cc4a8613b03d146e7e20b0aca52b4d8c02a1eec5acc8f6ce3acf23",
+    "before/salt-high.json": "2abafe50d85939e6058362e490201a00103388dc82e3b6f26fb209ce87922055",
+    "before/salt-low-24.png": "d338ea64c35c7fb4bfefa65717ea7bf12dfd4144c3da59dd10e32f3817d35509",
+    "before/salt-low-4.png": "a1bec55bdbf7851d3f1ae2cb3bc7a34bb04afbf6911934b4cc33f1d7b3e3b18f",
+    "before/salt-low-40.png": "78687d30146c96a3b40cc7719247a7072b4842a435498e79c9b3eb39f1e1dfbe",
+    "before/salt-low.json": "fa079dcc9dbe3920543b1ba33f6e5913069887ad705f96236d79866d86711a02",
+    "before/sand-high-24.png": "9f8844ff016455db1f1d96606aa8ce85430eb97ce56796700a55ffcba14f418b",
+    "before/sand-high-4.png": "d8b212c1c50f1dfddda0e95f6c087c0717fe597a30ea354dc36a882340d809ae",
+    "before/sand-high-40.png": "d8b212c1c50f1dfddda0e95f6c087c0717fe597a30ea354dc36a882340d809ae",
+    "before/sand-high.json": "cdc4c61c1ebb77ce31ab90cabfaf39da9a4fdfb420e19e56393057974f9e5091",
+    "before/sand-low-24.png": "aab720e7464075c4aedd642765ad9898862a2ad35ffaf584127d241c6ffb42e1",
+    "before/sand-low-4.png": "bbe8c89bdeceec769891342803ab1b2149b402926ff1ac87368e1737f65cff13",
+    "before/sand-low-40.png": "bbe8c89bdeceec769891342803ab1b2149b402926ff1ac87368e1737f65cff13",
+    "before/sand-low.json": "12b49888a576d61d5b9a335e999c009a388d591a032283fcb46b8d5462c052c1",
+    "before/snow-high-24.png": "9b3630d0e37177a2417733d4e33ec6d1ffdbcd43670d8792f7a1faa5cc136d9e",
+    "before/snow-high-4.png": "5c069b2062ba993d47d99d3997ac9a93af019051e2f668845882f8ea441d78d7",
+    "before/snow-high-40.png": "c1ebb2e35f3045de17a39eb0d6b6c7349047b5bb2fac430bf684bff0a857acd7",
+    "before/snow-high.json": "8fc02296d99bbd89b207c0b11a06c07f58d56de91ee29572073f0c4afe400240",
+    "before/snow-low-24.png": "987c54444e70fff231d5cd5102b5df10becb9d8776a743bdc3c938775a81af6c",
+    "before/snow-low-4.png": "b55e2e0f3134db18eacd0ba9ba70650f01949428ae707f1bc53bdd1ca3576aac",
+    "before/snow-low-40.png": "b93ed62fc7819864b3a4c4e0d56882190b4a64d62b4cb6f98d482c68b725083d",
+    "before/snow-low.json": "e360c59515ddc1ef4a2c53e86f441a052af762e5f28f38dae021bf24079da50c",
+    "before/soil-high-24.png": "0c953408270ff57b8152017aecad86c7436a7f06779e2ae186a9c501674a8656",
+    "before/soil-high-4.png": "13a66163a0a4ebe809d81fe735550f003150ea925f308c43dade207df9c999a5",
+    "before/soil-high-40.png": "45f1a2acf7770efd9d61285ec53755863c8f1728786565237f8254c606afa002",
+    "before/soil-high.json": "3bf2fe2275f95fe30f9fa5effeb22cb640ad5ae6d9a620bbabe0df08e963b0a1",
+    "before/soil-low-24.png": "11660874eae8af6e24632c3176ad05f233ba67c538849a7744cbc5a69d162d31",
+    "before/soil-low-4.png": "86722ccf73854d351f0a53d338a1c0f4cbcdd059885796953f91a9d2fc200fad",
+    "before/soil-low-40.png": "a7098ec127a75574f70e7a0bd32657bc266085a52c19512c42aeb0c8fab0561c",
+    "before/soil-low.json": "6035dbf6ecc856ea8f32fd4414fa229eb451058e933dfc20390b625d8fa04bca",
+    "before/wade-high-24.png": "a70c63e98f9a0f6c13f0a012330a87bd34060a5a8776ef629ce7d084019bf999",
+    "before/wade-high-32.png": "221d2cc285d45f3e4f7966b3c2bfa16d79ea807b8d9d156dbfafdca4bd955550",
+    "before/wade-high-4.png": "9d2a6ccbb47fc10e1e89964d95d82fa958985d295a40094224f622ddc3240f70",
+    "before/wade-high-40.png": "7ce7f183c0f96c2386b16e50cd47b955b94509af64dd87be038d8aa57609467f",
+    "before/wade-high-8.png": "13f1125851b1ba1d5343a7e6c8a5a1b740afb57d0bdf7c637ffeedc924d11010",
+    "before/wade-high.json": "ec34d12f6745f8319719d98f9436d29ba8d76ccce0d8aa4ae24e8411a5b3847c",
+    "before/wade-low-24.png": "f39b46fd975452419f7de678445e6ee076f0304a889346146bda7e10a4f783ea",
+    "before/wade-low-32.png": "60c66abc9de73b6fec53a4fa24a72f1228d62cefda4af0ec8c668862b5f95b6c",
+    "before/wade-low-4.png": "c4b46dbca24f304ea002463753acaa5a65b5016510f1f7dc0f19cffcc6ecbc0f",
+    "before/wade-low-40.png": "a37f3bc9215fc4fc86de8d694b4f8c11a06d4c0331a0d7a04da51ca6341fee83",
+    "before/wade-low-8.png": "a11cd2d3da94da07e79ac8cfe195186e995f6c0a527d979de644c0a3e831ec2e",
+    "before/wade-low.json": "67897332888405c0c99d197094bd8a6b24bff44179979347aa4e9036a7fe2787",
+    "before/water-high-24.png": "ab62eba64ed46c52b9d65037eebfa8bd42fcc15799fddd649210f1c10548010c",
+    "before/water-high-4.png": "ff74945388ac5a90cc9e28b385a35185fd2fc6b331f65431ec25c13ad8d70131",
+    "before/water-high-40.png": "e417857c0e940375098250eb8491ee5ec1afafa894174d9c978ed1b2b3cb424e",
+    "before/water-high.json": "0979b6c3baf25cc86d61c21330c5b4a01bcbb5596bf3fd7af8d0f245e67c87e6",
+    "before/water-low-24.png": "f4e35fa87890b9124ad3d7d1183012e881c7a1f63fc579cb285019818b42bede",
+    "before/water-low-4.png": "1e7b5ed958913fc34e9b6d62d541179a8da963f079e415541a8fa02b37d3716f",
+    "before/water-low-40.png": "8c8fc56a9f27b51db126324f1cb13c1f5e0ebf1c382ff5fc5dd149ae9e735184",
+    "before/water-low.json": "30f3c963819bc2e1f5585be0705b143d0f06198518a815d726e0b8b5ca5d236d",
+    "index.html": "6c7a521b78d3991da959946ed320ff0a6b47fd22037b6d070991a5e70081f5fe",
+    "lid/pour-high-60.png": "537c27145c2bab37d3844576ad8d9fd4950761517549b75262e1aef2597b7fad",
+    "lid/pour-high.json": "025cd025f0f016683f76f88da7d631dbc54d4d3e5fa6173bcea423cf6a811658",
+    "lid/pour-low-60.png": "46105d75dcd300a5b8f81915a9eb50c5f15c39adbc22d4f45feee6b8b5f0c447",
+    "lid/pour-low.json": "203532eae4062cd6a3d756f3610ed01b4fc987f21b98e9aa009bffc953b0f2c3"
+  }
+}

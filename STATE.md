@@ -1,3 +1,25 @@
+# Material depth, 16 December 2026
+
+FIX-W2 (#456) on controls. Viewer 203be9a3, shader 0e40e600, registration 7f8f0557,
+design e7ed73be. Tick 60 opens on the intermediate build 7de41081
+and the corrected curved surface. Host review next.
+No deployment. No change to the solver. See docs/design/close-plane.md,
+ADR 0150 and docs/receipts/FIX-W2.json. The gallery at
+http://127.0.0.1:8796/b/controls/w2/ compares the same inputs on
+70715d74 and the new build. If regenerating, run tools/branch-viewers.sh
+controls, then copy docs/receipts/FIX-W2/ and FIX-W2.json into
+public/b/controls/w2/ with index.html directly inside w2/.
+
+LOW and HIGH each ran 15 scenes, including a moving wade alongside
+the held water test. See the receipt for all 396 paired profiles.
+The native gate passed 490 with 7 ignored. The final viewer passed 51 upload
+checks, 17 depth checks, all 28 Workshop cases, the chamber jet, deep tank,
+gelatin and W1.
+Concurrent motion runs reproduced #452 and #453, and #457 records a
+separate idle threshold miss. Both cases passed the unchanged focused
+rerun. Keep #454 separate. Older saved rings without metadata remain
+ground. The optical approximation has finite reach.
+
 # Close plane, 16 December 2026
 
 FIX-W1 (#455) on controls, implementation 4e79e4d3. The reference is 9907cf0a.
