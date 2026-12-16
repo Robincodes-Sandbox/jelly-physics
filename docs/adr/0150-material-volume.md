@@ -55,6 +55,24 @@ The paired check measures the canvas before background compositing
 and compares the sprite and ring to their dry frames. A separate colour
 check catches stripes even if alpha and the contour both pass.
 
+## Free surface and stride
+
+Averaging the two projected shoulders cancelled opposing slopes. At
+tick 60 the first HIGH pour kept the sky out but left 48.5 play pixels
+at one height. Retain 62% of the higher projected shoulder, limited by
+68% of the lower physical rise. This keeps the centre below the banks.
+The old air boundary inside the dip now takes the submerged colour ramp.
+Use broken highlights within two play pixels of the crest and bubbles
+inside. These fractions are look choices. The profile check measures
+both the dip and the longest perfectly flat run.
+
+A moving boot opens short air runs unseen in the held water fixture.
+On rows touching the sprite, including four pixels under a lifted sole,
+require matching supported liquid at both flanks and no intervening
+wall, grain or other body. Continue the water across the remaining
+holes. Limit the thin-stream alpha treatment to exposed pixels clear
+of a silhouette. Check a real walk separately from the held bank ramp.
+
 ## CPU backport
 
 Reuse the saved flags and material table. On the CPU raster keep the

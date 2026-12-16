@@ -491,6 +491,7 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= ctl.vh || ctl.mode != 0u || ctl.runner_x == 0u) { return; }
     let row = id.x * ctl.vw;
     let mid = ctl.runner_x - 1u;
+    wading_gaps(row+mid);
     let start = row + mid - min(mid, 18u * cfg.b);
     let stop = row + min(ctl.vw, mid + 18u * cfg.b + 1u);
     var left = stop;

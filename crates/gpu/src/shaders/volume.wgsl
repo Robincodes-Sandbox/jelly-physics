@@ -81,7 +81,9 @@ fn thickness(c: u32, m: u32) {
     } else {
         let transmission = exp(-0.65*extinction(m));
         colour = mix(colour,vec3<f32>(0.82,0.95,1.0),0.18*thin*transmission);
-        if (fall && !wide && ctl.clear != 0u) { alpha -= 0.48*thin*thin*transmission; }
+        let exposed = (!l && terrain(c-d) == 0u) || (!r && terrain(c+d) == 0u);
+        let beside = body_at(c-d) || body_at(c+d) || body_at(c-v) || body_at(c+v);
+        if (fall && exposed && !beside && !wide && ctl.clear != 0u) { alpha -= 0.48*thin*thin*transmission; }
         // A descending sheet meeting a broad, supported pool. Break
         // the bright lip into bubbles below the impact.
         if (fall && b && medium(c-4u*v-4u*d) == m && medium(c-4u*v+4u*d) == m) {
@@ -237,9 +239,17 @@ fn relief_column(@builtin(global_invocation_id) id: vec3<u32>) {
     if (!powder && hi-lo < 2.0) { return; }
     let cap = min(peak.x,peak.y);
     let larger = max(sides.x,sides.y);
-    let lift = 0.5*(sides.x+sides.y);
-    let depth = select(min(17.0,min(lift,0.67*cap)),larger,powder);
+    // Retain part of the real indentation. Using the full mean of
+    // two sloping shoulders cancels their slopes into a flat lid.
+    let liquid_lift = min(0.68*cap, 0.62*larger);
+    let depth = select(liquid_lift,larger,powder);
     let fill = u32(depth*f32(d));
+    if (!powder && fill >= 2u*d && (atomicLoad(&dens[edge_at()+bottom]) & BED_COVER) == 0u) {
+        // Below the new crest the physical floor is an internal surface.
+        // Remove its bright air interface, keeping the depth ramp.
+        let path = min(fill+2u*d,ctl.nramp-1u);
+        img[bottom] = look[1u+ctl.nmat+slot(m)*ctl.nramp+path];
+    }
     for (var j = 1u; j <= 192u; j++) {
         let c = bottom+j*ctl.vw;
         if (j > fill || c >= npix() || terrain(c) != 0u || medium(c) != 0u) { break; }
@@ -295,7 +305,14 @@ fn hollow(a: u32, m: u32) {
         } else {
             let path = min(u32((fill-depth+2.0)*f32(d)),ctl.nramp-1u);
             tint = bytes_rgb(look[1u+ctl.nmat+slot(m)*ctl.nramp+path]);
-            if (fleck(c) < 0.018) { shade = 1.24; }
+            let noise = fleck(c);
+            if (noise < 0.018) { shade = 1.24; }
+            if (!enclosed && fill > 3.0 && fill-depth < 2.0) {
+                let air = exp(-0.65*extinction(m));
+                let lip = 1.0-smoothstep(0.0,2.0,fill-depth);
+                let foam = lip*select(0.16,0.80,noise < 0.46);
+                tint = mix(tint,vec3<f32>(0.88,0.97,1.0),foam*air);
+            }
         }
         front_layer(c,a,tint*shade,1.0);
     }
@@ -311,4 +328,32 @@ fn volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let src = bank_source(a);
     let k = medium(src);
     if (k != 0u && medium(bank_source(a+1u)) == 0u) { bridge(a,src,k); }
+}
+
+
+// A stride splits the pool around each boot. Bridge short air runs
+// between supported liquid flanks below the local moving waterline.
+fn wading_gaps(mid: u32) {
+    let width = 16u*cfg.b;
+    if (mid%ctl.vw < width || mid%ctl.vw+width >= ctl.vw) { return; }
+    let a = mid-width;
+    let b = mid+width;
+    let m = liquid_at(a);
+    if (m == 0u || liquid_at(b) != m || !rooted(a,m) || !rooted(b,m)) { return; }
+    var player = false;
+    for (var j = 1u; j < 96u; j++) {
+        if (j >= 2u*width) { break; }
+        let c = a+j;
+        let t = terrain(c)>>24u;
+        if ((t != 0u && t != 253u) || grain_at(c)) { return; }
+        if (t == 253u || (c+4u*cfg.b*ctl.vw < npix() && (terrain(c+4u*cfg.b*ctl.vw)>>24u) == 253u)) { player = true; }
+    }
+    if (!player) { return; }
+    for (var j = 1u; j < 96u; j++) {
+        if (j >= 2u*width) { break; }
+        let c = a+j;
+        if (medium(c) != 0u || terrain(c) != 0u || (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
+        let tint = mix(bytes_rgb(section(a)),bytes_rgb(section(b)),f32(j)/f32(2u*width));
+        front_layer(c,a,tint,1.0);
+    }
 }

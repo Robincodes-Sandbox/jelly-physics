@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const [base,out,...only]=process.argv.slice(2);
-const cases=['pour','dig','sand','water','ring','gravel','snow','soil','salt','oil','jelly','honey','lava','box'];
+const cases=['pour','dig','sand','water','wade','ring','gravel','snow','soil','salt','oil','jelly','honey','lava','box'];
 await mkdir(out,{recursive:true});
 const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 const failures=[];
@@ -21,7 +21,12 @@ try{
    await writeFile(out+'/'+key+'.json',JSON.stringify(run)+'\n');
    console.log(key,JSON.stringify(run.summary));
    const q=run.summary;
-   if(process.env.RECORD!=='1'&&(q.through||q.exposed||q.floating||q.seam>2||q.crater>12||q.band>12||(name==='pour'&&!q.entry)))failures.push(key);
+   const flatLid=name==='pour'&&(!q.entry||q.dip<3||q.dip>11||q.plateau>12||q.foam<2);
+   const dryWalk=name==='wade'&&(q.travel<20||q.immersion<0.15);
+   // A moving wave can rise 6 px on the leading flank. Held crests
+   // are compared to the interpolated bank within 2 px.
+   if(process.env.RECORD!=='1'&&(q.through||q.exposed||q.floating||
+      q.seam>(name==='wade'?6:2)||q.crater>12||q.band>12||flatLid||dryWalk))failures.push(key);
  }
  assert.deepEqual(failures,[]);
 }finally{await b.close()}
@@ -59,17 +64,19 @@ async function replay({base,name,d}){
    return ctx.getImageData(0,0,w,h).data;
  }
  const player=name==='sand'||name==='water',pour=name==='pour',dig=name==='dig',box=name==='box';
- const ring=!player&&!pour&&!dig&&!box;
- const m=pour||name==='ring'?'water':dig?'sand':box?'gravel':name;
+ const wade=name==='wade';
+ const ring=!wade&&!player&&!pour&&!dig&&!box;
+ const m=wade||pour||name==='ring'?'water':dig?'sand':box?'gravel':name;
  const radius=26;
  paint('rock',4,4,284,30);
+ if(wade&&v.spawn_runner(92*d,48*d)==null)throw Error('no wader');
  if(player&&v.spawn_runner(144*d,48*d)==null)throw Error('no player');
  if(ring&&!v.paint_vessel_world(0,m==='gravel'?ids.brick:ids.rock,144*d,59*d,radius*d,5*d))throw Error('no ring');
  if(box&&!v.body(ids.wood,128*d,30*d,32*d,36*d,new Uint8Array(32*36*d*d).fill(1)))throw Error('no body');
  for(let i=0;i<12;i++)await step();
  const dry=capture();
- const level=player?49:dig?84:pour?68:box?52:59;
- if(!pour)v.set_hold_matter(true);
+ const level=wade?46:player?49:dig?84:pour?68:box?52:59;
+ if(!pour&&!wade)v.set_hold_matter(true);
  if(player||box){
    const gap=player?13:16;
    paint(m,4,30,144-gap,level);paint(m,144+gap,30,284,level);
@@ -93,7 +100,8 @@ async function replay({base,name,d}){
      v.set_hold_matter(false);
      v.erase(4*d,level*d,(player?131:box?128:118)*d,(level+6)*d);
    }
-   if(!dig&&!pour&&t===33)v.set_hold_matter(true);
+   if(wade)v.runner_input(1,false,false,252*d,48*d,false,1);
+   if(!wade&&!dig&&!pour&&t===33)v.set_hold_matter(true);
    const ms=await step();
    if(t>4)times.push(ms);
    trace.push([t,v.copy_tick(),v.copy().length/5,ms]);
@@ -103,6 +111,8 @@ async function replay({base,name,d}){
      ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#181b30';ctx.fillRect(0,0,w,h);
      ctx.globalCompositeOperation='source-over';shots[t]=ctx.canvas.toDataURL();
    }
+   const runner=wade?v.runner_state():null;
+   const cx=wade?runner[0]/d:0;
    let through=0,exposed=0,floating=0,wet=0,band=0;
    // Count the connected pool separately from the detached sheet above.
    const profile=[],lowerBound=[];
@@ -110,6 +120,12 @@ async function replay({base,name,d}){
      for(let y=h-1;y>=30*d;y--)if(img[off(x,y)+3]>=240)return (y+1)/d;
      return 30;
    };
+   const bankAt=side=>{
+     const levels=[];
+     for(let k=18;k<25;k++)levels.push(topAt(Math.round((cx+side*k)*d)));
+     return levels.sort((a,b)=>a-b)[3];
+   };
+   const left=wade?bankAt(-1):0,right=wade?bankAt(1):0;
    const rim=dig?Math.min(topAt(106*d),topAt(182*d)):level;
    const heights=[],expected=[],gaps=[];
    for(let x=42*d;x<246*d;x++){
@@ -117,16 +133,16 @@ async function replay({base,name,d}){
      const cut=dig&&t>=5&&x>=118*d&&x<170*d;
      const ramp=t>=16&&t<32&&!pour&&!dig?6:0;
      const radius=player?13:box?16:26;
-     const bank=level+ramp*Math.max(0,Math.min(1,(144+radius-(x+.5)/d)/(2*radius)));
+     const bank=wade?left+(right-left)*Math.max(0,Math.min(1,(x/d-cx+16)/32)):level+ramp*Math.max(0,Math.min(1,(144+radius-(x+.5)/d)/(2*radius)));
      // The undisturbed 84 px height is no longer a valid reference
      // after the cut slumps. Test every hole under the moving crest,
      // plus an independent maximum recession from the two shoulders.
-     const minTop=(pour?level-13:dig?Math.max(topAt(x),cut?rim-12:0):bank-2)*d;
+     const minTop=(wade?Math.min(left,right,level)-7:pour?level-13:dig?Math.max(topAt(x),cut?rim-12:0):bank-2)*d;
      lowerBound.push(minTop/d);
      for(let y=30*d;y<(pour?96:level+10)*d;y++){
        const i=off(x,y);
        const bg=img[i+3]<240;
-       const solid=dry[i+3]>=240;
+       const solid=!wade&&dry[i+3]>=240;
        const cover=!bg&&(!solid||Math.max(...[0,1,2].map(j=>Math.abs(img[i+j]-dry[i+j])))>=5);
        if(y<Math.floor(minTop)){
          if(bg)through++;
@@ -136,13 +152,22 @@ async function replay({base,name,d}){
        if(!cover){run++;continue}
        if(top)hole+=run;
        run=0;top=y+1;
-       if(!pour&&y>=(level+ramp+1)*d&&!solid)floating++;
+       if(!wade&&!pour&&y>=(level+ramp+1)*d&&!solid)floating++;
        wet++;
      }
      profile.push(connected/d);
      heights.push(top/d);expected.push(+(dig?rim:bank).toFixed(2));gaps.push(hole);
    }
-   const seam=dig||pour?0:+Math.max(...profile.map((y,i)=>Math.abs(y-expected[i]))).toFixed(2);
+   let seam=dig||pour||wade?0:+Math.max(...profile.map((y,i)=>Math.abs(y-expected[i]))).toFixed(2);
+   if(wade){
+     // The helmet extends above the pool. Measure the waterline on
+     // either exposed flank and the core for air under the moving feet.
+     for(let i=0;i<profile.length;i++){
+       const dx=Math.abs(42+i/d-cx);
+       if(dx>=15&&dx<=18)seam=Math.max(seam,Math.abs(profile[i]-expected[i]));
+     }
+     seam=+seam.toFixed(2);
+   }
    const crater=dig?rim-Math.min(...profile.slice(76*d,128*d)):0;
    if(name==='ring'&&t===4){
      for(let y=44*d;y<56*d;y++)for(let i=0;i<3;i++)
@@ -154,10 +179,28 @@ async function replay({base,name,d}){
      for(let x=132*d;x<156*d;x++)for(let y=57*d;y<70*d;y++)
        if(img[off(x,y)]>=105&&img[off(x,y)+3]>=240)entry++;
    }
-   series.push({t,entry,heights,profile,expected,lowerBound,gaps,through,exposed,floating,wet,seam,crater,band});
+   let dip=0,plateau=0,foam=0;
+   if(pour&&t===60){
+     const at=x=>profile[(x-42)*d];
+     const shoulder=(at(117)+at(171))/2;
+     dip=+(shoulder-(at(142)+at(144)+at(146))/3).toFixed(2);
+     let flat=0,previous=-1;
+     for(let x=118*d;x<170*d;x++){
+       const y=profile[x-42*d]*d;
+       flat=previous===y?flat+1:1;
+       plateau=Math.max(plateau,flat/d);previous=y;
+       for(let j=1;j<=2*d;j++)if(img[off(x,y-j)]>126)foam++;
+     }
+   }
+   series.push({t,entry,dip,plateau,foam,cx,left,right,immersion:wade?runner[10]:0,heights,profile,expected,lowerBound,gaps,through,exposed,floating,wet,seam,crater,band});
  }
  times.sort((a,b)=>a-b);
  const summary={median:times[Math.floor(times.length/2)],p95:times[Math.floor(times.length*.95)]};
  for(const k of ['through','exposed','floating','seam','crater','band','entry'])summary[k]=Math.max(...series.map(s=>s[k]));
+ if(pour)for(const k of ['dip','plateau','foam'])summary[k]=series.find(s=>s.t===60)[k];
+ if(wade){
+   summary.travel=+(series.at(-1).cx-series[0].cx).toFixed(2);
+   summary.immersion=+Math.max(...series.map(f=>f.immersion)).toFixed(3);
+ }
  return {name,d,level,summary,trace,series,shots};
 }
