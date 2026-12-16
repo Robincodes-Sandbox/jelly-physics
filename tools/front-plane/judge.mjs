@@ -116,6 +116,8 @@ function check(run,items){
     test('identity',expected>0&&first.area>0&&(!b||!max('dryCovered')),[expected,first.area,max('dryCovered')]);
   }
   if(['bank','geometry','layer'].includes(kind)){
+    if(shape==='chamber')test('thickness',a.every(f=>f.chamber?.length===8),'chamber removed');
+    if(shape==='ceiling')test('thickness',max('roofPaint')===0,['painted full-depth ceiling',max('roofPaint')]);
     const stop=['legacy','wall'].includes(shape);
     const bad=a.find(f=>stop?f.dryCovered:f.holes||f.exposed||(f.top>12&&!['edge','wide'].includes(shape)&&f.flanks<2));
     test('thickness',!bad,bad&&[bad.t,bad.holes,bad.exposed,bad.dryCovered,bad.flanks]);
@@ -155,6 +157,8 @@ function check(run,items){
       };
       test('flux',a.every(x=>x.bandsAtGate[1].n===x.inside&&x.bandsAtGate[2].n===x.past),
         'particle band count disagrees with transport');
+      if(c.m==='sand'&&shape==='chamber')test('flux',inside.every(x=>x.visible===x.n),
+        ['sand under skin',sum(inside.map(x=>x.n-x.visible))]);
       if(stats.gain>0)test('flux',stats.transport.visibleExit>0&&stats.transport.seenTicks>0,'invisible transit');
     }
     stats.remaining=[z.inside,b.at(-1).inside,count(first)];

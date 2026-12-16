@@ -65,6 +65,7 @@ export async function init({base,d,items,play=.015}){
       }
       const raster=sample(s,img,t);
       const a=v.runner_state();
+      if(c.shape==='chamber'&&!open)row.chamber=Array.from(v.gelatin_state().slice(0,8));
       if(a.length)row.player=[a[0]/d,a[1]/d,a[9],a[10],a[4],a[13]];
       if(s.blob!=null)row.blob=Array.from(v.entity_pose_v1(s.blob)).slice(0,2).map(x=>x/d);
       if(s.c.op==='sleep')row.sleep=Array.from(v.settle_counts());

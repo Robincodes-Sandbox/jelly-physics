@@ -175,6 +175,9 @@ export async function advance(s,t){
       for(let j=y*d;j<s.top*d;j++){
         let l=184*d,r=8*d;
         for(let x=8*d;x<184*d;x++)if(s.dry[4*((s.h-1-j)*s.w+x)+3]>=240){l=Math.min(l,x);r=x+1}
+        // The shader's translucent rim is still part of the solid eraser
+        // target. Use the physical side length for this held 48 px cube.
+        if(shape==='chamber'&&!open&&j>=21*d&&j<69*d){l=72*d;r=120*d}
         if(l>r)v.erase(8*d,j,184*d,j+1);
         else{v.erase(8*d,j,l,j+1);v.erase(r,j,184*d,j+1)}
       }

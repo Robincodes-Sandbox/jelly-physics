@@ -6,7 +6,8 @@ export function sample(s,img,t){
   const changed=i=>Math.max(...[0,1,2,3].map(j=>Math.abs(img[i+j]-dry[i+j])));
   let dryCovered=0,flanks=0,sky=0,crest=0,core=0;
   if(c.kind==='reset')for(let y=5*d;y<h;y++)for(let x=5*d;x<w-5*d;x++)sky+=Number(img[at(x,y)+3]>0);
-  let holes=0,exposed=0,above=0,seam=0,area=0,interior=0,wet=0,ghost=0,mismatch=0,mirrored=0;
+  const stray=[];
+  let roofPaint=0,holes=0,exposed=0,above=0,seam=0,area=0,interior=0,wet=0,ghost=0,mismatch=0,mirrored=0;
   if(c.kind==='change'&&c.m==='steam')for(let i=3;i<img.length;i+=4)sky+=Number(img[i]>dry[i]);
   const staticTest=['bank','fixed','geometry','layer','drain'].includes(c.kind);
   const contour=[];
@@ -19,6 +20,12 @@ export function sample(s,img,t){
       const change=changed(i);
       const cover=opaque&&(!solid||change>0);
       if(opaque)area++;
+      // The full-depth ceiling is a negative control, including when
+      // the reservoir rises above it. It must retain its original colour.
+      if(c.shape==='ceiling'&&y>=85*d&&y<90*d&&x>=60*d&&x<132*d&&!s.open){
+        if(change>0)roofPaint++;
+        continue;
+      }
       if(y===floor*d&&cover&&(x===50*d||x===145*d))flanks++;
       if(solid&&cover&&y<(top-2)*d&&x>=(cx-r)*d&&x<(cx+r)*d)dryCovered++;
       if(cover)y0=y+1;
@@ -36,16 +43,21 @@ export function sample(s,img,t){
         if(!opaque)holes++;
         if(solid&&!cover)exposed++;
       }
-      if(staticTest&&y>=(top+1)*d&&cover)above++;
+      if(staticTest&&y>=(top+1)*d&&cover){
+        above++;
+        if(stray.length<8)stray.push([x,y,dry[i+3],...img.slice(i,i+4)]);
+      }
     }
     if(x>=(cx-r-2)*d&&x<(cx+r+2)*d){
       contour.push(y0/d);crest=Math.max(crest,y0/d);
-      if(staticTest)seam=Math.max(seam,Math.abs(Math.max(floor,y0/d)-top));
+      const expected=c.shape==='ceiling'&&top>=85&&top<=90&&!s.open?85:top;
+      if(staticTest)seam=Math.max(seam,Math.abs(Math.max(floor,y0/d)-expected));
     }
   }
   if(t===1)s.reference=img;
   // Count covered span rows only when both full shoulders are present.
-  let supported=0,missing=0,front=0;
+  let supported=0,missing=0,front=0,partial=0,detached=0,backedHoles=0;
+  const gaps={translucent:0,open:0,detached:0,enclosed:0};
   const mid=Math.round(s.v.runner_state()[0]??cx*d);
   if(['move','flow','through','pour','fuzz','edit','change','contact'].includes(c.kind)&&mid>18*d&&mid<w-18*d){
     const occupied=(x,y)=>img[at(x,y)+3]>=240;
@@ -56,7 +68,28 @@ export function sample(s,img,t){
       for(let x=mid-10*d;x<mid+10*d;x++){
         const i=at(x,y);
         if(occupied(x,y)&&changed(i)>3)front++;
-        if(backed){supported++;if(!occupied(x,y))missing++}
+        if(backed){
+          supported++;
+          if(!occupied(x,y)){
+            missing++;
+            // Keep the original flag. Distinguish a transparent sample
+            // from open sky and a true hole bounded above and below.
+            if(img[i+3]>0)gaps.translucent++;
+            else{
+              let below=false,above=false;
+              for(let j=1;j<=4*d;j++){
+                below ||= occupied(x,y-j)&&occupied(x,y-j-1);
+                above ||= occupied(x,y+j)&&occupied(x,y+j+1);
+              }
+              if(!above)gaps.open++;
+              else if(!below)gaps.detached++;
+              else gaps.enclosed++;
+            }
+            if(img[i+3]>0)partial++;
+            else if(!occupied(x,Math.max(0,y-3*d)))detached++;
+            else backedHoles++;
+          }
+        }
       }
     }
   }
@@ -69,7 +102,7 @@ export function sample(s,img,t){
     return sum.map(n=>Math.round(n/(9*d*d)));
   };
   const bands=[16,25].map(y=>[colour(cx-1,y),colour(60,y)]);
-  return {top,core,crest,sky,dryCovered,flanks,front,supported,missing,area,holes,interior,exposed,above,seam,wet,ghost,mismatch,mirrored,bands,
+  return {top,core,crest,sky,roofPaint,stray,dryCovered,flanks,front,supported,missing,gaps,partial,detached,backedHoles,area,holes,interior,exposed,above,seam,wet,ghost,mismatch,mirrored,bands,
     contour:staticTest||['flow','through','move','pour'].includes(c.kind)?contour:undefined};
 }
 
