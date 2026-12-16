@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enclosed gaps · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<style>.shot{aspect-ratio:4.8;overflow:hidden;background:#0b121c}.shot img{transform:translateY(-64%)}td,th{white-space:nowrap}code{overflow-wrap:anywhere}p{max-width:82ch}.pink{color:#fc5994}.cyan{color:#47e6cb}</style>
+<style>.shot{aspect-ratio:4.1}.shot img{transform:translateY(-55%)}.pair img{image-rendering:pixelated}th,td{white-space:nowrap}</style>
+<h1>Gaps in moving material</h1>
+<p>Each flagged case counts once. We sum missing pixels across its samples and assign the most common type. The original 54 flags come from 2b754dd1. The running wake fix ad107f4f is the starting point for this comparison.</p>
+<section><table><thead><tr id="head"><th>Most frequent cause</th><th>Original</th><th>Before</th></tr></thead><tbody id="counts"></tbody></table></section>
+<p>Enclosed means that two covered pixels were found above and two below within four play pixels. It includes real air pockets. Partial opacity counts as transparency. A dip has air above, a detached sheet has air underneath. <a href="split.json">All case keys, peak samples and category counts</a></p>
+<div id="result"></div>
+<h2 id="exit">The pool exit is a real trough</h2>
+<p>HIGH · sample 8 · simulation tick 935 · ad107f4f</p>
+<div class="pair"><figure><a href="exit.png"><div class="shot"><img alt="Player leaving the pool at the step" src="exit.png"></div></a><figcaption>Archived player frame</figcaption></figure>
+<figure><a href="exit-map.png"><div class="shot"><img alt="Empty space below the player, measured to both banks" src="exit-map.png"></div></a><figcaption><span class="cyan">Particle centres</span> · <span class="pink">limits of the opening</span></figcaption></figure></div>
+<p>The opening contains zero of 5,368 water centres. Starting below the boot, the measurement follows the transparent run out to both sides for each row from y 209 to 223. It covers 277 native pixels. At the floor the opening spans x 203 to 218. The image matches the <a href="../water-wake/">prior receipt</a> byte for byte. <a href="exit.json">Positions and row measurements</a></p>
+<script type="module">
+const el=k=>document.getElementById(k);
+const data=await fetch('split.json').then(x=>x.json());
+const stages=Object.values(data);
+for(const [k,label] of Object.entries({enclosed:'Enclosed gaps',translucent:'Transparency',open:'Surface dips',detached:'Detached sheets',total:'All motion flags'})){
+ const r=el('counts').insertRow();r.insertCell().textContent=label;
+ for(const s of stages)r.insertCell().textContent=k==='total'?s.flags:s.groups[k]??0;
+}
+</script></html>

@@ -2339,5 +2339,17 @@
         "oobleck": 4
       }
     }
+  },
+  "enclosed": {
+    "ticket": 464,
+    "gallery": "enclosed/",
+    "data": "enclosed/split.json",
+    "original": 54,
+    "baseline": 53,
+    "exit": {
+      "tick": 935,
+      "pixels": 277,
+      "centres": 0
+    }
   }
 }
