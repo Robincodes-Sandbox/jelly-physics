@@ -31,7 +31,7 @@ export async function init({base,d,items,play=.015,meter=true}){
   async function step(n=1,steam=false){
     v.sense();
     const before=v.ticks(),start=performance.now();
-    if(steam)v.frame(n,84*d,99*d,true,false,8*d,ids.steam,0,0);
+    if(steam)v.frame(n,steam*d,99*d,true,false,8*d,ids.steam,0,0);
     else v.frame(n,0,0,false,false,0,0,0,0);
     let timer;
     try{await Promise.race([queue.onSubmittedWorkDone(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(Error('GPU timeout')),1800)})]);}
@@ -53,7 +53,7 @@ export async function init({base,d,items,play=.015,meter=true}){
     const frames=[],shots={};
     for(let t=0;t<s.length;t++){
       const ticks=await advance(s,t);
-      const ms=await step(ticks,s.steam);
+      const ms=await step(ticks,s.steam?(c.sourceX??84):false);
       // A setup request discards a pending sense copy. Let the game
       // consume it first so events, actors and loose contacts are real.
       if(['change','contact','move','pour','through'].includes(c.kind))v.sense();

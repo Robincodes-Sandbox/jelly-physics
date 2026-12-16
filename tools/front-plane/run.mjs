@@ -24,6 +24,12 @@ if(contrast){
     c.contrast=contrast;
   }
 }
+if(process.env.STEAM_X){
+  const x=Number(process.env.STEAM_X);
+  if(selected.length!==1||selected[0].key!=='change-46-ring'||!Number.isInteger(x)||x<12||x>180)
+    throw Error('Select the steam ring and a source x between 12 and 180 play pixels');
+  selected[0].sourceX=x;
+}
 const focus=process.env.TIMING_KEYS?new Set(Object.keys(JSON.parse(readFileSync(process.env.TIMING_KEYS)))):null;
 if(focus&&(replay||contrast||match!=='.*'||densities.length!==2))throw Error('TIMING_KEYS needs both densities and no additional selection');
 const routes=!focus&&!replay&&match==='.*'&&densities.length===2;

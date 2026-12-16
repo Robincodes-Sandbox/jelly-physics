@@ -42,3 +42,12 @@ python3.12 tools/front-plane/isolate.py http://127.0.0.1:8796/ target/isolated
 python3.12 tools/front-plane/performance.py target/isolated
 cp tools/front-plane/timing.html docs/receipts/TEST-W3/timing/index.html
 ```
+
+For the steam source control use STEAM_X=80 (outside), 84 (the scored location) and 96 (in the cavity). The standard run still uses 84. Compare the sum of transfer.puff on frames and control independently at each quality.
+
+```sh
+for x in 80 84 96
+do
+  STEAM_X=$x RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/steam-$x '^change-46-ring$'
+done
+```
