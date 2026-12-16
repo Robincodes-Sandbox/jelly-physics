@@ -3,6 +3,7 @@
 // tick is skipped. The three-size comparison lives in the report. The GPU solver runs the scenes it takes when the
 // browser has WebGPU (gpu.js); everything else runs the CPU reference in wasm.
 
+import { pictureInspector } from './inspection.js';
 import * as workshop from './workshop.js';
 import { enabled, filterPlacements } from './flags.js';
 import * as gpu from './gpu.js';
@@ -93,6 +94,7 @@ if (METRICS) $('csv').hidden = false;
 $('csv').onclick = () => download(metrics.csv(), `${stem()}-metrics.csv`);
 
 let pane = null;
+const inspector = pictureInspector(() => pane);
 // Why the last scene is not on the GPU path, for the status line; and a counter that lets a later start win.
 let gpuWhy = '';
 let starting = 0;
@@ -1117,6 +1119,7 @@ function toggle(id, apply) {
 function mapOverlay() {
   const kind = maps.temp.on ? 1 : maps.pressure.on ? 2 : settle.shown() && pane?.view ? 3 : 0;
   if (!pane) return;
+  inspector.attach(kind);
   if (pane.view) pane.view.set_overlay(kind);
   else jp.jp_overlay(pane.h, kind);
   dirty = true;
@@ -1157,6 +1160,11 @@ maps.pressure.on = simple.ON ? false : (!saved.temp && !!saved.pressure);
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden || modal.isModalOpen()) return;
+  if (e.shiftKey && e.code === 'KeyG' && !e.altKey) {
+    if (!e.repeat) inspector.toggle();
+    e.preventDefault();
+    return;
+  }
   if (mode === 'draw' && shapes.key(e)) { dirty = true; e.preventDefault(); return; }
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);

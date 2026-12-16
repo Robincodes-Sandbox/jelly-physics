@@ -43,6 +43,8 @@ export function init({ simpleOn, phoneOn, ask, restart }) {
   box-sizing: border-box;
 }
 #pause-sign[hidden] { display: none; }
+/* Keep the inspected frame clear. A guard restart still takes priority. */
+body:has(#picture-inspector:not([hidden])) #pause-sign:not(.guard) { display: none; }
 #pause-sign.guard { border-color: var(--erase); }
 #pause-title {
   font-size: 28px;

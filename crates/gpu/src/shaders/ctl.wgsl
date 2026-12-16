@@ -33,4 +33,5 @@ struct Ctl {
     runner_x: u32,
     lap: vec4<f32>,
     gelatin: array<GelatinLook, 4>,
+    inspection: vec4<u32>,
 }

@@ -333,6 +333,66 @@ fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
     return mix(dry, wet, cover);
 }
 
+// ADR 0157. Inspect the composited material image before filtering. A solid
+// can border a gap but cannot itself be a fleck or thread. Smoke is air.
+fn picture_kind(c: u32) -> u32 {
+    if (look[1u + ctl.nmat * (257u + ctl.nramp) + c] != 0u) { return 2u; }
+    let word = img[c];
+    if (ctl.clear != 0u) { return select(0u, 1u, (word >> 24u) >= 254u); }
+    return select(0u, 1u, (word & 0xffffffu) != (look[0] & 0xffffffu));
+}
+
+fn suspect(c: u32) -> u32 {
+    let w = ctl.vw;
+    let centre = picture_kind(c);
+    if (centre == 2u) { return 0u; }
+    let l = picture_kind(c - 1u); let r = picture_kind(c+1u);
+    let b = picture_kind(c - w); let t = picture_kind(c+w);
+    let x = l != 0u && r != 0u;
+    let y = b != 0u && t != 0u;
+    if (centre == 0u) {
+        if (x && y) { return 1u; }
+        if (!x && !y) { return 0u; }
+        // One-pixel-wide air channel, with banks on the adjacent row too.
+        let across = select(w, 1u, x);
+        let along = select(1u, w, x);
+        for (var i = 0u; i < 2u; i++) {
+            let q = select(c - along, c+along, i == 1u);
+            if (picture_kind(q) == 0u && picture_kind(q - across) != 0u && picture_kind(q+across) != 0u) {
+                return 2u;
+            }
+        }
+    } else {
+        if ((l == 1u && r == 1u && b+t == 0u) || (b == 1u && t == 1u && l+r == 0u)) { return 4u; }
+        if (l+r+b+t == 0u && picture_kind(c - w - 1u) + picture_kind(c - w+1u) +
+            picture_kind(c+w - 1u) + picture_kind(c+w+1u) == 0u) { return 8u; }
+    }
+    return 0u;
+}
+
+fn inspect_picture(pos: vec2<f32>) -> bool {
+    let x = (pos.x - ctl.offx) / ctl.scale;
+    let y = ctl.fh - (pos.y - ctl.offy) / ctl.scale;
+    if (x < 1.0 || y < 1.0 || x >= f32(ctl.vw) - 1.0 || y >= ctl.fh - 1.0) { return false; }
+    let c = u32(y) * ctl.vw + u32(x);
+    let mask = ctl.inspection.x;
+    // The depth pass records each foreground composite in the edge word.
+    // Show its real perimeter separately from potential defects.
+    if ((mask & 48u) != 0u) {
+        let p = edge_at() + c;
+        let w = ctl.vw;
+        let sides = vec4<u32>(field[p - 1u], field[p+1u], field[p - w], field[p+w]);
+        let front = (sides & vec4<u32>(0x80000u)) != vec4<u32>(0u);
+        let covered = (field[p] & 0x80000u) != 0u;
+        if ((mask & 32u) != 0u) { return covered && !all(front); }
+        if (!covered && all(front) && picture_kind(c) != 2u) { return true; }
+    }
+    if ((suspect(c) & mask) != 0u) { return true; }
+    // Give single pixels a small cross even when the view is zoomed out.
+    if ((mask & 9u) == 0u || x < 2.0 || y < 2.0 || x >= f32(ctl.vw) - 2.0 || y >= ctl.fh - 2.0) { return false; }
+    return ((suspect(c - 1u) | suspect(c+1u) | suspect(c - ctl.vw) | suspect(c+ctl.vw)) & mask & 9u) != 0u;
+}
+
 // Fog for the flats behind: the background a little bluer.
 const FOG = vec3<f32>(0.075, 0.09, 0.125);
 
@@ -341,6 +401,9 @@ const FOG = vec3<f32>(0.075, 0.09, 0.125);
 // surface is the plain unorm format. Over a page's backdrop the colour stays premultiplied, emission adding cover.
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    if (ctl.inspection.x != 0u && ctl.mode == 0u && ctl.nflat <= 1u && inspect_picture(pos.xy)) {
+        return vec4<f32>(1.0, 0.0, 0.57, 1.0);
+    }
     let c = base(pos);
     if (ctl.hdr == 0u) { return c; }
     let x = (pos.x - ctl.offx) / ctl.scale;

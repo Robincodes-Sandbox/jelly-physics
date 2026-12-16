@@ -550,6 +550,11 @@ impl GpuView {
         self.live.set_overlay(jp_gpu::Overlay::from_u32(kind));
     }
 
+    /// Isolate possible gaps in the material picture (ADR 0157).
+    pub fn set_inspection(&mut self, mask: u32) {
+        self.live.set_inspection(mask);
+    }
+
     /// The sun on the picture (ADR 0076, `Live::set_lighting`), on by default; the CPU viewer's `jp_light`.
     pub fn set_lighting(&mut self, on: bool) {
         self.live.set_lighting(on);

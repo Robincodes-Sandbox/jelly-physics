@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Picture inspector (0157) | Final draw only, off by default | No inspector | Use the unscaled image and solid and foreground masks to classify the same neighbours. |
 | Dry transit (0156) | Intermittent contact in fast lateral streams | Reference unchanged | Carry the release state through deflections and scale both yield terms before the sweeps. |
 | Player passage (0155) | Connected half-depth with boot contacts | Shared footing only | Match the probe height, half-cell capacity and placement in the shared section. |
 | Wet chamber motion (0152) | Pressure and translating mass share a slice fraction | No chamber | Match fraction and integrate external work separately. |

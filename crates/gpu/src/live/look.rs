@@ -349,6 +349,12 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
+    /// Diagnostic highlights in the final presentation pass only (ADR 0157).
+    pub fn set_inspection(&mut self, mask: u32) {
+        self.ctl.inspection[0] = mask & 63;
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
     /// With `on`, the plain view is lit by the sun (ADR 0076, `sun.wgsl`): shadows, bounce, an ambient floor and the
     /// water's shimmer. Off by default, the picture the CPU renderer draws.
     pub fn set_lighting(&mut self, on: bool) {

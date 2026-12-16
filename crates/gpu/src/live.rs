@@ -120,6 +120,7 @@ struct Ctl {
     /// Water asleep laps (ADR 0116, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
     lap: [f32; 4],
     gelatin: [GelatinLook; GELATIN_SLOTS],
+    inspection: [u32; 4],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
