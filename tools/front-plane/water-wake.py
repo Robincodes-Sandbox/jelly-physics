@@ -68,15 +68,22 @@ def compare():
             result,trace = matrix(folder,sha)
             series[stage]=trace
             water = Counter()
+            player = Counter()
             for r in v['result']:
                 if r['c']['kind']!='move' or r['c']['m']!='water':
                     continue
                 frames=trace[r['key']]
-                water.update(cases=1,frames=len(frames))
+                parts=Counter(cases=1,frames=len(frames))
                 for row in frames:
-                    water.update(dict(zip(cols,row[1:])))
+                    parts.update(dict(zip(cols,row[1:])))
+                water.update(parts)
+                if r['c']['shape']=='runner':
+                    player.update(parts)
+                runs[stage]['cases'][r['key']]['matrix']=parts
             assert water['cases']==24
             result['groups']['water']=water
+            assert player['cases']==14
+            result['groups']['player']=player
             result['nonTiming']=sum(any(x for k,x in r['tests'].items() if k!='performance') for r in v['result'])
             summary[stage]=result
         assert series['before'].keys()==series['after'].keys()

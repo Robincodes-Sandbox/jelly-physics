@@ -2151,5 +2151,102 @@
       "blank": 0,
       "thin": 316
     }
+  },
+  "waterWake": {
+    "ticket": 479,
+    "gallery": "water-wake/",
+    "beforeBuild": "2b754dd1",
+    "afterBuild": "ad107f4f",
+    "priorStride": "00742db9",
+    "before": {
+      "hash": "a1f8a31465709f5194a8f457135fa068d2ffa5af17c9a8e250220a23e8baea1c",
+      "nonTiming": 99,
+      "motion": 54,
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 124134,
+        "strands": 49581,
+        "rawSeams": 142572,
+        "rawStrands": 59279
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 6083,
+        "strands": 3520,
+        "rawSeams": 6314,
+        "rawStrands": 3720
+      },
+      "water": {
+        "cases": 24,
+        "frames": 2700,
+        "seams": 5822,
+        "strands": 3372,
+        "rawSeams": 6048,
+        "rawStrands": 3570
+      },
+      "player": {
+        "cases": 14,
+        "frames": 840,
+        "seams": 3783,
+        "strands": 2717,
+        "rawSeams": 3976,
+        "rawStrands": 2843
+      },
+      "target": {
+        "frames": 2700,
+        "missing": 9873,
+        "seams": 5459,
+        "strands": 3479,
+        "rawSeams": 5700,
+        "rawStrands": 3630
+      }
+    },
+    "after": {
+      "hash": "6788629d5906aef445aaede067d2745cb18dfe1d413e033caecf1d9a1e0cecdf",
+      "nonTiming": 99,
+      "motion": 53,
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 121801,
+        "strands": 47758,
+        "rawSeams": 139929,
+        "rawStrands": 57415
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 5198,
+        "strands": 2079,
+        "rawSeams": 5425,
+        "rawStrands": 2233
+      },
+      "water": {
+        "cases": 24,
+        "frames": 2700,
+        "seams": 5025,
+        "strands": 2052,
+        "rawSeams": 5252,
+        "rawStrands": 2206
+      },
+      "player": {
+        "cases": 14,
+        "frames": 840,
+        "seams": 2450,
+        "strands": 1510,
+        "rawSeams": 2627,
+        "rawStrands": 1595
+      },
+      "target": {
+        "frames": 2700,
+        "missing": 9820,
+        "seams": 4518,
+        "strands": 1926,
+        "rawSeams": 4807,
+        "rawStrands": 2097
+      }
+    }
   }
 }

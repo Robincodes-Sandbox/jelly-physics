@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water in motion · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<style>.shot{aspect-ratio:4.8;overflow:hidden;background:#0b121c}.shot img{transform:translateY(-64%)}td,th{white-space:nowrap}code{overflow-wrap:anywhere}p{max-width:82ch}.pink{color:#fc5994}.cyan{color:#47e6cb}</style>
+<style>.pair .shot{aspect-ratio:3.1}.pair .shot img{transform:translateY(-47%)}.controls{margin-bottom:1em}#cases td{text-align:right}#cases td:first-child{text-align:left}</style>
+<h1>The wake behind the player</h1>
+<p>Water in motion ranked first among material and scenario pairs after the vessel fix. It contributed 9,194 marked pixels. The renderer treated a passing boot as support for a horizontal sheet up to 32 play pixels long. The immersion pass now limits that reach to two play pixels, as it does beside a moving platform. The separate underwater layer still covers a submerged player.</p>
+<div class="controls"><label>Frame <select id="view"><option value="run">Running</option><option value="exit">Pool exit</option></select></label>
+<label><input type="checkbox" checked id="pink"> Inspector</label></div>
+<div class="pair" id="gallery"></div>
+<p id="note"></p>
+<h2>Matched counts</h2>
+<p>Each row counts marked pixels with the same small-drop exclusion as the previous ranking. The full sweeps cover 1,248 physical runs and 12 viewer routes. The short repeats use the same 26 motion recipes on the two sides of this shader change. The water rows exclude the two sand crawls.</p>
+<section><table><thead><tr><th>Scope</th><th>Frames</th><th>Seams</th><th>Strands</th><th>Combined</th></tr></thead><tbody id="counts"></tbody></table></section>
+<p>In the full sweep, walking accounted for the largest drop, from 1,066 to 190. Running went from 1,387 to 687. Other water cases increased by 423 combined, including 317 more markers in the sleeping ring control. Those scenes have no player.</p>
+<p id="verdict"></p>
+<p>In the running example the sloping surface is visible through the pink lines in the first frame. At the pool exit the player still lifts out over a real cavity beside the step. The flank test can count the step as a bank. Its missing sample count includes partial opacity, open troughs and enclosed gaps.</p>
+<h2>Water motion by case</h2>
+<p>The short repeats compare the 00742db9 player with and without the new shader. Across the 14 player runs the combined count fell from 6,438 to 3,555. Traces can vary between GPU runs, even on controls such as the sleeping ring. See the matched tick series for both totals and individual increases.</p>
+<div class="controls"><label>Series <select id="series"><option value="matrix">Full W3</option><option value="counts">Short repeats</option></select></label></div>
+<section id="cases"><table><thead><tr><th>Case</th><th>Quality</th><th>Seams</th><th>Strands</th><th>Combined</th><th>Missing · repeat only</th></tr></thead><tbody id="rows"></tbody></table></section>
+<p><a href="results.json">Measurements and build hashes</a> · <a href="ticks.json.gz">Both full sweeps</a> · <a href="../sources/">Original ranking</a> · <a href="../bank/">Bean pulse</a></p>
+<script type="module">
+const data=await fetch('results.json').then(r=>r.json()),el=k=>document.getElementById(k);
+const short=data.target,stages=['before','after'],num=x=>x.toLocaleString('en-GB');
+function row(id,cells){
+ const tr=el(id).insertRow();
+ for(const v of cells)tr.insertCell().textContent=v;
+}
+const total=r=>r.seams+r.strands;
+const pair=(a,b)=>num(a)+' → '+num(b);
+function summary(name,a,b){row('counts',[name,num(a.frames),pair(a.seams,b.seams),pair(a.strands,b.strands),pair(total(a),total(b))])}
+for(const [k,label] of [['all','Full W3'],['move','All motion'],['water','Moving water'],['player','Player in water']]){
+ summary(label,...stages.map(s=>data[s].groups[k]));
+}
+summary('Moving water · repeat',...stages.map(s=>short[s].counts));
+el('verdict').textContent='W3 remains WRONG. Cases flagged outside timing went from '+data.before.nonTiming+' to '+data.after.nonTiming+'. The full comparison starts at 2b754dd1 and includes the intervening stride fix. Extra inspector renders exclude these runs from timing comparisons.';
+function cases(){
+el('rows').replaceChildren();
+for(const k of Object.keys(short.before.cases)){
+ const [a,b]=stages.map(s=>short[s].cases[k][el('series').value]);
+ row('rows',[k.slice(8,-2).replaceAll('-',' '),k.endsWith('-1')?'LOW':'HIGH',pair(a.seams,b.seams),pair(a.strands,b.strands),pair(total(a),total(b)),pair(...stages.map(s=>short[s].cases[k].counts.missing))]);
+}
+}
+el('series').onchange=cases;cases();
+function draw(){
+ const op=el('view').value,k='move-02-runner-'+op+'-2';
+ const suffix=el('pink').checked?'-all':'';
+ el('gallery').innerHTML=stages.map((s,i)=>{
+  const f=short[s].cases[k].frame,src=s+'-'+k+'-8'+suffix+'.png',name=i?'After':'Before';
+  return '<figure><a href="'+src+'"><div class="shot"><img src="'+src+'" alt="'+name+' '+op+'"></div></a><figcaption>'+name+' · '+f.seams+' seams · '+f.strands+' strands</figcaption></figure>';
+ }).join('');
+ const runs=stages.map(s=>short[s].cases[k]);
+ el('note').textContent='HIGH sample 8, with the same particle count. Missing flank samples over all 60 ticks · '+pair(...runs.map(r=>r.counts.missing))+'. Click a frame for the full image.';
+}
+document.onchange=draw;draw();
+</script></html>
