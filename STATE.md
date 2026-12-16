@@ -1,3 +1,16 @@
+# Close plane, 16 December 2026
+
+FIX-W1 (#455) on controls, implementation 4e79e4d3. The reference is 9907cf0a.
+See docs/design/close-plane.md, ADR 0149 and docs/receipts/FIX-W1.json.
+The LOW and HIGH drains passed, as did the 900-tick jet, 1,200-tick deep
+tank, 28 Workshop cases, 51 upload checks, viewer, gelatin, depth visuals
+and native gate (490 passed, 7 ignored). No deployment. The host handles
+integration. #453 is intermittent and #454 remains separate.
+
+For the comparison page, serve docs/receipts/FIX-W1/ as w1/ beside the
+branch viewer and copy docs/receipts/FIX-W1.json into that folder.
+Local preview at http://127.0.0.1:8796/b/controls/w1/
+
 # Chamber boundary, 15 December 2026
 
 Reopened #450 on controls. Fix 381a8170 replaces ADR 0147. See ADR 0148 and docs/receipts/450-flow/README.md. The native gate passed (490, 7 ignored), along with all 51 upload assertions, viewer, 28 Workshop cases, gelatin, deep drop and matched HIGH and LOW chamber replays. The unrelated dry runner fixture in around-check also fails unchanged on 5e61e2f and is tracked as #454. Waiting for host integration. No deployment or master changes.

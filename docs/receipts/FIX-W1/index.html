@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chamber flow · Jelly Physics</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f0f4ff;background:#101321}
+body{max-width:1080px;margin:auto;padding:4vw}header,nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,56px);margin:.3em 0;letter-spacing:-.045em}h2{margin:1.6em 0 .4em}
+p,figcaption{color:#bcc6df;line-height:1.55;max-width:80ch}a{color:#8de8ff}
+button{font:inherit;background:#232942;border:1px solid #536285;padding:.5rem .9rem;cursor:pointer}
+[aria-pressed=true]{background:#94e5f9;color:#142030;border-color:#94e5f9}button:focus-visible{outline:2px solid white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}figure{margin:0}img,svg,input{width:100%}
+table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}td,th{text-align:right;border-bottom:1px solid #36415e;padding:.6em .2em}
+th:first-child{text-align:left;font-weight:500}.old{color:#ffc788}.new{color:#86ecff}output{font-variant-numeric:tabular-nums}
+#slides{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.7rem}svg{background:#181e32}
+@media(max-width:560px){.grid{grid-template-columns:1fr}table,button{font-size:13px}button{padding:.5rem}}
+</style>
+<header><a href="../?setup=@chamber">Play Lava cube</a><a href="FIX-W1.json">Receipt and checks</a></header>
+<h1>Water across the cube</h1>
+<nav><strong>Fixed-tick replay · Twilight City</strong><div><button id="lo">LOW</button><button id="hi">HIGH</button></div></nav>
+<p>Drain the right bank at tick 241. Drop a column of water on the chamber at 601, then pour a wider sheet on the left at 711. The last pair holds a pocket and an open channel side by side.</p>
+<div id="slides"></div>
+<div class="grid"><figure><figcaption class="old">Before</figcaption><img id="before" alt="Reference tank"></figure><figure><figcaption class="new">After</figcaption><img id="after" alt="Tank with a connected front section"></figure></div>
+<h2>Surface profile</h2>
+<p>The shaded area spans the central 48 play pixels. Each trace follows the highest visible liquid pixel in the sampled band. A falling stream can sit above the pool. The band ends just below the chamber top.</p>
+<svg viewBox="0 0 900 210" role="img" aria-label="Water heights across the chamber in play pixels">
+<rect x="230" width="440" height="210" fill="#293354"/>
+<path stroke="#47536e" d="M40 45H870 M40 120H870 M40 195H870"/>
+<g fill="#c1cee0" font-size="17"><text x="7" y="50">40</text><text x="7" y="125">20</text><text x="16" y="200">0</text></g>
+<path id="ref" fill="none" stroke="#ffc788" stroke-width="3"/><path id="cur" fill="none" stroke="#86ecff" stroke-width="3"/></svg>
+<label>Tick <output id="tick"></output><input id="seek" type="range" min="180" max="780" step="4" value="300"></label>
+<h2>Measurements</h2>
+<table><thead><tr><th>Metric</th><th class="old">Before</th><th class="new">After</th><th>Open tank</th></tr></thead><tbody id="rows"></tbody></table>
+<p>The two exchange times use one quarter of the removed bank. They measure the gain on the right and the corresponding loss on the left. The contour check samples every fourth frame from 276 through 400. Frame times include the queue drain, excluding image captures and the first 30 frames.</p>
+<h2>Timing cross-check</h2>
+<p>The first table shows the reference build running first. This table shows the revised build running first to check for timing drift. These are elapsed frame times, including browser scheduling.</p>
+<table><thead><tr><th>Reverse run · ms</th><th class="old">Before</th><th class="new">After</th></tr></thead><tbody id="repeat"></tbody></table>
+<p><a href="timing.json">Reverse run frame durations</a></p>
+<nav id="raw"></nav>
+<script type="module">
+const $=id=>document.getElementById(id);
+const repeat=(await fetch('FIX-W1.json').then(r=>r.json())).reverseOrder;
+let quality='low',shot=300,runs;
+const choices=[[240,'Rest'],[300,'Drain'],[360,'Return'],[639,'Top pour'],[648,'Contact'],[660,'After impact'],[745,'Wide pour'],['pocket','Air pocket']];
+function plot(){
+ const t=+$('seek').value;$('tick').textContent=t;
+ ['ref','cur'].forEach((id,i)=>{
+  const h=runs[i].surface.find(s=>s.t===t).heights;
+  $(id).setAttribute('d',h.map((v,j)=>(j?'L':'M')+(40+820*j/(h.length-1))+','+(195-3.75*v)).join(' '));
+ });
+}
+function show(){
+ for(const key of ['before','after'])$(key).src=key+'/'+quality+'-'+shot+'.png';
+ for(const btn of $('slides').children)btn.setAttribute('aria-pressed',btn.value===String(shot));
+ if(typeof shot==='number')$('seek').value=Math.round(shot/4)*4;
+ plot();
+}
+for(const [n,name] of choices){
+ const b=document.createElement('button');b.textContent=name;b.value=n;b.onclick=()=>{shot=n;show()};$('slides').append(b);
+}
+async function select(q){
+ quality=q;
+ $('hi').setAttribute('aria-pressed',q==='high');$('lo').setAttribute('aria-pressed',q==='low');
+ const paths=['before/'+q,'after/'+q,'after/'+q+'-open'];
+ const data=await Promise.all(paths.map(x=>fetch(x+'.json').then(r=>r.json())));
+ if(quality!==q)return;runs=data;
+ const items=[['Right bank gain · ticks',s=>s.right],['Left bank loss · ticks',s=>s.left],['Adjacent height change · p99 px',s=>s.seam?.p99],['Largest change · px',s=>s.seam?.peak],['Dry pixels below contour',s=>s.seam?.missing],['Background through pocket · px',s=>s.cube?s.air.hole:null],['Particle imbalance · peak',s=>s.delta],['Median frame · ms',s=>s.median],['p95 frame · ms',s=>s.p95]];
+ $('rows').innerHTML=items.map(([label,f])=>'<tr><th>'+label+'</th>'+runs.map(r=>'<td>'+(f({...r.summary,cube:r.cube})??'–')+'</td>').join('')+'</tr>').join('');
+ $('repeat').innerHTML=[['Cube · median',q,'median'],['Cube · p95',q,'p95'],['Open · median',q+'-open','median'],['Open · p95',q+'-open','p95']].map(([label,k,m])=>'<tr><th>'+label+'</th><td>'+repeat.before[k][m]+'</td><td>'+repeat.after[k][m]+'</td></tr>').join('');
+ $('raw').innerHTML=paths.map((x,i)=>'<a href="'+x+'.json">'+['Before data','After data','Open tank data'][i]+'</a>').join('');
+ show();
+}
+$('lo').onclick=()=>select('low');$('hi').onclick=()=>select('high');$('seek').oninput=plot;await select('low');
+</script></html>

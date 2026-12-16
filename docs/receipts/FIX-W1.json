@@ -1,0 +1,371 @@
+{
+  "brief": "FIX-W1",
+  "ticket": "pixel-game-4#455",
+  "branch": "controls",
+  "design": "47c24535",
+  "initialImplementation": "93775967",
+  "reference": "9907cf0ab483ca90b8b13559c3438fb24ab368e1",
+  "build": "4e79e4d301d519feac93665f60557ad3437ba833",
+  "referenceWasm": "61757fde5182e96b8584b842a629d75e7b64104732871d46f3d2ac64e64bea48",
+  "buildWasm": "0bf8f625ee57046b5ede8fb79f64f551375327efd1bc40eb2ece85f84c591c3c",
+  "deployed": false,
+  "preview": "http://127.0.0.1:8796/b/controls/w1/",
+  "script": "tools/close-plane-check.mjs",
+  "method": [
+    "Metal WebGPU, Twilight City, 280 by 156 play px inside the tank. One simulation tick per frame. Replay before then after. LOW and HIGH have one and two samples per play pixel per axis.",
+    "Initial water from y=4 to 36. Spawn the lava chamber over the centre, erase right of x=174 below y=60 on tick 241. Drop 12 by 68 on the cube at tick 601 and 98 by 30 on the left at 711. No pointer outflow. The open tank stops at 600.",
+    "Right is ticks for the right bank to regain one quarter of its loss. Left is ticks for the supplying left bank to lose the same amount. The depleted side is on the right.",
+    "trace rows are frame, particle readback tick, water count, count left of 114, count at or right of 174, depth outflow, frame ms. The first two frames have no readback. Integer delta checks every available tick against the initial amount, measured erasure and exact additions scaled by density squared.",
+    "Surface samples every fourth frame across 90 play px relative to the chamber centre. Heights in play px measure the highest pool or front-layer pixel in the band. Gaps count empty raster pixels between wet pixels. Probe covers through y=centre+22, excluding the rolled top rim.",
+    "Seam peak and p99 compare adjacent columns within 27 play px of centre over ticks 276 to 400. Missing counts empty pixels below the front contour in the inner 46 px during the same interval. Joined is the widest unbroken top-to-pool contact across the central 28 px, ticks 620 to 664.",
+    "Separate held fixture has a 48 by 20 air pocket and a 24 px open slot. Hole counts background pixels in a 40 by 12 interior rectangle. Sky counts incorrect foreground pixels in the open slot. One blank frame on the reference clears obsolete stamps before painting. The revised build accepts immediate edits.",
+    "Median and p95 are frame submit through queue completion in ms, excluding the first 30 frames and captures. They include browser overhead. Particle and surface inspection happen outside this interval.",
+    "Reverse timing run on the same binary and input. Capture revised build then reference, HIGH first. The open control also varied in elapsed time. See FIX-W1/timing.json for the reverse run durations by frame and reverseOrder for the per-frame inventory comparison."
+  ],
+  "results": {
+    "before": {
+      "low": {
+        "seam": {
+          "peak": 19,
+          "p99": 12,
+          "missing": 3956
+        },
+        "air": {
+          "hole": 480,
+          "sky": 0,
+          "n": 10880
+        },
+        "delta": 0,
+        "joined": 26,
+        "left": 259,
+        "right": 166,
+        "initial": 8960,
+        "after": 5135,
+        "final": 8891,
+        "median": 4.7,
+        "p95": 5.9,
+        "firstTick": 1,
+        "lastTick": 778
+      },
+      "high": {
+        "seam": {
+          "peak": 21.5,
+          "p99": 6,
+          "missing": 10336
+        },
+        "air": {
+          "hole": 1920,
+          "sky": 0,
+          "n": 43520
+        },
+        "delta": 0,
+        "joined": 28,
+        "left": 245,
+        "right": 138,
+        "initial": 35840,
+        "after": 20482,
+        "final": 35506,
+        "median": 7.9,
+        "p95": 9.4,
+        "firstTick": 1,
+        "lastTick": 778
+      },
+      "low-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 151,
+        "right": 73,
+        "initial": 8960,
+        "after": 5440,
+        "final": 5440,
+        "median": 4.2,
+        "p95": 4.6,
+        "firstTick": 1,
+        "lastTick": 598
+      },
+      "high-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 153,
+        "right": 74,
+        "initial": 35840,
+        "after": 21760,
+        "final": 21760,
+        "median": 5.6,
+        "p95": 7.8,
+        "firstTick": 1,
+        "lastTick": 598
+      }
+    },
+    "after": {
+      "low": {
+        "seam": {
+          "peak": 2,
+          "p99": 1,
+          "missing": 0
+        },
+        "air": {
+          "hole": 0,
+          "sky": 0,
+          "n": 10880
+        },
+        "delta": 0,
+        "joined": 28,
+        "left": 183,
+        "right": 106,
+        "initial": 8960,
+        "after": 5126,
+        "final": 8882,
+        "median": 4.6,
+        "p95": 4.9,
+        "firstTick": 1,
+        "lastTick": 778
+      },
+      "high": {
+        "seam": {
+          "peak": 1.5,
+          "p99": 0.5,
+          "missing": 0
+        },
+        "air": {
+          "hole": 0,
+          "sky": 0,
+          "n": 43520
+        },
+        "delta": 0,
+        "joined": 28,
+        "left": 181,
+        "right": 102,
+        "initial": 35840,
+        "after": 20493,
+        "final": 35517,
+        "median": 7.5,
+        "p95": 9.6,
+        "firstTick": 1,
+        "lastTick": 778
+      },
+      "low-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 151,
+        "right": 73,
+        "initial": 8960,
+        "after": 5440,
+        "final": 5440,
+        "median": 3.9,
+        "p95": 4.4,
+        "firstTick": 1,
+        "lastTick": 598
+      },
+      "high-open": {
+        "seam": null,
+        "air": {
+          "hole": 0,
+          "sky": 0
+        },
+        "delta": 0,
+        "joined": 0,
+        "left": 153,
+        "right": 74,
+        "initial": 35840,
+        "after": 21760,
+        "final": 21760,
+        "median": 5.7,
+        "p95": 6.7,
+        "firstTick": 1,
+        "lastTick": 598
+      }
+    }
+  },
+  "limitations": [
+    "Front and rear share one state. This is still 2D play. The submerged air treatment is optical and bounded to 96 play pixels across and 64 vertically per side.",
+    "The CPU fallback retains its previous solver. GPU particle packing and presentation timing can vary between runs.",
+    "#454 remains separate."
+  ],
+  "checks": {
+    "gate": "Formatting, workspace and WASM clippy passed. 490 native passed, 0 failed, 7 ignored.",
+    "upload": 51,
+    "viewer": "passed",
+    "workshopMotion": 28,
+    "depthVisualFrames": 17,
+    "gelatin": "passed including the water jet, sealed fill, rupture, optical and placement checks",
+    "chamberFlow900Ticks": {
+      "low": {
+        "meanAbsTiltPx": 6.6262,
+        "meanVxMS": 2.0076
+      },
+      "high": {
+        "meanAbsTiltPx": 6.44,
+        "meanVxMS": 1.5557
+      }
+    },
+    "level1200Ticks": {
+      "blocks": "blocks sample 1200 38400 8 95 0.0038 0 95,93,91,88,90,90,90,91 244,28,90,28,397,28",
+      "clear": "clear sample 1200 38400 7 87 0.0037 0 87,84,85,83,82,82,84,81 "
+    },
+    "workshopFloodedRmsMS": [
+      0.3565,
+      0.2345,
+      0.0842,
+      0.0349,
+      0.0485,
+      0.0385,
+      0.0422,
+      0.0059
+    ],
+    "workshopSlitMissed": 0,
+    "notes": "The first full run exposed two chamber regressions, both addressed in 95eb10db. The existing intermittent #453 dry sand walk also missed its ridge once during concurrent native testing. The same build passed a repeat. The final suite passed unchanged. The separate dry bank issue #454 was excluded from this change."
+  },
+  "performanceNote": "The first implementation scanned vertically inside the horizontal pass, reaching 29.8 ms p95 on HIGH. The final shader marks each supported vertical gap once. In the reverse run this reduced p95 to 8.8 ms. Comparing these two captures before and after that optimization, all per-tick counts matched. Eight of 13,590 LOW height samples differed by up to 1 pixel, and 45 of 27,180 HIGH samples by up to 1.5 pixels.",
+  "reverseOrder": {
+    "after": {
+      "high": {
+        "median": 7.5,
+        "p95": 8.8,
+        "left": 181,
+        "right": 102,
+        "delta": 0,
+        "seam": {
+          "peak": 1.5,
+          "p99": 0.5,
+          "missing": 0
+        },
+        "sameMassEveryTick": true
+      },
+      "high-open": {
+        "median": 5.7,
+        "p95": 9.3,
+        "left": 153,
+        "right": 74,
+        "delta": 0,
+        "seam": null,
+        "sameMassEveryTick": true
+      },
+      "low": {
+        "median": 4.6,
+        "p95": 5,
+        "left": 183,
+        "right": 106,
+        "delta": 0,
+        "seam": {
+          "peak": 2,
+          "p99": 1,
+          "missing": 0
+        },
+        "sameMassEveryTick": true
+      },
+      "low-open": {
+        "median": 4,
+        "p95": 4.4,
+        "left": 151,
+        "right": 73,
+        "delta": 0,
+        "seam": null,
+        "sameMassEveryTick": true
+      }
+    },
+    "before": {
+      "high": {
+        "median": 7.9,
+        "p95": 10.4,
+        "left": 246,
+        "right": 140,
+        "delta": 0,
+        "seam": {
+          "peak": 21.5,
+          "p99": 4.5,
+          "missing": 2226
+        },
+        "sameMassEveryTick": false
+      },
+      "high-open": {
+        "median": 5.7,
+        "p95": 7.7,
+        "left": 153,
+        "right": 74,
+        "delta": 0,
+        "seam": null,
+        "sameMassEveryTick": true
+      },
+      "low": {
+        "median": 4.5,
+        "p95": 5.1,
+        "left": 254,
+        "right": 164,
+        "delta": 0,
+        "seam": {
+          "peak": 19,
+          "p99": 12,
+          "missing": 3542
+        },
+        "sameMassEveryTick": false
+      },
+      "low-open": {
+        "median": 4.1,
+        "p95": 5.3,
+        "left": 151,
+        "right": 73,
+        "delta": 0,
+        "seam": null,
+        "sameMassEveryTick": true
+      }
+    }
+  },
+  "files": {
+    "after/high-240.png": "d98bdaaac49ab62960c0f06dba237f408716c372029fe22403f933cdfcf7689e",
+    "after/high-300.png": "43bc316e1b98903250fec602c8c098546e306d93bfe9fadf61df04e50dc98f89",
+    "after/high-360.png": "ee885f086d6ba9bd045ad8d9d2f906500fc2b4eb43b1052de9683b2672d3e4c9",
+    "after/high-639.png": "d4a2c48d1cd9457f28c53f3734d692f5da44be9f0f2c151e2cf63d4d5571f115",
+    "after/high-648.png": "94204fd84a2d8d3de3c22af66a9c0d4d1993db03fe8758f41b5c43c8b488dd1e",
+    "after/high-660.png": "be4f79054ecf565e53eeecc65c352486b756a4e8bd5e8408c8ac793548dc4c8f",
+    "after/high-745.png": "6ad0d79e731be06807d0f5d8f9a47f9dbdec87c3e12a173affae92e189bc5a81",
+    "after/high-open.json": "09d8be0fa093e6d5cc0c131ad1b0011a3e8c46e98d611b884edb9421453a21f7",
+    "after/high-pocket.png": "ea4cb1392fac9fd40a7a93eb694513ebb8241855da217e1c3436ffc067e6c192",
+    "after/high.json": "d93364284ec7ffd11ac0d92b8b4e828237aa43ee8efb23a3bc7aca5dd0c78fd5",
+    "after/low-240.png": "8b0dc131a614c1ad138b2882cab3fa979bd8999176f6f181a2e8852b95e51c94",
+    "after/low-300.png": "425799f6a96ba07127c2ad29db23feb9286e83c39dfa15a22964981326e72113",
+    "after/low-360.png": "a5dc3544a01ba16d359d1e594e630192776c254c05a9b2f246535a9d285cb75a",
+    "after/low-639.png": "0061abbb48c76d1bcbd48bd9635d9f211b7cde409a5bb2ee2896d4684129a7b8",
+    "after/low-648.png": "76db83331916922ec3e78533828b0c5e63604c685e095d3f5b6aaa76d4c328b1",
+    "after/low-660.png": "59f1f10a998c485576a17e702cea78d81893cad5e0a31c6547802cb02492224a",
+    "after/low-745.png": "fbfbaabb787bb122397f10d92ee1903649f82ec283fcbf12900552d6c9517ce9",
+    "after/low-open.json": "2717e4ba160738cb839d8d83667c6c7a871bd2abae77e96611b976d8e0fbd1f1",
+    "after/low-pocket.png": "82e4d52713e4ba2a8c7a21c553e5d230f836ab524f4ed38aaa1d65fa9eb2760e",
+    "after/low.json": "e21d1d5fd6d4f7291376dee3d6f37f00cace702b8c7063cde17faac21527975a",
+    "before/high-240.png": "e240aacf83b2a2e6ebe990a122e308f6d204bd36bbeaa8d0f0b78cdcd29fd84e",
+    "before/high-300.png": "5ab28d2cca38889b1ec4736f331f16c56ec4503b44c9b25c6469eb95fa7399af",
+    "before/high-360.png": "a8fcef67dec8d3fc23cdec643213d6499f16a85affe47b91c804200b326659b6",
+    "before/high-639.png": "85a993473a429ba580cc59c52e4523043a44241e806ee9efdc6540cef6e82dd2",
+    "before/high-648.png": "2d9d8a9166aa5cfb3a4f7390ea6c9ebf33a15ea1b87896ee8d7f6ed9d373eff9",
+    "before/high-660.png": "dca3f37d0e2dae4f7ad09eca9da4b21a2a61f84f2fd9c1ff639bd8ed3e6a05a6",
+    "before/high-745.png": "c098ea935ef8e6bf5f45eac0e51d0d21da9749aa2bc4ed2d1327b0815060a19f",
+    "before/high-open.json": "2b6140adf3c13b70337501db29e1864a50d68997bf7463429a6e516daa9bcfd9",
+    "before/high-pocket.png": "b91ee82a96b828506a83e85ba31f108360ce8152e609cd811d454446e2e52fc9",
+    "before/high.json": "6c3886bc2007af3a4a1a431205d6ce0e8cc415f29d3f10c1f89ac0a15e2d7529",
+    "before/low-240.png": "31817277659e11cc5b9774830996011e1beb296a881e75db1c186bc816ac2121",
+    "before/low-300.png": "d0d41e987eccfd7f24c7f5be62ff6b75d7839a67c114a1d26bbb715a1fbc2c0b",
+    "before/low-360.png": "83c8cc962a71cbaae6912f19d8f28d496c79c35c2b3d0ab522bd52d53bb88954",
+    "before/low-639.png": "0ce55e3e40f7664dc61ba50b8a0b37712d5b0f9b930fd38d40174b2aa1d3605b",
+    "before/low-648.png": "8dc37b3394c21261b65dbb33d66a6b37460c97dc3fd1675c0e4547ae53175b21",
+    "before/low-660.png": "a27158d77ebe0b3fa5115320904c955f8a641df16cc5317b2d2e6568e6892c3a",
+    "before/low-745.png": "ef003c26227bae45bbe2019f412225f3b5f52592260c87b2f68ea1b6d706f4d4",
+    "before/low-open.json": "6d36e43c12640104c25117429e380080baea1ed78133cac2860347dcfdeed47b",
+    "before/low-pocket.png": "3ddb5545d07a3fb7b18b24e0e52a85c616930476edd780012a777cbe423a8087",
+    "before/low.json": "20504ac8af3e77eeff4e6ef945cbe0a6d2968611c28ca7bd1f4cfe112c6d12c2"
+  }
+}
