@@ -7,6 +7,7 @@ section.
 | feature | GPU | CPU | backport |
 |---|---|---|---|
 | Wet burial (0160) | Reserve the opaque foreground through relief | No relief | Keep covered pores behind the buried row. |
+| Grounded deck (0167) | Constrain the pressure response at floor contacts | No speculative substeps | No port needed. |
 | Detached water (0166) | Separate jets and isolated pores from pools | No volume pass | No port needed. |
 | Foreground contacts (0165) | Close bounded cracks beside solid and projected edges | No foreground pass | No port needed. |
 | Moving water (0164) | Limit unsupported liquid rows beside the sprite | No foreground pass | No port needed. |

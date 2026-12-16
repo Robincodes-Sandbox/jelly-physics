@@ -1,3 +1,17 @@
+# Grounded bridge and debugging pause · 16 December 2026
+
+Controls only, no deploy. #483 c68d124b and #484 ADR 0167.
+The cold pit preserves 7,840 particles before erasure. At step 290
+the first row above the deck holds 172 particles (before 1,957).
+Peak cell count 8 from 41. The hot control did not reproduce the same
+severe collapse. See http://127.0.0.1:8796/b/controls/contacts/ and
+tools/grounded-deck.mjs. The earlier W3 comparison at b8b8a8b8 is
+historical. No new W-series or timing work. #485 confirmed visually,
+cause unverified. #486 remains an underside rendering request.
+
+Robin asked to stop debugging here. Next is #487, plan only on
+feat/game-engine. Keep sandbox controls unchanged.
+
 # Water stripes · 16 December 2026
 
 #483. ADR 0166. Arc false fill LOW 153 to 0, HIGH 456 to 0. Flat pool

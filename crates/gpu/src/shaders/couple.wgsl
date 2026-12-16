@@ -50,6 +50,12 @@ fn bounded(b: u32) {
     bodies[b].w = w * scale;
 }
 
+// ADR 0167. The floor takes the normal impulse and moment. Preserve
+// horizontal mobility and report the full load to the rigid solver.
+fn mobile(b: u32, x: vec3<f32>) -> vec3<f32> {
+    return select(x, vec3<f32>(x.x,0.0,0.0), bodies[b].grip.w == 2u);
+}
+
 // The body's weight in the solve is over its stiffness (bodyvisc.wgsl `stiffen`), as a viscous face's is over its
 // (ADR 0047): `pad` holds it as bits, 0 for 1.
 fn stiffness(b: u32) -> f32 {
@@ -76,7 +82,7 @@ fn couple(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index
         if (li < s) { sx[li] += sx[li + s]; sy[li] += sy[li + s]; sw[li] += sw[li + s]; }
         workgroupBarrier();
     }
-    let t = vec3<f32>(sx[0] * bodies[b].wm, sy[0] * bodies[b].wm, sw[0] * bodies[b].wi) / stiffness(b);
+    let t = mobile(b, vec3<f32>(sx[0] * bodies[b].wm, sy[0] * bodies[b].wm, sw[0] * bodies[b].wi)) / stiffness(b);
     if (li == 0u) { jd[b] = vec4<f32>(t, 0.0); }
     let sg = select(1.0, -1.0, cfg.b == 1u);
     for (var r = 0u; r < ROUNDS; r++) {
@@ -160,7 +166,7 @@ fn kick(@builtin(global_invocation_id) id: vec3<u32>) {
         forces[at + k] = accepted[k];
         seen[at + k] = accepted[k];
     }
-    let dv = vec3<f32>(accepted - last) * step;
+    let dv = mobile(b, vec3<f32>(accepted - last) * step);
     bodies[b].v += dv.xy;
     bodies[b].w += dv.z;
     bounded(b);
@@ -174,5 +180,5 @@ fn tick_close(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = P.dt / FN;
     let dv = vec2<f32>(f32(forces[4u * b]), f32(forces[4u * b + 1u])) * k * bodies[b].im;
     let dw = f32(forces[4u * b + 2u]) * k * bodies[b].ii;
-    hist[(state[0] % HIST) * MAX_BODIES + b] = vec4<u32>(bitcast<vec2<u32>>(dv), bitcast<u32>(dw), state[0]);
+    hist[(state[0] % HIST) * MAX_BODIES + b] = vec4<u32>(bitcast<vec3<u32>>(mobile(b, vec3<f32>(dv,dw))), state[0]);
 }

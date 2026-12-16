@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#484. Break the Workshop bridge and let the sections land. Compare water against the supported deck and the two stripe fixes in contacts/.
+
 #483. Throw an arc of water over a pool and watch the clear space below it. Trapped water no longer colours a whole row through packed sand.
 
 #464. Pour sand onto a blob against the floor. Compare the same frame with and without foreground contact coverage in w3/enclosed/. The pool exit remains open.

@@ -201,6 +201,22 @@ impl Live {
                 } else {
                     bounded(if b.pivot_m.is_some() { [0.0; 2] } else { b.v_m_s }, b.spin_rad_s, rim)
                 };
+                // ADR 0167. The CPU resolves resting contact. The pressure
+                // solve must not move that boundary down through the floor.
+                let supported = !b.fixed && !chamber && b.pivot_m.is_none() && slot.depth == BodyDepth::Full
+                    && cv[1].abs() + cw.abs() * rim < 0.01 && {
+                        let g = &m.ground;
+                        let centre = b.com_m[0] / m.p.s - m.origin_px.0 as f32;
+                        let mut sides = 0u8;
+                        for &i in &slot.pixels {
+                            if i >= g.w && g.px[i-g.w] != 0 {
+                                let x = (i % g.w) as f32 + 0.5;
+                                sides |= u8::from(x < centre) | (u8::from(x > centre) << 1);
+                                if sides == 3 { break; }
+                            }
+                        }
+                        sides == 3
+                    };
                 let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
                 // The four load receivers belong to one mesh. Return their
                 // pressure to that mesh without advancing four extra bodies.
@@ -226,7 +242,7 @@ impl Live {
                     first,
                     count,
                     pad: 0,
-                    grip: [u32::from(grip_all || b.grain_grip), u32::from(b.gelatin_slot.is_some()), u32::from(slot.filled), u32::from(b.pivot_m.is_some())],
+                    grip: [u32::from(grip_all || b.grain_grip), u32::from(b.gelatin_slot.is_some()), u32::from(slot.filled), if supported { 2 } else { u32::from(b.pivot_m.is_some()) }],
                 }
             })
             .collect();

@@ -18,4 +18,12 @@ h1,h2{line-height:1.15;letter-spacing:-.035em;margin-top:1.25em}code{overflow-wr
 <figure><img src="after-pockets-low-0.png" alt="Two distinct water pockets"><figcaption>After · 0 tinted sand pixels</figcaption></figure></section>
 <p>Two pockets drew one continuous band through opaque grains. No alpha gap existed for the inspector to mark. The same check at HIGH was zero on both builds. This reproduces the sand symptom. A fleeting line beside a moving character may have another cause.</p>
 <p>Run <code>node tools/volume-check.mjs URL target/stripe arc pockets</code> to repeat.</p>
+<h2 id="deck">#484 · A bridge on the floor</h2>
+<p>At the Workshop scale of 37.5 mm per pixel we cut the centre of a wooden bridge at step 20. The two halves come to rest on a solid floor. The cold pit isolates pressure from boiling. At step 290 both versions still have all 7,840 water particles.</p>
+<section><figure><img src="Before-cold.png" alt="Compressed pool above the grounded deck"><figcaption>Before · 1,957 particles in row 10</figcaption></figure>
+<figure><img src="After-cold.png" alt="Water distributed above both halves"><figcaption>After · 172 particles in row 10</figcaption></figure></section>
+<p>The fluid solver kept accelerating the supported deck downwards even though the rigid solver had stopped it. The new boundary resists downward motion while the floor supports both sides of the centre. The body can still slide, lift or tip.</p>
+<p>Peak count in a two-by-two cell fell from 41 to 8. At step 300 the eraser removes the deck and any water inside the rectangle, including the central cut. At step 400, 7,815 water particles remain compared with 6,142 previously. <a href="Before-cold.json">Cold before</a> · <a href="After-cold.json">Cold after</a></p>
+<p>With lava beneath the bridge, the same severe compression did not occur. At step 290 the lava pit had 7,837 water particles before and 7,836 after. The exact sequence of heat, impacts and edits in the recording was not replayed. <a href="Before-lava.json">Hot before</a> · <a href="After-lava.json">Hot after</a></p>
+<p>Repeat with <code>node tools/grounded-deck.mjs URL target/deck</code>. The series samples every ten steps. The check keeps the particle total constant up to the cold erase and limits crowding along the supported edge.</p>
 </html>
