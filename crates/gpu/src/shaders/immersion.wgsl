@@ -179,7 +179,7 @@ fn wet_deck(c: u32) -> bool {
 fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
-    if (!body_at(c)) { cover_bed(c); return; }
+    if (!body_at(c)) { pocket_column(c); cover_bed(c); return; }
     if (chamber_pixel(c)) { close_water(c); return; }
     if ((terrain(c) >> 24u) == 254u && wet_deck(c)) { return; }
     var gap_px = 0u;
@@ -257,7 +257,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         for (var j = 1u; j <= 768u; j++) {
             if (j >= span) { break; }
             let c = a+j;
-            if (!air_pocket(c,m)) { continue; }
+            if ((atomicLoad(&dens[edge_at()+c]) >> POCKET_AT) != m) { continue; }
             let tint = mix(bytes_rgb(img[a]), bytes_rgb(img[b]), f32(j)/f32(span));
             let bubble = bhash(i32(c%ctl.vw),i32(c/ctl.vw),0x825a1u);
             front_layer(c,a,tint*select(0.97,1.18,bubble<0.025),1.0);

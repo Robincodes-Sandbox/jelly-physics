@@ -54,6 +54,12 @@ A few highlights show bubbles. Bound the search to 96 play pixels across
 and 64 vertically in either direction. The air volume remains physically
 empty. Open channels, large caves and dry shelves stay visible.
 
+A vertical search inside the row sweep scaled poorly on wide wakes. HIGH
+open-tank frames took about 15 ms after draining. Let each column mark
+its supported gaps in spare bits of the edge field during the preceding
+pass. The row then checks one word per pixel. The repeat measured 5.7 ms
+median across the open-tank run.
+
 Run `node tools/close-plane-check.mjs http://127.0.0.1:8796/ target/front`.
 The recorded reference advances one empty frame after reset because the
 old placement mask survived until the following frame. Both pocket fixtures
