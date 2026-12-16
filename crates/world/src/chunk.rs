@@ -15,6 +15,8 @@ pub const FLAG_SETTLED: u8 = 2;
 pub const FLAG_HELD: u8 = 4;
 /// Fixed ground a layout laid (pixel-game-4#224), drawn with its edges and anchors shown (`jp_scene::look`).
 pub const FLAG_LAID: u8 = 8;
+/// Painted vessel wall. The view can carry a pool across a hollow shell.
+pub const FLAG_VESSEL: u8 = 16;
 
 /// Chunk coordinates; ordered by row then column so iteration is stable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

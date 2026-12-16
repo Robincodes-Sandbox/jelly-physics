@@ -278,6 +278,11 @@ impl Vessels {
                     (None, true) => run_start = Some(x),
                     (Some(sx), false) => {
                         world.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0: sx, y0: y, x1: x, y1: y + 1 } });
+                        for col in sx..x {
+                            let mut p = world.sim.world.pixel(col, y);
+                            p.flags |= jp_world::FLAG_VESSEL;
+                            world.sim.world.set_pixel(col, y, p);
+                        }
                         painted += (x - sx) as u32;
                         run_start = None;
                     }

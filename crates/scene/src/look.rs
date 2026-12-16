@@ -20,11 +20,13 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
     let grain = |id: usize| t.get(MaterialId(id as u16)).filter(|m| m.family == Family::Granular);
     let slopes = ids.clone().map(|id| t.get(MaterialId(id as u16)).map_or(0.0, slope)).collect();
     let grains = ids.map(|id| grain(id).map_or_else(Vec::new, |m| (0..=255).map(|k| jp_render::pixel_rgb(m, k)).collect())).collect();
+    let mut silhouettes = Vec::with_capacity(view.w * view.h);
     let mut terrain = Vec::with_capacity(view.w * view.h);
     for y in 0..view.h as i32 {
         for x in 0..view.w as i32 {
             let p = sim.world.pixel(view.x0 + x, view.y0 + y);
             let fixed = t.get(p.material).filter(|m| m.family != Family::Liquid);
+            silhouettes.push(is_silhouette(p.flags));
             terrain.push(fixed.map(|m| jp_render::pixel_rgb(m, p.seed)));
         }
     }
@@ -42,12 +44,18 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         slopes,
         background: jp_render::BACKGROUND,
         terrain,
+        silhouettes,
         flats: 1,
         flat_h: view.h,
         flat_stride: 0,
         flat_scale: 1.0,
         flat_level: [0.0; 2],
     }
+}
+
+/// The view may continue a foreground layer over placed structures.
+pub fn is_silhouette(flags: u8) -> bool {
+    flags & (jp_world::FLAG_VESSEL | jp_world::FLAG_LAID) != 0
 }
 
 /// A liquid this viscous or less settles level in the 3D look between the flats (ADR 0050): water, oil, crude, honey

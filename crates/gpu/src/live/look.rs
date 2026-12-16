@@ -33,6 +33,8 @@ pub struct Look {
     pub background: [u8; 3],
     /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
     pub terrain: Vec<Option<[u8; 3]>>,
+    /// Placed structures within the terrain table.
+    pub silhouettes: Vec<bool>,
     /// Flats stacked in the view (ADR 0050), 0 or 1 for none, each `flat_h` rows tall and `flat_stride` rows above
     /// the one in front: the picture draws them one behind the other.
     pub flats: u32,
@@ -90,9 +92,11 @@ pub const SURF_WORDS: usize = 28;
 /// Grain colours a material: one per seed.
 const SEEDS: usize = 256;
 
-/// An opaque colour, or zero for no terrain, as the terrain table holds it.
-pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
-    c.map_or(0, rgba)
+impl Look {
+    pub(super) fn static_word(&self, i: usize, c: [u8; 3]) -> u32 {
+        let word = rgba(c);
+        if self.silhouettes.get(i).copied().unwrap_or(false) { (word & 0xffffff) | 0xfc00_0000 } else { word }
+    }
 }
 
 /// The high byte marks fixed ground (255), rigid bodies (254) or a gelatin slot and its optical depth.
@@ -119,7 +123,7 @@ fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
         let grain = look.grains.get(m).map_or(&[][..], Vec::as_slice);
         out.extend((0..SEEDS).map(|k| grain.get(k).map_or(bg, |&c| rgba(c))));
     }
-    out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
+    out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, |c| look.static_word(i, c))));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
     out.extend_from_slice(stains);
     out.extend((0..nmat).map(|i| look.extinction.get(i).copied().unwrap_or(0.).to_bits()));

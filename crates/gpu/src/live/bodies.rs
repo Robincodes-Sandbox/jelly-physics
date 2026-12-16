@@ -3,7 +3,7 @@
 //! back a tick or two later through a mapped buffer, as the fastest speed does.
 
 use super::Live;
-use super::look::{body_word, terrain_at, terrain_word};
+use super::look::{body_word, terrain_at};
 use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
 use jp_materials::BodyDepth;
 use std::collections::{BTreeMap, HashMap};
@@ -358,7 +358,7 @@ impl Live {
             let hi = ((top - lk.y0).max(0) as usize).min(lk.h);
             for y in (lo..hi).step_by(64) {
                 let start = y * lk.w;
-                let words: Vec<u32> = (start..(y + 64).min(hi) * lk.w).map(|i| lk.terrain[i].map_or(st.colours[i], |c| terrain_word(Some(c)))).collect();
+                let words: Vec<u32> = (start..(y + 64).min(hi) * lk.w).map(|i| lk.terrain[i].map_or(st.colours[i], |c| lk.static_word(i, c))).collect();
                 m.gpu.queue.write_buffer(&self.colours, 4 * (base + start) as u64, bytemuck::cast_slice(&words));
             }
         }

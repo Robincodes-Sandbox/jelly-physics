@@ -2,7 +2,7 @@
 //! Each goes to the GPU with the next tick, as the CPU's commands do.
 
 use super::Live;
-use super::look::{terrain_at, terrain_word};
+use super::look::terrain_at;
 use crate::Part;
 
 /// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.
@@ -56,6 +56,17 @@ impl Live {
         self.spawn_marks.get(usize::from(material)).copied().unwrap_or_default()
     }
 
+    /// Refresh the view classification before uploading an edited ground rectangle.
+    pub fn mark_silhouettes(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, placed: impl Fn(i32, i32) -> bool) {
+        let lk = &mut self.look;
+        lk.silhouettes.resize(lk.w * lk.h, false);
+        for y in y0.max(lk.y0)..y1.min(lk.y0 + lk.h as i32) {
+            for x in x0.max(lk.x0)..x1.min(lk.x0 + lk.w as i32) {
+                lk.silhouettes[(y - lk.y0) as usize * lk.w + (x - lk.x0) as usize] = placed(x, y);
+            }
+        }
+    }
+
     /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {
@@ -84,9 +95,8 @@ impl Live {
                 (lo, hi) = (lo.min(lx as usize), hi.max(lx as usize + 1));
             }
             if lo < hi {
-                let words: Vec<u32> = (row + lo..row + hi)
-                    .map(|pixel| lk.terrain[pixel].map_or_else(|| self.stamps.colour_at(pixel), |c| terrain_word(Some(c))))
-                    .collect();
+                let words: Vec<u32> =
+                    (row + lo..row + hi).map(|pixel| lk.terrain[pixel].map_or_else(|| self.stamps.colour_at(pixel), |c| lk.static_word(pixel, c))).collect();
                 self.matter.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lo) as u64, bytemuck::cast_slice(&words));
             }
         }
