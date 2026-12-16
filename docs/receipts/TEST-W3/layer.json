@@ -1,0 +1,33 @@
+{
+  "id": "layer",
+  "scenario": "layer, contact",
+  "metric": "Powder under liquid, density pairs, viscous and reactive contact",
+  "threshold": "Both IDs present at placement. Correct front order and zero leaks in each stable band.",
+  "status": "PASS",
+  "tested": 22,
+  "failures": {},
+  "checked": [
+    "layer-03-ring-water-1",
+    "layer-03-ring-water-2",
+    "layer-09-ring-water-1",
+    "layer-09-ring-water-2",
+    "layer-37-ring-water-1",
+    "layer-37-ring-water-2",
+    "layer-02-ring-oil-1",
+    "layer-02-ring-oil-2",
+    "layer-27-ring-water-1",
+    "layer-27-ring-water-2",
+    "layer-02-ring-honey-1",
+    "layer-02-ring-honey-2",
+    "layer-07-ring-water-1",
+    "layer-07-ring-water-2",
+    "layer-54-ring-oil-1",
+    "layer-54-ring-oil-2",
+    "layer-04-ring-oil-1",
+    "layer-04-ring-oil-2",
+    "layer-02-ring-foam-1",
+    "layer-02-ring-foam-2",
+    "contact-07-ring-water-1",
+    "contact-07-ring-water-2"
+  ]
+}

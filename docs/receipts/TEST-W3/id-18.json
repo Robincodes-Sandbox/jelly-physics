@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 18,
+    "name": "plaster",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      214,
+      208,
+      194
+    ],
+    "rho": 1100,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-18-none-1": [],
+    "single-18-none-2": [],
+    "fixed-18-wall-1": [],
+    "fixed-18-wall-2": []
+  }
+}

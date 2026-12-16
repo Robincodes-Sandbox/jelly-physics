@@ -1,0 +1,47 @@
+{
+  "item": {
+    "id": 36,
+    "name": "galinstan",
+    "groups": [
+      "liquid",
+      "thin",
+      "dense"
+    ],
+    "family": "liquid",
+    "rgb": [
+      158,
+      170,
+      184
+    ],
+    "rho": 6440,
+    "mu": 0.0024,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-36-none-1": [],
+    "single-36-none-2": [],
+    "bank-36-crate-1": [
+      470
+    ],
+    "bank-36-crate-2": [],
+    "bank-36-ring-1": [],
+    "bank-36-ring-2": [],
+    "bank-36-runner-1": [],
+    "bank-36-runner-2": [],
+    "flow-36-vessel--1-1": [],
+    "flow-36-vessel--1-2": [],
+    "flow-36-vessel-1-1": [],
+    "flow-36-vessel-1-2": [],
+    "drain-36-crate-1": [],
+    "drain-36-crate-2": [],
+    "fuzz-36-crate-31003-deledd-1": [
+      470
+    ],
+    "fuzz-36-crate-31003-deledd-2": [
+      470
+    ],
+    "fuzz-36-ring-31027-erredr-1": [],
+    "fuzz-36-ring-31027-erredr-2": []
+  }
+}

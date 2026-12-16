@@ -1,0 +1,42 @@
+{
+  "item": {
+    "id": 6,
+    "name": "crude",
+    "groups": [
+      "liquid",
+      "medium",
+      "light",
+      "reactive"
+    ],
+    "family": "liquid",
+    "rgb": [
+      58,
+      44,
+      32
+    ],
+    "rho": 900,
+    "mu": 0.5,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-06-none-1": [],
+    "single-06-none-2": [],
+    "bank-06-crate-1": [],
+    "bank-06-crate-2": [],
+    "bank-06-ring-1": [],
+    "bank-06-ring-2": [],
+    "bank-06-runner-1": [],
+    "bank-06-runner-2": [],
+    "flow-06-vessel--1-1": [],
+    "flow-06-vessel--1-2": [],
+    "flow-06-vessel-1-1": [
+      470
+    ],
+    "flow-06-vessel-1-2": [],
+    "drain-06-crate-1": [],
+    "drain-06-crate-2": [],
+    "fuzz-06-vessel-31004-ppdppl-1": [],
+    "fuzz-06-vessel-31004-ppdppl-2": []
+  }
+}

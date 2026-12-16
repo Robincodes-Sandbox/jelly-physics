@@ -1,0 +1,27 @@
+{
+  "item": {
+    "id": 24,
+    "name": "sod",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      74,
+      112,
+      46
+    ],
+    "rho": 1200,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-24-none-1": [],
+    "single-24-none-2": [],
+    "fixed-24-wall-1": [
+      470
+    ],
+    "fixed-24-wall-2": []
+  }
+}

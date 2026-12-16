@@ -1,0 +1,48 @@
+{
+  "item": {
+    "id": 30,
+    "name": "baked beans",
+    "groups": [
+      "liquid",
+      "medium",
+      "aqueous",
+      "suspension"
+    ],
+    "family": "liquid",
+    "rgb": [
+      184,
+      62,
+      30
+    ],
+    "rho": 1080,
+    "mu": 2,
+    "carries": "bean"
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-30-none-1": [],
+    "single-30-none-2": [],
+    "bank-30-crate-1": [
+      470
+    ],
+    "bank-30-crate-2": [
+      470
+    ],
+    "bank-30-ring-1": [],
+    "bank-30-ring-2": [
+      471
+    ],
+    "bank-30-runner-1": [],
+    "bank-30-runner-2": [
+      470
+    ],
+    "flow-30-vessel--1-1": [
+      470
+    ],
+    "flow-30-vessel--1-2": [],
+    "flow-30-vessel-1-1": [],
+    "flow-30-vessel-1-2": [],
+    "drain-30-crate-1": [],
+    "drain-30-crate-2": []
+  }
+}

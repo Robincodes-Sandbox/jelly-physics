@@ -1,0 +1,202 @@
+{
+  "item": {
+    "id": 5,
+    "name": "oil",
+    "groups": [
+      "liquid",
+      "thin",
+      "light",
+      "reactive"
+    ],
+    "family": "liquid",
+    "rgb": [
+      196,
+      160,
+      64
+    ],
+    "rho": 830,
+    "mu": 0.003,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-05-none-1": [],
+    "single-05-none-2": [],
+    "bank-05-crate-1": [],
+    "bank-05-crate-2": [],
+    "bank-05-ring-1": [],
+    "bank-05-ring-2": [],
+    "bank-05-runner-1": [],
+    "bank-05-runner-2": [],
+    "flow-05-vessel--1-1": [],
+    "flow-05-vessel--1-2": [],
+    "flow-05-vessel-1-1": [],
+    "flow-05-vessel-1-2": [],
+    "drain-05-crate-1": [],
+    "drain-05-crate-2": [
+      470
+    ],
+    "layer-02-ring-oil-1": [
+      470
+    ],
+    "layer-02-ring-oil-2": [],
+    "layer-54-ring-oil-1": [],
+    "layer-54-ring-oil-2": [],
+    "layer-04-ring-oil-1": [],
+    "layer-04-ring-oil-2": [],
+    "geometry-05-nested-deep-lower-1": [
+      470
+    ],
+    "geometry-05-nested-deep-lower-2": [
+      470
+    ],
+    "geometry-05-gap-touch-still-1": [],
+    "geometry-05-gap-touch-still-2": [],
+    "geometry-05-legacy-half-raise-1": [],
+    "geometry-05-legacy-half-raise-2": [],
+    "geometry-05-pixel-touch-still-1": [],
+    "geometry-05-pixel-touch-still-2": [
+      470
+    ],
+    "geometry-05-two-touch-still-1": [],
+    "geometry-05-two-touch-still-2": [],
+    "geometry-05-wide-touch-still-1": [],
+    "geometry-05-wide-touch-still-2": [],
+    "geometry-05-stack-touch-still-1": [
+      470
+    ],
+    "geometry-05-stack-touch-still-2": [],
+    "geometry-05-saved-touch-still-1": [],
+    "geometry-05-saved-touch-still-2": [],
+    "geometry-05-placed-touch-still-1": [],
+    "geometry-05-placed-touch-still-2": [],
+    "geometry-05-staves-touch-still-1": [
+      470
+    ],
+    "geometry-05-staves-touch-still-2": [],
+    "geometry-05-boards-touch-still-1": [
+      470
+    ],
+    "geometry-05-boards-touch-still-2": [
+      470
+    ],
+    "geometry-05-chamber-touch-still-1": [
+      470
+    ],
+    "geometry-05-chamber-touch-still-2": [],
+    "geometry-05-blob-touch-still-1": [],
+    "geometry-05-blob-touch-still-2": [],
+    "geometry-05-wall-touch-still-1": [
+      470
+    ],
+    "geometry-05-wall-touch-still-2": [],
+    "geometry-05-edge-touch-still-1": [],
+    "geometry-05-edge-touch-still-2": [],
+    "geometry-05-ceiling-touch-still-1": [],
+    "geometry-05-ceiling-touch-still-2": [],
+    "geometry-05-floor-touch-still-1": [
+      470
+    ],
+    "geometry-05-floor-touch-still-2": [
+      470
+    ],
+    "edit-05-ring-dig-1": [],
+    "edit-05-ring-dig-2": [],
+    "edit-05-ring-insert-1": [],
+    "edit-05-ring-insert-2": [],
+    "edit-05-ring-undo-1": [],
+    "edit-05-ring-undo-2": [],
+    "edit-05-ring-reload-1": [
+      470
+    ],
+    "edit-05-ring-reload-2": [],
+    "edit-05-ring-pause-1": [],
+    "edit-05-ring-pause-2": [],
+    "edit-05-ring-speed-1": [],
+    "edit-05-ring-speed-2": [],
+    "edit-05-ring-mirror-1": [],
+    "edit-05-ring-mirror-2": [],
+    "fuzz-05-ring-31014-dppepd-1": [],
+    "fuzz-05-ring-31014-dppepd-2": [],
+    "fuzz-05-crate-31030-ddppde-1": [],
+    "fuzz-05-crate-31030-ddppde-2": [],
+    "through-05-chamber--1-1": [
+      464
+    ],
+    "through-05-chamber--1-2": [
+      464
+    ],
+    "through-05-chamber-1-1": [
+      464
+    ],
+    "through-05-chamber-1-2": [
+      470,
+      464
+    ],
+    "through-05-runner--1-1": [],
+    "through-05-runner--1-2": [
+      464
+    ],
+    "through-05-runner-1-1": [
+      470
+    ],
+    "through-05-runner-1-2": [
+      464
+    ],
+    "lake-05-chamber-0-water-300-1": [],
+    "lake-05-chamber-0-water-300-2": [],
+    "lake-05-chamber-1-water-300-1": [],
+    "lake-05-chamber-1-water-300-2": [],
+    "lake-05-chamber-2-water-300-1": [],
+    "lake-05-chamber-2-water-300-2": [],
+    "lake-02-none-0-water+oil-300-1": [],
+    "lake-02-none-0-water+oil-300-2": [],
+    "lake-15-chamber-0-water+oil-300-1": [],
+    "lake-15-chamber-0-water+oil-300-2": [],
+    "lake-07-chamber-0-water+oil-300-1": [],
+    "lake-07-chamber-0-water+oil-300-2": [],
+    "lake-02-none-0-brine+water+oil-300-1": [],
+    "lake-02-none-0-brine+water+oil-300-2": [],
+    "lake-15-chamber-0-brine+water+oil-300-1": [],
+    "lake-15-chamber-0-brine+water+oil-300-2": [],
+    "lake-07-chamber-0-brine+water+oil-300-1": [],
+    "lake-07-chamber-0-brine+water+oil-300-2": [],
+    "lake-02-none-0-honey+brine+water+oil-300-1": [],
+    "lake-02-none-0-honey+brine+water+oil-300-2": [],
+    "lake-15-chamber-0-honey+brine+water+oil-300-1": [],
+    "lake-15-chamber-0-honey+brine+water+oil-300-2": [],
+    "lake-07-chamber-0-honey+brine+water+oil-300-1": [],
+    "lake-07-chamber-0-honey+brine+water+oil-300-2": [],
+    "lake-02-none-0-mercury+honey+water+oil-300-1": [],
+    "lake-02-none-0-mercury+honey+water+oil-300-2": [],
+    "lake-15-chamber-0-mercury+honey+water+oil-300-1": [],
+    "lake-15-chamber-0-mercury+honey+water+oil-300-2": [],
+    "lake-07-chamber-0-mercury+honey+water+oil-300-1": [],
+    "lake-07-chamber-0-mercury+honey+water+oil-300-2": [],
+    "lake-02-none-0-sand+water+oil-300-1": [],
+    "lake-02-none-0-sand+water+oil-300-2": [],
+    "lake-15-chamber-0-sand+water+oil-300-1": [],
+    "lake-15-chamber-0-sand+water+oil-300-2": [],
+    "lake-07-chamber-0-sand+water+oil-300-1": [],
+    "lake-07-chamber-0-sand+water+oil-300-2": [],
+    "lake-02-none-0-water+jelly+oil-300-1": [],
+    "lake-02-none-0-water+jelly+oil-300-2": [],
+    "lake-15-chamber-0-water+jelly+oil-300-1": [],
+    "lake-15-chamber-0-water+jelly+oil-300-2": [],
+    "lake-07-chamber-0-water+jelly+oil-300-1": [],
+    "lake-07-chamber-0-water+jelly+oil-300-2": []
+  },
+  "extended": {
+    "lake-05-chamber-2-water-300-1-extended": {
+      "safety": [],
+      "mass": [],
+      "lake": [
+        [
+          "recovery after 5 s",
+          0.0143,
+          1200
+        ]
+      ]
+    }
+  }
+}

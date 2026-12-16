@@ -1,0 +1,61 @@
+{
+  "item": {
+    "id": 33,
+    "name": "foam",
+    "groups": [
+      "granular",
+      "powder",
+      "reactive"
+    ],
+    "family": "granular",
+    "rgb": [
+      246,
+      247,
+      250
+    ],
+    "rho": 100,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-33-none-1": [],
+    "single-33-none-2": [],
+    "bank-33-crate-1": [],
+    "bank-33-crate-2": [
+      470
+    ],
+    "bank-33-ring-1": [],
+    "bank-33-ring-2": [],
+    "bank-33-runner-1": [],
+    "bank-33-runner-2": [
+      470
+    ],
+    "flow-33-vessel--1-1": [
+      467
+    ],
+    "flow-33-vessel--1-2": [
+      467,
+      464
+    ],
+    "flow-33-vessel-1-1": [
+      467
+    ],
+    "flow-33-vessel-1-2": [
+      467,
+      464
+    ],
+    "drain-33-crate-1": [],
+    "drain-33-crate-2": [],
+    "layer-02-ring-foam-1": [
+      470
+    ],
+    "layer-02-ring-foam-2": [],
+    "fuzz-33-runner-31020-ldrddp-1": [
+      470
+    ],
+    "fuzz-33-runner-31020-ldrddp-2": [],
+    "change-33-ring-1": [],
+    "change-33-ring-2": []
+  }
+}

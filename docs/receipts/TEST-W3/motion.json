@@ -1,0 +1,710 @@
+{
+  "id": "motion",
+  "scenario": "move, pour, flow, through",
+  "metric": "Player, creature, body and level trajectories against a dry reference",
+  "threshold": "Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior.",
+  "status": "FAIL",
+  "tested": 278,
+  "failures": {
+    "flow-09-vessel--1-1": [
+      [
+        "missing under flanks",
+        30,
+        100
+      ]
+    ],
+    "flow-09-vessel--1-2": [
+      [
+        "missing under flanks",
+        248,
+        640
+      ]
+    ],
+    "flow-09-vessel-1-1": [
+      [
+        "missing under flanks",
+        45,
+        120
+      ]
+    ],
+    "flow-09-vessel-1-2": [
+      [
+        "missing under flanks",
+        93,
+        840
+      ]
+    ],
+    "flow-21-vessel--1-2": [
+      [
+        "missing under flanks",
+        434,
+        720
+      ]
+    ],
+    "flow-21-vessel-1-2": [
+      [
+        "missing under flanks",
+        558,
+        880
+      ]
+    ],
+    "flow-26-vessel--1-2": [
+      [
+        "missing under flanks",
+        775,
+        1120
+      ]
+    ],
+    "flow-26-vessel-1-2": [
+      [
+        "missing under flanks",
+        837,
+        1240
+      ]
+    ],
+    "flow-33-vessel--1-2": [
+      [
+        "missing under flanks",
+        682,
+        1080
+      ]
+    ],
+    "flow-33-vessel-1-2": [
+      [
+        "missing under flanks",
+        434,
+        840
+      ]
+    ],
+    "flow-50-vessel--1-1": [
+      [
+        "missing under flanks",
+        15,
+        360
+      ]
+    ],
+    "pour-02-crate-beside-2": [
+      [
+        "missing under flanks",
+        3,
+        360
+      ]
+    ],
+    "pour-02-ring-onto-1": [
+      [
+        "missing under flanks",
+        8,
+        140
+      ]
+    ],
+    "pour-02-ring-onto-2": [
+      [
+        "missing under flanks",
+        58,
+        480
+      ]
+    ],
+    "pour-03-ring-onto-1": [
+      [
+        "missing under flanks",
+        15,
+        60
+      ]
+    ],
+    "pour-03-ring-onto-2": [
+      [
+        "missing under flanks",
+        93,
+        320
+      ]
+    ],
+    "pour-02-runner-onto-1": [
+      [
+        "missing under flanks",
+        6,
+        20
+      ]
+    ],
+    "pour-03-runner-onto-1": [
+      [
+        "missing under flanks",
+        16,
+        240
+      ]
+    ],
+    "pour-02-blob-onto-1": [
+      [
+        "missing under flanks",
+        2,
+        80
+      ]
+    ],
+    "pour-02-blob-onto-2": [
+      [
+        "missing under flanks",
+        24,
+        200
+      ]
+    ],
+    "pour-03-blob-onto-1": [
+      [
+        "missing under flanks",
+        11,
+        120
+      ]
+    ],
+    "pour-03-blob-onto-2": [
+      [
+        "missing under flanks",
+        89,
+        280
+      ]
+    ],
+    "move-02-runner-walk-1": [
+      [
+        "missing under flanks",
+        4,
+        240
+      ]
+    ],
+    "move-02-runner-walk-2": [
+      [
+        "missing under flanks",
+        20,
+        960
+      ]
+    ],
+    "move-02-runner-run-1": [
+      [
+        "missing under flanks",
+        5,
+        260
+      ]
+    ],
+    "move-02-runner-run-2": [
+      [
+        "missing under flanks",
+        11,
+        960
+      ]
+    ],
+    "move-02-runner-jump-1": [
+      [
+        "missing under flanks",
+        3,
+        240
+      ]
+    ],
+    "move-02-runner-jump-2": [
+      [
+        "missing under flanks",
+        214,
+        1120
+      ]
+    ],
+    "move-02-runner-land-1": [
+      [
+        "missing under flanks",
+        3,
+        300
+      ]
+    ],
+    "move-02-runner-land-2": [
+      [
+        "missing under flanks",
+        19,
+        1160
+      ]
+    ],
+    "move-02-runner-crouch-2": [
+      [
+        "missing under flanks",
+        1,
+        960
+      ]
+    ],
+    "move-02-runner-exit-1": [
+      [
+        "missing under flanks",
+        19,
+        240
+      ]
+    ],
+    "move-02-runner-exit-2": [
+      [
+        "missing under flanks",
+        271,
+        960
+      ]
+    ],
+    "move-03-blob-crawl-1": [
+      [
+        "crawl",
+        0.9558,
+        0.4417
+      ]
+    ],
+    "move-02-crate-fall-1": [
+      [
+        "missing under flanks",
+        2,
+        400
+      ]
+    ],
+    "move-02-crate-fall-2": [
+      [
+        "missing under flanks",
+        74,
+        1640
+      ]
+    ],
+    "move-02-crate-drag-1": [
+      [
+        "missing under flanks",
+        60,
+        320
+      ]
+    ],
+    "move-02-crate-drag-2": [
+      [
+        "missing under flanks",
+        257,
+        1000
+      ]
+    ],
+    "move-02-crate-eject-1": [
+      [
+        "missing under flanks",
+        238,
+        340
+      ]
+    ],
+    "move-02-crate-eject-2": [
+      [
+        "missing under flanks",
+        858,
+        1440
+      ]
+    ],
+    "move-02-ring-sleep-1": [
+      [
+        "missing under flanks",
+        5,
+        440
+      ]
+    ],
+    "through-02-runner--1-2": [
+      [
+        "missing under flanks",
+        1,
+        400
+      ]
+    ],
+    "through-02-runner-1-2": [
+      [
+        "missing under flanks",
+        2,
+        600
+      ]
+    ],
+    "through-05-chamber--1-1": [
+      [
+        "missing under flanks",
+        17,
+        160
+      ]
+    ],
+    "through-05-chamber--1-2": [
+      [
+        "missing under flanks",
+        40,
+        640
+      ]
+    ],
+    "through-05-chamber-1-1": [
+      [
+        "missing under flanks",
+        20,
+        180
+      ]
+    ],
+    "through-05-chamber-1-2": [
+      [
+        "missing under flanks",
+        40,
+        480
+      ]
+    ],
+    "through-05-runner--1-2": [
+      [
+        "missing under flanks",
+        6,
+        480
+      ]
+    ],
+    "through-05-runner-1-2": [
+      [
+        "missing under flanks",
+        8,
+        720
+      ]
+    ],
+    "through-03-chamber--1-2": [
+      [
+        "missing under flanks",
+        6,
+        400
+      ]
+    ],
+    "through-03-chamber-1-2": [
+      [
+        "missing under flanks",
+        16,
+        400
+      ]
+    ],
+    "through-15-chamber--1-2": [
+      [
+        "missing under flanks",
+        6,
+        1000
+      ]
+    ],
+    "through-15-chamber-1-1": [
+      [
+        "missing under flanks",
+        8,
+        240
+      ]
+    ],
+    "through-15-chamber-1-2": [
+      [
+        "missing under flanks",
+        11,
+        960
+      ]
+    ],
+    "through-54-chamber--1-1": [
+      [
+        "missing under flanks",
+        1,
+        260
+      ]
+    ],
+    "through-54-chamber--1-2": [
+      [
+        "missing under flanks",
+        7,
+        1160
+      ]
+    ],
+    "through-54-chamber-1-1": [
+      [
+        "missing under flanks",
+        1,
+        280
+      ]
+    ],
+    "through-54-chamber-1-2": [
+      [
+        "missing under flanks",
+        11,
+        1200
+      ]
+    ],
+    "through-54-runner--1-2": [
+      [
+        "missing under flanks",
+        3,
+        240
+      ]
+    ],
+    "through-54-runner-1-2": [
+      [
+        "missing under flanks",
+        3,
+        480
+      ]
+    ]
+  },
+  "checked": [
+    "flow-02-vessel--1-1",
+    "flow-02-vessel--1-2",
+    "flow-02-vessel-1-1",
+    "flow-02-vessel-1-2",
+    "flow-03-vessel--1-1",
+    "flow-03-vessel--1-2",
+    "flow-03-vessel-1-1",
+    "flow-03-vessel-1-2",
+    "flow-04-vessel--1-1",
+    "flow-04-vessel--1-2",
+    "flow-04-vessel-1-1",
+    "flow-04-vessel-1-2",
+    "flow-05-vessel--1-1",
+    "flow-05-vessel--1-2",
+    "flow-05-vessel-1-1",
+    "flow-05-vessel-1-2",
+    "flow-06-vessel--1-1",
+    "flow-06-vessel--1-2",
+    "flow-06-vessel-1-1",
+    "flow-06-vessel-1-2",
+    "flow-07-vessel--1-1",
+    "flow-07-vessel--1-2",
+    "flow-07-vessel-1-1",
+    "flow-07-vessel-1-2",
+    "flow-08-vessel--1-1",
+    "flow-08-vessel--1-2",
+    "flow-08-vessel-1-1",
+    "flow-08-vessel-1-2",
+    "flow-09-vessel--1-1",
+    "flow-09-vessel--1-2",
+    "flow-09-vessel-1-1",
+    "flow-09-vessel-1-2",
+    "flow-10-vessel--1-1",
+    "flow-10-vessel--1-2",
+    "flow-10-vessel-1-1",
+    "flow-10-vessel-1-2",
+    "flow-11-vessel--1-1",
+    "flow-11-vessel--1-2",
+    "flow-11-vessel-1-1",
+    "flow-11-vessel-1-2",
+    "flow-14-vessel--1-1",
+    "flow-14-vessel--1-2",
+    "flow-14-vessel-1-1",
+    "flow-14-vessel-1-2",
+    "flow-15-vessel--1-1",
+    "flow-15-vessel--1-2",
+    "flow-15-vessel-1-1",
+    "flow-15-vessel-1-2",
+    "flow-16-vessel--1-1",
+    "flow-16-vessel--1-2",
+    "flow-16-vessel-1-1",
+    "flow-16-vessel-1-2",
+    "flow-17-vessel--1-1",
+    "flow-17-vessel--1-2",
+    "flow-17-vessel-1-1",
+    "flow-17-vessel-1-2",
+    "flow-21-vessel--1-1",
+    "flow-21-vessel--1-2",
+    "flow-21-vessel-1-1",
+    "flow-21-vessel-1-2",
+    "flow-26-vessel--1-1",
+    "flow-26-vessel--1-2",
+    "flow-26-vessel-1-1",
+    "flow-26-vessel-1-2",
+    "flow-27-vessel--1-1",
+    "flow-27-vessel--1-2",
+    "flow-27-vessel-1-1",
+    "flow-27-vessel-1-2",
+    "flow-28-vessel--1-1",
+    "flow-28-vessel--1-2",
+    "flow-28-vessel-1-1",
+    "flow-28-vessel-1-2",
+    "flow-29-vessel--1-1",
+    "flow-29-vessel--1-2",
+    "flow-29-vessel-1-1",
+    "flow-29-vessel-1-2",
+    "flow-30-vessel--1-1",
+    "flow-30-vessel--1-2",
+    "flow-30-vessel-1-1",
+    "flow-30-vessel-1-2",
+    "flow-31-vessel--1-1",
+    "flow-31-vessel--1-2",
+    "flow-31-vessel-1-1",
+    "flow-31-vessel-1-2",
+    "flow-32-vessel--1-1",
+    "flow-32-vessel--1-2",
+    "flow-32-vessel-1-1",
+    "flow-32-vessel-1-2",
+    "flow-33-vessel--1-1",
+    "flow-33-vessel--1-2",
+    "flow-33-vessel-1-1",
+    "flow-33-vessel-1-2",
+    "flow-34-vessel--1-1",
+    "flow-34-vessel--1-2",
+    "flow-34-vessel-1-1",
+    "flow-34-vessel-1-2",
+    "flow-35-vessel--1-1",
+    "flow-35-vessel--1-2",
+    "flow-35-vessel-1-1",
+    "flow-35-vessel-1-2",
+    "flow-36-vessel--1-1",
+    "flow-36-vessel--1-2",
+    "flow-36-vessel-1-1",
+    "flow-36-vessel-1-2",
+    "flow-37-vessel--1-1",
+    "flow-37-vessel--1-2",
+    "flow-37-vessel-1-1",
+    "flow-37-vessel-1-2",
+    "flow-38-vessel--1-1",
+    "flow-38-vessel--1-2",
+    "flow-38-vessel-1-1",
+    "flow-38-vessel-1-2",
+    "flow-39-vessel--1-1",
+    "flow-39-vessel--1-2",
+    "flow-39-vessel-1-1",
+    "flow-39-vessel-1-2",
+    "flow-40-vessel--1-1",
+    "flow-40-vessel--1-2",
+    "flow-40-vessel-1-1",
+    "flow-40-vessel-1-2",
+    "flow-41-vessel--1-1",
+    "flow-41-vessel--1-2",
+    "flow-41-vessel-1-1",
+    "flow-41-vessel-1-2",
+    "flow-42-vessel--1-1",
+    "flow-42-vessel--1-2",
+    "flow-42-vessel-1-1",
+    "flow-42-vessel-1-2",
+    "flow-43-vessel--1-1",
+    "flow-43-vessel--1-2",
+    "flow-43-vessel-1-1",
+    "flow-43-vessel-1-2",
+    "flow-44-vessel--1-1",
+    "flow-44-vessel--1-2",
+    "flow-44-vessel-1-1",
+    "flow-44-vessel-1-2",
+    "flow-45-vessel--1-1",
+    "flow-45-vessel--1-2",
+    "flow-45-vessel-1-1",
+    "flow-45-vessel-1-2",
+    "flow-46-vessel--1-1",
+    "flow-46-vessel--1-2",
+    "flow-46-vessel-1-1",
+    "flow-46-vessel-1-2",
+    "flow-47-vessel--1-1",
+    "flow-47-vessel--1-2",
+    "flow-47-vessel-1-1",
+    "flow-47-vessel-1-2",
+    "flow-48-vessel--1-1",
+    "flow-48-vessel--1-2",
+    "flow-48-vessel-1-1",
+    "flow-48-vessel-1-2",
+    "flow-49-vessel--1-1",
+    "flow-49-vessel--1-2",
+    "flow-49-vessel-1-1",
+    "flow-49-vessel-1-2",
+    "flow-50-vessel--1-1",
+    "flow-50-vessel--1-2",
+    "flow-50-vessel-1-1",
+    "flow-50-vessel-1-2",
+    "flow-54-vessel--1-1",
+    "flow-54-vessel--1-2",
+    "flow-54-vessel-1-1",
+    "flow-54-vessel-1-2",
+    "pour-02-crate-onto-1",
+    "pour-02-crate-onto-2",
+    "pour-03-crate-onto-1",
+    "pour-03-crate-onto-2",
+    "pour-02-crate-beside-1",
+    "pour-02-crate-beside-2",
+    "pour-03-crate-beside-1",
+    "pour-03-crate-beside-2",
+    "pour-02-chamber-onto-1",
+    "pour-02-chamber-onto-2",
+    "pour-03-chamber-onto-1",
+    "pour-03-chamber-onto-2",
+    "pour-02-chamber-beside-1",
+    "pour-02-chamber-beside-2",
+    "pour-03-chamber-beside-1",
+    "pour-03-chamber-beside-2",
+    "pour-02-ring-onto-1",
+    "pour-02-ring-onto-2",
+    "pour-03-ring-onto-1",
+    "pour-03-ring-onto-2",
+    "pour-02-ring-beside-1",
+    "pour-02-ring-beside-2",
+    "pour-03-ring-beside-1",
+    "pour-03-ring-beside-2",
+    "pour-02-runner-onto-1",
+    "pour-02-runner-onto-2",
+    "pour-03-runner-onto-1",
+    "pour-03-runner-onto-2",
+    "pour-02-runner-beside-1",
+    "pour-02-runner-beside-2",
+    "pour-03-runner-beside-1",
+    "pour-03-runner-beside-2",
+    "pour-02-blob-onto-1",
+    "pour-02-blob-onto-2",
+    "pour-03-blob-onto-1",
+    "pour-03-blob-onto-2",
+    "pour-02-blob-beside-1",
+    "pour-02-blob-beside-2",
+    "pour-03-blob-beside-1",
+    "pour-03-blob-beside-2",
+    "move-02-runner-walk-1",
+    "move-02-runner-walk-2",
+    "move-02-runner-run-1",
+    "move-02-runner-run-2",
+    "move-02-runner-jump-1",
+    "move-02-runner-jump-2",
+    "move-02-runner-land-1",
+    "move-02-runner-land-2",
+    "move-02-runner-stand-1",
+    "move-02-runner-stand-2",
+    "move-02-runner-crouch-1",
+    "move-02-runner-crouch-2",
+    "move-02-runner-exit-1",
+    "move-02-runner-exit-2",
+    "move-02-blob-swim-1",
+    "move-02-blob-swim-2",
+    "move-03-blob-crawl-1",
+    "move-03-blob-crawl-2",
+    "move-02-crate-fall-1",
+    "move-02-crate-fall-2",
+    "move-02-crate-drag-1",
+    "move-02-crate-drag-2",
+    "move-02-crate-eject-1",
+    "move-02-crate-eject-2",
+    "move-02-ring-sleep-1",
+    "move-02-ring-sleep-2",
+    "through-02-chamber--1-1",
+    "through-02-chamber--1-2",
+    "through-02-chamber-1-1",
+    "through-02-chamber-1-2",
+    "through-02-runner--1-1",
+    "through-02-runner--1-2",
+    "through-02-runner-1-1",
+    "through-02-runner-1-2",
+    "through-05-chamber--1-1",
+    "through-05-chamber--1-2",
+    "through-05-chamber-1-1",
+    "through-05-chamber-1-2",
+    "through-05-runner--1-1",
+    "through-05-runner--1-2",
+    "through-05-runner-1-1",
+    "through-05-runner-1-2",
+    "through-03-chamber--1-1",
+    "through-03-chamber--1-2",
+    "through-03-chamber-1-1",
+    "through-03-chamber-1-2",
+    "through-03-runner--1-1",
+    "through-03-runner--1-2",
+    "through-03-runner-1-1",
+    "through-03-runner-1-2",
+    "through-15-chamber--1-1",
+    "through-15-chamber--1-2",
+    "through-15-chamber-1-1",
+    "through-15-chamber-1-2",
+    "through-15-runner--1-1",
+    "through-15-runner--1-2",
+    "through-15-runner-1-1",
+    "through-15-runner-1-2",
+    "through-54-chamber--1-1",
+    "through-54-chamber--1-2",
+    "through-54-chamber-1-1",
+    "through-54-chamber-1-2",
+    "through-54-runner--1-1",
+    "through-54-runner--1-2",
+    "through-54-runner-1-1",
+    "through-54-runner-1-2",
+    "through-28-chamber--1-1",
+    "through-28-chamber--1-2",
+    "through-28-chamber-1-1",
+    "through-28-chamber-1-2",
+    "through-28-runner--1-1",
+    "through-28-runner--1-2",
+    "through-28-runner-1-1",
+    "through-28-runner-1-2"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "geometry-15-chamber-deep-lower-1": {
+    "thickness": [
+      [
+        3,
+        422,
+        0,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        15,
+        422
+      ]
+    ]
+  },
+  "geometry-15-chamber-deep-lower-2": {
+    "thickness": [
+      [
+        3,
+        1608,
+        0,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        12,
+        1608
+      ]
+    ]
+  }
+}

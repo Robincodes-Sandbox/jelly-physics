@@ -1,0 +1,40 @@
+{
+  "item": {
+    "id": 10,
+    "name": "loam",
+    "groups": [
+      "granular",
+      "powder"
+    ],
+    "family": "granular",
+    "rgb": [
+      84,
+      58,
+      38
+    ],
+    "rho": 1250,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-10-none-1": [],
+    "single-10-none-2": [],
+    "bank-10-crate-1": [],
+    "bank-10-crate-2": [],
+    "bank-10-ring-1": [],
+    "bank-10-ring-2": [],
+    "bank-10-runner-1": [],
+    "bank-10-runner-2": [
+      470
+    ],
+    "flow-10-vessel--1-1": [],
+    "flow-10-vessel--1-2": [],
+    "flow-10-vessel-1-1": [
+      470
+    ],
+    "flow-10-vessel-1-2": [],
+    "drain-10-crate-1": [],
+    "drain-10-crate-2": []
+  }
+}

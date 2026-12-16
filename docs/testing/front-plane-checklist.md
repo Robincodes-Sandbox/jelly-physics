@@ -8,25 +8,25 @@ One row per invariant, then one per shipped ID. Apply to both densities. Every r
 
 | Check | Scenario | Measurement | Pass threshold | Result | Evidence |
 |---|---|---|---|---|---|
-| identity | single, fixed | Every ID in isolation, then fixed swatches flanked by water | Positive count or terrain area for requested ID, nonempty image. Zero covered ground samples in a fixed wall. | PENDING | — |
-| mass | all | Snapshot after each tick (every five in extended lakes), ground runs, body cells, particles, pore and product IDs | Zero unexplained per-ID change in closed runs. Account for edits and phases. A missing physical mass channel is a failure of accounting. | PENDING | — |
-| safety | all | Tick, positions, velocities, queue and substeps | Finite samples, positive clock advance per step, no device error, speed below 40 m/s, below substep cap. | PENDING | — |
-| thickness | bank, geometry | Real side banks and registered or legacy silhouette | Nonempty material on both sides, no dry interior or sky below crest minus 2 play px. Opaque legacy and tank walls remain dry. | PENDING | — |
-| surface | bank, geometry, layer | Connected per-column profile and dry baseline | No wet pixels >1 px above held crest. Error ≤2 play px. No internal holes or alternating rows under the crest. | PENDING | — |
-| colour | bank, layer | Compare composited centre and both bands with matching material outside | Each layer closer to own flank than opposite where distinguishable. Mean RGB error ≤32 levels in unobstructed centre. No unpainted core. | PENDING | — |
-| flux | flow, through | Directed pulse from left and right with open twin | Positive downstream gain for a mobile control. At least 25% of matched open gain across an unobstructed part of the footprint. Report zero reference transport separately. | PENDING | — |
-| residence | flow, through | Overlay integral, mass inside and past footprint vs open per tick | Exit by 36 ticks for vessel or 60 for actor pulses. Final inventory ≤ open plus 50% of initial pulse. No invisible stranded fluid. | PENDING | — |
-| drain | drain, edit | Remove both banks after rising from below base to above top | Zero residual foreground by two ticks after complete removal. Dry pixels unchanged to 3 RGB levels. | PENDING | — |
-| layer | layer, contact | Powder under liquid, density pairs, viscous and reactive contact | Both IDs present at placement. Correct front order and zero leaks in each stable band. | PENDING | — |
-| phase | change, contact | Hot, cold, foam, steam, heat and reaction tools vs open twin | Detect intended transition in both. Compare product IDs and onset within 5 ticks. No substitution from neighbouring IDs. | PENDING | — |
-| motion | move, pour, flow, through | Player, creature, body and level trajectories against a dry reference | Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior. | PENDING | — |
-| state | edit, fuzz, reset | Deterministic edits, save/load, remove, restore, stopped and single steps, time scaling | Same inventory after round trip, zero tick advance on pause, one on step. Restored open mask mismatch ≤1%. Reset leaves no air pixels. | PENDING | — |
-| mirror | edit mirror, flow | Horizontal reflection with reversed direction | Mirrored filled area differs by ≤5% in held scenes. Directed flow gain within 25% of source count. | PENDING | — |
-| density | all paired | Compare LOW and HIGH in play coordinates | Same placement and expected coverage class. Held material crest difference ≤2 play px. | PENDING | — |
-| performance | all paired | Frame dispatch to queue completion per tick vs same workload open | Flag median >120% of control at each density. Report raw timings including short workloads. | PENDING | — |
-| variants | viewer | Simple, tools, game, camera pan/zoom, flats, CPU fallback and reload | Successful load and advancing state. Zoom/pan must change view without inventory loss on pause. Report unavailable paths. | PENDING | — |
-| lake | lake | Drop three chamber sizes and five fills, layered and open controls, a pulse from each side. Measure liquid and mesh kinetic plus gravitational energy every five ticks. | Closed pure lake count exact. Dense fills (≥1200 kg/m³) submerge by 5 s. Oil stays afloat. No bursts, nonfinite samples or late net mechanical gain above 1% of initial energy. Signed centre transport follows each imposed head. Report layer transport and residual kinetic energy. | PENDING | — |
-| fuzz | fuzz | Seeds 31000–31031, six actions each | Same safety, count, drain and image rules at each applicable edit. Log every seed and action. | PENDING | — |
+| identity | single, fixed | Every ID in isolation, then fixed swatches flanked by water | Positive count or terrain area for requested ID, nonempty image. Zero covered ground samples in a fixed wall. | PASS | [data](../receipts/TEST-W3/identity.json) |
+| mass | all | Snapshot after each tick (every five in extended lakes), ground runs, body cells, particles, pore and product IDs | Zero unexplained per-ID change in closed runs. Account for edits and phases. A missing physical mass channel is a failure of accounting. | FAIL | [data](../receipts/TEST-W3/mass.json) |
+| safety | all | Tick, positions, velocities, queue and substeps | Finite samples, positive clock advance per step, no device error, speed below 40 m/s, below substep cap. | PASS | [data](../receipts/TEST-W3/safety.json) |
+| thickness | bank, geometry | Real side banks and registered or legacy silhouette | Nonempty material on both sides, no dry interior or sky below crest minus 2 play px. Opaque legacy and tank walls remain dry. | FAIL | [data](../receipts/TEST-W3/thickness.json) |
+| surface | bank, geometry, layer | Connected per-column profile and dry baseline | No wet pixels >1 px above held crest. Error ≤2 play px. No internal holes or alternating rows under the crest. | FAIL | [data](../receipts/TEST-W3/surface.json) |
+| colour | bank, layer | Compare composited centre and both bands with matching material outside | Each layer closer to own flank than opposite where distinguishable. Mean RGB error ≤32 levels in unobstructed centre. No unpainted core. | FAIL | [data](../receipts/TEST-W3/colour.json) |
+| flux | flow, through | Directed pulse from left and right with open twin | Positive downstream gain for a mobile control. At least 25% of matched open gain across an unobstructed part of the footprint. Report zero reference transport separately. | FAIL | [data](../receipts/TEST-W3/flux.json) |
+| residence | flow, through | Overlay integral, mass inside and past footprint vs open per tick | Exit by 36 ticks for vessel or 60 for actor pulses. Final inventory ≤ open plus 50% of initial pulse. No invisible stranded fluid. | FAIL | [data](../receipts/TEST-W3/residence.json) |
+| drain | drain, edit | Remove both banks after rising from below base to above top | Zero residual foreground by two ticks after complete removal. Dry pixels unchanged to 3 RGB levels. | PASS | [data](../receipts/TEST-W3/drain.json) |
+| layer | layer, contact | Powder under liquid, density pairs, viscous and reactive contact | Both IDs present at placement. Correct front order and zero leaks in each stable band. | PASS | [data](../receipts/TEST-W3/layer.json) |
+| phase | change, contact | Hot, cold, foam, steam, heat and reaction tools vs open twin | Detect intended transition in both. Compare product IDs and onset within 5 ticks. No substitution from neighbouring IDs. | FAIL | [data](../receipts/TEST-W3/phase.json) |
+| motion | move, pour, flow, through | Player, creature, body and level trajectories against a dry reference | Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior. | FAIL | [data](../receipts/TEST-W3/motion.json) |
+| state | edit, fuzz, reset | Deterministic edits, save/load, remove, restore, stopped and single steps, time scaling | Same inventory after round trip, zero tick advance on pause, one on step. Restored open mask mismatch ≤1%. Reset leaves no air pixels. | PASS | [data](../receipts/TEST-W3/state.json) |
+| mirror | edit mirror, flow | Horizontal reflection with reversed direction | Mirrored filled area differs by ≤5% in held scenes. Directed flow gain within 25% of source count. | PASS | [data](../receipts/TEST-W3/mirror.json) |
+| density | all paired | Compare LOW and HIGH in play coordinates | Same placement and expected coverage class. Held material crest difference ≤2 play px. | PASS | [data](../receipts/TEST-W3/density.json) |
+| performance | all paired | Frame dispatch to queue completion per tick vs same workload open | Flag median >120% of control at each density. Report raw timings including short workloads. | FAIL | [data](../receipts/TEST-W3/performance.json) |
+| variants | viewer | Simple, tools, game, camera pan/zoom, flats, CPU fallback and reload | Successful load and advancing state. Zoom/pan must change view without inventory loss on pause. Report unavailable paths. | PASS | [data](../receipts/TEST-W3/variants.json) |
+| lake | lake | Drop three chamber sizes and five fills, layered and open controls, a pulse from each side. Measure liquid and mesh kinetic plus gravitational energy every five ticks. | Closed pure lake count exact. Dense fills (≥1200 kg/m³) submerge by 5 s. Oil stays afloat. No bursts, nonfinite samples or late net mechanical gain above 1% of initial energy. Also flag >1% peak recovery since 5 s on extended unforced trials. Signed centre transport follows each imposed head. Report layer transport and residual kinetic energy. | FAIL | [data](../receipts/TEST-W3/lake.json) |
+| fuzz | fuzz | Seeds 31000–31031, six actions each | Same safety, count, drain and image rules at each applicable edit. Log every seed and action. | PASS | [data](../receipts/TEST-W3/fuzz.json) |
 
 ## Coverage and applicability
 
@@ -42,58 +42,58 @@ Geometry includes pixel, two, wide, nested, stack, gap, legacy, saved, placed, s
 
 | ID | Material | Groups | Scenarios | Result | Evidence |
 |---|---|---|---|---|---|
-| 1 | rock | solid | fixed, single | PENDING | — |
-| 2 | water | liquid, thin, aqueous, reactive | bank, change, contact, drain, edit, flow, fuzz, geometry, lake, layer, move, pour, reset, single, through | PENDING | — |
-| 3 | sand | granular, loose, reactive | bank, drain, edit, flow, fuzz, geometry, lake, layer, move, pour, single, through | PENDING | — |
-| 4 | brine | liquid, thin, aqueous | bank, drain, flow, fuzz, lake, layer, single | PENDING | — |
-| 5 | oil | liquid, thin, light, reactive | bank, drain, edit, flow, fuzz, geometry, lake, layer, single, through | PENDING | — |
-| 6 | crude | liquid, medium, light, reactive | bank, drain, flow, fuzz, single | PENDING | — |
-| 7 | lava | liquid, viscous, dense, reactive, hot | bank, change, contact, drain, flow, lake, layer, single | PENDING | — |
-| 8 | gravel | granular, loose | bank, drain, flow, fuzz, geometry, single | PENDING | — |
-| 9 | soil | granular, powder | bank, drain, flow, fuzz, layer, single | PENDING | — |
-| 10 | loam | granular, powder | bank, drain, flow, single | PENDING | — |
-| 11 | snow | granular, powder, reactive, cold | bank, change, drain, edit, flow, fuzz, single | PENDING | — |
-| 12 | wood | solid | fixed, single | PENDING | — |
-| 13 | brick | solid | fixed, single | PENDING | — |
-| 14 | tar | liquid, viscous, aqueous, reactive | bank, drain, flow, single | PENDING | — |
-| 15 | honey | liquid, viscous, aqueous | bank, drain, edit, flow, geometry, lake, layer, single, through | PENDING | — |
-| 16 | ice | granular, powder, reactive, cold | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 17 | salt | granular, powder, reactive | bank, drain, flow, single | PENDING | — |
-| 18 | plaster | solid | fixed, single | PENDING | — |
-| 19 | concrete | solid | fixed, single | PENDING | — |
-| 20 | steel | solid | fixed, single | PENDING | — |
-| 21 | turf | granular, powder | bank, drain, flow, single | PENDING | — |
-| 22 | packed sand | solid | fixed, single | PENDING | — |
-| 23 | packed soil | solid | fixed, single | PENDING | — |
-| 24 | sod | solid | fixed, single | PENDING | — |
-| 25 | packed gravel | solid | fixed, single | PENDING | — |
-| 26 | loose soil | granular, powder | bank, drain, flow, single | PENDING | — |
-| 27 | mercury | liquid, thin, dense | bank, drain, edit, flow, lake, layer, single | PENDING | — |
-| 28 | oobleck | liquid, medium, aqueous, shear | bank, drain, edit, flow, fuzz, single, through | PENDING | — |
-| 29 | liquid nitrogen | liquid, thin, light, reactive, cold | bank, change, drain, flow, single | PENDING | — |
-| 30 | baked beans | liquid, medium, aqueous, suspension | bank, drain, flow, single | PENDING | — |
-| 31 | bean | granular, powder | bank, drain, flow, single | PENDING | — |
-| 32 | basalt | granular, powder, reactive | bank, drain, flow, single | PENDING | — |
-| 33 | foam | granular, powder, reactive | bank, change, drain, flow, fuzz, layer, single | PENDING | — |
-| 34 | bromine | liquid, thin, dense | bank, drain, flow, single | PENDING | — |
-| 35 | clerici solution | liquid, thin, dense | bank, drain, flow, fuzz, single | PENDING | — |
-| 36 | galinstan | liquid, thin, dense | bank, drain, flow, fuzz, single | PENDING | — |
-| 37 | flour | granular, powder | bank, drain, flow, layer, single | PENDING | — |
-| 38 | molten glass | liquid, viscous, dense, reactive, hot | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 39 | glass | granular, powder, reactive | bank, drain, flow, fuzz, single | PENDING | — |
-| 40 | orange juice | liquid, thin, light | bank, drain, flow, single | PENDING | — |
-| 41 | creamed corn | liquid, viscous, aqueous, shear, suspension | bank, drain, flow, single | PENDING | — |
-| 42 | corn kernel | granular, powder | bank, drain, flow, fuzz, single | PENDING | — |
-| 43 | coffee | liquid, thin, light, reactive, hot | bank, drain, flow, single | PENDING | — |
-| 44 | engine oil | liquid, medium, light | bank, drain, flow, fuzz, single | PENDING | — |
-| 45 | purple sea | liquid, thin, aqueous, reactive | bank, drain, flow, single | PENDING | — |
-| 46 | steam | liquid, thin, light, gas, reactive, hot | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 47 | gunpowder | granular, powder, reactive | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 48 | nitroglycerin | liquid, medium, aqueous, reactive | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 49 | c4 | granular, powder, reactive | bank, change, drain, flow, fuzz, single | PENDING | — |
-| 50 | thermite | granular, powder, reactive | bank, change, drain, flow, single | PENDING | — |
-| 51 | sandbox boundary | solid | fixed, single | PENDING | — |
-| 52 | crate boards | solid | fixed, single | PENDING | — |
-| 53 | barrel staves | solid | fixed, single | PENDING | — |
-| 54 | jelly | liquid, viscous, aqueous, gel, shear | bank, drain, edit, flow, geometry, lake, layer, single, through | PENDING | — |
-| 55 | gelatin membrane | solid, gel | fixed, single | PENDING | — |
+| 1 | rock | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-1.json) |
+| 2 | water | liquid, thin, aqueous, reactive | bank, change, contact, drain, edit, flow, fuzz, geometry, lake, layer, move, pour, reset, single, through | FAIL | [data](../receipts/TEST-W3/id-2.json) |
+| 3 | sand | granular, loose, reactive | bank, drain, edit, flow, fuzz, geometry, lake, layer, move, pour, single, through | FAIL | [data](../receipts/TEST-W3/id-3.json) |
+| 4 | brine | liquid, thin, aqueous | bank, drain, flow, fuzz, lake, layer, single | FAIL | [data](../receipts/TEST-W3/id-4.json) |
+| 5 | oil | liquid, thin, light, reactive | bank, drain, edit, flow, fuzz, geometry, lake, layer, single, through | FAIL | [data](../receipts/TEST-W3/id-5.json) |
+| 6 | crude | liquid, medium, light, reactive | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-6.json) |
+| 7 | lava | liquid, viscous, dense, reactive, hot | bank, change, contact, drain, flow, lake, layer, single | FAIL | [data](../receipts/TEST-W3/id-7.json) |
+| 8 | gravel | granular, loose | bank, drain, flow, fuzz, geometry, single | FAIL | [data](../receipts/TEST-W3/id-8.json) |
+| 9 | soil | granular, powder | bank, drain, flow, fuzz, layer, single | FAIL | [data](../receipts/TEST-W3/id-9.json) |
+| 10 | loam | granular, powder | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-10.json) |
+| 11 | snow | granular, powder, reactive, cold | bank, change, drain, edit, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-11.json) |
+| 12 | wood | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-12.json) |
+| 13 | brick | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-13.json) |
+| 14 | tar | liquid, viscous, aqueous, reactive | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-14.json) |
+| 15 | honey | liquid, viscous, aqueous | bank, drain, edit, flow, geometry, lake, layer, single, through | FAIL | [data](../receipts/TEST-W3/id-15.json) |
+| 16 | ice | granular, powder, reactive, cold | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-16.json) |
+| 17 | salt | granular, powder, reactive | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-17.json) |
+| 18 | plaster | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-18.json) |
+| 19 | concrete | solid | fixed, single | FAIL | [data](../receipts/TEST-W3/id-19.json) |
+| 20 | steel | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-20.json) |
+| 21 | turf | granular, powder | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-21.json) |
+| 22 | packed sand | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-22.json) |
+| 23 | packed soil | solid | fixed, single | FAIL | [data](../receipts/TEST-W3/id-23.json) |
+| 24 | sod | solid | fixed, single | FAIL | [data](../receipts/TEST-W3/id-24.json) |
+| 25 | packed gravel | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-25.json) |
+| 26 | loose soil | granular, powder | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-26.json) |
+| 27 | mercury | liquid, thin, dense | bank, drain, edit, flow, lake, layer, single | FAIL | [data](../receipts/TEST-W3/id-27.json) |
+| 28 | oobleck | liquid, medium, aqueous, shear | bank, drain, edit, flow, fuzz, single, through | FAIL | [data](../receipts/TEST-W3/id-28.json) |
+| 29 | liquid nitrogen | liquid, thin, light, reactive, cold | bank, change, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-29.json) |
+| 30 | baked beans | liquid, medium, aqueous, suspension | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-30.json) |
+| 31 | bean | granular, powder | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-31.json) |
+| 32 | basalt | granular, powder, reactive | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-32.json) |
+| 33 | foam | granular, powder, reactive | bank, change, drain, flow, fuzz, layer, single | FAIL | [data](../receipts/TEST-W3/id-33.json) |
+| 34 | bromine | liquid, thin, dense | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-34.json) |
+| 35 | clerici solution | liquid, thin, dense | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-35.json) |
+| 36 | galinstan | liquid, thin, dense | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-36.json) |
+| 37 | flour | granular, powder | bank, drain, flow, layer, single | FAIL | [data](../receipts/TEST-W3/id-37.json) |
+| 38 | molten glass | liquid, viscous, dense, reactive, hot | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-38.json) |
+| 39 | glass | granular, powder, reactive | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-39.json) |
+| 40 | orange juice | liquid, thin, light | bank, drain, flow, single | PASS | [data](../receipts/TEST-W3/id-40.json) |
+| 41 | creamed corn | liquid, viscous, aqueous, shear, suspension | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-41.json) |
+| 42 | corn kernel | granular, powder | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-42.json) |
+| 43 | coffee | liquid, thin, light, reactive, hot | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-43.json) |
+| 44 | engine oil | liquid, medium, light | bank, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-44.json) |
+| 45 | purple sea | liquid, thin, aqueous, reactive | bank, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-45.json) |
+| 46 | steam | liquid, thin, light, gas, reactive, hot | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-46.json) |
+| 47 | gunpowder | granular, powder, reactive | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-47.json) |
+| 48 | nitroglycerin | liquid, medium, aqueous, reactive | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-48.json) |
+| 49 | c4 | granular, powder, reactive | bank, change, drain, flow, fuzz, single | FAIL | [data](../receipts/TEST-W3/id-49.json) |
+| 50 | thermite | granular, powder, reactive | bank, change, drain, flow, single | FAIL | [data](../receipts/TEST-W3/id-50.json) |
+| 51 | sandbox boundary | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-51.json) |
+| 52 | crate boards | solid | fixed, single | FAIL | [data](../receipts/TEST-W3/id-52.json) |
+| 53 | barrel staves | solid | fixed, single | PASS | [data](../receipts/TEST-W3/id-53.json) |
+| 54 | jelly | liquid, viscous, aqueous, gel, shear | bank, drain, edit, flow, geometry, lake, layer, single, through | FAIL | [data](../receipts/TEST-W3/id-54.json) |
+| 55 | gelatin membrane | solid, gel | fixed, single | PASS | [data](../receipts/TEST-W3/id-55.json) |

@@ -1,0 +1,27 @@
+{
+  "item": {
+    "id": 52,
+    "name": "crate boards",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      155,
+      102,
+      58
+    ],
+    "rho": 500,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-52-none-1": [],
+    "single-52-none-2": [],
+    "fixed-52-wall-1": [
+      470
+    ],
+    "fixed-52-wall-2": []
+  }
+}

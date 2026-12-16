@@ -1,0 +1,48 @@
+{
+  "item": {
+    "id": 42,
+    "name": "corn kernel",
+    "groups": [
+      "granular",
+      "powder"
+    ],
+    "family": "granular",
+    "rgb": [
+      236,
+      176,
+      34
+    ],
+    "rho": 1090,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-42-none-1": [],
+    "single-42-none-2": [],
+    "bank-42-crate-1": [],
+    "bank-42-crate-2": [],
+    "bank-42-ring-1": [],
+    "bank-42-ring-2": [],
+    "bank-42-runner-1": [],
+    "bank-42-runner-2": [
+      470
+    ],
+    "flow-42-vessel--1-1": [],
+    "flow-42-vessel--1-2": [],
+    "flow-42-vessel-1-1": [],
+    "flow-42-vessel-1-2": [
+      470
+    ],
+    "drain-42-crate-1": [],
+    "drain-42-crate-2": [],
+    "fuzz-42-runner-31000-ppdplr-1": [
+      470
+    ],
+    "fuzz-42-runner-31000-ppdplr-2": [
+      470
+    ],
+    "fuzz-42-ring-31005-ldprep-1": [],
+    "fuzz-42-ring-31005-ldprep-2": []
+  }
+}

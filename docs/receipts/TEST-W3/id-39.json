@@ -1,0 +1,53 @@
+{
+  "item": {
+    "id": 39,
+    "name": "glass",
+    "groups": [
+      "granular",
+      "powder",
+      "reactive"
+    ],
+    "family": "granular",
+    "rgb": [
+      170,
+      198,
+      186
+    ],
+    "rho": 2500,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-39-none-1": [],
+    "single-39-none-2": [],
+    "bank-39-crate-1": [],
+    "bank-39-crate-2": [],
+    "bank-39-ring-1": [],
+    "bank-39-ring-2": [],
+    "bank-39-runner-1": [],
+    "bank-39-runner-2": [
+      470
+    ],
+    "flow-39-vessel--1-1": [
+      467
+    ],
+    "flow-39-vessel--1-2": [
+      467
+    ],
+    "flow-39-vessel-1-1": [
+      467
+    ],
+    "flow-39-vessel-1-2": [
+      467
+    ],
+    "drain-39-crate-1": [],
+    "drain-39-crate-2": [
+      470
+    ],
+    "fuzz-39-ring-31021-prldee-1": [
+      470
+    ],
+    "fuzz-39-ring-31021-prldee-2": []
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "geometry-03-edge-half-raise-1": {
+    "thickness": [
+      [
+        0,
+        0,
+        180,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        16,
+        0
+      ]
+    ]
+  },
+  "geometry-03-edge-half-raise-2": {
+    "thickness": [
+      [
+        0,
+        0,
+        720,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        16,
+        0
+      ]
+    ]
+  },
+  "geometry-15-edge-deep-lower-1": {
+    "thickness": [
+      [
+        0,
+        0,
+        396,
+        0,
+        2
+      ]
+    ]
+  },
+  "geometry-15-edge-deep-lower-2": {
+    "thickness": [
+      [
+        0,
+        0,
+        1584,
+        0,
+        2
+      ]
+    ]
+  },
+  "geometry-03-ceiling-half-raise-1": {
+    "thickness": [
+      [
+        0,
+        0,
+        220,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        16,
+        0
+      ]
+    ]
+  },
+  "geometry-03-ceiling-half-raise-2": {
+    "thickness": [
+      [
+        0,
+        0,
+        880,
+        0,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        16,
+        0
+      ]
+    ]
+  },
+  "geometry-15-ceiling-deep-lower-1": {
+    "thickness": [
+      [
+        0,
+        0,
+        120,
+        484,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        5,
+        0
+      ]
+    ]
+  },
+  "geometry-15-ceiling-deep-lower-2": {
+    "thickness": [
+      [
+        0,
+        0,
+        480,
+        1936,
+        2
+      ]
+    ],
+    "surface": [
+      [
+        0,
+        5,
+        0
+      ]
+    ]
+  }
+}

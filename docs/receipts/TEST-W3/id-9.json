@@ -1,0 +1,63 @@
+{
+  "item": {
+    "id": 9,
+    "name": "soil",
+    "groups": [
+      "granular",
+      "powder"
+    ],
+    "family": "granular",
+    "rgb": [
+      112,
+      80,
+      52
+    ],
+    "rho": 1300,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-09-none-1": [],
+    "single-09-none-2": [],
+    "bank-09-crate-1": [],
+    "bank-09-crate-2": [
+      470
+    ],
+    "bank-09-ring-1": [],
+    "bank-09-ring-2": [
+      470
+    ],
+    "bank-09-runner-1": [],
+    "bank-09-runner-2": [
+      470
+    ],
+    "flow-09-vessel--1-1": [
+      470,
+      467,
+      464
+    ],
+    "flow-09-vessel--1-2": [
+      467,
+      464
+    ],
+    "flow-09-vessel-1-1": [
+      470,
+      467,
+      464
+    ],
+    "flow-09-vessel-1-2": [
+      464
+    ],
+    "drain-09-crate-1": [],
+    "drain-09-crate-2": [
+      470
+    ],
+    "layer-09-ring-water-1": [],
+    "layer-09-ring-water-2": [],
+    "fuzz-09-crate-31015-plpprd-1": [
+      470
+    ],
+    "fuzz-09-crate-31015-plpprd-2": []
+  }
+}

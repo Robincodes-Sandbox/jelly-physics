@@ -1,0 +1,76 @@
+{
+  "item": {
+    "id": 11,
+    "name": "snow",
+    "groups": [
+      "granular",
+      "powder",
+      "reactive",
+      "cold"
+    ],
+    "family": "granular",
+    "rgb": [
+      236,
+      240,
+      246
+    ],
+    "rho": 210,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-11-none-1": [],
+    "single-11-none-2": [],
+    "bank-11-crate-1": [],
+    "bank-11-crate-2": [],
+    "bank-11-ring-1": [],
+    "bank-11-ring-2": [],
+    "bank-11-runner-1": [
+      470
+    ],
+    "bank-11-runner-2": [
+      470
+    ],
+    "flow-11-vessel--1-1": [
+      467
+    ],
+    "flow-11-vessel--1-2": [
+      467
+    ],
+    "flow-11-vessel-1-1": [
+      467
+    ],
+    "flow-11-vessel-1-2": [
+      467
+    ],
+    "drain-11-crate-1": [
+      470
+    ],
+    "drain-11-crate-2": [],
+    "edit-11-ring-dig-1": [],
+    "edit-11-ring-dig-2": [],
+    "edit-11-ring-insert-1": [
+      470
+    ],
+    "edit-11-ring-insert-2": [],
+    "edit-11-ring-undo-1": [],
+    "edit-11-ring-undo-2": [],
+    "edit-11-ring-reload-1": [],
+    "edit-11-ring-reload-2": [],
+    "edit-11-ring-pause-1": [],
+    "edit-11-ring-pause-2": [],
+    "edit-11-ring-speed-1": [],
+    "edit-11-ring-speed-2": [],
+    "edit-11-ring-mirror-1": [],
+    "edit-11-ring-mirror-2": [],
+    "fuzz-11-vessel-31028-ppplpd-1": [],
+    "fuzz-11-vessel-31028-ppplpd-2": [],
+    "change-11-ring-1": [
+      468
+    ],
+    "change-11-ring-2": [
+      468
+    ]
+  }
+}

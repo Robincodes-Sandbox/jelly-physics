@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 25,
+    "name": "packed gravel",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      128,
+      122,
+      112
+    ],
+    "rho": 1900,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-25-none-1": [],
+    "single-25-none-2": [],
+    "fixed-25-wall-1": [],
+    "fixed-25-wall-2": []
+  }
+}

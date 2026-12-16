@@ -1,0 +1,43 @@
+{
+  "item": {
+    "id": 44,
+    "name": "engine oil",
+    "groups": [
+      "liquid",
+      "medium",
+      "light"
+    ],
+    "family": "liquid",
+    "rgb": [
+      34,
+      26,
+      18
+    ],
+    "rho": 880,
+    "mu": 0.2,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-44-none-1": [],
+    "single-44-none-2": [],
+    "bank-44-crate-1": [],
+    "bank-44-crate-2": [],
+    "bank-44-ring-1": [
+      470
+    ],
+    "bank-44-ring-2": [],
+    "bank-44-runner-1": [],
+    "bank-44-runner-2": [],
+    "flow-44-vessel--1-1": [],
+    "flow-44-vessel--1-2": [],
+    "flow-44-vessel-1-1": [],
+    "flow-44-vessel-1-2": [],
+    "drain-44-crate-1": [],
+    "drain-44-crate-2": [],
+    "fuzz-44-crate-31002-ledddd-1": [],
+    "fuzz-44-crate-31002-ledddd-2": [
+      470
+    ]
+  }
+}

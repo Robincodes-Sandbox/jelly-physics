@@ -1,0 +1,53 @@
+{
+  "item": {
+    "id": 17,
+    "name": "salt",
+    "groups": [
+      "granular",
+      "powder",
+      "reactive"
+    ],
+    "family": "granular",
+    "rgb": [
+      232,
+      230,
+      224
+    ],
+    "rho": 1200,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-17-none-1": [],
+    "single-17-none-2": [],
+    "bank-17-crate-1": [
+      470
+    ],
+    "bank-17-crate-2": [
+      470
+    ],
+    "bank-17-ring-1": [
+      470
+    ],
+    "bank-17-ring-2": [
+      470
+    ],
+    "bank-17-runner-1": [
+      470
+    ],
+    "bank-17-runner-2": [
+      470
+    ],
+    "flow-17-vessel--1-1": [],
+    "flow-17-vessel--1-2": [],
+    "flow-17-vessel-1-1": [],
+    "flow-17-vessel-1-2": [
+      470
+    ],
+    "drain-17-crate-1": [
+      470
+    ],
+    "drain-17-crate-2": []
+  }
+}

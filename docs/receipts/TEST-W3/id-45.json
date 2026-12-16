@@ -1,0 +1,42 @@
+{
+  "item": {
+    "id": 45,
+    "name": "purple sea",
+    "groups": [
+      "liquid",
+      "thin",
+      "aqueous",
+      "reactive"
+    ],
+    "family": "liquid",
+    "rgb": [
+      70,
+      52,
+      82
+    ],
+    "rho": 1000,
+    "mu": 0.001,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-45-none-1": [],
+    "single-45-none-2": [],
+    "bank-45-crate-1": [],
+    "bank-45-crate-2": [
+      470
+    ],
+    "bank-45-ring-1": [],
+    "bank-45-ring-2": [],
+    "bank-45-runner-1": [],
+    "bank-45-runner-2": [],
+    "flow-45-vessel--1-1": [],
+    "flow-45-vessel--1-2": [],
+    "flow-45-vessel-1-1": [
+      470
+    ],
+    "flow-45-vessel-1-2": [],
+    "drain-45-crate-1": [],
+    "drain-45-crate-2": []
+  }
+}

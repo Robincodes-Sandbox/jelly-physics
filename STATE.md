@@ -1,3 +1,26 @@
+# TEST-W3 · 16 December 2026
+
+Controls only. Viewer 44b2b665, code through 7a156848, lake motion
+b1ba54a1, suite 2ddecbd4 with extended energy checks 287b7bef.
+No deployment. The local review is at http://127.0.0.1:8796/b/controls/w3/
+and the game at http://127.0.0.1:8796/b/controls/?setup=@chamber.
+
+The expanded sweep is WRONG. See docs/receipts/TEST-W3.json and
+docs/testing/front-plane-checklist.md. All 55 catalogue entries, 1,260
+standard runs, 395 flagged, 143 outside timing. The 76 standard lake
+runs passed. One of 12 extended runs flagged, reproduced in isolation.
+Native gate green. W2 volume green on repeat with an intermittent wade
+gap tracked under #464. No change to #454 or #457.
+
+Next start with #475. Replay the large oil drop with
+`node tools/front-plane/run.mjs --replay lake-05-chamber-2-water-300-1-extended`.
+Account for pressure work and elastic storage across the moving boundary
+before changing damping. Also inspect #473 mixed-layer residual motion,
+#467 transit and #464 moving gaps. Tickets #464–475 have outstanding
+findings. Use tools/front-plane/README.md to run the matrix. Preserve
+the existing local flow, w1, w2 and w3 galleries when refreshing the viewer.
+Copy docs/receipts/TEST-W3/ to public/b/controls/w3/ to restore the W3 index.
+
 # Material depth, 16 December 2026
 
 FIX-W2 (#456) on controls. Viewer 203be9a3, shader 0e40e600, registration 7f8f0557,

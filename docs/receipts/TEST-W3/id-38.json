@@ -1,0 +1,52 @@
+{
+  "item": {
+    "id": 38,
+    "name": "molten glass",
+    "groups": [
+      "liquid",
+      "viscous",
+      "dense",
+      "reactive",
+      "hot"
+    ],
+    "family": "liquid",
+    "rgb": [
+      255,
+      168,
+      64
+    ],
+    "rho": 2350,
+    "mu": 2000,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-38-none-1": [],
+    "single-38-none-2": [],
+    "bank-38-crate-1": [],
+    "bank-38-crate-2": [],
+    "bank-38-ring-1": [],
+    "bank-38-ring-2": [],
+    "bank-38-runner-1": [],
+    "bank-38-runner-2": [
+      470
+    ],
+    "flow-38-vessel--1-1": [
+      467
+    ],
+    "flow-38-vessel--1-2": [],
+    "flow-38-vessel-1-1": [
+      470,
+      467
+    ],
+    "flow-38-vessel-1-2": [],
+    "drain-38-crate-1": [],
+    "drain-38-crate-2": [],
+    "fuzz-38-crate-31024-lllelp-1": [
+      470
+    ],
+    "fuzz-38-crate-31024-lllelp-2": [],
+    "change-38-ring-1": [],
+    "change-38-ring-2": []
+  }
+}

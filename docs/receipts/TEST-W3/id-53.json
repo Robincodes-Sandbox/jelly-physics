@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 53,
+    "name": "barrel staves",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      125,
+      73,
+      42
+    ],
+    "rho": 500,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-53-none-1": [],
+    "single-53-none-2": [],
+    "fixed-53-wall-1": [],
+    "fixed-53-wall-2": []
+  }
+}

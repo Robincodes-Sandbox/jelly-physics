@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 22,
+    "name": "packed sand",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      214,
+      184,
+      120
+    ],
+    "rho": 1700,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-22-none-1": [],
+    "single-22-none-2": [],
+    "fixed-22-wall-1": [],
+    "fixed-22-wall-2": []
+  }
+}

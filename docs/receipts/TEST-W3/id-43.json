@@ -1,0 +1,45 @@
+{
+  "item": {
+    "id": 43,
+    "name": "coffee",
+    "groups": [
+      "liquid",
+      "thin",
+      "light",
+      "reactive",
+      "hot"
+    ],
+    "family": "liquid",
+    "rgb": [
+      150,
+      92,
+      46
+    ],
+    "rho": 973,
+    "mu": 0.00033,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-43-none-1": [],
+    "single-43-none-2": [],
+    "bank-43-crate-1": [],
+    "bank-43-crate-2": [],
+    "bank-43-ring-1": [],
+    "bank-43-ring-2": [],
+    "bank-43-runner-1": [
+      470
+    ],
+    "bank-43-runner-2": [
+      470
+    ],
+    "flow-43-vessel--1-1": [],
+    "flow-43-vessel--1-2": [],
+    "flow-43-vessel-1-1": [],
+    "flow-43-vessel-1-2": [],
+    "drain-43-crate-1": [],
+    "drain-43-crate-2": [
+      470
+    ]
+  }
+}

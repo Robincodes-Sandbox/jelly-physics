@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 20,
+    "name": "steel",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      96,
+      116,
+      142
+    ],
+    "rho": 7850,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-20-none-1": [],
+    "single-20-none-2": [],
+    "fixed-20-wall-1": [],
+    "fixed-20-wall-2": []
+  }
+}

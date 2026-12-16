@@ -1,0 +1,27 @@
+{
+  "item": {
+    "id": 19,
+    "name": "concrete",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      170,
+      160,
+      144
+    ],
+    "rho": 2400,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-19-none-1": [],
+    "single-19-none-2": [],
+    "fixed-19-wall-1": [
+      470
+    ],
+    "fixed-19-wall-2": []
+  }
+}

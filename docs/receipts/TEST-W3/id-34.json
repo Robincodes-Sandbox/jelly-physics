@@ -1,0 +1,49 @@
+{
+  "item": {
+    "id": 34,
+    "name": "bromine",
+    "groups": [
+      "liquid",
+      "thin",
+      "dense"
+    ],
+    "family": "liquid",
+    "rgb": [
+      176,
+      54,
+      24
+    ],
+    "rho": 3102.8,
+    "mu": 0.00097,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-34-none-1": [],
+    "single-34-none-2": [],
+    "bank-34-crate-1": [
+      470
+    ],
+    "bank-34-crate-2": [],
+    "bank-34-ring-1": [
+      470
+    ],
+    "bank-34-ring-2": [],
+    "bank-34-runner-1": [
+      470
+    ],
+    "bank-34-runner-2": [
+      470
+    ],
+    "flow-34-vessel--1-1": [],
+    "flow-34-vessel--1-2": [],
+    "flow-34-vessel-1-1": [],
+    "flow-34-vessel-1-2": [
+      470
+    ],
+    "drain-34-crate-1": [
+      470
+    ],
+    "drain-34-crate-2": []
+  }
+}

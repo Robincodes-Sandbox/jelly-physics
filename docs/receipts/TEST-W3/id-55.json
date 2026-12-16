@@ -1,0 +1,26 @@
+{
+  "item": {
+    "id": 55,
+    "name": "gelatin membrane",
+    "groups": [
+      "solid",
+      "gel"
+    ],
+    "family": "solid",
+    "rgb": [
+      126,
+      211,
+      146
+    ],
+    "rho": 1060,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-55-none-1": [],
+    "single-55-none-2": [],
+    "fixed-55-wall-1": [],
+    "fixed-55-wall-2": []
+  }
+}

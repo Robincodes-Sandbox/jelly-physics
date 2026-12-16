@@ -1,0 +1,68 @@
+{
+  "item": {
+    "id": 49,
+    "name": "c4",
+    "groups": [
+      "granular",
+      "powder",
+      "reactive"
+    ],
+    "family": "granular",
+    "rgb": [
+      184,
+      176,
+      146
+    ],
+    "rho": 1650,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-49-none-1": [],
+    "single-49-none-2": [],
+    "bank-49-crate-1": [],
+    "bank-49-crate-2": [],
+    "bank-49-ring-1": [
+      470
+    ],
+    "bank-49-ring-2": [],
+    "bank-49-runner-1": [
+      470
+    ],
+    "bank-49-runner-2": [
+      470
+    ],
+    "flow-49-vessel--1-1": [
+      467
+    ],
+    "flow-49-vessel--1-2": [
+      470,
+      467
+    ],
+    "flow-49-vessel-1-1": [
+      467
+    ],
+    "flow-49-vessel-1-2": [
+      467
+    ],
+    "drain-49-crate-1": [
+      470
+    ],
+    "drain-49-crate-2": [],
+    "fuzz-49-vessel-31011-eldppl-1": [],
+    "fuzz-49-vessel-31011-eldppl-2": [],
+    "fuzz-49-ring-31016-peeeel-1": [],
+    "fuzz-49-ring-31016-peeeel-2": [],
+    "change-49-ring-1": [
+      470,
+      468,
+      469
+    ],
+    "change-49-ring-2": [
+      470,
+      468,
+      469
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "geometry-03-nested-touch-still-1": {
+    "surface": [
+      [
+        4,
+        2,
+        0
+      ]
+    ]
+  },
+  "geometry-03-nested-touch-still-2": {
+    "surface": [
+      [
+        2,
+        1.5,
+        0
+      ]
+    ]
+  },
+  "geometry-08-saved-touch-still-1": {
+    "surface": [
+      [
+        4,
+        2,
+        0
+      ]
+    ]
+  },
+  "geometry-08-saved-touch-still-2": {
+    "surface": [
+      [
+        2,
+        1.5,
+        0
+      ]
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "variants",
+  "scenario": "viewer",
+  "metric": "Simple, tools, game, camera pan/zoom, flats, CPU fallback and reload",
+  "threshold": "Successful load and advancing state. Zoom/pan must change view without inventory loss on pause. Report unavailable paths.",
+  "status": "PASS",
+  "tested": 12,
+  "failures": {},
+  "checked": [
+    "simple-low",
+    "tools-low",
+    "flats-low",
+    "workshop-low",
+    "cpu-low",
+    "demo-low",
+    "simple-high",
+    "tools-high",
+    "flats-high",
+    "workshop-high",
+    "cpu-high",
+    "demo-high"
+  ]
+}

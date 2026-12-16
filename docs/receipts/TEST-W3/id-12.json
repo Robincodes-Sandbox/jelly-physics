@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 12,
+    "name": "wood",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      150,
+      104,
+      60
+    ],
+    "rho": 500,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-12-none-1": [],
+    "single-12-none-2": [],
+    "fixed-12-wall-1": [],
+    "fixed-12-wall-2": []
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "item": {
+    "id": 51,
+    "name": "sandbox boundary",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      92,
+      86,
+      80
+    ],
+    "rho": 2600,
+    "mu": null,
+    "carries": null
+  },
+  "status": "PASS",
+  "checked": {
+    "single-51-none-1": [],
+    "single-51-none-2": [],
+    "fixed-51-wall-1": [],
+    "fixed-51-wall-2": []
+  }
+}

@@ -1,0 +1,554 @@
+{
+  "verdict": "WRONG",
+  "date": "2026-12-16",
+  "branch": "controls",
+  "base": "203be9a3",
+  "viewer": "44b2b665",
+  "suite": "2ddecbd4",
+  "hashes": [
+    "7216885908ade41f4b09e72ee0418adc3cdcebf8b747504f1935671e2dba54ca"
+  ],
+  "recipes": 624,
+  "materials": 55,
+  "runs": 1260,
+  "samples": 44850,
+  "failed": 395,
+  "missing": [],
+  "groups": {
+    "identity": [
+      0,
+      138
+    ],
+    "mass": [
+      20,
+      1248
+    ],
+    "safety": [
+      0,
+      1248
+    ],
+    "thickness": [
+      10,
+      470
+    ],
+    "surface": [
+      12,
+      446
+    ],
+    "colour": [
+      1,
+      266
+    ],
+    "flux": [
+      57,
+      212
+    ],
+    "residence": [
+      20,
+      212
+    ],
+    "drain": [
+      0,
+      82
+    ],
+    "layer": [
+      0,
+      22
+    ],
+    "phase": [
+      7,
+      26
+    ],
+    "motion": [
+      60,
+      278
+    ],
+    "state": [
+      0,
+      114
+    ],
+    "mirror": [
+      0,
+      228
+    ],
+    "density": [
+      0,
+      1248
+    ],
+    "performance": [
+      298,
+      1060
+    ],
+    "variants": [
+      0,
+      12
+    ],
+    "lake": [
+      0,
+      76
+    ],
+    "fuzz": [
+      0,
+      64
+    ]
+  },
+  "nonTiming": 143,
+  "zeroOpen": [
+    "through-28-chamber--1-1",
+    "through-28-chamber--1-2",
+    "through-28-chamber-1-1",
+    "through-28-chamber-1-2",
+    "through-28-runner--1-1",
+    "through-28-runner-1-1"
+  ],
+  "extended": [
+    {
+      "key": "lake-02-chamber-0-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-15-chamber-0-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-02-none-0-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-02-none-0-water+jelly+oil-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-15-chamber-0-water+jelly+oil-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-15-none-0-water-300-1",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-15-chamber-0-water-300-1",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-05-chamber-2-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": [
+          [
+            "recovery after 5 s",
+            0.0143,
+            1200
+          ]
+        ]
+      }
+    },
+    {
+      "key": "lake-15-chamber-2-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-07-chamber-2-water-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-15-chamber-0-mercury+honey+water+oil-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    },
+    {
+      "key": "lake-07-chamber-0-mercury+honey+water+oil-300",
+      "d": 1,
+      "tests": {
+        "safety": [],
+        "mass": [],
+        "lake": []
+      }
+    }
+  ],
+  "repeat": {
+    "speed": 1.0753,
+    "frames": 241,
+    "initial": 21712,
+    "final": 21712,
+    "bottom": 55.78838,
+    "immersion": 0.92121,
+    "rho": 848.7674,
+    "energy": [
+      51862.4017,
+      42893.42964,
+      42738.17664
+    ],
+    "energyRange": 193.2863,
+    "floorGap": 51.7884,
+    "peakStrain": 0.00387,
+    "endK": 2.9557,
+    "lateSpeed": 0.3807,
+    "peakTilt": 1.1309,
+    "levelRms": 0.596,
+    "gain": -0.003,
+    "lateK": 2.2341,
+    "peakK": 1950.8406,
+    "tilt": 0.34865,
+    "flux": 0.0038,
+    "recovery": 0.006,
+    "peakRecovery": 0.0158,
+    "series": "oil-repeat.json"
+  },
+  "findings": {
+    "464": "A moving gap can have two opaque shoulders. Distinguish real open wakes from missing coverage before extending the overlay. W2 wade HIGH showed three clear samples once and zero on repeat.",
+    "465": "One-sided edge runs and the ceiling stop defeat the two-bank rule. Need a test for occupied support without painting across terrain.",
+    "466": "A lowered honey bank exposes the membrane interior. At LOW the first failing frame has 422 clear pixels. Check the moving mask against the crest.",
+    "467": "Partial obstructions reduce pulse gain or stop transit. Cohesive material can jam. Separate physical blockage from the visible flow before changing forces.",
+    "468": "Evaporation, reaction, debris and the air field lack a closed per-ID mass ledger. A count change here cannot establish actual loss.",
+    "469": "Onset or product lists differ. Rock fragments contribute gravel and obscure reaction-only comparisons. Steam visibility differs too.",
+    "470": "Paired median exceeds 120% of open. Short samples include queue delay and concurrent jobs. Isolate the flagged timings on idle hardware.",
+    "471": "One baked beans sample exceeds the RGB limit. Verify whether the local patch contains a piece before altering the palette.",
+    "472": "Sand crawl travelled 0.956 px in the observation window. Check traction over a longer interval.",
+    "473": "The water, jelly and oil drop retains motion after 20 s. The mechanical subtotal falls while kinetic energy rebounds. Measure strain exchange before assigning a leak.",
+    "474": "Four wet samples above the LOW touching rim. Check subpixel coverage on saved and nested rings.",
+    "475": "The 96 px oil cube rises between 5 and 20 s. Measured energy rebounds 741 J or 1.43% of initial. The last 100 ticks alone miss this. A repeat peaked at 1.58% at tick 870 and ended at 0.60%. Check displaced water and stored work."
+  },
+  "gallery": [
+    {
+      "id": 463,
+      "title": "Lava · 48 px · 5 s",
+      "key": "lake-07-chamber-0-water-300-1",
+      "t": 300,
+      "measure": "Lower edge y, floor at 4 px",
+      "commit": "b1ba54a1",
+      "pair": [
+        {
+          "name": "before-lake-07-chamber-0-water-300-1-300.png",
+          "value": 19.32164
+        },
+        {
+          "name": "after-lake-07-chamber-0-water-300-1-300.png",
+          "value": 3.99612
+        }
+      ]
+    },
+    {
+      "id": 463,
+      "title": "Oil · 48 px · 5 s",
+      "key": "lake-05-chamber-0-water-300-1",
+      "t": 300,
+      "measure": "Depth / height, surface at 1",
+      "commit": "b1ba54a1",
+      "pair": [
+        {
+          "name": "before-lake-05-chamber-0-water-300-1-300.png",
+          "value": 1.09712
+        },
+        {
+          "name": "after-lake-05-chamber-0-water-300-1-300.png",
+          "value": 0.95871
+        }
+      ]
+    },
+    {
+      "id": 463,
+      "title": "Honey · 48 px · 5 s",
+      "key": "lake-15-chamber-0-water-300-1",
+      "t": 300,
+      "measure": "Lower edge y, floor at 4 px",
+      "commit": "b1ba54a1",
+      "pair": [
+        {
+          "name": "before-lake-15-chamber-0-water-300-1-300.png",
+          "value": 22.93231
+        },
+        {
+          "name": "after-lake-15-chamber-0-water-300-1-300.png",
+          "value": 4.33394
+        }
+      ]
+    },
+    {
+      "id": 459,
+      "title": "Sand over player",
+      "key": "bank-03-runner-1",
+      "t": 3,
+      "measure": "Holes / exposed",
+      "commit": "a117e9ea + 7a156848",
+      "pair": [
+        {
+          "name": "before-bank-03-runner-1-3.png",
+          "value": "2 / 20"
+        },
+        {
+          "name": "after-bank-03-runner-1-3.png",
+          "value": "0 / 0"
+        }
+      ]
+    },
+    {
+      "id": 460,
+      "title": "Oil over water",
+      "key": "layer-02-ring-oil-2",
+      "t": 3,
+      "measure": "Holes / exposed",
+      "commit": "a117e9ea",
+      "pair": [
+        {
+          "name": "before-layer-02-ring-oil-2-3.png",
+          "value": "52 / 30"
+        },
+        {
+          "name": "after-layer-02-ring-oil-2-3.png",
+          "value": "0 / 0"
+        }
+      ]
+    },
+    {
+      "id": 461,
+      "title": "Creamed corn",
+      "key": "bank-41-ring-2",
+      "t": 3,
+      "measure": "Holes / exposed",
+      "commit": "7a156848",
+      "pair": [
+        {
+          "name": "before-bank-41-ring-2-3.png",
+          "value": "123 / 185"
+        },
+        {
+          "name": "after-bank-41-ring-2-3.png",
+          "value": "0 / 0"
+        }
+      ]
+    },
+    {
+      "id": 461,
+      "title": "Baked beans",
+      "key": "bank-30-ring-1",
+      "t": 3,
+      "measure": "Holes / exposed",
+      "commit": "7a156848",
+      "pair": [
+        {
+          "name": "before-bank-30-ring-1-3.png",
+          "value": "49 / 54"
+        },
+        {
+          "name": "after-bank-30-ring-1-3.png",
+          "value": "0 / 0"
+        }
+      ]
+    },
+    {
+      "id": 462,
+      "title": "Reset after smoke",
+      "key": "reset-02-none-1",
+      "t": 0,
+      "measure": "Stale air pixels",
+      "commit": "96d84f11",
+      "pair": [
+        {
+          "name": "before-reset-02-none-1-0.png",
+          "value": 2689
+        },
+        {
+          "name": "after-reset-02-none-1-0.png",
+          "value": 0
+        }
+      ]
+    }
+  ],
+  "rules": [
+    [
+      "identity",
+      "single, fixed",
+      "Every ID in isolation, then fixed swatches flanked by water",
+      "Positive count or terrain area for requested ID, nonempty image. Zero covered ground samples in a fixed wall."
+    ],
+    [
+      "mass",
+      "all",
+      "Snapshot after each tick (every five in extended lakes), ground runs, body cells, particles, pore and product IDs",
+      "Zero unexplained per-ID change in closed runs. Account for edits and phases. A missing physical mass channel is a failure of accounting."
+    ],
+    [
+      "safety",
+      "all",
+      "Tick, positions, velocities, queue and substeps",
+      "Finite samples, positive clock advance per step, no device error, speed below 40 m/s, below substep cap."
+    ],
+    [
+      "thickness",
+      "bank, geometry",
+      "Real side banks and registered or legacy silhouette",
+      "Nonempty material on both sides, no dry interior or sky below crest minus 2 play px. Opaque legacy and tank walls remain dry."
+    ],
+    [
+      "surface",
+      "bank, geometry, layer",
+      "Connected per-column profile and dry baseline",
+      "No wet pixels >1 px above held crest. Error ≤2 play px. No internal holes or alternating rows under the crest."
+    ],
+    [
+      "colour",
+      "bank, layer",
+      "Compare composited centre and both bands with matching material outside",
+      "Each layer closer to own flank than opposite where distinguishable. Mean RGB error ≤32 levels in unobstructed centre. No unpainted core."
+    ],
+    [
+      "flux",
+      "flow, through",
+      "Directed pulse from left and right with open twin",
+      "Positive downstream gain for a mobile control. At least 25% of matched open gain across an unobstructed part of the footprint. Report zero reference transport separately."
+    ],
+    [
+      "residence",
+      "flow, through",
+      "Overlay integral, mass inside and past footprint vs open per tick",
+      "Exit by 36 ticks for vessel or 60 for actor pulses. Final inventory ≤ open plus 50% of initial pulse. No invisible stranded fluid."
+    ],
+    [
+      "drain",
+      "drain, edit",
+      "Remove both banks after rising from below base to above top",
+      "Zero residual foreground by two ticks after complete removal. Dry pixels unchanged to 3 RGB levels."
+    ],
+    [
+      "layer",
+      "layer, contact",
+      "Powder under liquid, density pairs, viscous and reactive contact",
+      "Both IDs present at placement. Correct front order and zero leaks in each stable band."
+    ],
+    [
+      "phase",
+      "change, contact",
+      "Hot, cold, foam, steam, heat and reaction tools vs open twin",
+      "Detect intended transition in both. Compare product IDs and onset within 5 ticks. No substitution from neighbouring IDs."
+    ],
+    [
+      "motion",
+      "move, pour, flow, through",
+      "Player, creature, body and level trajectories against a dry reference",
+      "Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior."
+    ],
+    [
+      "state",
+      "edit, fuzz, reset",
+      "Deterministic edits, save/load, remove, restore, stopped and single steps, time scaling",
+      "Same inventory after round trip, zero tick advance on pause, one on step. Restored open mask mismatch ≤1%. Reset leaves no air pixels."
+    ],
+    [
+      "mirror",
+      "edit mirror, flow",
+      "Horizontal reflection with reversed direction",
+      "Mirrored filled area differs by ≤5% in held scenes. Directed flow gain within 25% of source count."
+    ],
+    [
+      "density",
+      "all paired",
+      "Compare LOW and HIGH in play coordinates",
+      "Same placement and expected coverage class. Held material crest difference ≤2 play px."
+    ],
+    [
+      "performance",
+      "all paired",
+      "Frame dispatch to queue completion per tick vs same workload open",
+      "Flag median >120% of control at each density. Report raw timings including short workloads."
+    ],
+    [
+      "variants",
+      "viewer",
+      "Simple, tools, game, camera pan/zoom, flats, CPU fallback and reload",
+      "Successful load and advancing state. Zoom/pan must change view without inventory loss on pause. Report unavailable paths."
+    ],
+    [
+      "lake",
+      "lake",
+      "Drop three chamber sizes and five fills, layered and open controls, a pulse from each side. Measure liquid and mesh kinetic plus gravitational energy every five ticks.",
+      "Closed pure lake count exact. Dense fills (≥1200 kg/m³) submerge by 5 s. Oil stays afloat. No bursts, nonfinite samples or late net mechanical gain above 1% of initial energy. Also flag >1% peak recovery since 5 s on extended unforced trials. Signed centre transport follows each imposed head. Report layer transport and residual kinetic energy."
+    ],
+    [
+      "fuzz",
+      "fuzz",
+      "Seeds 31000–31031, six actions each",
+      "Same safety, count, drain and image rules at each applicable edit. Log every seed and action."
+    ]
+  ],
+  "counts": {
+    "464": 59,
+    "465": 8,
+    "466": 2,
+    "467": 57,
+    "468": 20,
+    "469": 7,
+    "470": 298,
+    "471": 1,
+    "472": 1,
+    "474": 4,
+    "475": 1
+  },
+  "replay": "ARCHIVE=1 node tools/front-plane/run.mjs",
+  "evidence": "TEST-W3/index.html, results.json, ticks-{1,2}.json.gz, lakes.json, issue-N.json, pair-KEY.json. Replay failures from setups/TEST-W3.json.",
+  "preview": "http://127.0.0.1:8796/b/controls/w3/",
+  "gates": {
+    "native": "490 passed, 7 ignored. Format and both clippy targets green.",
+    "browser": "Viewer, upload, workshop motion, depth visual, close plane, gelatin, chamber flow, chamber level green. Volume 30/30 on repeat. First wade HIGH had three through samples.",
+    "routes": "12/12. Initial simple LOW startup exceeded 12 seconds under concurrent jobs. Retest allowed 30 seconds for startup."
+  },
+  "limits": [
+    "The CPU fallback advances the 2D oracle without the single-plane overlay or sealed chamber. Three flats use their own renderer. Route checks cover operation, not pixel parity.",
+    "Held alpha and RGB compare against the dry silhouette. A moving hole between full shoulders flags investigation. It can be a real opening.",
+    "Liquid and grain inventory includes held units. Prescribed edit ticks allow replacement. Gas and reaction mass are unresolved. The steam compatibility ID and the live gas field are separate. Foam is inert in this catalogue.",
+    "Lakes sample every five ticks and guard each step. Chamber mesh velocity uses consecutive boundary positions with equal nodal weights. Kinetic plus gravitational energy excludes heat, elastic strain and internal waves. A lateral head adds external energy at tick 100.",
+    "Each density represents a different slice thickness. Compare energies within one density. Late gain is the final 100 ticks divided by initial energy. Centre transport integrates signed mean horizontal velocity for ticks 100 to 195, in metres.",
+    "Performance flags include short and concurrent samples. Timing and GPU schedules vary between replays. Six open oobleck pulses did not cross, so a gain ratio is unavailable."
+  ]
+}

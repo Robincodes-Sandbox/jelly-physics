@@ -1,0 +1,94 @@
+{
+  "id": "phase",
+  "scenario": "change, contact",
+  "metric": "Hot, cold, foam, steam, heat and reaction tools vs open twin",
+  "threshold": "Detect intended transition in both. Compare product IDs and onset within 5 ticks. No substitution from neighbouring IDs.",
+  "status": "FAIL",
+  "tested": 26,
+  "failures": {
+    "change-46-ring-1": [
+      [
+        null,
+        0,
+        "",
+        ""
+      ]
+    ],
+    "change-47-ring-1": [
+      [
+        5,
+        null,
+        "47,8",
+        "47"
+      ]
+    ],
+    "change-47-ring-2": [
+      [
+        6,
+        null,
+        "47,8",
+        "47"
+      ]
+    ],
+    "change-49-ring-1": [
+      [
+        5,
+        5,
+        "49,8",
+        "49"
+      ]
+    ],
+    "change-49-ring-2": [
+      [
+        5,
+        5,
+        "49,8",
+        "49"
+      ]
+    ],
+    "contact-07-ring-water-1": [
+      [
+        27,
+        15,
+        "2,7",
+        "2,7"
+      ]
+    ],
+    "contact-07-ring-water-2": [
+      [
+        27,
+        20,
+        "2,32,7",
+        "2,32,7"
+      ]
+    ]
+  },
+  "checked": [
+    "change-07-ring-1",
+    "change-07-ring-2",
+    "change-02-ring-1",
+    "change-02-ring-2",
+    "change-16-ring-1",
+    "change-16-ring-2",
+    "change-11-ring-1",
+    "change-11-ring-2",
+    "change-29-ring-1",
+    "change-29-ring-2",
+    "change-46-ring-1",
+    "change-46-ring-2",
+    "change-33-ring-1",
+    "change-33-ring-2",
+    "change-47-ring-1",
+    "change-47-ring-2",
+    "change-49-ring-1",
+    "change-49-ring-2",
+    "change-48-ring-1",
+    "change-48-ring-2",
+    "change-50-ring-1",
+    "change-50-ring-2",
+    "change-38-ring-1",
+    "change-38-ring-2",
+    "contact-07-ring-water-1",
+    "contact-07-ring-water-2"
+  ]
+}

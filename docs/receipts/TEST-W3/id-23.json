@@ -1,0 +1,27 @@
+{
+  "item": {
+    "id": 23,
+    "name": "packed soil",
+    "groups": [
+      "solid"
+    ],
+    "family": "solid",
+    "rgb": [
+      112,
+      82,
+      56
+    ],
+    "rho": 1400,
+    "mu": null,
+    "carries": null
+  },
+  "status": "FAIL",
+  "checked": {
+    "single-23-none-1": [],
+    "single-23-none-2": [],
+    "fixed-23-wall-1": [
+      470
+    ],
+    "fixed-23-wall-2": []
+  }
+}

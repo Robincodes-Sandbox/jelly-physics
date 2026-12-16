@@ -1,0 +1,13 @@
+{
+  "lake-05-chamber-2-water-300-1-extended": {
+    "safety": [],
+    "mass": [],
+    "lake": [
+      [
+        "recovery after 5 s",
+        0.0143,
+        1200
+      ]
+    ]
+  }
+}

@@ -1,0 +1,362 @@
+{
+  "change-02-ring-1": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{\"2\":94}",
+        "{\"2\":56.25170016288757}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{\"2\":76}",
+        "{\"2\":28}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-02-ring-2": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{\"2\":400}",
+        "{\"2\":180.13041400909424}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{\"2\":400}",
+        "{\"2\":180.13041400909424}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-16-ring-1": {
+    "mass": [
+      [
+        "object",
+        7,
+        "{\"2\":156}",
+        "{\"2\":156}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        6,
+        "{\"2\":156}",
+        "{\"2\":156}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-16-ring-2": {
+    "mass": [
+      [
+        "object",
+        16,
+        "{\"2\":623}",
+        "{\"2\":623}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        13,
+        "{\"2\":624}",
+        "{\"2\":624}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-11-ring-1": {
+    "mass": [
+      [
+        "object",
+        3,
+        "{\"2\":35}",
+        "{\"2\":35}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        3,
+        "{\"2\":36}",
+        "{\"2\":36}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-11-ring-2": {
+    "mass": [
+      [
+        "object",
+        4,
+        "{\"2\":143}",
+        "{\"2\":143}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        5,
+        "{\"2\":143}",
+        "{\"2\":143}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-29-ring-1": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{\"29\":74}",
+        "{\"29\":13}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{\"29\":56}",
+        "{}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-29-ring-2": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{\"29\":360}",
+        "{\"29\":112}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{\"29\":360}",
+        "{\"29\":112}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-46-ring-1": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{}",
+        "{}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{}",
+        "{}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-46-ring-2": {
+    "mass": [
+      [
+        "object",
+        1,
+        "{}",
+        "{}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        1,
+        "{}",
+        "{}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-47-ring-1": {
+    "mass": [
+      [
+        "object",
+        5,
+        "{\"47\":170}",
+        "{\"47\":91}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        8,
+        "{\"47\":170}",
+        "{\"47\":109}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-47-ring-2": {
+    "mass": [
+      [
+        "object",
+        6,
+        "{\"47\":680}",
+        "{\"47\":409}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        8,
+        "{\"47\":680}",
+        "{\"47\":436}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-49-ring-1": {
+    "mass": [
+      [
+        "object",
+        5,
+        "{\"49\":170}",
+        "{\"49\":90}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        5,
+        "{\"49\":170}",
+        "{\"49\":85}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-49-ring-2": {
+    "mass": [
+      [
+        "object",
+        5,
+        "{\"49\":680}",
+        "{\"49\":340}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        5,
+        "{\"49\":680}",
+        "{\"49\":340}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-48-ring-1": {
+    "mass": [
+      [
+        "object",
+        5,
+        "{\"48\":170}",
+        "{\"48\":85}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        5,
+        "{\"48\":170}",
+        "{\"48\":85}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-48-ring-2": {
+    "mass": [
+      [
+        "object",
+        5,
+        "{\"48\":680}",
+        "{\"48\":352}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        5,
+        "{\"48\":680}",
+        "{\"48\":352}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-50-ring-1": {
+    "mass": [
+      [
+        "object",
+        10,
+        "{\"50\":170}",
+        "{\"7\":2,\"50\":170}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        10,
+        "{\"50\":170}",
+        "{\"7\":1,\"50\":170}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "change-50-ring-2": {
+    "mass": [
+      [
+        "object",
+        10,
+        "{\"50\":680}",
+        "{\"7\":8,\"50\":680}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        10,
+        "{\"50\":680}",
+        "{\"7\":11,\"50\":680}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "contact-07-ring-water-1": {
+    "mass": [
+      [
+        "object",
+        27,
+        "{\"2\":110,\"7\":100}",
+        "{\"2\":110,\"7\":100}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        15,
+        "{\"2\":110,\"7\":100}",
+        "{\"2\":110,\"7\":100}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  },
+  "contact-07-ring-water-2": {
+    "mass": [
+      [
+        "object",
+        27,
+        "{\"2\":440,\"7\":400}",
+        "{\"2\":440,\"7\":400}",
+        "edit or unmetered transfer"
+      ],
+      [
+        "open",
+        20,
+        "{\"2\":440,\"7\":400}",
+        "{\"2\":440,\"7\":400}",
+        "edit or unmetered transfer"
+      ]
+    ]
+  }
+}
