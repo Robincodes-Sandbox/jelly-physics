@@ -13,7 +13,16 @@ const [base=process.env.VIEWER_URL??'http://127.0.0.1:8796/',out='target/front-p
 const plan=JSON.parse(execFileSync('python3.12',['tools/front-plane/plan.py','plan']));
 if(list){console.log(plan.cases.map(c=>c.key).join('\n'));process.exit(0)}
 const saved=replay&&existsSync('setups/TEST-W3.json')?JSON.parse(readFileSync('setups/TEST-W3.json'))[replay]:null;
-const selected=saved?[saved.c]:plan.cases.filter(c=>replay?c.key===replay:new RegExp(match).test(c.key));
+let selected=saved?[saved.c]:plan.cases.filter(c=>replay?c.key===replay:new RegExp(match).test(c.key));
+// Some GPU colour and contact seeds advance across resets. Replay the
+// same page history when a standalone case differs from a full sweep.
+if(process.env.PREFIX){
+  if(!saved||saved.c.kind==='lake'||saved.c.contrast||process.env.STEAM_X)
+    throw Error('PREFIX requires a saved standard non-lake setup');
+  const last=plan.cases.findIndex(c=>c.key===saved.c.key);
+  if(last<0)throw Error('Saved recipe is outside the current sweep');
+  selected=plan.cases.slice(0,last+1).filter(c=>c.kind!=='lake');
+}
 const densities=saved?[saved.d]:process.env.DENSITY?[Number(process.env.DENSITY)]:[1,2];
 if(!densities.every(d=>d===1||d===2))throw Error('DENSITY must be 1 or 2');
 const contrast=process.env.CONTRAST;
@@ -69,11 +78,11 @@ try{
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';
-    if(process.env.RESUME&&existsSync(path)){
+    if(process.env.RESUME&&!process.env.PREFIX&&existsSync(path)){
       const old=JSON.parse(readFileSync(path));
       if(old.sha===sha&&old.recipe===recipe&&JSON.stringify(c)===JSON.stringify(old.c)&&old.frames?.length)continue;
     }
-    const shots=process.env.SHOTS?.split(',').map(Number);
+    const shots=process.env.PREFIX&&c.key!==saved.c.key?undefined:process.env.SHOTS?.split(',').map(Number);
     let run;
     try{run=await page.evaluate(([c,shots])=>window.runCase(c,shots),[c,shots]);}
     catch(e){

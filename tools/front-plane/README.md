@@ -51,3 +51,9 @@ do
   STEAM_X=$x RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/steam-$x '^change-46-ring$'
 done
 ```
+
+A standalone replay may place different pieces in a suspension. The particle placement sequence advances across resets. PREFIX=1 restores the preceding non-lake cases on the same page and quality before a saved example. It disables resume and limits pictures to the target. The output includes the earlier cases. For example, the HIGH ring has 2,612 bean pixels after the standard sequence. Running the ring first placed 2,642. GPU contact order can still vary.
+
+```sh
+PREFIX=1 RECORD=1 SHOTS=0 node tools/front-plane/run.mjs --replay bank-30-ring-2 http://127.0.0.1:8796/ target/beans
+```
