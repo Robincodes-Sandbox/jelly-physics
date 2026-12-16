@@ -461,8 +461,21 @@ impl Live {
         self.matter.heat.upload(&self.matter.gpu.queue, &self.initial_state);
     }
 
+    // A replacement world has no saved atmosphere. Clear the advected
+    // quantities and the visible slots before its first presentation.
+    fn clear_atmosphere(&self) {
+        let g = &self.matter.gpu;
+        let heat = &self.matter.heat;
+        let mut commands = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("reset air") });
+        for buffer in [&heat.air.q, &heat.air.vel, &heat.gas] {
+            commands.clear_buffer(buffer, 0, None);
+        }
+        g.queue.submit([commands.finish()]);
+    }
+
     /// Back to the particles the view was built with.
     pub fn reset(&mut self) {
+        self.clear_atmosphere();
         let g = &self.matter.gpu;
         g.queue.write_buffer(&self.matter.parts, 0, bytemuck::cast_slice(&self.initial));
         self.matter.heat.upload(&g.queue, &self.initial_state);
@@ -553,6 +566,7 @@ impl Live {
         }
 
         let np = parts.len() as u32;
+        self.clear_atmosphere();
         let g = &self.matter.gpu;
         if np > 0 {
             g.queue.write_buffer(&self.matter.parts, 0, bytemuck::cast_slice(&parts));
