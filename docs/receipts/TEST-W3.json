@@ -550,5 +550,88 @@
     "Lakes sample every five ticks and guard each step. Chamber mesh velocity uses consecutive boundary positions with equal nodal weights. Kinetic plus gravitational energy excludes heat, elastic strain and internal waves. A lateral head adds external energy at tick 100.",
     "Each density represents a different slice thickness. Compare energies within one density. Late gain is the final 100 ticks divided by initial energy. Centre transport integrates signed mean horizontal velocity for ticks 100 to 195, in metres.",
     "Performance flags include short and concurrent samples. Timing and GPU schedules vary between replays. Six open oobleck pulses did not cross, so a gain ratio is unavailable."
-  ]
+  ],
+  "followup": {
+    "transport": {
+      "stage": "transport",
+      "sha": "7216885908ade41f4b09e72ee0418adc3cdcebf8b747504f1935671e2dba54ca",
+      "runs": 1260,
+      "nonTiming": 139,
+      "flags": "transport/flags.json",
+      "groups": {
+        "identity": [
+          0,
+          138
+        ],
+        "mass": [
+          20,
+          1248
+        ],
+        "safety": [
+          0,
+          1248
+        ],
+        "thickness": [
+          10,
+          470
+        ],
+        "surface": [
+          12,
+          446
+        ],
+        "colour": [
+          1,
+          266
+        ],
+        "flux": [
+          56,
+          212
+        ],
+        "residence": [
+          20,
+          212
+        ],
+        "drain": [
+          0,
+          82
+        ],
+        "layer": [
+          0,
+          22
+        ],
+        "phase": [
+          5,
+          26
+        ],
+        "motion": [
+          57,
+          278
+        ],
+        "state": [
+          0,
+          114
+        ],
+        "mirror": [
+          0,
+          228
+        ],
+        "density": [
+          0,
+          1248
+        ],
+        "variants": [
+          0,
+          12
+        ],
+        "lake": [
+          0,
+          76
+        ],
+        "fuzz": [
+          0,
+          64
+        ]
+      }
+    }
+  }
 }

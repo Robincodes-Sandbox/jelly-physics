@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow and contact · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1060px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+h2{border-top:1px solid #41505b;padding-top:18px;margin-top:40px}
+p{max-width:82ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}select,code{background:#1b2531;color:inherit;max-width:100%;padding:9px;border:1px solid #425266}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}
+img{width:100%;image-rendering:pixelated;background:#202e3c;display:block}code{display:block;overflow-wrap:anywhere;user-select:all}
+</style>
+<a href="../">Experiments</a> / #467
+<h1>Does the wall stop the flow?</h1>
+<p>In all 56 matched vessel tests, removing the saved foreground marker changed the downstream count by <strong>zero particles on every tick</strong>. The marker changes the picture. The wall still stops the lower part of the pulse.</p>
+<p>Of the original 57 flagged pulse tests, 56 still missed the quarter-flow threshold and 20 had no downstream exit. Lifting the pulse clear restored the open count in all 57. At the 37.5 mm Workshop scale 55 still fell short. The remaining flags describe contact, including grain friction and cohesive or viscous jams. The original threshold remains in force.</p>
+<p>All twelve water pulses passed the transport comparison at both scales. At Workshop scale, water passed a vessel at 55–58% of open, a chamber at 64–66%, and a player at 31–52%. A sealed vessel has no physical path through its interior. Chamber flow has half the usual cross-section.</p>
+<h2>Tick 15</h2>
+<select id="pick" aria-label="Pulse">
+<option value="flow-14-vessel--1-1">Tar · vessel · LOW</option>
+<option value="flow-09-vessel-1-1">Soil · vessel · LOW</option>
+<option value="flow-02-vessel-1-1">Water · vessel · LOW</option>
+<option value="through-03-runner-1-1">Sand · player · LOW</option>
+<option value="through-02-chamber-1-2">Water · chamber · HIGH</option>
+</select>
+<div class="grid"><div>Contact · 15 mm<img alt="Contact" id="contact"></div><div>Raised · 15 mm<img alt="Raised" id="clear"></div><div>Contact · 37.5 mm<img alt="Workshop" id="workshop"></div></div>
+<p>Peak downstream count, with the open count alongside. The camera stays fixed. A raised pulse can pass above the low foreground window and still trigger its visibility flag.</p>
+<code id="command"></code>
+<h2>All original flags</h2>
+<p>Each row includes both the contact and open gain. Select a name for its replay command. The material column gives the contact model. No force was added to overcome a jam.</p>
+<div class="wrap"><table><thead><tr><th>Recipe</th><th>Material</th><th>Contact</th><th>Unmarked</th><th>Raised</th><th>Workshop</th></tr></thead><tbody id="list"></tbody></table></div>
+<p><a href="pulses.json">All pulse series and coefficients</a> · <a href="flags.json">Full sweep flags</a> · <a href="sweep.json">Checks</a></p>
+<script type="module">
+const get=id=>document.getElementById(id),p=await (await fetch('pulses.json')).json();
+const gain=t=>t?t.gain+' / '+t.open:'—';
+function select(){
+ const id=get('pick').value;
+ for(const mode of ['contact','clear','workshop'])get(mode).src=mode+'-'+id+'-15.png';
+ get('command').textContent='DENSITY='+id.at(-1)+' node tools/front-plane/run.mjs --replay '+id.slice(0,-2);
+}
+get('pick').onchange=select;select();
+for(const [id,t] of Object.entries(p))if(t.original){
+ const row=get('list').insertRow();
+ row.insertCell().innerHTML='<details><summary>'+id+'</summary><code>node tools/front-plane/run.mjs --replay '+id+'</code></details>';
+ row.insertCell().textContent=t.material+' · '+t.contact;
+ for(const v of [t.test,t.terrain,t.raised,t.workshop])row.insertCell().textContent=gain(v);
+}
+</script></html>
