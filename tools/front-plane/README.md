@@ -170,3 +170,22 @@ Run the current test script on a fixed build from before and after the change.
 
 The first two cuts under a roof must keep the background out. The third
 cut opens the shaft to the sky. Inspect 23, 40 and 49 in w3/dig/.
+
+## Rank the inspector markers (#479)
+
+Repeat with STAGE set to before and after and URL set to the matching
+viewer. Keep the full matrix in its original order. The extra HIGH replays
+share a fixed six-case order including a water control. Their peak times
+can differ from the full sweep. Save all ticks on a new baseline.
+
+    MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$URL" "target/rank-$STAGE"
+    DENSITY=2 INSPECT=1 MARKERS=1 RECORD=1 SHOTS=16,18,22,30,31,32,33,35 node tools/front-plane/run.mjs "$URL" "target/frames-$STAGE" '^flow-(41|30|36|34|45|02)-vessel--1$'
+
+Compare both full matrices and both sets of captures.
+
+    python3.12 tools/front-plane/sources.py target/rank-before target/rank-after target/frames-before target/frames-after
+
+This checks the top five from 07684bfe. For a different baseline run
+rank() first and update the capture selection. All five pairs must have
+matching downstream and material counts on all 36 ticks. Extra renders
+invalidate timing measurements.

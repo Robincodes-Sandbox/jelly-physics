@@ -193,9 +193,9 @@ fn bridge(a: u32, source: u32, id: u32) {
         let kind = terrain(c)>>24u;
         if (kind == 255u) { return; }
         if (kind != 0u) {
-            // A silhouette cannot supply a grain bank across clear air.
+            // A vessel cannot supply a foreground bank across clear air.
             // Only check the outside lips. A vessel can be hollow.
-            if (!object && kind == 252u && m > 64u && air > 4u*cfg.b) { return; }
+            if (!object && kind == 252u && air > 4u*cfg.b) { return; }
             object = true;
             vessel = vessel || kind == 252u;
             board = board || kind == 254u;
@@ -205,7 +205,7 @@ fn bridge(a: u32, source: u32, id: u32) {
         }
         let other = bank_source(c);
         let k = contact_id(other);
-        if (k != 0u && vessel && m > 64u && air > 4u*cfg.b) { return; }
+        if (k != 0u && vessel && air > 4u*cfg.b) { return; }
         if (medium(c) == 0u) { air++; longest = max(longest,air); }
         else { air = 0u; }
         if (k == 0u) { continue; }
