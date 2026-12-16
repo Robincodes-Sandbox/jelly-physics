@@ -9,8 +9,12 @@ tools/grounded-deck.mjs. The earlier W3 comparison at b8b8a8b8 is
 historical. No new W-series or timing work. #485 confirmed visually,
 cause unverified. #486 remains an underside rendering request.
 
-Robin asked to stop debugging here. Next is #487, plan only on
-feat/game-engine. Keep sandbox controls unchanged.
+Robin asked to stop debugging here. #484 shipped to the controls
+branch at ef2e1eae. The native gate passed 495 tests with 7 ignored.
+The #487 plan is on feat/game-engine at 0654a8fb, docs/plans/game-engine.html.
+The plan branch is a sparse worktree at target/game-engine-plan.
+Local preview http://127.0.0.1:8796/b/controls/game-engine/
+No implementation started. Wait for Robin before building it.
 
 # Water stripes · 16 December 2026
 
