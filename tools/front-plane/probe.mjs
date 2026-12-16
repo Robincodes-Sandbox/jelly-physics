@@ -89,6 +89,13 @@ export async function init({base,d,items,play=.015,meter=true,paths=false,inspec
       if(pictures?.includes(t)){
         shots[t]=ctx.canvas.toDataURL();
         if(inspect){
+          // Preserve the same-tick JPS1 centres in native canvas coordinates.
+          // No further render or GPU readback is needed.
+          const {b,raw,np,pixel}=state;
+          frame.centres=Array.from({length:np},(_,j)=>{
+            const i=raw+48*j;
+            return [Math.floor(b.getFloat32(i,true)/pixel),h-1-Math.floor(b.getFloat32(i+4,true)/pixel),b.getUint16(i+32,true)];
+          });
           const tick=v.ticks();
           for(const [name,mask] of Object.entries({all:31,holes:1,seams:2,strands:4,specks:8,gaps:16,depth:32})){
             v.set_inspection(mask);

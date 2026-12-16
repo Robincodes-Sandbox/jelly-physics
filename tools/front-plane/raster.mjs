@@ -111,7 +111,7 @@ export function sample(s,img,t){
 // The chamber and runner can move so the flux gates stay in world space.
 export function transport({w,h,d,c},{b,raw,np,play},img){
   const gate=c.kind==='flow'?11:c.shape==='runner'?10:25;
-  const bands=Array.from({length:3},()=>({n:0,visible:0,over:0,forward:0,back:0}));
+  const bands=Array.from({length:3},()=>({n:0,visible:0,blank:0,over:0,forward:0,back:0}));
   for(let j=0;j<np;j++){
     const i=raw+48*j;
     const x=b.getFloat32(i,true)/play,y=b.getFloat32(i+4,true)/play;
@@ -120,10 +120,14 @@ export function transport({w,h,d,c},{b,raw,np,play},img){
     a.n++;a.over+=Number(y>=34);
     a.forward+=Math.max(vx,0);a.back+=Math.max(-vx,0);
     const u=Math.floor(x*d),v=h-1-Math.floor(y*d);
+    let ink=false;
     scan:for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
       if(u+dx<0||u+dx>=w||v+dy<0||v+dy>=h)continue;
-      if(img[4*((v+dy)*w+u+dx)+3]>=240){a.visible++;break scan}
+      const alpha=img[4*((v+dy)*w+u+dx)+3];
+      if(alpha)ink=true;
+      if(alpha>=240){a.visible++;break scan}
     }
+    if(!ink)a.blank++;
   }
   for(const a of bands){
     a.forward=+a.forward.toFixed(4);a.back=+a.back.toFixed(4);

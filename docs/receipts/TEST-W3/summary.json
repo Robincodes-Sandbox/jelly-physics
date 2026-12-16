@@ -2129,5 +2129,27 @@
     "added": 4,
     "cleared": 2,
     "reproducedOnBase": 4
+  },
+  "bankAudit": {
+    "ticket": 479,
+    "gallery": "bank/",
+    "sample": 22,
+    "case": "flow-30-vessel--1-2",
+    "removed": 1194,
+    "lostCentres": 0,
+    "before": {
+      "frames": 5904,
+      "uncovered": 279,
+      "particles": 2432,
+      "blank": 0,
+      "thin": 279
+    },
+    "after": {
+      "frames": 5904,
+      "uncovered": 314,
+      "particles": 3674,
+      "blank": 0,
+      "thin": 316
+    }
   }
 }

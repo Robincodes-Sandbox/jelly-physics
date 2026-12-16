@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baked bean pulse · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<style>.shot{aspect-ratio:4.8;overflow:hidden;background:#0b121c}.shot img{transform:translateY(-64%)}td,th{white-space:nowrap}code{overflow-wrap:anywhere}p{max-width:82ch}.pink{color:#fc5994}.cyan{color:#47e6cb}</style>
+<h1>The hollow under the splash</h1>
+<p>HIGH · baked beans moving left · sample 22 · simulation tick 139</p>
+<p>All 2,640 particles landed in the same canvas cells on both viewers. The removed stripes covered 1,194 pixels. <b>None held a particle centre.</b> The splash crosses an empty pocket as it clears the rim. The former stripes connected the falling sheet to the opposite wall of the vessel.</p>
+<figure><a href="centres.png"><div class="shot"><img alt="The particles follow a thin falling sheet above the removed lines" src="centres.png"></div></a>
+<figcaption><span class="cyan">Teal · particle centres</span> &nbsp; <span class="pink">Pink · pixels that lost coverage</span> &nbsp; Grey · other retained pixels</figcaption></figure>
+<div class="pair">
+<figure><a href="../sources/before-flow-30-vessel--1-2-22.png"><div class="shot"><img alt="before plain frame" src="../sources/before-flow-30-vessel--1-2-22.png"></div></a><figcaption>Before · 07684bfe · <a href="../sources/before-flow-30-vessel--1-2-22-all.png">Inspector</a></figcaption></figure>
+<figure><a href="../sources/after-flow-30-vessel--1-2-22.png"><div class="shot"><img alt="after plain frame" src="../sources/after-flow-30-vessel--1-2-22.png"></div></a><figcaption>After · 2b754dd1 · <a href="../sources/after-flow-30-vessel--1-2-22-all.png">Inspector</a></figcaption></figure>
+</div>
+<h2>Where the material is</h2>
+<p>Native pixels from the top left, endpoints included. The vessel begins at x 170. We checked the visible hollow on its left and the supplied range separately. Rows overlap.</p>
+<section><table><thead><tr><th>Region</th><th>Centres</th><th>Removed pixels</th><th>Centres lost</th></tr></thead><tbody id="zones"></tbody></table></section>
+<p>Both replays matched their archived alpha planes at all 95,232 pixels. Small colour variations affected <span id="rgb"></span> pixels. Particle order can vary, so the comparison sorts the recorded x, y and material ID triples. There are 1,706 sauce particles and 934 beans. 1,516 have passed the gate.</p>
+<h2>Check all 164 vessel pulses</h2>
+<p>The original W3 transit check looks for alpha of at least 240 within one pixel of each centre. A transparent splash can miss that cutoff. A second sweep checks for a completely blank 3 × 3 neighbourhood in the same 5,904 frames per build. These counts include both directions and both quality settings. This test checks for missing coverage and cannot identify which layer supplied a colour.</p>
+<section><table><thead><tr><th>Frames with at least one such sample</th><th>Before</th><th>After</th></tr></thead><tbody id="flow"></tbody></table></section>
+<p><a href="samples.json">Raw centres and counts</a> · <a href="../sources/">All vessel comparisons</a></p>
+<script type="module">
+const {results:r}=await fetch('samples.json').then(r=>r.json());
+function row(id,cells){
+ const tr=document.getElementById(id).insertRow();
+ for(const value of cells)tr.insertCell().textContent=value;
+}
+for(const key of ['underLip','left','reported','frame']){
+ const {box:[x,y,u,v],n,removed,removedCentres}=r[key];
+ row('zones',['x '+x+'–'+u+' · y '+y+'–'+v,n,removed,removedCentres]);
+}
+document.getElementById('rgb').textContent=r.before.rgb+' and '+r.after.rgb;
+for(const [k,t] of [['uncovered','W3 · below 240'],['thin','Repeat · below 240'],['blank','Repeat · zero coverage']])row('flow',[t,r.before.flow[k],r.after.flow[k]]);
+</script></html>

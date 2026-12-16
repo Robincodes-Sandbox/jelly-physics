@@ -213,3 +213,28 @@ density, tick sequence and missing-pixel categories. It requires every
 addition to occur on the base at least once. Runs 0 and 1 are the two
 columns A and B. Runs 2 and 3 examine order sensitivity for HIGH jelly.
 A non-reproduction leaves the attribution open.
+
+## Check the hollow under the baked beans (#479)
+
+Use the viewer built into the two commits. Supply the matching original
+marker matrices (07684bfe in target/w8complete and 2b754dd1 in
+target/w9complete). Inspection saves same-tick JPS1 centres in native
+canvas coordinates. Only the coverage comparison uses the new blank
+counter. This leaves the original 240 alpha threshold untouched.
+
+```sh
+for v in 07684bfe 2b754dd1; do
+  mkdir -p public/b/w10$v
+  git archive "$v" public/index.html public/viewer/gpu | tar -x -C public/b/w10$v --strip-components 1
+  url=http://127.0.0.1:8796/b/w10$v/
+  DENSITY=2 INSPECT=1 MARKERS=1 RECORD=1 SHOTS=16,18,22,30,31,32,33,35 node tools/front-plane/run.mjs "$url" target/w10$v '^flow-(41|30|36|34|45|02)-vessel--1$'
+  MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$url" target/blank$v '^flow-'
+done
+node tools/front-plane/bank.mjs target/w1007684bfe target/w102b754dd1 target/w8complete target/w9complete target/blank07684bfe target/blank2b754dd1
+```
+
+The comparison requires both archived alpha planes, the same material
+IDs and native centre locations on both builds, and zero centres in the
+lost pixels. Pixel colours need not be identical. A coverage sample can
+belong to another object, so a blank neighbourhood is a stronger warning
+than a below-threshold one. Neither measures depth.
