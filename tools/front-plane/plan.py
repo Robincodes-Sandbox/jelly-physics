@@ -29,7 +29,7 @@ cases=[]
 def add(kind,m,shape='none',**opts):
     assert m in items
     ident=f'{kind}-{items[m]["id"]:02}-{shape}'
-    if opts:ident+='-'+'-'.join(str(v).replace(' ','_') for v in opts.values())
+    if opts:ident+='-'+'-'.join(('+'.join(v) if isinstance(v,list) else str(v)).replace(' ','_') for v in opts.values())
     cases.append(dict(key=ident,kind=kind,m=m,shape=shape,**opts))
 
 for m in items:
@@ -72,25 +72,41 @@ for seed in range(31000,31032):
     rng=random.Random(seed)
     add('fuzz',rng.choice(mobile),rng.choice(['ring','crate','runner','vessel']),seed=seed,
         edits=''.join(rng.choice('rldep') for _ in range(6)))
+for m in ('water','oil','sand','honey','jelly','oobleck'):
+    for shape in ('chamber','runner'):
+        for side in (-1,1):add('through',m,shape,side=side)
+cases.sort(key=lambda c:c['kind'] in ('change','contact'))
+add('reset','water','none')
+for size in range(3):
+    for m in ('oil','water','honey','lava','mercury'):
+        add('lake',m,'chamber',size=size,layers=['water'],length=300)
+for layers in [['water'],['water','oil'],['brine','water','oil'],['honey','brine','water','oil'],
+               ['mercury','honey','water','oil'],['sand','water','oil'],['water','jelly','oil']]:
+    for m in ('water','honey','lava'):
+        if len(layers)==1 and m!='water':continue
+        add('lake',m,'none' if m=='water' else 'chamber',size=0,layers=layers,length=300)
+for side in (-1,1):
+    for shape in ('none','chamber'):add('lake','honey',shape,size=0,layers=['water'],length=300,side=side)
 assert len({c['key'] for c in cases})==len(cases)
 rules=[
  ('identity','single, fixed','Every ID in isolation, then fixed swatches flanked by water','Positive count or terrain area for requested ID, nonempty image. Zero covered ground samples in a fixed wall.'),
- ('mass','all','Snapshot after each tick, ground runs, body cells, particles, pore and product IDs','Zero unexplained per-ID change in closed runs. Account for edits and phases. A missing physical mass channel is a failure of accounting.'),
+ ('mass','all','Snapshot after each tick (every five in extended lakes), ground runs, body cells, particles, pore and product IDs','Zero unexplained per-ID change in closed runs. Account for edits and phases. A missing physical mass channel is a failure of accounting.'),
  ('safety','all','Tick, positions, velocities, queue and substeps','Finite samples, positive clock advance per step, no device error, speed below 40 m/s, below substep cap.'),
  ('thickness','bank, geometry','Real side banks and registered or legacy silhouette','Nonempty material on both sides, no dry interior or sky below crest minus 2 play px. Opaque legacy and tank walls remain dry.'),
  ('surface','bank, geometry, layer','Connected per-column profile and dry baseline','No wet pixels >1 px above held crest. Error ≤2 play px. No internal holes or alternating rows under the crest.'),
  ('colour','bank, layer','Compare composited centre and both bands with matching material outside','Each layer closer to own flank than opposite where distinguishable. Mean RGB error ≤32 levels in unobstructed centre. No unpainted core.'),
- ('flux','flow','Directed pulse from left and right with open twin','Positive downstream gain for a mobile control. At least 25% of matched open gain across an unobstructed part of the footprint. Report zero reference transport separately.'),
- ('residence','flow','Overlay integral, mass inside and past footprint vs open per tick','Exit before end of 36 ticks for the crossing pulse. Final inventory ≤ open plus 50% of initial pulse. No invisible stranded fluid.'),
+ ('flux','flow, through','Directed pulse from left and right with open twin','Positive downstream gain for a mobile control. At least 25% of matched open gain across an unobstructed part of the footprint. Report zero reference transport separately.'),
+ ('residence','flow, through','Overlay integral, mass inside and past footprint vs open per tick','Exit by 36 ticks for vessel or 60 for actor pulses. Final inventory ≤ open plus 50% of initial pulse. No invisible stranded fluid.'),
  ('drain','drain, edit','Remove both banks after rising from below base to above top','Zero residual foreground by two ticks after complete removal. Dry pixels unchanged to 3 RGB levels.'),
  ('layer','layer, contact','Powder under liquid, density pairs, viscous and reactive contact','Both IDs present at placement. Correct front order and zero leaks in each stable band.'),
  ('phase','change, contact','Hot, cold, foam, steam, heat and reaction tools vs open twin','Detect intended transition in both. Compare product IDs and onset within 5 ticks. No substitution from neighbouring IDs.'),
- ('motion','move, pour','Player, creature, body and level trajectories against a dry reference','Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior.'),
- ('state','edit, fuzz','Deterministic edits, save/load, remove, restore, stopped and single steps, time scaling','Same inventory after round trip, zero tick advance on pause, one on step. Restored open mask mismatch ≤1%.'),
+ ('motion','move, pour, flow, through','Player, creature, body and level trajectories against a dry reference','Requested movement ≥1 play px or explicit pose/state transition. Standing drift ≤2 px. Wake after a real sleep. No background through supported interior.'),
+ ('state','edit, fuzz, reset','Deterministic edits, save/load, remove, restore, stopped and single steps, time scaling','Same inventory after round trip, zero tick advance on pause, one on step. Restored open mask mismatch ≤1%. Reset leaves no air pixels.'),
  ('mirror','edit mirror, flow','Horizontal reflection with reversed direction','Mirrored filled area differs by ≤5% in held scenes. Directed flow gain within 25% of source count.'),
  ('density','all paired','Compare LOW and HIGH in play coordinates','Same placement and expected coverage class. Held material crest difference ≤2 play px.'),
  ('performance','all paired','Frame dispatch to queue completion per tick vs same workload open','Flag median >120% of control at each density. Report raw timings including short workloads.'),
  ('variants','viewer','Simple, tools, game, camera pan/zoom, flats, CPU fallback and reload','Successful load and advancing state. Zoom/pan must change view without inventory loss on pause. Report unavailable paths.'),
+ ('lake','lake','Drop three chamber sizes and five fills, layered and open controls, a pulse from each side. Measure liquid and mesh kinetic plus gravitational energy every five ticks.','Closed pure lake count exact. Dense fills (≥1200 kg/m³) submerge by 5 s. Oil stays afloat. No bursts, nonfinite samples or late net mechanical gain above 1% of initial energy. Signed centre transport follows each imposed head. Report layer transport and residual kinetic energy.'),
  ('fuzz','fuzz','Seeds 31000–31031, six actions each','Same safety, count, drain and image rules at each applicable edit. Log every seed and action.')]
 def checklist(results=None):
     rows=['# Front plane verification · TEST-W3 · #458','',
@@ -109,7 +125,7 @@ def checklist(results=None):
       'Geometry includes '+', '.join(axes[0])+'. Levels cover '+', '.join(axes[1])+'. Variations cover '+', '.join(axes[3])+'. The wide case exceeds the viewport. Ordinary terrain is a negative control.','',
       '## Material axis','','| ID | Material | Groups | Scenarios | Result | Evidence |','|---|---|---|---|---|---|']
     for m,o in items.items():
-        kinds=sorted({c['kind'] for c in cases if c['m']==m or c.get('upper')==m})
+        kinds=sorted({c['kind'] for c in cases if c['m']==m or c.get('upper')==m or m in c.get('layers',[])})
         rows.append(f"| {o['id']} | {m} | {', '.join(o['groups'])} | {', '.join(kinds)} | {status('id-'+str(o['id']))} |")
     return '\n'.join(rows)+'\n'
 if __name__=='__main__':

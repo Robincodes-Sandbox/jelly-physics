@@ -1,0 +1,19 @@
+# Front-plane experiments
+
+Use the controls viewer at http://127.0.0.1:8796/ and run from the repository root with Python 3.12, Node, Playwright Chromium and WebGPU on Metal. Supply another viewer root as the first argument or set VIEWER_URL.
+
+```sh
+node tools/front-plane/run.mjs --list
+ARCHIVE=1 node tools/front-plane/run.mjs
+node tools/front-plane/run.mjs --replay lake-07-chamber-0-water-300
+DENSITY=1 LAKE_TICKS=1200 node tools/front-plane/run.mjs --replay lake-15-chamber-0-water+jelly+oil-300
+node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/drops '^lake-'
+```
+
+The default target/front-plane output holds a plan, raw paired runs, viewer results and verdicts. A failing check returns 1. RECORD=1 keeps the same verdicts and allows baseline capture. RESUME=1 skips completed recipes only for matching WASM, material data and probe hashes. SHOTS=0,3,60 records unlit canvas samples. Timing includes queue completion, excludes setup readback and may vary with system load. Seeded placement does not guarantee bit-identical GPU schedules.
+
+A generated name runs both densities. A saved failing name in setups/TEST-W3.json includes a density suffix and selects that exact recipe. Re-run the entire pair for a density comparison and both signs for mirror. Only the full command exercises all viewer routes. Regenerate the checklist with python3.12 tools/front-plane/plan.py checklist before expanding the grid. Re-evaluate a full recording with ARCHIVE=1 node tools/front-plane/judge.mjs target/front-plane.
+
+The scene cases measure native alpha and colour against a dry reference at each tick. The open run omits the obstruction. In lakes the named layers run bottom to top. Time is 60 ticks/s, scale 0.0375 m/play px. The lake guard watches each step and the mesh velocity uses each step. Snapshots every five steps record the surface, fluid and boundary energy. The signed centre velocity integral is in metres, not volume transported. Mechanical energy excludes internal strain, slosh and heat. Compare each density to its own baseline since the out-of-plane cell thickness changes.
+
+See docs/receipts/TEST-W3.json for the measured failures, known limitations and open tickets.
