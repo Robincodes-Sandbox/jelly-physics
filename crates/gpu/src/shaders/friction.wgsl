@@ -26,7 +26,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | their substep | per-cell isotropic correction].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
-// Per material id two: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
+// Per material id two: (signed dry density ratio, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
 // then its compression line (ADR 0102, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
 // The last slot is the jam (`jam`): (0, rate 1/s, stress Pa, speed m/s), its x 0 so that no id reads it as a grain.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
@@ -101,6 +101,20 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
     let m = 1.0 + p.d;
+    if (cfg.c != 0u) {
+        let bound = p.b != 0u || mt.x < 0.0 || p.d > mt.x - 1.0;
+        var incident = 0.0;
+        if (p.b == 0u) {
+            // A lateral stream must first overcome the jamming stress.
+            // Stay in transit through a deflection until grain-scale settling.
+            let lateral = max(0.0, p.v.x * p.v.x - p.v.y * p.v.y);
+            let release = lateral * rho_ref() > 2.0 * mats[arrayLength(&mats) - 1u].z;
+            let moving = (release || travelling(p.r)) && !bound && dot(p.v, p.v) > 0.25 * grav(u32(g.y)) * P.h;
+            parts[k].r = grain_state(dilation(p.r), moving);
+            incident = select(0.0, lateral, moving);
+        }
+        atomicMax(&gsum[4u * P.ncell + c], select(bitcast<i32>(incident), 0x7fffffff, bound));
+    }
     atomicAdd(&gsum[c], i32(round(m * FX)));
     atomicAdd(&gsum[P.ncell + c], i32(round(m * mt.y * FX)));
     atomicAdd(&gsum[2u * P.ncell + c], i32(round(m * mt.z * CFX)));
@@ -123,6 +137,11 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var j = 0; j < i32(P.ny); j++) {
         let c = u32(j) * P.nx + i;
         on = select(kind[c] == SOLID, on, kind[c] == MATTER);
+        // Borrow the bound until the return pass. Reserve the jam word for support again.
+        if (cfg.c != 0u) {
+            let mark = atomicLoad(&gsum[4u * P.ncell + c]);
+            fr[2u * P.ncell + c] = bitcast<f32>(select(mark, 0, mark == 0x7fffffff));
+        }
         atomicStore(&gsum[4u * P.ncell + c], select(0, 1, on && kind[c] == MATTER));
     }
     // A body's cell passes the weight above on and adds its own (`body_load`, ADR 0119): a footing's load is vertical
@@ -132,6 +151,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     var w = 0.0; var u = 0.0; var wet = false; var carried = 0.0;
     for (var j = i32(P.ny) - 1; j >= 0; j--) {
         let c = u32(j) * P.nx + i;
+        let incident = fr[2u * P.ncell + c];
         let gh = grav(u32(j)) * P.h;
         var bound = 0.0;
         let body = fr[load_at() + c];
@@ -155,6 +175,24 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             w += rb * gh;
             if (wet) { u += rl * gh; }
             if (g) {
+                // Use the mean squared lateral face speed, including shear.
+                // A parcel crossing its radius can fall g/2 * (radius/u)^2
+                // back into contact. Full yield returns as it slows (ADR 0156).
+                if (cfg.c != 0u && !wet && !pore_liquid(c) && incident > 0.25 * gh &&
+                    fr[arrayLength(&fr) - P.ncell + c] == 0.0) {
+                    let face = c + u32(j);
+                    let speed2 = 0.5 * (vel[face] * vel[face] + vel[face + 1u] * vel[face + 1u]);
+                    let free = max(incident, speed2) - grain_coh(c) / r;
+                    let radius = 0.5 * P.s;
+                    let head = 0.5 * grav(u32(j)) * radius;
+                    if (free > head && head > 0.0) {
+                        let contact = head / free;
+                        for (var plane = 1u; plane <= 2u; plane++) {
+                            let slot = plane * P.ncell + c;
+                            atomicStore(&gsum[slot], i32(round(f32(atomicLoad(&gsum[slot])) * contact)));
+                        }
+                    }
+                }
                 let sp = grain_sin(c);
                 let l = vec4<f32>(sp, grain_coh(c) * sqrt(max(1.0 - sp * sp, 0.0)), pressure(c) - uc, wc);
                 put_law(law_at() + 4u * c, l);
@@ -582,7 +620,10 @@ fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
     let d = log(j);
     // A cell still compacting is not jammed (ADR 0103): compaction frees space that its grains move into, and held,
     // they reach it by the density correction alone, a drift that keeps a flour heap from sleeping.
-    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); atomicStore(&gsum[4u * P.ncell + c], 0); }
+    if (d < dilation(p.r)) {
+        parts[k].r = grain_state(d, travelling(p.r));
+        atomicStore(&gsum[4u * P.ncell + c], 0);
+    }
 }
 
 // A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by

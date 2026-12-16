@@ -252,9 +252,9 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
             let mat = mats[clamp(parts[k].m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
             if (mat._f.w < 0.0) {
                 let target_ln_j = mat._f.w * compact_frac;
-                let cur_ln_j = bitcast<f32>(parts[k].r);
+                let cur_ln_j = dilation(parts[k].r);
                 if (target_ln_j < cur_ln_j) {
-                    parts[k].r = bitcast<u32>(target_ln_j);
+                    parts[k].r = grain_state(target_ln_j, travelling(parts[k].r));
                 }
             }
         }

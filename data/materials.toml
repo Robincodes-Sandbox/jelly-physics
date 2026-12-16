@@ -701,6 +701,7 @@ source = "galinstan, near-eutectic gallium 68.5, indium 21.5, tin 10 percent by 
 [[material]]
 name = "flour"
 family = "granular"
+dry_powder = true
 density_kg_m3 = 550.0 # representative loose bulk; Stasiak 2013 table 2: aerated maize 444-510, packed 725-847
 # Rowe 2009 Handbook of Pharmaceutical Excipients, Starch: mean corn grain 13 um, true density 1478 kg/m3.
 grain_diameter_m = 13.0e-6
@@ -908,6 +909,7 @@ source = "water vapour at 100 C and 1 atm: 0.598 kg/m3, c 2.01 kJ/kg K (steam ta
 [[material]]
 name = "gunpowder"
 family = "granular"
+dry_powder = true
 density_kg_m3 = 1000.0     # bulk granulated black powder (950 to 1050 kg/m3)
 friction_angle_deg = 32.0
 cohesion_pa = 80.0
@@ -961,6 +963,7 @@ source = "Composition C-4 (91% RDX + plasticiser): density ~1650 kg/m3, hydropho
 [[material]]
 name = "thermite"
 family = "granular"
+dry_powder = true
 density_kg_m3 = 2200.0     # iron(III) oxide + aluminium powder blend (bulk ~2.0-2.4 g/cm3)
 friction_angle_deg = 36.0
 cohesion_pa = 300.0

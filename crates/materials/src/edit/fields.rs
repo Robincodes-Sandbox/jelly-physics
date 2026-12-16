@@ -75,6 +75,7 @@ pub const FIELDS: &[Field] = &[
     f("density_kg_m3", "mechanics", "kg/m3", "0.5 to 23000 (steam is 0.598, osmium 22590)", N),
     f("friction_angle_deg", "mechanics", "deg", "over 0, under 90", lin(0.0, 88.0, 44)),
     f("cohesion_pa", "mechanics", "Pa", "0 or more", N),
+    Field { key: "dry_powder", kind: Kind::Bool, group: "grains", unit: "", range: "loose when moving rapidly and dry", slider: N },
     f("youngs_modulus_pa", "mechanics", "Pa", "over 0, at most 1.2e12 (diamond)", N),
     f("poisson_ratio", "mechanics", "", "0 to under 0.5", lin(0.0, 0.48, 24)),
     f("restitution", "mechanics", "", "0 to 1", lin(0.0, 1.0, 20)),

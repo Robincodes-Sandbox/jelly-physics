@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Dry transit (0156) | Intermittent contact in fast lateral streams | Reference unchanged | Carry the release state through deflections and scale both yield terms before the sweeps. |
 | Player passage (0155) | Connected half-depth with boot contacts | Shared footing only | Match the probe height, half-cell capacity and placement in the shared section. |
 | Wet chamber motion (0152) | Pressure and translating mass share a slice fraction | No chamber | Match fraction and integrate external work separately. |
 | Material shoulders (0151) | One-plane spans across registered objects | No optical section | Keep dry IDs, carrier pairs and pre-composite colour. Clear air on reset. |

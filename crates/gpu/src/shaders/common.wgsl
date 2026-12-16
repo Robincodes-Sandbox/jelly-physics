@@ -22,6 +22,15 @@ const SOLID: u32 = 2u;
 // Fixed point for the scatter: integer atomics make the sum independent of the order threads land in.
 const FX: f32 = 1048576.0;
 
+// Non-aggregate r holds ln J <= 0. In rapid transit the sign is flipped
+// (including +0 to -0 for a loose grain). Keep every magnitude bit, ADR 0156.
+fn travelling(r: u32) -> bool { return r != 0u && r <= 0x80000000u; }
+fn dilation(r: u32) -> f32 { return -abs(bitcast<f32>(r)); }
+fn grain_state(d: f32, moving: bool) -> u32 {
+    let rest = select(bitcast<u32>(d), 0u, d == 0.0);
+    return select(rest, rest ^ 0x80000000u, moving);
+}
+
 // Gravity in cell row j: scaled by gk from row grow up, the flats behind the front (ADR 0050).
 fn grav(j: u32) -> f32 { return select(P.g, P.g * P.gk, j >= P.grow); }
 

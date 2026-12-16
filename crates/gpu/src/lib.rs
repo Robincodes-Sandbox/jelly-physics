@@ -101,7 +101,7 @@ struct Part {
     d: f32,
     /// The bean it belongs to (ADR 0086, `beans.wgsl`): its slot plus one, 0 for none; and its place in the bean at
     /// rest, in pixels, as two halves (`pack2x16float`). Not in a bean, `r` is the grain's dilation's f32 bits
-    /// (ADR 0102), 0 loose.
+    /// (ADR 0102), 0 loose, sign flipped in transit (ADR 0156).
     b: u32,
     r: u32,
 }
@@ -445,7 +445,7 @@ impl GpuMatter {
         let (friction_ops, friction_grip_ops, mut friction_kept) = friction::ops(
             &mut gpu,
             &params,
-            cfg,
+            Cfg { c: u32::from(settings.flatworld.on), ..cfg },
             fb,
             (table, rho_ref),
             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
@@ -712,7 +712,7 @@ impl GpuMatter {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
             (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
             if q.b == 0 {
-                p.dilation[k] = f32::from_bits(q.r);
+                p.dilation[k] = if q.r << 1 == 0 { 0.0 } else { -f32::from_bits(q.r).abs() };
             }
             let m = (q.m & 0xffff) as u16;
             if m != p.material[k] && m != 0 {

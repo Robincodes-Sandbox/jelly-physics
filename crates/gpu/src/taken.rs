@@ -178,7 +178,7 @@ impl Taken {
                     cv: [pa.cvx[k], pa.cvy[k]],
                     m,
                     d,
-                    r: pa.dilation[k].min(0.0).to_bits(),
+                    r: if pa.dilation[k] < 0.0 { pa.dilation[k].to_bits() } else { 0 },
                     ..Part::default()
                 })
             })

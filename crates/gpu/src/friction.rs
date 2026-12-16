@@ -16,13 +16,18 @@ pub(crate) struct Bufs<'a> {
     pub phi: &'a wgpu::Buffer,
 }
 
-/// Per material id as `friction.wgsl` reads it, two each: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's
+/// Per material id as `friction.wgsl` reads it, two each: (signed dry density ratio, sin(phi), cohesion Pa, permeability m2), slot 0's
 /// last word the reference density; then the compression line (ADR 0102), (b, 1/sigma_c, least J, 1 + e0), zero for none.
 fn mats(table: &Table, rho_ref: f32, jam: [f32; 3]) -> Vec<[f32; 4]> {
     let mut out: Vec<[f32; 4]> = (0..=table.len() as u16)
         .flat_map(|id| match table.get(MaterialId(id)) {
             Some(m) if m.family == Family::Granular => [
-                [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, m.permeability_m2],
+                [
+                    if m.cohesion_pa == 0.0 || m.dry_powder { m.density_kg_m3 / rho_ref } else { -m.density_kg_m3 / rho_ref },
+                    sin(m.friction_angle_deg * DEG),
+                    m.cohesion_pa,
+                    m.permeability_m2,
+                ],
                 m.compaction().map_or([0.0; 4], |l| [l.b, 1.0 / l.sigma_c, l.j_min, l.voids]),
             ],
             _ => [[0.0; 4]; 2],

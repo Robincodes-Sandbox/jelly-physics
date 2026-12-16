@@ -68,6 +68,9 @@ pub struct Material {
     pub friction_angle_deg: f32,
     #[serde(default)]
     pub cohesion_pa: f32,
+    /// A loose powder can lose contact cohesion in rapid dry flow (ADR 0156).
+    #[serde(default)]
+    pub dry_powder: bool,
     /// ADR 0038: physical grain size and solid density, independent of a parcel's dry bulk density.
     /// Optional together; zero retains the existing pixel-blob slip for rows not yet measured.
     #[serde(default)]

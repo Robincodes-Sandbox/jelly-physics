@@ -69,7 +69,7 @@ fn p2g(@builtin(global_invocation_id) id: vec3<u32>) {
     // The volume over a loose pixel's: its dilation's exp for a material in cfg's compaction mask (ids 0 to 31 in e,
     // 32 to 63 in d) and not in a bean, whose r is its rest place; 1 otherwise.
     let mask = select(cfg.e, cfg.d, mid >= 32u);
-    let dil = select(0.0, min(bitcast<f32>(p.r), 0.0), p.b == 0u && (mask & (1u << (mid % 32u))) != 0u);
+    let dil = select(0.0, dilation(p.r), p.b == 0u && (mask & (1u << (mid % 32u))) != 0u);
     if (dil < 0.0) {
         let j = exp(dil);
         let dv = 1.0 + p.d - j;

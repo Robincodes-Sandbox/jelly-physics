@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#467. Compare sand, gravel, flour and salt in the clearance gallery at w3/grains/. Try a horizontal pour, then dig a pit in a resting bank. The fast stream should pass while the bank keeps its slope.
+
 #467. Run water or oil past the player at HIGH. Check the wake while wading and walk up a sand bank. Compare the paired pulses and collision paths in w3/paths/.
 
 #458. Try dragging a crate through water, lowering the pool around a honey chamber and pouring oil over a box inside a ring. The TEST-W3 report in w3/ includes paired frames, transport, evaporation, 20 s energy traces and repeat commands. See docs/receipts/TEST-W3.json and tools/front-plane/README.md.

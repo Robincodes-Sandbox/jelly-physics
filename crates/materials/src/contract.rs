@@ -35,6 +35,7 @@ pub(crate) fn keys(family: Family) -> (&'static [&'static str], &'static [&'stat
         Family::Granular => (
             &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio", "permeability_m2"],
             &[
+                "dry_powder",
                 "grain_diameter_m",
                 "particle_density_kg_m3",
                 "melted",

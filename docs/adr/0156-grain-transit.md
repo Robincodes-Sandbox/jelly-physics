@@ -24,7 +24,35 @@ preserve resting beds, wet grains, pressure and material identity. Test
 the travelling pulse, the pile and the player on the same build. Do not
 apply a driving force, change sources or count grains still upstream.
 
+## Decision
+
+Release only a fast, laterally driven dry stream. At entry, require
+half the reference density times the excess horizontal speed squared
+(vx² − vy²) to exceed the configured jamming stress. Using reference
+density gives powders and heavy grains the same entry speed. Remember
+transit through a deflection until speed squared falls below g times
+one grain radius. The horizontal component must still clear that same
+scale to change yield. A speed-only trial let collapsing beds spread
+too far and opened holes after excavation.
+
+Exclude bonded grains, rigid aggregates, roots, water-loaded grains,
+submerged and mixed cells. Gather the largest qualifying incident
+speed squared in the jam plane before support replaces it. In the
+column pass take the larger of this and the mean squared lateral face
+speeds, subtract cohesion divided by bulk density. For positive
+residual u² above gR/2, scale friction and cohesion by gR/(2u²), the
+fraction of a radius fallen in one radius of travel. Both cell and
+corner stresses read the adjusted fixed-point sums. This is a contact
+approximation. It adds no driving impulse.
+
+For a free grain the stored compression ln J is nonpositive. Use the
+opposite sign in transit (+0 becomes −0). Read −abs(word) for the
+physical ln J and preserve the sign flag when compacting. Existing
+zero and negative compression values remain readable. The aggregate
+offset uses a different layout and never participates. The GPU setup
+snapshot retains the flag. A CPU export retains only compression.
+
 ## CPU backport
 
-The reference solver stays frozen. Record any kinetic contact rule and
-its domain below before considering a port.
+The reference solver stays frozen. A port needs a separate per-grain
+transit state and the same dry-cell gates before the stress sweeps.
