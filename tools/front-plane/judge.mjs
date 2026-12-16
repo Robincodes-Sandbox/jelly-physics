@@ -206,11 +206,12 @@ function check(run,items){
   return result;
 }
 
-export function judge(dir,plan,selected=plan.cases,densities=[1,2],routes=false,archive=false){
+export function judge(dir,plan,selected=plan.cases,densities=[1,2],routes=false,archive=false,focus=null){
   const result=[],raw=[[],[]],hashes=new Set(),missing=[];
   for(const c of selected){
     const pair=[];
     for(const d of densities){
+      if(focus&&!focus.has(c.key+'-'+d))continue;
       const path=dir+'/'+c.key+'-'+d+'.json';
       if(!existsSync(path)){missing.push(path);continue}
       const run=read(path);
@@ -227,6 +228,7 @@ export function judge(dir,plan,selected=plan.cases,densities=[1,2],routes=false,
       for(const r of pair)r.tests.density=same?[]:[[l.crest,h.crest,l.holes,h.holes]];
     }
   }
+  if(focus&&result.length!==focus.size)throw Error('incomplete timing replay');
   const byKey=new Map(result.map(r=>[r.key,r]));
   for(const r of result)if(['flow','through'].includes(r.c.kind)&&r.c.side===1){
     const twin=byKey.get(r.c.key.slice(0,-1)+'-1-'+r.d);

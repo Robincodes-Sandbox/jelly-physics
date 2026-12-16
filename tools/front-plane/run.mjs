@@ -24,7 +24,9 @@ if(contrast){
     c.contrast=contrast;
   }
 }
-const routes=!replay&&match==='.*'&&densities.length===2;
+const focus=process.env.TIMING_KEYS?new Set(Object.keys(JSON.parse(readFileSync(process.env.TIMING_KEYS)))):null;
+if(focus&&(replay||contrast||match!=='.*'||densities.length!==2))throw Error('TIMING_KEYS needs both densities and no additional selection');
+const routes=!focus&&!replay&&match==='.*'&&densities.length===2;
 const fingerprint=createHash('sha256');
 for(const f of ['scenes','lake','raster','probe','world'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
 fingerprint.update(JSON.stringify(plan.items));
@@ -41,7 +43,7 @@ const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu'
 try{
  for(const d of densities){
   for(const group of ['probe','lake']){
-  const batch=selected.filter(c=>(c.kind==='lake')===(group==='lake'));
+  const batch=selected.filter(c=>(c.kind==='lake')===(group==='lake')&&(!focus||focus.has(c.key+'-'+d)));
   if(!batch.length)continue;
   const page=await b.newPage({viewport:{width:160,height:250}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -87,4 +89,4 @@ try{
  }
  if(routes)await viewers(b,base,out);
 }finally{await b.close()}
-if(judge(out,plan,selected,densities,routes,!!process.env.ARCHIVE)&&!process.env.RECORD)process.exitCode=1;
+if(judge(out,plan,selected,densities,routes,!!process.env.ARCHIVE,focus)&&!process.env.RECORD)process.exitCode=1;
