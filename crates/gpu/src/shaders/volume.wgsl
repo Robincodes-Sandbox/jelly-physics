@@ -168,7 +168,7 @@ fn bridge(a: u32, source: u32, id: u32) {
     let room = ctl.vw-1u-a%ctl.vw;
     var span = 0u;
     var object = false;
-    var rigid = false;
+    var vessel = false;
     var board = false;
     var air = 0u;
     var longest = 0u;
@@ -181,7 +181,7 @@ fn bridge(a: u32, source: u32, id: u32) {
         if (kind == 255u) { return; }
         if (kind != 0u) {
             object = true;
-            rigid = rigid || kind == 252u || kind == 254u;
+            vessel = vessel || kind == 252u;
             board = board || kind == 254u;
             air = 0u;
             chamber = chamber || chamber_pixel(c);
@@ -213,7 +213,7 @@ fn bridge(a: u32, source: u32, id: u32) {
     if (span < 2u || !object || (source != a && end < b)) { return; }
     let pad = 4u*cfg.b;
     // The wake pass owns a wide depression beside a moving crate.
-    if (board && m < 64u && !chamber && longest > 2u*cfg.b) { return; }
+    if (board && !vessel && m < 64u && !chamber && longest > 2u*cfg.b) { return; }
     // Thick banks against a suspended platform can be held above ground.
     let paired = m > 64u && src == a && end == b && (terrain(a+1u)>>24u) == 254u &&
         (terrain(b-1u)>>24u) == 254u && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
@@ -221,7 +221,7 @@ fn bridge(a: u32, source: u32, id: u32) {
     if (!paired && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw) {
         let left_bank = rooted(src-pad,m) || rooted(src,m);
         let right_bank = rooted(end+pad,m) || rooted(end,m);
-        if ((!left_bank && !right_bank) || (rigid && m > 64u && left_bank != right_bank)) { return; }
+        if ((!left_bank && !right_bank) || ((board || vessel) && m > 64u && !suspension(m) && left_bank != right_bank)) { return; }
     }
     let powder = m > 64u;
     if (chamber && !powder) { return; }

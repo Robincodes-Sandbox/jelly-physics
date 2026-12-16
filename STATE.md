@@ -6,14 +6,13 @@ in docs/receipts/TEST-W3/boundaries. All 470 thickness and 446 surface
 tests passed. Unmarked vessel control, lifted pulses and Workshop scale
 at http://127.0.0.1:8796/b/controls/w3/transport/. No added pressure.
 
-The wake sweep is in docs/receipts/TEST-W3/coverage. Later frame pairs
-show the turf, crate wake and honey corrections at a076f529. The measured
-pre-fix sweep is in meters. The full counter test is 1cad40c7. The
-phase rerun should use 5c5b7fb7 WASM and both densities. #470 is waiting
-for an idle machine. No timing changes to the game. Complete the transfer
-and energy receipts with tools/front-plane and publish the local gallery. Keep the original thresholds, run the whole suite for each
-class, update the gallery and receipt and push controls only. Preserve
-#454 and #457 separately.
+The wake sweep is in docs/receipts/TEST-W3/coverage. Subsequent frame
+pairs show the turf, crate wake, honey, nested board and bean corrections.
+a076f529 fixed the final vapour debit. Metering is in 1cad40c7, gas
+evidence in 40f399fc, placement replay in e3026fdb. Final WASM 52186183.
+The next step is the energy sweep receipt, followed by #470 on an idle
+machine. The first two host windows did not qualify. No performance
+tuning or change of thresholds. Keep #454 and #457 separate.
 
 # TEST-W3 · 16 December 2026
 

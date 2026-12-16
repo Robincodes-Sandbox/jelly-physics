@@ -65,4 +65,7 @@ starts at optical depth zero. Check the actual path on both sides of the
 same chamber before using either bank's depth. Never infer a path across
 a different liquid or across open air. The first liquid check also
 rejected the empty interior of a vessel. Limit the two-pixel air guard to
-board masks. The twelve LOW and HIGH ring, liquid and box checks pass. These are optical decisions only.
+exposed board masks. Ignore that guard within a vessel, including
+a nested board. Carried pieces use their suspension's support rather
+than requiring two deposited banks. Otherwise a HIGH patch with the
+same 2,612 bean pixels opens 22 holes in the projection. These are optical decisions only.

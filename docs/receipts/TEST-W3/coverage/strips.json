@@ -16,7 +16,7 @@
       },
       {
         "image": "revised-flow-21-vessel-1-2-35.png",
-        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
         "value": 0
       }
     ]
@@ -38,7 +38,7 @@
       },
       {
         "image": "revised-move-02-crate-drag-2-15.png",
-        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
         "value": 0
       }
     ]
@@ -60,8 +60,40 @@
       },
       {
         "image": "revised-geometry-15-chamber-deep-lower-2-3.png",
-        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
         "value": 1
+      }
+    ]
+  },
+  {
+    "key": "geometry-05-nested-deep-lower-2",
+    "metric": "Oil over a nested block · clear pixels",
+    "pair": [
+      {
+        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "image": "observed-geometry-05-nested-deep-lower-2-3.png",
+        "value": 220
+      },
+      {
+        "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
+        "image": "revised-geometry-05-nested-deep-lower-2-3.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "bank-30-ring-2",
+    "metric": "Suspended beans · clear pixels",
+    "pair": [
+      {
+        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "image": "observed-bank-30-ring-2-0.png",
+        "value": 22
+      },
+      {
+        "sha": "521861836621737635a0e0f5c439c01efb5bc619dbda76325577347e8bb865cc",
+        "image": "revised-bank-30-ring-2-0.png",
+        "value": 0
       }
     ]
   }

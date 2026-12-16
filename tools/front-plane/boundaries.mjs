@@ -3,7 +3,7 @@
 import {PNG} from 'playwright-core/lib/utilsBundle';
 import {copyFileSync,readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-const [before,after]=process.argv.slice(2);
+const [before,after,nested,oldPrefix,newPrefix]=process.argv.slice(2);
 const out='docs/receipts/TEST-W3/coverage/';
 const cases=[
  ['flow-21-vessel-1-2-35',[180,190,204,208],'Paint inside the dry vessel · px'],
@@ -32,4 +32,24 @@ const rows=cases.map(([name,rect,metric],i)=>{
  console.log(key,pair[0].value,pair[1].value);
  return {key,rect,metric,pair};
 });
+if(nested||oldPrefix||newPrefix){
+ for(const [key,t,dirs,metric] of [
+   ['geometry-05-nested-deep-lower-2',3,[nested,after],'Oil over a nested block'],
+   ['bank-30-ring-2',0,[oldPrefix,newPrefix],'Suspended beans']]){
+   let initial;
+   const pair=dirs.map((dir,i)=>{
+     const src=dir+'/'+key;
+     const run=JSON.parse(readFileSync(src+'.json'));
+     const frame=run.frames[t];
+     if(!i)initial=frame;
+     assert.deepEqual(frame.count,initial.count);
+     if(key.startsWith('bank'))assert.equal(frame.tick,initial.tick);
+     assert(i?frame.holes===0:frame.holes>0);
+     const image=(i?'revised-':'observed-')+key+'-'+t+'.png';
+     copyFileSync(src+'-'+t+'.png',out+image);
+     return {sha:run.sha,image,value:frame.holes};
+   });
+   rows.push({key,metric:metric+' · clear pixels',pair});
+ }
+}
 writeFileSync(out+'strips.json',JSON.stringify(rows,null,2)+'\n');
