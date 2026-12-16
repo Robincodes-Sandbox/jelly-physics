@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stride reversals · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<style>svg{width:100%;background:#15202a;margin:.7em 0}td,th{white-space:nowrap}label{display:flex;gap:8px;align-items:center}#files{margin:1em 0}#files a{margin-right:1em}</style>
+<h1>Is the runner bobbing?</h1>
+<p>The high end of the stride speed comes mostly from walking up and down slopes. A short bob did show up at some crests. A boot could step up on a single high patch, then settle back on the next tick. At a loose crest it now waits for two supported heights to agree on which way to move. A rising ramp already has support under two uphill probes, so the boot can lift immediately. When the last grains roll away, the boot can stay planted for one sample if the floor still supports it. Unsupported falls still start immediately.</p>
+<h2>Up then down, one tick each</h2>
+<p>An up-down pair has a positive change in height followed immediately by a negative one. Each 10 s walk has 600 ticks. Count every pair in the body trace and again after rounding the sprite origin on the simulation grid. LOW and HIGH use one and two cells per play pixel. The camera scales that result.</p>
+<section><table><thead><tr><th>Fresh sand</th><th>Body pairs/s</th><th>Sprite pairs/s</th><th>Sprite pairs</th><th>p95 |Δy|</th></tr></thead><tbody id="results"></tbody></table></section>
+<p id="grade"></p>
+<p>The original first walks had 4.7 and 3.8 body pairs per second on LOW and HIGH. On the grid that became 0.1 and 0.4 pairs per second. In the second HIGH walk the runner rose and fell at ticks 225 and 227. <span id="travel"></span></p>
+<p>Of the 29 sprite peaks across both qualities, 25 occurred while the player was grounded in all three poses. Those 25 fell to zero. All five remaining peaks include a tick without footing. The second HIGH walk still shows a brief double bob at ticks 547 and 549 as the player loses and regains contact. The simulation starts a fall on each unsupported tick.</p>
+<h2>Inspect a walk</h2>
+<div class="controls">
+<label>Bed <select id="bed"><option value="fresh">Fresh sand</option><option value="sand">Level sand</option><option value="rock">Rock</option></select></label>
+<label>Quality <select id="quality"><option value="2">HIGH</option><option value="1">LOW</option></select></label>
+<label>Run <select id="run"><option value="0">First</option><option value="1" selected>Second</option><option value="2">Third</option></select></label>
+<label>Trace <select id="layer"><option value="sprite">Sprite origin</option><option value="body">Body</option></select></label>
+</div>
+<p>Foot height in play pixels. <strong>Pink dots</strong> mark peaks that immediately reverse. The waveforms show separate runs over the same recipe. Positions can diverge as the boots move the sand.</p>
+<svg viewBox="0 0 960 330" role="img" aria-label="Two ten-second traces with one-frame peaks marked"></svg>
+<section><table><thead><tr><th>Second</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>Pairs/s</th></tr></thead><tbody id="seconds"></tbody></table></section>
+<div id="files"></div><p><a href="pairs.json">All counts, peak ticks and inverse pairs</a> · <a href="../stride/">Earlier stride comparison</a></p>
+<script type="module">
+const el=id=>document.getElementById(id),stages=['before','after'];
+const data=await fetch('pairs.json').then(r=>r.json());
+const pair=values=>values.join(' → ');
+function row(id,values){
+ const tr=el(id).insertRow();
+ for(const v of values)tr.insertCell().textContent=v;
+}
+let fast=0,grade=0;
+for(const d of [1,2]){
+ const q=data['fresh-'+d];
+ const sum=(s,k)=>q[s].reduce((n,r)=>n+r[k].peaks.length,0);
+ const rate=k=>pair(stages.map(s=>(sum(s,k)/30).toFixed(2)));
+ const p95=s=>q[s].map(r=>r.summary.p95);
+ row('results',[d===1?'LOW':'HIGH',rate('body'),rate('sprite'),pair(stages.map(s=>sum(s,'sprite'))),pair(stages.map(s=>Math.max(...p95(s))))]);
+ for(const r of q.before){fast+=r.atSpeed;grade+=r.onGrade}
+}
+el('grade').textContent='Three fresh pours per quality, 30 s each in total. Before the fix, '+grade+' of '+fast+' steps at the 0.95 px limit had a neighbour moving in the same direction. The table shows the highest p95 of the three walks per quality. The speed limit is unchanged.';
+const walks=stages.map(s=>[...data['fresh-1'][s],...data['fresh-2'][s]]);
+const longest=walks.map(rs=>Math.max(...rs.map(r=>r.sprite.longest)));
+const distance=walks.map(rs=>Math.round(rs.reduce((n,r)=>n+r.summary.travel,0)/rs.length).toLocaleString('en-GB'));
+el('travel').textContent='Across the six fresh walks, the longest sequence of consecutive direction changes on the grid was '+longest[0]+' before and '+longest[1]+' after. Mean distance travelled went from '+distance[0]+' to '+distance[1]+' px per walk.';
+let version=0;
+async function draw(){
+ const token=++version,bed=el('bed').value,d=Number(el('quality').value),layer=el('layer').value;
+ el('run').disabled=bed!=='fresh';
+ const i=el('run').disabled?0:Number(el('run').value),r=data[bed+'-'+d];
+ const runs=stages.map(s=>r[s][i]);
+ const traces=await Promise.all(runs.map(async rec=>(await fetch(rec.file).then(r=>r.json())).rows.map(a=>layer==='body'?a[2]:Math.round(a[2]*d)/d)));
+ if(token!==version)return;
+ const lo=Math.floor(Math.min(...traces.flat()))-1,hi=Math.ceil(Math.max(...traces.flat()))+1;
+ const x=t=>50+1.47*t;
+ let svg='<g font-family="monospace" font-size="15" fill="#c0cfd7">';
+ el('seconds').replaceChildren();el('files').replaceChildren();
+ for(let k=0;k<2;k++){
+  const y=v=>27+k*147+112*(hi-v)/(hi-lo),colour=['#ffaf78','#66e5d8'][k],name=['Before','After'][k],q=runs[k][layer];
+  svg+='<text fill="'+colour+'" x="49" y="'+(18+k*147)+'">'+name+'</text>';
+  for(const v of [lo,hi])svg+='<text x="5" y="'+(y(v)+5)+'">'+v+'</text>';
+  for(let sec=0;sec<=10;sec++)svg+='<path stroke="#334555" d="M'+x(60*sec)+' '+y(hi)+'v112"/>';
+  svg+='<polyline stroke="'+colour+'" stroke-width="1.7" fill="none" points="'+traces[k].map((v,j)=>x(j)+','+y(v)).join(' ')+'"/>';
+  for(const t of q.peaks)svg+='<circle fill="#ff388d" r="3.6" cx="'+x(t)+'" cy="'+y(traces[k][t])+'"><title>Tick '+t+'</title></circle>';
+  row('seconds',[name,...q.seconds,q.perSecond]);
+  const a=document.createElement('a');a.href=runs[k].file;a.textContent=name+' positions';el('files').append(a);
+ }
+ for(let t=0;t<=10;t++)svg+='<text text-anchor="middle" x="'+x(t*60)+'" y="316">'+t+'s</text>';
+ document.querySelector('svg').innerHTML=svg+'</g>';
+}
+document.onchange=draw;draw();
+</script></html>

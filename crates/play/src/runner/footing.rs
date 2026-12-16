@@ -13,6 +13,7 @@ const NO_BED: i32 = -100;
 pub(super) struct Bed {
     pub height: Option<f32>,
     pub level: bool,
+    pub cohesive: bool,
     pub blocked: [bool; 2],
 }
 
@@ -20,11 +21,13 @@ impl Runner {
     pub(super) fn bed(&self, get: &impl Fn(i32, i32) -> Cell) -> Bed {
         let [x, y] = self.at.map(|v| v.round() as i32);
         let d = self.d;
-        let row = |u: i32, h: i32| {
+        let mut cohesive = false;
+        let mut row = |u: i32, h: i32| {
             let mut grain = 0;
             let mut backed = 0;
             for i in -1..=1 {
                 let c = get(x + (u + i) * d, y + h * d - 1);
+                cohesive |= c.grain && c.cohesion_pa > 0.;
                 grain += i32::from(c.grain);
                 backed += i32::from(c.grain || c.hard);
             }
@@ -75,7 +78,7 @@ impl Runner {
             };
             y as f32 + rise * d as f32
         });
-        Bed { height, level, blocked }
+        Bed { height, level, cohesive, blocked }
     }
 
     // A boot can lower onto a nearby tread. A bare ledge with no
@@ -127,6 +130,60 @@ mod tests {
                 assert_eq!(r.at[0].abs() > 0., yields, "height {height} cohesion {cohesion}");
             }
         }
+    }
+
+    #[test]
+    fn a_planted_stride_ignores_alternating_crest_samples() {
+        for d in [1, 2, 3] {
+            let mut r = Runner::new([0., 0.], d);
+            r.input.axis = 1.;
+            let patch = |h| move |_, y| Cell { grain: y < h * d, ..Cell::default() };
+            for h in [0, 3, 0, 3, 0, 3] {
+                tick(&mut r, patch(h));
+                assert_eq!(r.at[1], 0.);
+            }
+            tick(&mut r, patch(3));
+            assert!(r.at[1] > 0.);
+            r.input.jump = true;
+            tick(&mut r, patch(3));
+            assert!(!r.grounded && r.stride_bed.is_none());
+        }
+    }
+
+    #[test]
+    fn a_disappearing_patch_gets_one_sample_only_over_support() {
+        for d in [1, 2, 3] {
+            for floor in [true, false] {
+                let mut r = Runner::new([0., d as f32], d);
+                r.input.axis = 1.;
+                r.leaving_bank = true;
+                r.stride_bed = Some(r.at[1]);
+                let ground = |_, y| Cell { hard: floor && y < 0, ..Cell::default() };
+                tick(&mut r, ground);
+                assert_eq!(r.at[1] == d as f32, floor);
+                assert!(r.stride_bed.is_none());
+                tick(&mut r, ground);
+                assert!(r.at[1] < d as f32);
+            }
+        }
+    }
+
+    #[test]
+    fn a_backed_ramp_clears_the_leading_boot_on_contact() {
+        for d in [1, 2, 3] {
+            let mut r = Runner::new([0., 0.], d);
+            r.input.axis = 1.;
+            tick(&mut r, |x, y| Cell { grain: y < if x >= 6 * d { 5 * d } else { 0 }, ..Cell::default() });
+            assert!(r.at[1] > 0.);
+        }
+    }
+
+    #[test]
+    fn a_cohesive_rise_is_load_bearing_on_first_contact() {
+        let mut r = Runner::new([0., 0.], 1);
+        r.input.axis = 1.;
+        tick(&mut r, |_, y| Cell { grain: y < 3, cohesion_pa: 3000., ..Cell::default() });
+        assert!(r.at[1] > 0. && r.stride_bed.is_none());
     }
 
     #[test]

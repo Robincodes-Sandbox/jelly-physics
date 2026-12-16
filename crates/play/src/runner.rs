@@ -96,6 +96,7 @@ pub struct Runner {
     jump: motion::Jump,
     fall_peak: f32,
     leaving_bank: bool,
+    stride_bed: Option<f32>,
     breached: bool,
     kick_s: f32,
     phase: f32,
@@ -143,6 +144,7 @@ impl Runner {
             jump: motion::Jump::default(),
             fall_peak: at[1],
             leaving_bank: false,
+            stride_bed: None,
             breached: false,
             kick_s: 0.,
             phase: 0.,
@@ -247,6 +249,7 @@ impl Runner {
             0.
         };
         self.health = (self.health - dt * (harm + if self.air_s > SUFFOCATE_S { 14. } else { 0. })).max(0.);
+        let previous = self.stride_bed.take();
         if embedded {
             self.jump = motion::Jump::default();
             self.v = [0., 0.];
@@ -358,17 +361,37 @@ impl Runner {
             self.v[0] += (target - self.v[0]).clamp(-accel, accel);
         }
         let yield_share = (1. - bearing_n / (kg * g).max(f32::EPSILON)).max(0.);
+        let loose = striding && !in_water && !bed.cohesive;
         let bed_y = bed.height.map(|h| {
             let target = h - 0.55 * d as f32 * yield_share;
-            // The top row of a loose bed flickers by a fraction of a cell.
-            // Keep the planted sole still until it has a full tread to follow.
-            if striding && bed.level && (target - self.at[1]).abs() < d as f32 { self.at[1] } else { target }
+            if !striding {
+                return target;
+            }
+            // A rising ramp has two backed patches under the uphill
+            // boot. Waiting for another sample can bury the toe.
+            let tread = if loose {
+                self.stride_bed = Some(target);
+                if (!bed.level || support.is_some()) && target > self.at[1] {
+                    target
+                } else {
+                    let last = previous.unwrap_or(self.at[1]);
+                    self.at[1].clamp(target.min(last), target.max(last))
+                }
+            } else {
+                target
+            };
+            if bed.level && (tread - self.at[1]).abs() < d as f32 { self.at[1] } else { tread }
         });
-        if (on_sand || contact_height.is_some()) && self.grounded {
+        // A patch can vanish between samples as grains roll off a hard
+        // floor. Keep the supported foot planted for the missing sample
+        // only. The next stride has no previous patch to carry forward.
+        if loose && bed_y.is_none() && previous.is_some_and(|h| h >= self.at[1]) {
+            self.v[1] = self.v[1].max(0.);
+        } else if (on_sand || contact_height.is_some()) && self.grounded {
             // Stop the slow yield once a stationary foot is seated on a
             // backed layer. Loss of support still starts a fall immediately.
             let settling = match bed_y {
-                _ if !striding && seated * 5 >= self.shape().soles.len().max(1) => 0.,
+                _ if (!striding || (loose && bed_y.is_none())) && seated * 5 >= self.shape().soles.len().max(1) => 0.,
                 Some(h) if self.at[1] <= h => 0.,
                 Some(h) if self.at[1] - h > 2. * d as f32 => walk,
                 _ => 0.04 * walk * yield_share,
@@ -506,6 +529,9 @@ impl Runner {
             self.grounded = false;
         }
         self.jump.finish();
+        if !self.grounded {
+            self.stride_bed = None;
+        }
         if striding
             && self.grounded
             && self.v[1] <= 0.25

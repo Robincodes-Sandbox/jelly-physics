@@ -2074,5 +2074,48 @@
         "rawStrands": 35696
       }
     }
+  },
+  "strideReversals": {
+    "ticket": 478,
+    "gallery": "bob/",
+    "analysis": "bob/pairs.json",
+    "secondsPerQuality": 30,
+    "hash": "ee1f939553ed1f2f1836ebd7940921c9d0211db3d0fdbdfa1ca622d2cbc703d5",
+    "before": {
+      "fresh-1": {
+        "sprite": 8,
+        "body": 154,
+        "plantedSprite": 6,
+        "plantedBody": 130,
+        "maxP95": 0.95,
+        "longestSpriteReversals": 2
+      },
+      "fresh-2": {
+        "sprite": 21,
+        "body": 117,
+        "plantedSprite": 19,
+        "plantedBody": 110,
+        "maxP95": 0.95,
+        "longestSpriteReversals": 3
+      }
+    },
+    "after": {
+      "fresh-1": {
+        "sprite": 1,
+        "body": 13,
+        "plantedSprite": 0,
+        "plantedBody": 0,
+        "maxP95": 0.95,
+        "longestSpriteReversals": 1
+      },
+      "fresh-2": {
+        "sprite": 4,
+        "body": 5,
+        "plantedSprite": 0,
+        "plantedBody": 0,
+        "maxP95": 0.95,
+        "longestSpriteReversals": 3
+      }
+    }
   }
 }

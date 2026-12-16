@@ -7,6 +7,7 @@ section.
 | feature | GPU | CPU | backport |
 |---|---|---|---|
 | Wet burial (0160) | Reserve the opaque foreground through relief | No relief | Keep covered pores behind the buried row. |
+| Supported stride (0163) | Two successive tread samples for loose ground | Shared runner | No port needed. |
 | Loose footing (0159) | Limit supported stride and distinguish real ledges | Shared runner | No port needed. |
 | Dig to rock (0161) | Use matching banks and a packed roof at a static floor | No relief | Keep open shafts clear. |
 | Air gaps at vessels (0162) | Both outside contacts within reach for all materials | No relief | Keep hollow interiors separate from the outer clearance. |
