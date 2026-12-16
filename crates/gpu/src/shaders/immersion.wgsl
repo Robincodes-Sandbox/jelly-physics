@@ -181,7 +181,14 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
     if (!body_at(c)) { volume_column(c); cover_bed(c); return; }
-    if (chamber_pixel(c)) { close_water(c); return; }
+    if (chamber_pixel(c)) {
+        let grain_index = atomicLoad(&tag[3u*npix()+c]);
+        if (grain_index == 0u || grain_index > P.np) { close_water(c); return; }
+        let m = parts[grain_index-1u].m;
+        let colour = scorched(look[grains()+slot(m & 0xffffu)*256u+((m>>16u)&255u)],(m>>24u)&15u);
+        front_layer(c,c,bytes_rgb(wetted(colour,state[grain_index-1u].w)),1.0);
+        return;
+    }
     if ((terrain(c) >> 24u) == 254u && wet_deck(c)) { return; }
     var gap_px = 0u;
     for (var k = 1u; k <= 120u; k++) {

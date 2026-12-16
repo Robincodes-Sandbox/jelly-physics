@@ -128,3 +128,7 @@ section.
 - Chamber flow (#455, ADR 0149). Carry section depth through divergence, the pressure matrix, occupancy and the mesh reaction. Use the same liquid samples for the front contour.
 
 - Material volume (#456, ADR 0150). Keep the vessel bit with ground edits. Derive each floor and crest from the CPU raster's material IDs and depth runs, then shade matching bank spans before gas. No change to the solver.
+
+ADR 0153 · Keep physical transit separate from projected coverage. A wall
+can terminate a face only when the object is flush against it. Do not
+stretch a lone grain up to an overhang. These are viewer-only rules.

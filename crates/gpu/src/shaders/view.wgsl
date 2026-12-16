@@ -170,6 +170,11 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
         if (f.x < 0.0 || f.y < 0.0 || f.x >= f32(ctl.vw) || f.y >= f32(ctl.vh)) { return; }
         let c = u32(f.y) * ctl.vw + u32(f.x);
         if (terrain(c) == 0u) { atomicMax(&tag[2u * npix() + c], k + 1u); }
+        // A chamber admits particles in front of the skin. Its column
+        // word is unused by volume_column. Keep ordinary bed tags separate.
+        else if (cfg.c != 0u && ctl.mode == 0u && chamber_pixel(c)) {
+            atomicMax(&tag[3u * npix() + c], k + 1u);
+        }
         return;
     }
     let g = at(p) - 0.5;
@@ -454,6 +459,11 @@ fn filled(c: u32) -> vec2<u32> {
         if (k < near || (k == near && kind == WET && best.x != WET)) { near = k; best = vec2<u32>(kind, h.y); }
     }
     if (moving == 3u && !all) { return vec2<u32>(0u, 0u); }
+    // A curved overhang is not a second grain. Require lateral grain
+    // support before sealing the air above a lone bed against the rim.
+    if (cfg.c != 0u && best.x == GRAIN && (up.x & 0xffu) == WALL &&
+        (terrain(c+(up.x>>8u)*ctl.vw)>>24u) == 252u &&
+        (lf.x & 0xffu) != GRAIN && (rt.x & 0xffu) != GRAIN) { return vec2<u32>(0u); }
     if (best.x == GRAIN && (moving & 2u) != 0u) { best.y |= FLY; }
     // The liquid met is in a bed's pores: the empty pixel takes the grain that pixel is drawn as.
     if (best.x == WET) {

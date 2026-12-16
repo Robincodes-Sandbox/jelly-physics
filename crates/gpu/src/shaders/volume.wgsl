@@ -194,7 +194,11 @@ fn bridge(a: u32, source: u32, id: u32) {
     let lifted = source != a || end < b;
     if (span < 2u || !object || (source != a && end < b)) { return; }
     let pad = 4u*cfg.b;
-    if (src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
+    // Thick banks against a suspended platform can be held above ground.
+    let paired = m > 64u && src == a && end == b && (terrain(a+1u)>>24u) == 254u &&
+        (terrain(b-1u)>>24u) == 254u && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
+        medium(src-pad) == m && medium(end+pad) == m;
+    if (!paired && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
         !rooted(src-pad,m) && !rooted(end+pad,m) && !rooted(src,m) && !rooted(end,m)) { return; }
     let powder = m > 64u;
     if (chamber && !powder) { return; }
@@ -313,11 +317,22 @@ fn hollow(a: u32, m: u32) {
     let b = a+span;
     let d = cfg.b;
     let powder = m > 64u;
+    // The local waterline can dip at a moving foot or a departing
+    // object. Seal a pinhole only with two deep, matching shoulders.
+    let head = 2u*d*ctl.vw;
+    let backed = span <= 4u*d && !powder && b+head < npix() &&
+        medium(a+head) == m && medium(b+head) == m &&
+        rooted(a,m) && rooted(b,m);
     for (var j = 1u; j <= 384u; j++) {
         if (j >= span) { break; }
         let c = a+j;
         let floor_word = section(c);
         if ((floor_word & 255u) != m || (span <= 8u*d && (floor_word & ROOF) == 0u && (floor_word>>17u) == 0u)) {
+            if (backed && c >= ctl.vw && (medium(c-ctl.vw) == m || terrain(c-ctl.vw) != 0u ||
+                (floor_word & 255u) == m)) {
+                front_layer(c,a,mix(bytes_rgb(section(a)),bytes_rgb(section(b)),f32(j)/f32(span)),1.0);
+                continue;
+            }
             // Short breaks between the edge of a sprite and the bank can
             // have no floor in this column. Keep dry slots elsewhere open.
             if (powder && span <= 8u*d && ctl.runner_x != 0u &&
@@ -356,11 +371,41 @@ fn hollow(a: u32, m: u32) {
     }
 }
 
+// One outside bank terminates a contiguous rigid face at a wall.
+// Never sample across a cavity, an open end or a second object type.
+fn wall_contact(a: u32, m: u32, dir: i32) {
+    let x = a%ctl.vw;
+    let pad = 4u*cfg.b;
+    let room = select(x,ctl.vw-1u-x,dir > 0);
+    if (ctl.vw-1u-room < pad || medium(u32(i32(a)-dir*i32(pad))) != m || !rooted(a,m)) { return; }
+    var span = 0u;
+    for (var j=1u; j<=97u; j++) {
+        if (j>room || j>32u*cfg.b+1u) { return; }
+        let k = terrain(u32(i32(a)+dir*i32(j)))>>24u;
+        if (k == 255u) { span = j; break; }
+        if (k != 254u) { return; }
+    }
+    if (span < 2u) { return; }
+    var alpha = 1.0;
+    if (m < 64u) { alpha = 1.0-exp(-0.65*extinction(m)); }
+    for (var j=1u; j<=96u; j++) {
+        if (j>=span) { break; }
+        let c = u32(i32(a)+dir*i32(j));
+        var tint = bytes_rgb(section(a));
+        if (m > 64u) { tint = powder_tint(m,c); }
+        front_layer(c,a,tint,alpha);
+    }
+}
+
 @compute @workgroup_size(256)
 fn volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let a = idx(id);
     if (a >= npix() || ctl.mode != 0u || terrain(a) != 0u) { return; }
     let m = medium(a);
+    if (m != 0u && a%ctl.vw > 0u && a%ctl.vw+1u < ctl.vw) {
+        if ((terrain(a-1u)>>24u) == 254u) { wall_contact(a,m,-1); }
+        if ((terrain(a+1u)>>24u) == 254u) { wall_contact(a,m,1); }
+    }
     if (a%ctl.vw+2u >= ctl.vw || contact_id(a+1u) != 0u) { return; }
     if (m != 0u && terrain(a+1u) == 0u && medium(a+1u) == 0u) { hollow(a,m); }
     let src = bank_source(a);
