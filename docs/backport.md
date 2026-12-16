@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Material shoulders (0151) | One-plane spans across registered objects | No optical section | Keep dry IDs, carrier pairs and pre-composite colour. Clear air on reset. |
 | Chamber boundary (0148, replaces 0147) | Prescribed face motion and mesh load receivers | No chamber coupling | Apply boundary flux from the mesh, integrate loads once and allow free tangential flow. |
 | Fixed pressure faces (0145) | Incoming liquid respects closed half cells | Existing pixel sweep | Apply the fixed mask threshold on cell entry only |
 | Workshop controls (0144) | Dry jump and steering | Shared jp-play movement | Feed edge and hold separately and preserve the swept mask contacts |
