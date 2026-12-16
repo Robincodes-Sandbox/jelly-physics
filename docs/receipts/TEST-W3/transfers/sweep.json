@@ -1,0 +1,81 @@
+{
+  "stage": "transfers",
+  "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+  "runs": 1260,
+  "nonTiming": 118,
+  "flags": "transfers/flags.json",
+  "groups": {
+    "identity": [
+      0,
+      138
+    ],
+    "mass": [
+      9,
+      1248
+    ],
+    "safety": [
+      0,
+      1248
+    ],
+    "thickness": [
+      4,
+      470
+    ],
+    "surface": [
+      4,
+      446
+    ],
+    "colour": [
+      0,
+      266
+    ],
+    "flux": [
+      57,
+      212
+    ],
+    "residence": [
+      20,
+      212
+    ],
+    "drain": [
+      0,
+      82
+    ],
+    "layer": [
+      0,
+      22
+    ],
+    "phase": [
+      7,
+      26
+    ],
+    "motion": [
+      56,
+      278
+    ],
+    "state": [
+      0,
+      114
+    ],
+    "mirror": [
+      0,
+      228
+    ],
+    "density": [
+      0,
+      1248
+    ],
+    "variants": [
+      0,
+      12
+    ],
+    "lake": [
+      0,
+      76
+    ],
+    "fuzz": [
+      0,
+      64
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gas and reaction ledger · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1060px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+p{max-width:80ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}select,input,code{background:#1b2531;color:inherit;max-width:100%;padding:9px;border:1px solid #425266}code{display:block;user-select:all}
+</style>
+<a href="../">Experiments</a> / #468 · #469
+<h1>Where the material went</h1>
+<p id="summary"></p>
+<p>Before the integer fix, 117 of 2,196 observations had a nonzero cumulative evaporation residual. The largest LOW and HIGH discrepancies were 2 and 5 gas units. These are observations of the running balance, not 117 individual losses. On HIGH the outgoing atomic wrapped twice for water. Compare its low word to the gas grid and use the full grid sum to recover the high word. <a href="before.json">Inspect the original ledger</a>.</p>
+<p>What remains open</p>
+<ul><li>At LOW the steam source beside the ring emits zero units during all 20 requested ticks. The air pass rejects sources inside blocked cells or behind a wall. At x=84 HIGH accepts 73,317,680 of 98,338,200 air units. Moving the source to x=80 or to the cavity at x=96 restores the full open-control amount at both qualities. A zero balance cannot establish a successful injection. <a href="sources.json">Source trials</a>.</li>
+<li>Material IDs 47–50 have no independent mass counter for reaction consumption. Stock includes ground, moving bodies and particles. Rock converted to bodies stays in stock. Gravel (8) is a new product. A difference in debris still fails the strict product comparison even when the event starts on time.</li>
+<li>When lava touches water the first measurable transfer depends on contact. The wall changes which surfaces meet. Both the timing and the 5-tick test are retained. The gunpowder control can consume material without registering a blast during the sample. This remains an onset difference.</li></ul>
+<p>Both halves use the same brush. Each test reads the gas field, exhaust and injected steam directly from the GPU. The first table compares onset in ticks, then the particle IDs seen over the whole run. Select a pair to inspect each tick. An empty onset means no event was observed.</p>
+<div class="wrap"><table><thead><tr><th>Ring / open</th><th>Mass</th><th>Phase</th><th>Image or count</th><th>Measured</th><th>IDs</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Per tick</h2>
+<select id="pick" aria-label="Experiment"></select>
+<select id="side" aria-label="Boundary"><option value="0">Ring</option><option value="1">Open</option></select>
+<code id="command"></code><p id="unit"></p>
+<p>Gas, vented, injected and boiled use integer air units. Gas is the current stock. The other three are cumulative. Air and matter errors are signed for each tick and since placement respectively. A particle can be partially boiled. Debit records that share on particles that still exist.</p>
+<div class="wrap"><table><thead><tr><th>Tick</th><th>Stock change by ID</th><th>Gas</th><th>Vented</th><th>Injected</th><th>Boiled</th><th>Debit</th><th>Air error</th><th>Matter error</th><th>Counter wraps</th><th>Phase retirements</th><th>Flags</th></tr></thead><tbody id="detail"></tbody></table></div>
+<p><a href="cases.json">Ledger</a> · <a href="sweep.json">Full sweep</a> · <a href="ticks-1.json.gz">LOW</a> · <a href="ticks-2.json.gz">HIGH</a></p>
+<script type="module">
+const get=id=>document.getElementById(id),load=async f=>(await fetch(f+'.json')).json();
+const [totals,cases]=await Promise.all(['totals','cases'].map(load));
+get('summary').textContent=totals.frames+' observations across '+totals.pairs+' pairs. '+totals.airErrors+' gas mismatches, '+totals.evaporationErrors+' evaporation mismatches, '+totals.phaseErrors+' rounding mismatches. '+totals.massFlags+' pairs still have an open balance.';
+function add(id,values){
+ const row=get(id).insertRow();
+ for(const v of values){
+   const td=row.insertCell();td.textContent=v;
+   if(v==='Flag')td.style.color='#ffb477';
+ }
+ return row;
+}
+const label=v=>v?'Pass':'Flag';
+function show(){
+ const key=get('pick').value,x=cases[key].both[Number(get('side').value)];
+ get('command').textContent='node tools/front-plane/run.mjs --replay '+key;
+ get('unit').textContent='Input '+JSON.stringify(x.initial)+' particles by ID. One gas unit weighs '+x.kg.toPrecision(6)+' kg.';
+ get('detail').replaceChildren();
+ for(const a of x.samples)add('detail',[a.t,JSON.stringify(a.delta),a.steam,a.vented,a.puffed,a.boiled,a.debit,a.air,a.matter,a.wraps,a.retired,a.faults.join(', ')]);
+}
+for(const [k,c] of Object.entries(cases)){
+ const name=c.material+' · '+k;
+ get('pick').add(new Option(name,k));
+ const row=add('rows',[name,label(c.closed),label(c.ok),c.observed.slice(0,2).join(' / '),c.phase.slice(0,2).join(' / '),c.phase.slice(2).join(' / ')]);
+ row.onclick=()=>{get('pick').value=k;show();get('pick').scrollIntoView()};
+}
+get('pick').onchange=get('side').onchange=show;show();
+</script></html>
