@@ -1,0 +1,3599 @@
+{
+  "bank-02-runner-2": {
+    "performance": [
+      [
+        2.8,
+        2.1,
+        1.3333
+      ]
+    ]
+  },
+  "flow-02-vessel--1-1": {
+    "performance": [
+      [
+        6.8,
+        5.3,
+        1.283
+      ]
+    ]
+  },
+  "bank-03-ring-2": {
+    "performance": [
+      [
+        2.8,
+        2.2,
+        1.2727
+      ]
+    ]
+  },
+  "bank-03-runner-1": {
+    "performance": [
+      [
+        1.4,
+        0.9,
+        1.5556
+      ]
+    ]
+  },
+  "bank-03-runner-2": {
+    "performance": [
+      [
+        3.6,
+        2.8,
+        1.2857
+      ]
+    ]
+  },
+  "bank-05-crate-2": {
+    "performance": [
+      [
+        3.5,
+        1.8,
+        1.9444
+      ]
+    ]
+  },
+  "bank-05-ring-2": {
+    "performance": [
+      [
+        3.4,
+        2.1,
+        1.619
+      ]
+    ]
+  },
+  "bank-05-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.8,
+        1.375
+      ]
+    ]
+  },
+  "flow-05-vessel-1-2": {
+    "performance": [
+      [
+        17,
+        13.2,
+        1.2879
+      ]
+    ]
+  },
+  "drain-05-crate-2": {
+    "performance": [
+      [
+        2.9,
+        2.3,
+        1.2609
+      ]
+    ]
+  },
+  "bank-06-runner-1": {
+    "performance": [
+      [
+        1.2,
+        0.8,
+        1.5
+      ]
+    ]
+  },
+  "bank-07-crate-2": {
+    "performance": [
+      [
+        3.2,
+        2.1,
+        1.5238
+      ]
+    ]
+  },
+  "bank-07-ring-2": {
+    "performance": [
+      [
+        3.2,
+        1.4,
+        2.2857
+      ]
+    ]
+  },
+  "bank-07-runner-1": {
+    "performance": [
+      [
+        1.3,
+        1,
+        1.3
+      ]
+    ]
+  },
+  "bank-08-crate-1": {
+    "performance": [
+      [
+        1.3,
+        1,
+        1.3
+      ]
+    ]
+  },
+  "bank-08-ring-1": {
+    "performance": [
+      [
+        1.8,
+        1.5,
+        1.2
+      ]
+    ]
+  },
+  "bank-08-runner-1": {
+    "performance": [
+      [
+        3.1,
+        1.6,
+        1.9375
+      ]
+    ]
+  },
+  "bank-09-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.6,
+        1.8333
+      ]
+    ]
+  },
+  "flow-09-vessel--1-1": {
+    "flux": [
+      [
+        90,
+        606,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        30,
+        100
+      ]
+    ]
+  },
+  "flow-09-vessel--1-2": {
+    "flux": [
+      [
+        523,
+        2433,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        248,
+        640
+      ]
+    ]
+  },
+  "flow-09-vessel-1-1": {
+    "flux": [
+      [
+        93,
+        609,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        45,
+        120
+      ]
+    ]
+  },
+  "flow-09-vessel-1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        93,
+        840
+      ]
+    ]
+  },
+  "bank-10-ring-2": {
+    "performance": [
+      [
+        1.8,
+        1.1,
+        1.6364
+      ]
+    ]
+  },
+  "bank-10-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.7,
+        1.5714
+      ]
+    ]
+  },
+  "bank-11-runner-1": {
+    "performance": [
+      [
+        1.6,
+        0.8,
+        2
+      ]
+    ]
+  },
+  "flow-11-vessel--1-1": {
+    "flux": [
+      [
+        1,
+        628,
+        36
+      ]
+    ]
+  },
+  "flow-11-vessel--1-2": {
+    "flux": [
+      [
+        55,
+        2498,
+        36
+      ]
+    ]
+  },
+  "flow-11-vessel-1-1": {
+    "flux": [
+      [
+        3,
+        632,
+        36
+      ]
+    ]
+  },
+  "flow-11-vessel-1-2": {
+    "flux": [
+      [
+        71,
+        2484,
+        36
+      ]
+    ]
+  },
+  "fixed-13-wall-1": {
+    "performance": [
+      [
+        1.2,
+        0.9,
+        1.3333
+      ]
+    ]
+  },
+  "bank-14-crate-1": {
+    "performance": [
+      [
+        1.2,
+        0.9,
+        1.3333
+      ]
+    ]
+  },
+  "bank-14-crate-2": {
+    "performance": [
+      [
+        2.8,
+        2.2,
+        1.2727
+      ]
+    ]
+  },
+  "bank-14-ring-1": {
+    "performance": [
+      [
+        2.1,
+        1.4,
+        1.5
+      ]
+    ]
+  },
+  "bank-14-runner-1": {
+    "performance": [
+      [
+        2.5,
+        1.9,
+        1.3158
+      ]
+    ]
+  },
+  "flow-14-vessel--1-1": {
+    "flux": [
+      [
+        0,
+        645,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        154,
+        22,
+        660
+      ]
+    ]
+  },
+  "flow-14-vessel-1-1": {
+    "flux": [
+      [
+        0,
+        646,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        162,
+        22,
+        660
+      ]
+    ]
+  },
+  "bank-15-crate-2": {
+    "performance": [
+      [
+        2.2,
+        1.7,
+        1.2941
+      ]
+    ]
+  },
+  "bank-15-runner-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "drain-15-crate-2": {
+    "performance": [
+      [
+        3.5,
+        2.8,
+        1.25
+      ]
+    ]
+  },
+  "bank-16-crate-2": {
+    "performance": [
+      [
+        3.7,
+        2.2,
+        1.6818
+      ]
+    ]
+  },
+  "bank-16-ring-2": {
+    "performance": [
+      [
+        4.5,
+        3.4,
+        1.3235
+      ]
+    ]
+  },
+  "bank-16-runner-1": {
+    "performance": [
+      [
+        2.7,
+        1.4,
+        1.9286
+      ]
+    ]
+  },
+  "flow-16-vessel--1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        2,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-16-vessel--1-2": {
+    "flux": [
+      [
+        0,
+        2482,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        24,
+        161,
+        2640
+      ]
+    ]
+  },
+  "flow-16-vessel-1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        54,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-16-vessel-1-2": {
+    "flux": [
+      [
+        0,
+        2634,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        176,
+        6,
+        2640
+      ]
+    ]
+  },
+  "bank-17-crate-2": {
+    "performance": [
+      [
+        3.2,
+        2.1,
+        1.5238
+      ]
+    ]
+  },
+  "bank-17-ring-2": {
+    "performance": [
+      [
+        3.2,
+        2.5,
+        1.28
+      ]
+    ]
+  },
+  "bank-17-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.8,
+        1.375
+      ]
+    ]
+  },
+  "bank-17-runner-2": {
+    "performance": [
+      [
+        3.1,
+        2.2,
+        1.4091
+      ]
+    ]
+  },
+  "fixed-20-wall-2": {
+    "performance": [
+      [
+        2,
+        1.6,
+        1.25
+      ]
+    ]
+  },
+  "bank-21-crate-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "bank-21-crate-2": {
+    "performance": [
+      [
+        4.9,
+        3,
+        1.6333
+      ]
+    ]
+  },
+  "bank-21-runner-1": {
+    "performance": [
+      [
+        3.1,
+        1.5,
+        2.0667
+      ]
+    ]
+  },
+  "flow-21-vessel--1-1": {
+    "flux": [
+      [
+        54,
+        607,
+        36
+      ]
+    ]
+  },
+  "flow-21-vessel--1-2": {
+    "performance": [
+      [
+        20.9,
+        16.5,
+        1.2667
+      ]
+    ],
+    "flux": [
+      [
+        413,
+        2444,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        434,
+        720
+      ]
+    ]
+  },
+  "flow-21-vessel-1-1": {
+    "flux": [
+      [
+        39,
+        609,
+        36
+      ]
+    ]
+  },
+  "flow-21-vessel-1-2": {
+    "flux": [
+      [
+        492,
+        2414,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        558,
+        880
+      ]
+    ]
+  },
+  "fixed-23-wall-2": {
+    "performance": [
+      [
+        2.7,
+        1.6,
+        1.6875
+      ]
+    ]
+  },
+  "fixed-24-wall-1": {
+    "performance": [
+      [
+        0.8,
+        0.6,
+        1.3333
+      ]
+    ]
+  },
+  "fixed-24-wall-2": {
+    "performance": [
+      [
+        3.2,
+        1.8,
+        1.7778
+      ]
+    ]
+  },
+  "bank-26-ring-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "bank-26-runner-1": {
+    "performance": [
+      [
+        2.2,
+        1,
+        2.2
+      ]
+    ]
+  },
+  "bank-26-runner-2": {
+    "performance": [
+      [
+        3.5,
+        2,
+        1.75
+      ]
+    ]
+  },
+  "flow-26-vessel--1-1": {
+    "flux": [
+      [
+        50,
+        606,
+        36
+      ]
+    ]
+  },
+  "flow-26-vessel--1-2": {
+    "flux": [
+      [
+        447,
+        2431,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        775,
+        1120
+      ]
+    ]
+  },
+  "flow-26-vessel-1-1": {
+    "performance": [
+      [
+        7.2,
+        5.9,
+        1.2203
+      ]
+    ],
+    "flux": [
+      [
+        51,
+        606,
+        36
+      ]
+    ]
+  },
+  "flow-26-vessel-1-2": {
+    "flux": [
+      [
+        509,
+        2418,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        837,
+        1240
+      ]
+    ]
+  },
+  "drain-26-crate-2": {
+    "performance": [
+      [
+        4.8,
+        3.2,
+        1.5
+      ]
+    ]
+  },
+  "bank-27-runner-1": {
+    "performance": [
+      [
+        1.5,
+        1.1,
+        1.3636
+      ]
+    ]
+  },
+  "bank-27-runner-2": {
+    "performance": [
+      [
+        3,
+        2.2,
+        1.3636
+      ]
+    ]
+  },
+  "bank-28-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.8,
+        1.375
+      ]
+    ]
+  },
+  "flow-28-vessel--1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        146,
+        44,
+        660
+      ]
+    ]
+  },
+  "flow-28-vessel--1-2": {
+    "flux": [
+      [
+        503,
+        2458,
+        36
+      ]
+    ]
+  },
+  "flow-28-vessel-1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        157,
+        39,
+        660
+      ]
+    ]
+  },
+  "flow-28-vessel-1-2": {
+    "flux": [
+      [
+        554,
+        2458,
+        36
+      ]
+    ]
+  },
+  "drain-28-crate-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "drain-28-crate-2": {
+    "performance": [
+      [
+        4.2,
+        3.3,
+        1.2727
+      ]
+    ]
+  },
+  "bank-29-runner-1": {
+    "performance": [
+      [
+        1.2,
+        0.9,
+        1.3333
+      ]
+    ]
+  },
+  "drain-29-crate-2": {
+    "performance": [
+      [
+        4.4,
+        2.6,
+        1.6923
+      ]
+    ]
+  },
+  "bank-30-crate-2": {
+    "performance": [
+      [
+        2.9,
+        2.4,
+        1.2083
+      ]
+    ]
+  },
+  "bank-30-ring-2": {
+    "colour": [
+      [
+        49.6667,
+        0
+      ]
+    ]
+  },
+  "bank-30-runner-1": {
+    "performance": [
+      [
+        1.3,
+        0.9,
+        1.4444
+      ]
+    ]
+  },
+  "bank-31-runner-1": {
+    "performance": [
+      [
+        1.3,
+        0.9,
+        1.4444
+      ]
+    ]
+  },
+  "bank-31-runner-2": {
+    "performance": [
+      [
+        3.5,
+        2.1,
+        1.6667
+      ]
+    ]
+  },
+  "bank-32-runner-1": {
+    "performance": [
+      [
+        1.2,
+        0.7,
+        1.7143
+      ]
+    ]
+  },
+  "bank-32-runner-2": {
+    "performance": [
+      [
+        1.6,
+        1.1,
+        1.4545
+      ]
+    ]
+  },
+  "flow-32-vessel--1-1": {
+    "flux": [
+      [
+        5,
+        616,
+        36
+      ]
+    ]
+  },
+  "flow-32-vessel--1-2": {
+    "flux": [
+      [
+        116,
+        2442,
+        36
+      ]
+    ]
+  },
+  "flow-32-vessel-1-1": {
+    "flux": [
+      [
+        7,
+        621,
+        36
+      ]
+    ]
+  },
+  "flow-32-vessel-1-2": {
+    "flux": [
+      [
+        151,
+        2433,
+        36
+      ]
+    ]
+  },
+  "bank-33-crate-2": {
+    "performance": [
+      [
+        3.8,
+        2.3,
+        1.6522
+      ]
+    ]
+  },
+  "bank-33-runner-1": {
+    "performance": [
+      [
+        1.5,
+        0.8,
+        1.875
+      ]
+    ]
+  },
+  "flow-33-vessel--1-1": {
+    "flux": [
+      [
+        30,
+        624,
+        36
+      ]
+    ]
+  },
+  "flow-33-vessel--1-2": {
+    "flux": [
+      [
+        375,
+        2451,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        682,
+        1080
+      ]
+    ]
+  },
+  "flow-33-vessel-1-1": {
+    "flux": [
+      [
+        31,
+        620,
+        36
+      ]
+    ]
+  },
+  "flow-33-vessel-1-2": {
+    "flux": [
+      [
+        364,
+        2435,
+        36
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        434,
+        840
+      ]
+    ]
+  },
+  "drain-33-crate-2": {
+    "performance": [
+      [
+        4.7,
+        2.6,
+        1.8077
+      ]
+    ]
+  },
+  "bank-35-crate-2": {
+    "performance": [
+      [
+        3.8,
+        2.5,
+        1.52
+      ]
+    ]
+  },
+  "bank-35-runner-2": {
+    "performance": [
+      [
+        3,
+        2.3,
+        1.3043
+      ]
+    ]
+  },
+  "bank-36-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.8,
+        1.375
+      ]
+    ]
+  },
+  "flow-36-vessel--1-2": {
+    "performance": [
+      [
+        17.3,
+        13.5,
+        1.2815
+      ]
+    ]
+  },
+  "drain-36-crate-2": {
+    "performance": [
+      [
+        4.4,
+        3.3,
+        1.3333
+      ]
+    ]
+  },
+  "bank-37-ring-2": {
+    "performance": [
+      [
+        3.5,
+        1.9,
+        1.8421
+      ]
+    ]
+  },
+  "bank-37-runner-1": {
+    "performance": [
+      [
+        1.4,
+        0.7,
+        2
+      ]
+    ]
+  },
+  "drain-37-crate-2": {
+    "performance": [
+      [
+        2.6,
+        1.3,
+        2
+      ]
+    ]
+  },
+  "bank-38-runner-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "flow-38-vessel--1-1": {
+    "flux": [
+      [
+        12,
+        644,
+        36
+      ]
+    ]
+  },
+  "flow-38-vessel-1-1": {
+    "flux": [
+      [
+        14,
+        644,
+        36
+      ]
+    ]
+  },
+  "drain-38-crate-1": {
+    "performance": [
+      [
+        1.3,
+        1,
+        1.3
+      ]
+    ]
+  },
+  "bank-39-runner-1": {
+    "performance": [
+      [
+        1.6,
+        0.9,
+        1.7778
+      ]
+    ]
+  },
+  "flow-39-vessel--1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        0,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-39-vessel--1-2": {
+    "flux": [
+      [
+        0,
+        2640,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        41,
+        0,
+        2640
+      ]
+    ]
+  },
+  "flow-39-vessel-1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        0,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-39-vessel-1-2": {
+    "flux": [
+      [
+        0,
+        2607,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        215,
+        33,
+        2640
+      ]
+    ]
+  },
+  "bank-40-runner-2": {
+    "performance": [
+      [
+        3.4,
+        2.6,
+        1.3077
+      ]
+    ]
+  },
+  "drain-40-crate-2": {
+    "performance": [
+      [
+        4,
+        3,
+        1.3333
+      ]
+    ]
+  },
+  "bank-41-runner-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "drain-41-crate-2": {
+    "performance": [
+      [
+        4.3,
+        2.9,
+        1.4828
+      ]
+    ]
+  },
+  "bank-42-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.6,
+        1.8333
+      ]
+    ]
+  },
+  "bank-42-runner-2": {
+    "performance": [
+      [
+        1.7,
+        1,
+        1.7
+      ]
+    ]
+  },
+  "flow-42-vessel--1-2": {
+    "performance": [
+      [
+        11.8,
+        9,
+        1.3111
+      ]
+    ]
+  },
+  "flow-42-vessel-1-2": {
+    "performance": [
+      [
+        23.7,
+        10.1,
+        2.3465
+      ]
+    ]
+  },
+  "drain-42-crate-2": {
+    "performance": [
+      [
+        4.5,
+        2.5,
+        1.8
+      ]
+    ]
+  },
+  "bank-43-runner-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "bank-43-runner-2": {
+    "performance": [
+      [
+        3.4,
+        2.3,
+        1.4783
+      ]
+    ]
+  },
+  "bank-44-crate-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "bank-44-runner-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "bank-45-crate-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "bank-45-ring-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "bank-45-runner-1": {
+    "performance": [
+      [
+        1.5,
+        1,
+        1.5
+      ]
+    ]
+  },
+  "flow-45-vessel-1-2": {
+    "performance": [
+      [
+        19,
+        7.3,
+        2.6027
+      ]
+    ]
+  },
+  "drain-45-crate-2": {
+    "performance": [
+      [
+        3.9,
+        3,
+        1.3
+      ]
+    ]
+  },
+  "bank-46-crate-2": {
+    "performance": [
+      [
+        2.6,
+        2.1,
+        1.2381
+      ]
+    ]
+  },
+  "bank-46-runner-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "bank-47-crate-2": {
+    "performance": [
+      [
+        3.5,
+        1.7,
+        2.0588
+      ]
+    ]
+  },
+  "bank-47-runner-1": {
+    "performance": [
+      [
+        0.9,
+        0.5,
+        1.8
+      ]
+    ]
+  },
+  "flow-47-vessel-1-2": {
+    "performance": [
+      [
+        23.9,
+        8,
+        2.9875
+      ]
+    ]
+  },
+  "bank-48-ring-2": {
+    "performance": [
+      [
+        2,
+        1.2,
+        1.6667
+      ]
+    ]
+  },
+  "bank-48-runner-1": {
+    "performance": [
+      [
+        1,
+        0.7,
+        1.4286
+      ]
+    ]
+  },
+  "drain-48-crate-2": {
+    "performance": [
+      [
+        3.4,
+        2.6,
+        1.3077
+      ]
+    ]
+  },
+  "bank-49-ring-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "bank-49-ring-2": {
+    "performance": [
+      [
+        2.8,
+        2.3,
+        1.2174
+      ]
+    ]
+  },
+  "bank-49-runner-1": {
+    "performance": [
+      [
+        1.5,
+        0.8,
+        1.875
+      ]
+    ]
+  },
+  "bank-49-runner-2": {
+    "performance": [
+      [
+        1.6,
+        1.1,
+        1.4545
+      ]
+    ]
+  },
+  "flow-49-vessel--1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        0,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-49-vessel--1-2": {
+    "performance": [
+      [
+        9.6,
+        7.9,
+        1.2152
+      ]
+    ],
+    "flux": [
+      [
+        0,
+        2611,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        151,
+        30,
+        2640
+      ]
+    ]
+  },
+  "flow-49-vessel-1-1": {
+    "flux": [
+      [
+        0,
+        660,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        5,
+        0,
+        660
+      ]
+    ]
+  },
+  "flow-49-vessel-1-2": {
+    "flux": [
+      [
+        0,
+        2624,
+        36
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        153,
+        16,
+        2640
+      ]
+    ]
+  },
+  "bank-50-crate-1": {
+    "performance": [
+      [
+        1,
+        0.7,
+        1.4286
+      ]
+    ]
+  },
+  "bank-50-crate-2": {
+    "performance": [
+      [
+        3.2,
+        2.6,
+        1.2308
+      ]
+    ]
+  },
+  "bank-50-ring-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "bank-50-runner-1": {
+    "performance": [
+      [
+        2.5,
+        1.1,
+        2.2727
+      ]
+    ]
+  },
+  "bank-50-runner-2": {
+    "performance": [
+      [
+        3.1,
+        2.1,
+        1.4762
+      ]
+    ]
+  },
+  "flow-50-vessel--1-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        15,
+        360
+      ]
+    ]
+  },
+  "flow-50-vessel--1-2": {
+    "performance": [
+      [
+        33,
+        25.5,
+        1.2941
+      ]
+    ]
+  },
+  "bank-54-crate-1": {
+    "performance": [
+      [
+        1.9,
+        1.4,
+        1.3571
+      ]
+    ]
+  },
+  "bank-54-crate-2": {
+    "performance": [
+      [
+        3.5,
+        2.9,
+        1.2069
+      ]
+    ]
+  },
+  "bank-54-runner-1": {
+    "performance": [
+      [
+        2.5,
+        1.9,
+        1.3158
+      ]
+    ]
+  },
+  "drain-54-crate-2": {
+    "performance": [
+      [
+        3.3,
+        2.1,
+        1.5714
+      ]
+    ]
+  },
+  "layer-27-ring-water-2": {
+    "performance": [
+      [
+        1.8,
+        1.1,
+        1.6364
+      ]
+    ]
+  },
+  "layer-02-ring-honey-2": {
+    "performance": [
+      [
+        2.3,
+        1.3,
+        1.7692
+      ]
+    ]
+  },
+  "layer-07-ring-water-1": {
+    "performance": [
+      [
+        1.9,
+        1.4,
+        1.3571
+      ]
+    ]
+  },
+  "layer-02-ring-foam-1": {
+    "performance": [
+      [
+        2,
+        1.5,
+        1.3333
+      ]
+    ]
+  },
+  "geometry-02-two-deep-raise-2": {
+    "performance": [
+      [
+        4,
+        2.8,
+        1.4286
+      ]
+    ]
+  },
+  "geometry-15-wide-touch-raise-2": {
+    "performance": [
+      [
+        3.4,
+        1.5,
+        2.2667
+      ]
+    ]
+  },
+  "geometry-03-wide-deep-still-2": {
+    "performance": [
+      [
+        3.7,
+        2.4,
+        1.5417
+      ]
+    ]
+  },
+  "geometry-08-nested-half-raise-2": {
+    "performance": [
+      [
+        2.4,
+        1.9,
+        1.2632
+      ]
+    ]
+  },
+  "geometry-05-nested-deep-lower-2": {
+    "performance": [
+      [
+        3.5,
+        2.5,
+        1.4
+      ]
+    ]
+  },
+  "geometry-08-stack-touch-still-2": {
+    "performance": [
+      [
+        3.8,
+        1.3,
+        2.9231
+      ]
+    ]
+  },
+  "geometry-54-stack-half-raise-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "geometry-02-stack-deep-lower-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "geometry-02-gap-half-raise-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "geometry-02-legacy-touch-still-2": {
+    "performance": [
+      [
+        2.4,
+        1.7,
+        1.4118
+      ]
+    ]
+  },
+  "geometry-02-saved-touch-still-1": {
+    "performance": [
+      [
+        0.5,
+        0.4,
+        1.25
+      ]
+    ]
+  },
+  "geometry-03-saved-half-raise-2": {
+    "performance": [
+      [
+        2.8,
+        2,
+        1.4
+      ]
+    ]
+  },
+  "geometry-15-saved-deep-lower-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "geometry-02-placed-touch-still-1": {
+    "performance": [
+      [
+        0.5,
+        0.4,
+        1.25
+      ]
+    ]
+  },
+  "geometry-02-staves-touch-still-2": {
+    "performance": [
+      [
+        1.9,
+        0.8,
+        2.375
+      ]
+    ]
+  },
+  "geometry-03-staves-half-raise-2": {
+    "performance": [
+      [
+        2.3,
+        1,
+        2.3
+      ]
+    ]
+  },
+  "geometry-15-staves-deep-lower-2": {
+    "performance": [
+      [
+        3.4,
+        1.5,
+        2.2667
+      ]
+    ]
+  },
+  "geometry-02-boards-touch-still-1": {
+    "performance": [
+      [
+        0.5,
+        0.4,
+        1.25
+      ]
+    ]
+  },
+  "geometry-03-boards-half-raise-2": {
+    "performance": [
+      [
+        2.4,
+        1.9,
+        1.2632
+      ]
+    ]
+  },
+  "geometry-02-blob-touch-still-1": {
+    "performance": [
+      [
+        0.5,
+        0.4,
+        1.25
+      ]
+    ]
+  },
+  "geometry-02-wall-touch-still-2": {
+    "performance": [
+      [
+        2.5,
+        1.9,
+        1.3158
+      ]
+    ]
+  },
+  "geometry-02-edge-touch-still-1": {
+    "performance": [
+      [
+        0.5,
+        0.4,
+        1.25
+      ]
+    ]
+  },
+  "geometry-02-edge-touch-still-2": {
+    "performance": [
+      [
+        2.7,
+        1.8,
+        1.5
+      ]
+    ]
+  },
+  "geometry-15-edge-deep-lower-2": {
+    "performance": [
+      [
+        3.7,
+        2.4,
+        1.5417
+      ]
+    ]
+  },
+  "geometry-03-ceiling-half-raise-2": {
+    "performance": [
+      [
+        3.4,
+        2.7,
+        1.2593
+      ]
+    ]
+  },
+  "geometry-03-floor-half-raise-2": {
+    "performance": [
+      [
+        2.9,
+        2.4,
+        1.2083
+      ]
+    ]
+  },
+  "geometry-08-pixel-touch-still-1": {
+    "performance": [
+      [
+        1.1,
+        0.8,
+        1.375
+      ]
+    ]
+  },
+  "geometry-08-two-touch-still-2": {
+    "performance": [
+      [
+        2.7,
+        2,
+        1.35
+      ]
+    ]
+  },
+  "geometry-02-nested-touch-still-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "geometry-03-stack-touch-still-2": {
+    "performance": [
+      [
+        2.3,
+        1.9,
+        1.2105
+      ]
+    ]
+  },
+  "geometry-03-gap-touch-still-2": {
+    "performance": [
+      [
+        3,
+        2,
+        1.5
+      ]
+    ]
+  },
+  "geometry-08-gap-touch-still-1": {
+    "performance": [
+      [
+        1.7,
+        1.4,
+        1.2143
+      ]
+    ]
+  },
+  "geometry-05-saved-touch-still-2": {
+    "performance": [
+      [
+        2.2,
+        1.8,
+        1.2222
+      ]
+    ]
+  },
+  "geometry-05-placed-touch-still-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "geometry-54-staves-touch-still-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "geometry-05-staves-touch-still-1": {
+    "performance": [
+      [
+        0.9,
+        0.7,
+        1.2857
+      ]
+    ]
+  },
+  "geometry-08-boards-touch-still-2": {
+    "performance": [
+      [
+        3,
+        2.1,
+        1.4286
+      ]
+    ]
+  },
+  "geometry-08-chamber-touch-still-2": {
+    "performance": [
+      [
+        3,
+        2,
+        1.5
+      ]
+    ]
+  },
+  "geometry-05-chamber-touch-still-2": {
+    "performance": [
+      [
+        2.5,
+        1.9,
+        1.3158
+      ]
+    ]
+  },
+  "geometry-54-wall-touch-still-2": {
+    "performance": [
+      [
+        2,
+        1.5,
+        1.3333
+      ]
+    ]
+  },
+  "geometry-54-edge-touch-still-1": {
+    "performance": [
+      [
+        1.4,
+        0.9,
+        1.5556
+      ]
+    ]
+  },
+  "geometry-54-ceiling-touch-still-2": {
+    "performance": [
+      [
+        3.1,
+        1.8,
+        1.7222
+      ]
+    ]
+  },
+  "geometry-05-ceiling-touch-still-2": {
+    "performance": [
+      [
+        3,
+        2.2,
+        1.3636
+      ]
+    ]
+  },
+  "geometry-54-floor-touch-still-2": {
+    "performance": [
+      [
+        2.3,
+        1.6,
+        1.4375
+      ]
+    ]
+  },
+  "pour-03-crate-onto-1": {
+    "performance": [
+      [
+        7.8,
+        5.8,
+        1.3448
+      ]
+    ]
+  },
+  "pour-03-crate-onto-2": {
+    "performance": [
+      [
+        32.2,
+        25.1,
+        1.2829
+      ]
+    ]
+  },
+  "pour-03-crate-beside-1": {
+    "performance": [
+      [
+        7.7,
+        6,
+        1.2833
+      ]
+    ]
+  },
+  "pour-03-crate-beside-2": {
+    "performance": [
+      [
+        32.7,
+        27.2,
+        1.2022
+      ]
+    ]
+  },
+  "pour-02-chamber-onto-1": {
+    "performance": [
+      [
+        8,
+        5.7,
+        1.4035
+      ]
+    ]
+  },
+  "pour-02-chamber-beside-1": {
+    "performance": [
+      [
+        6.6,
+        4.9,
+        1.3469
+      ]
+    ]
+  },
+  "pour-02-chamber-beside-2": {
+    "performance": [
+      [
+        21.4,
+        16.4,
+        1.3049
+      ]
+    ]
+  },
+  "pour-03-chamber-beside-2": {
+    "performance": [
+      [
+        30.2,
+        21.6,
+        1.3981
+      ]
+    ]
+  },
+  "pour-02-ring-onto-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        8,
+        140
+      ]
+    ]
+  },
+  "pour-02-ring-onto-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        58,
+        480
+      ]
+    ]
+  },
+  "pour-03-ring-onto-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        15,
+        60
+      ]
+    ]
+  },
+  "pour-03-ring-onto-2": {
+    "performance": [
+      [
+        23.4,
+        17.6,
+        1.3295
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        93,
+        320
+      ]
+    ]
+  },
+  "pour-02-runner-onto-1": {
+    "performance": [
+      [
+        7,
+        5,
+        1.4
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        20,
+        140
+      ]
+    ]
+  },
+  "pour-03-runner-onto-1": {
+    "performance": [
+      [
+        8.2,
+        6.3,
+        1.3016
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        16,
+        240
+      ]
+    ]
+  },
+  "pour-03-runner-onto-2": {
+    "performance": [
+      [
+        29.3,
+        12.7,
+        2.3071
+      ]
+    ]
+  },
+  "pour-02-runner-beside-2": {
+    "performance": [
+      [
+        22.9,
+        18.8,
+        1.2181
+      ]
+    ]
+  },
+  "pour-03-runner-beside-1": {
+    "performance": [
+      [
+        6.9,
+        5.7,
+        1.2105
+      ]
+    ]
+  },
+  "pour-02-blob-onto-1": {
+    "performance": [
+      [
+        4.8,
+        3.9,
+        1.2308
+      ]
+    ]
+  },
+  "pour-02-blob-onto-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        24,
+        200
+      ]
+    ]
+  },
+  "pour-03-blob-onto-1": {
+    "performance": [
+      [
+        7.7,
+        6.1,
+        1.2623
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        1,
+        140
+      ]
+    ]
+  },
+  "pour-03-blob-onto-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        54,
+        320
+      ]
+    ]
+  },
+  "pour-03-blob-beside-1": {
+    "performance": [
+      [
+        8.6,
+        6.6,
+        1.303
+      ]
+    ]
+  },
+  "edit-02-ring-insert-2": {
+    "performance": [
+      [
+        2.5,
+        1.8,
+        1.3889
+      ]
+    ]
+  },
+  "edit-02-ring-speed-2": {
+    "performance": [
+      [
+        7.9,
+        5.7,
+        1.386
+      ]
+    ]
+  },
+  "edit-03-ring-pause-2": {
+    "performance": [
+      [
+        1.6,
+        1,
+        1.6
+      ]
+    ]
+  },
+  "edit-27-ring-undo-2": {
+    "performance": [
+      [
+        1.6,
+        1.2,
+        1.3333
+      ]
+    ]
+  },
+  "edit-27-ring-mirror-2": {
+    "performance": [
+      [
+        1.7,
+        1.2,
+        1.4167
+      ]
+    ]
+  },
+  "edit-28-ring-pause-1": {
+    "performance": [
+      [
+        1,
+        0.8,
+        1.25
+      ]
+    ]
+  },
+  "edit-54-ring-insert-2": {
+    "performance": [
+      [
+        4.8,
+        2.1,
+        2.2857
+      ]
+    ]
+  },
+  "edit-54-ring-speed-2": {
+    "performance": [
+      [
+        7.6,
+        5.6,
+        1.3571
+      ]
+    ]
+  },
+  "edit-11-ring-pause-2": {
+    "performance": [
+      [
+        4.5,
+        1.7,
+        2.6471
+      ]
+    ]
+  },
+  "edit-15-ring-insert-1": {
+    "performance": [
+      [
+        1.8,
+        1.2,
+        1.5
+      ]
+    ]
+  },
+  "edit-15-ring-insert-2": {
+    "performance": [
+      [
+        8.3,
+        3.3,
+        2.5152
+      ]
+    ]
+  },
+  "edit-15-ring-reload-2": {
+    "performance": [
+      [
+        12.2,
+        8.5,
+        1.4353
+      ]
+    ]
+  },
+  "edit-15-ring-mirror-1": {
+    "performance": [
+      [
+        1.1,
+        0.9,
+        1.2222
+      ]
+    ]
+  },
+  "move-02-runner-walk-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        1,
+        240
+      ]
+    ]
+  },
+  "move-02-runner-walk-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        6,
+        960
+      ]
+    ]
+  },
+  "move-02-runner-run-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        5,
+        240
+      ]
+    ]
+  },
+  "move-02-runner-run-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        5,
+        960
+      ]
+    ]
+  },
+  "move-02-runner-jump-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        10,
+        320
+      ]
+    ]
+  },
+  "move-02-runner-jump-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        191,
+        1120
+      ]
+    ]
+  },
+  "move-02-runner-land-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        3,
+        320
+      ]
+    ]
+  },
+  "move-02-runner-land-2": {
+    "performance": [
+      [
+        9.5,
+        7.5,
+        1.2667
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        4,
+        1120
+      ]
+    ]
+  },
+  "move-02-runner-stand-1": {
+    "performance": [
+      [
+        6.7,
+        5.5,
+        1.2182
+      ]
+    ]
+  },
+  "move-02-runner-exit-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        17,
+        240
+      ]
+    ]
+  },
+  "move-02-runner-exit-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        180,
+        960
+      ]
+    ]
+  },
+  "move-02-blob-swim-2": {
+    "performance": [
+      [
+        9.8,
+        7.9,
+        1.2405
+      ]
+    ]
+  },
+  "move-03-blob-crawl-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        2,
+        80
+      ]
+    ]
+  },
+  "move-03-blob-crawl-2": {
+    "performance": [
+      [
+        11.6,
+        8.8,
+        1.3182
+      ]
+    ]
+  },
+  "move-02-crate-fall-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        2,
+        400
+      ]
+    ]
+  },
+  "move-02-crate-fall-2": {
+    "performance": [
+      [
+        7.5,
+        6.2,
+        1.2097
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        14,
+        1680
+      ]
+    ]
+  },
+  "move-02-crate-drag-1": {
+    "performance": [
+      [
+        6,
+        3.9,
+        1.5385
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        62,
+        320
+      ]
+    ]
+  },
+  "move-02-crate-drag-2": {
+    "performance": [
+      [
+        9.3,
+        6.4,
+        1.4531
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        293,
+        1000
+      ]
+    ]
+  },
+  "move-02-crate-eject-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        83,
+        340
+      ]
+    ]
+  },
+  "move-02-crate-eject-2": {
+    "performance": [
+      [
+        8,
+        6,
+        1.3333
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        313,
+        1520
+      ]
+    ]
+  },
+  "fuzz-42-runner-31000-ppdplr-1": {
+    "performance": [
+      [
+        7.1,
+        5.4,
+        1.3148
+      ]
+    ]
+  },
+  "fuzz-02-crate-31001-ddrpdl-2": {
+    "performance": [
+      [
+        10.4,
+        7.6,
+        1.3684
+      ]
+    ]
+  },
+  "fuzz-44-crate-31002-ledddd-2": {
+    "performance": [
+      [
+        7.7,
+        5.8,
+        1.3276
+      ]
+    ]
+  },
+  "fuzz-36-crate-31003-deledd-2": {
+    "performance": [
+      [
+        9.5,
+        7.2,
+        1.3194
+      ]
+    ]
+  },
+  "fuzz-06-vessel-31004-ppdppl-1": {
+    "performance": [
+      [
+        2.3,
+        1.4,
+        1.6429
+      ]
+    ]
+  },
+  "fuzz-16-runner-31007-eppepl-1": {
+    "performance": [
+      [
+        11.1,
+        7,
+        1.5857
+      ]
+    ]
+  },
+  "fuzz-16-runner-31007-eppepl-2": {
+    "performance": [
+      [
+        10.7,
+        8.2,
+        1.3049
+      ]
+    ]
+  },
+  "fuzz-02-crate-31009-lredld-1": {
+    "performance": [
+      [
+        5.6,
+        4.4,
+        1.2727
+      ]
+    ]
+  },
+  "fuzz-03-crate-31012-peeddl-1": {
+    "performance": [
+      [
+        11.4,
+        8.4,
+        1.3571
+      ]
+    ]
+  },
+  "fuzz-49-ring-31016-peeeel-2": {
+    "performance": [
+      [
+        11.6,
+        8.6,
+        1.3488
+      ]
+    ]
+  },
+  "fuzz-33-runner-31020-ldrddp-1": {
+    "performance": [
+      [
+        7.2,
+        5.7,
+        1.2632
+      ]
+    ]
+  },
+  "fuzz-33-runner-31020-ldrddp-2": {
+    "performance": [
+      [
+        11.6,
+        7.8,
+        1.4872
+      ]
+    ]
+  },
+  "fuzz-03-crate-31022-deddel-1": {
+    "performance": [
+      [
+        7.9,
+        5.8,
+        1.3621
+      ]
+    ]
+  },
+  "fuzz-03-crate-31022-deddel-2": {
+    "performance": [
+      [
+        16.5,
+        11.8,
+        1.3983
+      ]
+    ]
+  },
+  "fuzz-08-crate-31029-dprprr-1": {
+    "performance": [
+      [
+        8.4,
+        6.1,
+        1.377
+      ]
+    ]
+  },
+  "fuzz-08-crate-31029-dprprr-2": {
+    "performance": [
+      [
+        13.1,
+        7.5,
+        1.7467
+      ]
+    ]
+  },
+  "fuzz-16-runner-31031-epperd-2": {
+    "performance": [
+      [
+        10.7,
+        8.4,
+        1.2738
+      ]
+    ]
+  },
+  "through-02-chamber--1-1": {
+    "performance": [
+      [
+        6.4,
+        5.1,
+        1.2549
+      ]
+    ]
+  },
+  "through-02-chamber--1-2": {
+    "performance": [
+      [
+        10.9,
+        7.1,
+        1.5352
+      ]
+    ]
+  },
+  "through-02-runner-1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        1,
+        600
+      ]
+    ]
+  },
+  "through-05-chamber--1-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        17,
+        160
+      ]
+    ]
+  },
+  "through-05-chamber--1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        40,
+        640
+      ]
+    ]
+  },
+  "through-05-chamber-1-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        20,
+        180
+      ]
+    ]
+  },
+  "through-05-chamber-1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        40,
+        480
+      ]
+    ]
+  },
+  "through-05-runner--1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        6,
+        440
+      ]
+    ]
+  },
+  "through-05-runner-1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        8,
+        720
+      ]
+    ]
+  },
+  "through-03-chamber--1-1": {
+    "flux": [
+      [
+        40,
+        222,
+        56
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        6,
+        60
+      ]
+    ]
+  },
+  "through-03-chamber--1-2": {
+    "motion": [
+      [
+        "missing under flanks",
+        6,
+        400
+      ]
+    ]
+  },
+  "through-03-chamber-1-1": {
+    "performance": [
+      [
+        8,
+        6.2,
+        1.2903
+      ]
+    ],
+    "flux": [
+      [
+        54,
+        218,
+        56
+      ]
+    ]
+  },
+  "through-03-chamber-1-2": {
+    "performance": [
+      [
+        17.5,
+        13.3,
+        1.3158
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        16,
+        400
+      ]
+    ]
+  },
+  "through-03-runner--1-1": {
+    "performance": [
+      [
+        8.4,
+        6.1,
+        1.377
+      ]
+    ],
+    "flux": [
+      [
+        0,
+        318,
+        60
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        169,
+        127,
+        600
+      ]
+    ]
+  },
+  "through-03-runner--1-2": {
+    "flux": [
+      [
+        19,
+        1257,
+        60
+      ]
+    ]
+  },
+  "through-03-runner-1-1": {
+    "performance": [
+      [
+        8.5,
+        6,
+        1.4167
+      ]
+    ],
+    "flux": [
+      [
+        0,
+        316,
+        60
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        213,
+        129,
+        600
+      ]
+    ]
+  },
+  "through-03-runner-1-2": {
+    "performance": [
+      [
+        11.7,
+        8.3,
+        1.4096
+      ]
+    ],
+    "flux": [
+      [
+        38,
+        1257,
+        60
+      ]
+    ]
+  },
+  "through-15-chamber--1-1": {
+    "performance": [
+      [
+        5.8,
+        4.6,
+        1.2609
+      ]
+    ]
+  },
+  "through-15-chamber--1-2": {
+    "performance": [
+      [
+        9,
+        7,
+        1.2857
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        6,
+        1000
+      ]
+    ]
+  },
+  "through-15-chamber-1-1": {
+    "performance": [
+      [
+        7.7,
+        4.9,
+        1.5714
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        8,
+        240
+      ]
+    ]
+  },
+  "through-15-chamber-1-2": {
+    "performance": [
+      [
+        10.2,
+        6.6,
+        1.5455
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        11,
+        960
+      ]
+    ]
+  },
+  "through-15-runner--1-1": {
+    "performance": [
+      [
+        7.6,
+        4.7,
+        1.617
+      ]
+    ],
+    "flux": [
+      [
+        90,
+        384,
+        60
+      ]
+    ]
+  },
+  "through-15-runner--1-2": {
+    "performance": [
+      [
+        9.5,
+        7.4,
+        1.2838
+      ]
+    ],
+    "flux": [
+      [
+        243,
+        1475,
+        60
+      ]
+    ]
+  },
+  "through-15-runner-1-1": {
+    "performance": [
+      [
+        7.9,
+        6.2,
+        1.2742
+      ]
+    ],
+    "flux": [
+      [
+        92,
+        384,
+        60
+      ]
+    ]
+  },
+  "through-15-runner-1-2": {
+    "performance": [
+      [
+        10,
+        6.5,
+        1.5385
+      ]
+    ],
+    "flux": [
+      [
+        305,
+        1475,
+        60
+      ]
+    ]
+  },
+  "through-54-chamber--1-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        1,
+        260
+      ]
+    ]
+  },
+  "through-54-chamber--1-2": {
+    "performance": [
+      [
+        9.2,
+        7,
+        1.3143
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        5,
+        1160
+      ]
+    ]
+  },
+  "through-54-chamber-1-1": {
+    "motion": [
+      [
+        "missing under flanks",
+        1,
+        280
+      ]
+    ]
+  },
+  "through-54-chamber-1-2": {
+    "performance": [
+      [
+        9,
+        7,
+        1.2857
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        10,
+        1200
+      ]
+    ]
+  },
+  "through-54-runner--1-1": {
+    "performance": [
+      [
+        7.4,
+        4.7,
+        1.5745
+      ]
+    ],
+    "flux": [
+      [
+        53,
+        327,
+        60
+      ]
+    ]
+  },
+  "through-54-runner--1-2": {
+    "performance": [
+      [
+        11.9,
+        6.2,
+        1.9194
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        3,
+        360
+      ]
+    ]
+  },
+  "through-54-runner-1-1": {
+    "performance": [
+      [
+        6.9,
+        5,
+        1.38
+      ]
+    ],
+    "flux": [
+      [
+        45,
+        327,
+        60
+      ]
+    ]
+  },
+  "through-54-runner-1-2": {
+    "performance": [
+      [
+        11.6,
+        8.1,
+        1.4321
+      ]
+    ],
+    "motion": [
+      [
+        "missing under flanks",
+        3,
+        440
+      ]
+    ]
+  },
+  "through-28-chamber--1-1": {
+    "performance": [
+      [
+        6.2,
+        4.7,
+        1.3191
+      ]
+    ]
+  },
+  "through-28-chamber--1-2": {
+    "performance": [
+      [
+        9.9,
+        7.4,
+        1.3378
+      ]
+    ]
+  },
+  "through-28-chamber-1-1": {
+    "performance": [
+      [
+        6.5,
+        4.7,
+        1.383
+      ]
+    ]
+  },
+  "through-28-chamber-1-2": {
+    "performance": [
+      [
+        11.7,
+        7.8,
+        1.5
+      ]
+    ]
+  },
+  "through-28-runner--1-1": {
+    "performance": [
+      [
+        7.3,
+        5,
+        1.46
+      ]
+    ]
+  },
+  "through-28-runner--1-2": {
+    "performance": [
+      [
+        13.1,
+        8.1,
+        1.6173
+      ]
+    ],
+    "flux": [
+      [
+        0,
+        180,
+        60
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        605,
+        606,
+        2400
+      ]
+    ]
+  },
+  "through-28-runner-1-1": {
+    "performance": [
+      [
+        6.8,
+        5,
+        1.36
+      ]
+    ]
+  },
+  "through-28-runner-1-2": {
+    "flux": [
+      [
+        0,
+        141,
+        60
+      ]
+    ],
+    "residence": [
+      [
+        null,
+        635,
+        631,
+        2400
+      ]
+    ]
+  },
+  "change-02-ring-1": {
+    "mass": [
+      [
+        "object",
+        22,
+        "evaporation"
+      ],
+      [
+        "open",
+        17,
+        "evaporation"
+      ]
+    ]
+  },
+  "change-02-ring-2": {
+    "performance": [
+      [
+        7.2,
+        5.7,
+        1.2632
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        4,
+        "evaporation"
+      ],
+      [
+        "open",
+        4,
+        "evaporation"
+      ]
+    ]
+  },
+  "change-46-ring-1": {
+    "mass": [
+      [
+        "object",
+        0,
+        "source blocked"
+      ]
+    ],
+    "phase": [
+      [
+        null,
+        0,
+        "",
+        ""
+      ]
+    ]
+  },
+  "change-47-ring-1": {
+    "performance": [
+      [
+        8.7,
+        6.6,
+        1.3182
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        5,
+        "stock 47"
+      ],
+      [
+        "open",
+        8,
+        "stock 47"
+      ]
+    ],
+    "phase": [
+      [
+        5,
+        null,
+        "47,8",
+        "47"
+      ]
+    ]
+  },
+  "change-47-ring-2": {
+    "performance": [
+      [
+        14.8,
+        7.6,
+        1.9474
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        6,
+        "stock 47"
+      ],
+      [
+        "open",
+        8,
+        "stock 47"
+      ]
+    ],
+    "phase": [
+      [
+        6,
+        null,
+        "47,8",
+        "47"
+      ]
+    ]
+  },
+  "change-49-ring-1": {
+    "performance": [
+      [
+        10.5,
+        3.9,
+        2.6923
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        5,
+        "stock 49"
+      ],
+      [
+        "open",
+        5,
+        "stock 49"
+      ]
+    ],
+    "phase": [
+      [
+        5,
+        5,
+        "49,8",
+        "49"
+      ]
+    ]
+  },
+  "change-49-ring-2": {
+    "performance": [
+      [
+        12.7,
+        7.7,
+        1.6494
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        5,
+        "stock 49"
+      ],
+      [
+        "open",
+        5,
+        "stock 49"
+      ]
+    ],
+    "phase": [
+      [
+        5,
+        5,
+        "49,8",
+        "49"
+      ]
+    ]
+  },
+  "change-48-ring-1": {
+    "performance": [
+      [
+        10.5,
+        6.9,
+        1.5217
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        5,
+        "stock 48"
+      ],
+      [
+        "open",
+        5,
+        "stock 48"
+      ]
+    ]
+  },
+  "change-48-ring-2": {
+    "performance": [
+      [
+        23.3,
+        13.7,
+        1.7007
+      ]
+    ],
+    "mass": [
+      [
+        "object",
+        5,
+        "stock 48"
+      ],
+      [
+        "open",
+        5,
+        "stock 48"
+      ]
+    ]
+  },
+  "change-50-ring-1": {
+    "mass": [
+      [
+        "object",
+        10,
+        "stock 1",
+        "stock 7"
+      ],
+      [
+        "open",
+        10,
+        "stock 1",
+        "stock 7"
+      ]
+    ]
+  },
+  "change-50-ring-2": {
+    "mass": [
+      [
+        "object",
+        10,
+        "stock 1",
+        "stock 7"
+      ],
+      [
+        "open",
+        10,
+        "stock 1",
+        "stock 7"
+      ]
+    ]
+  },
+  "contact-07-ring-water-1": {
+    "phase": [
+      [
+        22,
+        15,
+        "2,7",
+        "2,7"
+      ]
+    ]
+  },
+  "contact-07-ring-water-2": {
+    "phase": [
+      [
+        28,
+        20,
+        "2,7",
+        "2,32,7"
+      ]
+    ]
+  }
+}

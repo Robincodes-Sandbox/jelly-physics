@@ -1,0 +1,68 @@
+[
+  {
+    "key": "flow-21-vessel-1-2",
+    "rect": [
+      180,
+      190,
+      204,
+      208
+    ],
+    "metric": "Paint inside the dry vessel · px",
+    "pair": [
+      {
+        "image": "observed-flow-21-vessel-1-2-35.png",
+        "sha": "fba130cecd9d1987dd834cec9b14e750349f918aba4120dd53ca988a70c0af60",
+        "value": 44
+      },
+      {
+        "image": "revised-flow-21-vessel-1-2-35.png",
+        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "move-02-crate-drag-2",
+    "rect": [
+      175,
+      192,
+      202,
+      205
+    ],
+    "metric": "Paint in the wake above the water · px",
+    "pair": [
+      {
+        "image": "observed-move-02-crate-drag-2-15.png",
+        "sha": "fba130cecd9d1987dd834cec9b14e750349f918aba4120dd53ca988a70c0af60",
+        "value": 156
+      },
+      {
+        "image": "revised-move-02-crate-drag-2-15.png",
+        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-15-chamber-deep-lower-2",
+    "rect": [
+      171,
+      198,
+      211,
+      224
+    ],
+    "metric": "Peak difference from the honey bank · green channel",
+    "pair": [
+      {
+        "image": "observed-geometry-15-chamber-deep-lower-2-3.png",
+        "sha": "fba130cecd9d1987dd834cec9b14e750349f918aba4120dd53ca988a70c0af60",
+        "value": 143
+      },
+      {
+        "image": "revised-geometry-15-chamber-deep-lower-2-3.png",
+        "sha": "5c5b7fb708463f04000c65658da50fa98cb3e6ec39acc6c066b8b069c1764d24",
+        "value": 1
+      }
+    ]
+  }
+]

@@ -11,6 +11,11 @@ td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;fon
 <a href="../">Experiments</a> / #468 · #469
 <h1>Where the material went</h1>
 <p id="summary"></p>
+<p>Before the integer fix, 117 of 2,196 observations had a nonzero cumulative evaporation residual. The largest LOW and HIGH discrepancies were 2 and 5 gas units. These are observations of the running balance, not 117 individual losses. On HIGH the outgoing atomic wrapped twice for water. Compare its low word to the gas grid and use the full grid sum to recover the high word. <a href="before.json">Inspect the original ledger</a>.</p>
+<p>What remains open</p>
+<ul><li>At LOW the steam source beside the ring emits zero units during all 20 requested ticks. The air pass rejects sources inside blocked cells or behind a wall. Higher resolution changes the footprint. A zero balance cannot establish a successful injection.</li>
+<li>Material IDs 47–50 have no independent mass counter for reaction consumption. Stock includes ground, moving bodies and particles. Rock converted to bodies stays in stock. Gravel (8) is a new product. A difference in debris still fails the strict product comparison even when the event starts on time.</li>
+<li>When lava touches water the first measurable transfer depends on contact. The wall changes which surfaces meet. Both the timing and the 5-tick test are retained. The gunpowder control can consume material without registering a blast during the sample. This remains an onset difference.</li></ul>
 <p>Both halves use the same brush. Each test reads the gas field, exhaust and injected steam directly from the GPU. The first table compares onset in ticks, then the particle IDs seen over the whole run. Select a pair to inspect each tick. An empty onset means no event was observed.</p>
 <div class="wrap"><table><thead><tr><th>Ring / open</th><th>Mass</th><th>Phase</th><th>Image or count</th><th>Measured</th><th>IDs</th></tr></thead><tbody id="rows"></tbody></table></div>
 <h2>Per tick</h2>
@@ -18,7 +23,7 @@ td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;fon
 <select id="side" aria-label="Boundary"><option value="0">Ring</option><option value="1">Open</option></select>
 <code id="command"></code><p id="unit"></p>
 <p>Gas, vented, injected and boiled use integer air units. Gas is the current stock. The other three are cumulative. Air and matter errors are signed for each tick and since placement respectively. A particle can be partially boiled. Debit records that share on particles that still exist.</p>
-<div class="wrap"><table><thead><tr><th>Tick</th><th>Stock change by ID</th><th>Gas</th><th>Vented</th><th>Injected</th><th>Boiled</th><th>Debit</th><th>Air error</th><th>Matter error</th><th>Phase retirements</th><th>Flags</th></tr></thead><tbody id="detail"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Tick</th><th>Stock change by ID</th><th>Gas</th><th>Vented</th><th>Injected</th><th>Boiled</th><th>Debit</th><th>Air error</th><th>Matter error</th><th>Counter wraps</th><th>Phase retirements</th><th>Flags</th></tr></thead><tbody id="detail"></tbody></table></div>
 <p><a href="cases.json">Ledger</a> · <a href="sweep.json">Full sweep</a> · <a href="ticks-1.json.gz">LOW</a> · <a href="ticks-2.json.gz">HIGH</a></p>
 <script type="module">
 const get=id=>document.getElementById(id),load=async f=>(await fetch(f+'.json')).json();
@@ -38,7 +43,7 @@ function show(){
  get('command').textContent='node tools/front-plane/run.mjs --replay '+key;
  get('unit').textContent='Input '+JSON.stringify(x.initial)+' particles by ID. One gas unit weighs '+x.kg.toPrecision(6)+' kg.';
  get('detail').replaceChildren();
- for(const a of x.samples)add('detail',[a.t,JSON.stringify(a.delta),a.steam,a.vented,a.puffed,a.boiled,a.debit,a.air,a.matter,a.retired,a.faults.join(', ')]);
+ for(const a of x.samples)add('detail',[a.t,JSON.stringify(a.delta),a.steam,a.vented,a.puffed,a.boiled,a.debit,a.air,a.matter,a.wraps,a.retired,a.faults.join(', ')]);
 }
 for(const [k,c] of Object.entries(cases)){
  const name=c.material+' · '+k;

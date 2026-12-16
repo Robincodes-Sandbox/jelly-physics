@@ -6,12 +6,12 @@ in docs/receipts/TEST-W3/boundaries. All 470 thickness and 446 surface
 tests passed. Unmarked vessel control, lifted pulses and Workshop scale
 at http://127.0.0.1:8796/b/controls/w3/transport/. No added pressure.
 
-The moving wake sweep is in docs/receipts/TEST-W3/coverage. See #464
-for the 54 moving flags, including detached turf and water. #476 tracks
-the honey meniscus. Twelve viewer checks were rerun at the same WASM
-hash after the temporary viewer path was removed. Next, isolate the
-298 original timing flags, then evaporation, reactions, energy, colour
-and crawl. Keep the original thresholds, run the whole suite for each
+The wake sweep is in docs/receipts/TEST-W3/coverage. Later frame pairs
+show the turf, crate wake and honey corrections at a076f529. The measured
+pre-fix sweep is in meters. The full counter test is 1cad40c7. The
+phase rerun should use 5c5b7fb7 WASM and both densities. #470 is waiting
+for an idle machine. No timing changes to the game. Complete the transfer
+and energy receipts with tools/front-plane and publish the local gallery. Keep the original thresholds, run the whole suite for each
 class, update the gallery and receipt and push controls only. Preserve
 #454 and #457 separately.
 
