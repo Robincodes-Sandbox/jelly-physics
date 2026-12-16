@@ -92,8 +92,10 @@ fn locator(c: u32) -> bool {
            (terrain(c - dy) >> 24u) != 253u || (terrain(c + min(ctl.vh - 1u - y, cfg.b) * ctl.vw) >> 24u) != 253u;
 }
 
+// The buried row owns the opaque foreground through relief (ADR 0160).
+const BURIED_FRONT: u32 = 1u << 26u;
 fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
-    atomicOr(&dens[edge_at()+c], 0x80000u);
+    if ((atomicOr(&dens[edge_at()+c], 0x80000u) & BURIED_FRONT) != 0u) { return; }
     let body = terrain(c) >> 24u;
     if (body >= 96u && body < 224u) {
         // Gelatin is composited later in draw.wgsl. The glow pass has finished with this scratch word.
@@ -611,6 +613,7 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
             if (grain_at(q) && (atomicLoad(&dens[edge_at()+q]) & BED_COVER) == 0u) { continue; }
             let shade = 0.85 + 0.30 * bhash(i32(q % ctl.vw) + ctl.vx0, i32(id.x) + ctl.vy0, 0x27d4eb2fu);
             front_layer(q, select(a,b,f>0.5), mix(ca,cb,f) * shade, 1.0);
+            atomicOr(&dens[edge_at()+q], BURIED_FRONT);
         } else {
             front_layer(q, select(a,b,f>0.5), mix(ca,cb,f), 1.0);
         }

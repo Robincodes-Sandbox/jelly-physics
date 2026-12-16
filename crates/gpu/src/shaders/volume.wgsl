@@ -317,7 +317,7 @@ fn relief_column(@builtin(global_invocation_id) id: vec3<u32>) {
     let grain_lift = select(0.0, min(larger,cap), all(sides > vec2<f32>(0.0)));
     let depth = select(liquid_lift,grain_lift,powder);
     let fill = u32(depth*f32(d));
-    if (!powder && fill >= 2u*d && (atomicLoad(&dens[edge_at()+bottom]) & BED_COVER) == 0u) {
+    if (!powder && fill >= 2u*d && (atomicLoad(&dens[edge_at()+bottom]) & (BED_COVER | BURIED_FRONT)) == 0u) {
         // Below the new crest the physical floor is an internal surface.
         // Remove its bright air interface, keeping the depth ramp.
         let path = min(fill+2u*d,ctl.nramp-1u);
