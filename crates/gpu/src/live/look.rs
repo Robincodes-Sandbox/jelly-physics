@@ -21,6 +21,8 @@ pub struct Look {
     pub ramps: Vec<Vec<[u8; 3]>>,
     /// Optical extinction (1/m) of a foreground sheet by liquid id, and simulation pixels per play pixel.
     pub extinction: Vec<f32>,
+    /// Carried grain id by liquid id, zero for a single material.
+    pub pieces: Vec<u32>,
     pub density: u32,
     /// Per material id: a particle outside the surface.
     pub spray: Vec<[u8; 3]>,
@@ -126,6 +128,7 @@ fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, |c| look.static_word(i, c))));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
     out.extend_from_slice(stains);
+    out.extend((0..nmat).map(|i| look.pieces.get(i).copied().unwrap_or(0)));
     out.extend((0..nmat).map(|i| look.extinction.get(i).copied().unwrap_or(0.).to_bits()));
     out
 }

@@ -112,6 +112,8 @@ fn bank_source(c: u32) -> u32 {
     if (dist == 0u || dist > 10u*cfg.b) { return c; }
     let q = c-dist*ctl.vw;
     let k = medium(q);
+    // A single seed surrounded by a different medium is not a ledge.
+    if (q < ctl.vw || medium(q-ctl.vw) != k) { return c; }
     let r = 3u*cfg.b;
     if (c%ctl.vw < r || c%ctl.vw+r >= ctl.vw) { return c; }
     // A ledge needs backing. Ignore the exposed lip along a curved wall.
@@ -131,7 +133,22 @@ fn rooted(c: u32, m: u32) -> bool {
     return true;
 }
 
-fn bridge(a: u32, src: u32, m: u32) {
+// A pore painted by filled() has a colour but no grain of its own.
+// It must not divide one span into two unsupported half-spans.
+fn contact_id(c: u32) -> u32 {
+    let m = medium(c);
+    if (m > 64u && atomicLoad(&tag[2u*npix()+c]) == 0u) { return 0u; }
+    return m;
+}
+
+fn piece_in(k: u32, liquid: u32) -> bool {
+    return k > 65u && liquid > 0u && liquid < 64u &&
+        look[arrayLength(&look)-2u*ctl.nmat+slot(liquid)] == k-65u;
+}
+
+fn bridge(a: u32, source: u32, id: u32) {
+    var src = source;
+    var m = id;
     let room = ctl.vw-1u-a%ctl.vw;
     var span = 0u;
     var object = false;
@@ -148,31 +165,48 @@ fn bridge(a: u32, src: u32, m: u32) {
             continue;
         }
         let other = bank_source(c);
-        let k = medium(other);
+        let k = contact_id(other);
         if (k == 0u) { continue; }
-        if (k != m) { return; }
-        span = j; end = other; break;
+        end = other;
+        if (k != m) {
+            if (!object || src != a || end != c) { return; }
+            // A filtered contact can inherit the id from the row above.
+            // Require agreement *across* the span at this exact height.
+            let pad = 4u*cfg.b;
+            let lo = a-min(a%ctl.vw,pad);
+            let hi = c+min(room-j,pad);
+            let l = medium(lo);
+            let r = medium(hi);
+            if (l == r && l != 0u && (l == m || l == k)) {
+                src = lo; end = hi; m = l;
+            } else if (!piece_in(k,m) && !piece_in(m,k)) { return; }
+        }
+        span = j; break;
     }
     let b = a+span;
-    if (span < 2u || !object || (src != a && end != b)) { return; }
+    let lifted = source != a || end < b;
+    if (span < 2u || !object || (source != a && end < b)) { return; }
     let pad = 4u*cfg.b;
-    if (a%ctl.vw >= pad && room >= span+pad &&
+    if (src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
         !rooted(src-pad,m) && !rooted(end+pad,m) && !rooted(src,m) && !rooted(end,m)) { return; }
     let powder = m > 64u;
     if (chamber && !powder) { return; }
-    let left = max(1.0,rise_at(src,m)) - 0.5 - f32((a-src)/ctl.vw);
-    let right = max(1.0,rise_at(end,m)) - 0.5 - f32((b-end)/ctl.vw);
+    let left = max(1.0,rise_at(src,m)) - 0.5 - f32(a/ctl.vw-src/ctl.vw);
+    let right = max(1.0,rise_at(end,m)) - 0.5 - f32(b/ctl.vw-end/ctl.vw);
     var alpha = 1.0;
     if (!powder) { alpha = 1.0-exp(-0.65*extinction(m)); }
     // The first column next to a curved wall often restarts its depth
     // ramp. Sample outside that lip to avoid a bright stripe at each step.
     let margin = 10u*cfg.b;
-    let lo = src-min(a%ctl.vw,margin);
-    let hi = end+min(room-span,margin);
+    let lo = src-min(src%ctl.vw,margin);
+    let hi = end+min(ctl.vw-1u-end%ctl.vw,margin);
     let l = select(src,lo,rise_at(lo,m) > rise_at(src,m));
     let r = select(end,hi,rise_at(hi,m) > rise_at(end,m));
-    if (powder && (medium(lo) != m || medium(hi) != m) &&
-        (medium(src-min(a%ctl.vw,pad)) != m || medium(end+min(room-span,pad)) != m)) { return; }
+    let mixed = piece_in(m,medium(end)) || piece_in(medium(end),m) ||
+        piece_in(m,medium(lo)) || piece_in(m,medium(hi)) ||
+        piece_in(m,medium(src-min(src%ctl.vw,pad))) || piece_in(m,medium(end+min(ctl.vw-1u-end%ctl.vw,pad)));
+    if (powder && !mixed && (medium(lo) != m || medium(hi) != m) &&
+        (medium(src-min(src%ctl.vw,pad)) != m || medium(end+min(ctl.vw-1u-end%ctl.vw,pad)) != m)) { return; }
     for (var j = 1u; j <= 768u; j++) {
         if (j >= span) { break; }
         let f = f32(j)/f32(span);
@@ -181,11 +215,12 @@ fn bridge(a: u32, src: u32, m: u32) {
         // At direct contact the two grain banks already supply the
         // feathered crest (ADR 0139). Keep that short optical path.
         if (powder && head < f32(10u*cfg.b) && (terrain(a+1u)>>24u) == 253u &&
-            (terrain(b-1u)>>24u) == 253u && (terrain(a+j)>>24u) == 253u) { continue; }
+            (terrain(b-1u)>>24u) == 253u && (terrain(a+j)>>24u) == 253u &&
+            (atomicLoad(&dens[edge_at()+a+j]) & 0x80000u) != 0u) { continue; }
         let c = a+j;
         if (!powder && body_at(c) && (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
         var tint = mix(bytes_rgb(section(l)), bytes_rgb(section(r)), f);
-        if (!powder && (src != a || end != b)) {
+        if (!powder && lifted) {
             let path = min(u32(head),ctl.nramp-1u);
             tint = bytes_rgb(look[1u+ctl.nmat+slot(m)*ctl.nramp+path]);
         }
@@ -323,11 +358,11 @@ fn volume(@builtin(global_invocation_id) id: vec3<u32>) {
     let a = idx(id);
     if (a >= npix() || ctl.mode != 0u || terrain(a) != 0u) { return; }
     let m = medium(a);
-    if (a%ctl.vw+2u >= ctl.vw || medium(a+1u) != 0u) { return; }
-    if (m != 0u && terrain(a+1u) == 0u) { hollow(a,m); }
+    if (a%ctl.vw+2u >= ctl.vw || contact_id(a+1u) != 0u) { return; }
+    if (m != 0u && terrain(a+1u) == 0u && medium(a+1u) == 0u) { hollow(a,m); }
     let src = bank_source(a);
-    let k = medium(src);
-    if (k != 0u && medium(bank_source(a+1u)) == 0u) { bridge(a,src,k); }
+    let k = contact_id(src);
+    if (k != 0u && contact_id(bank_source(a+1u)) == 0u) { bridge(a,src,k); }
 }
 
 
@@ -338,21 +373,24 @@ fn wading_gaps(mid: u32) {
     if (mid%ctl.vw < width || mid%ctl.vw+width >= ctl.vw) { return; }
     let a = mid-width;
     let b = mid+width;
-    let m = liquid_at(a);
-    if (m == 0u || liquid_at(b) != m || !rooted(a,m) || !rooted(b,m)) { return; }
+    let m = medium(a);
+    if (m == 0u || medium(b) != m || !rooted(a,m) || !rooted(b,m)) { return; }
+    let powder = m > 64u;
+    if (powder && (rise_at(a,m) <= 2.0*f32(cfg.b) || rise_at(b,m) <= 2.0*f32(cfg.b))) { return; }
     var player = false;
     for (var j = 1u; j < 96u; j++) {
         if (j >= 2u*width) { break; }
         let c = a+j;
         let t = terrain(c)>>24u;
-        if ((t != 0u && t != 253u) || grain_at(c)) { return; }
+        if ((t != 0u && t != 253u) || (medium(c) != 0u && medium(c) != m)) { return; }
         if (t == 253u || (c+4u*cfg.b*ctl.vw < npix() && (terrain(c+4u*cfg.b*ctl.vw)>>24u) == 253u)) { player = true; }
     }
     if (!player) { return; }
     for (var j = 1u; j < 96u; j++) {
         if (j >= 2u*width) { break; }
         let c = a+j;
-        if (medium(c) != 0u || terrain(c) != 0u || (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
+        if (medium(c) != 0u || (!powder && terrain(c) != 0u) || (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
+        if (powder) { front_layer(c,a,powder_tint(m,c),1.0); continue; }
         let tint = mix(bytes_rgb(section(a)),bytes_rgb(section(b)),f32(j)/f32(2u*width));
         front_layer(c,a,tint,1.0);
     }

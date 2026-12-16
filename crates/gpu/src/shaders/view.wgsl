@@ -267,6 +267,15 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if (cfg.c != 0u && (terrain(c) >> 24u) == 255u) { return; }
     if ((fl & DENSE) != 0u) { atomicOr(&flags[c], LIQUID); return; }
     if (terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return; }
+    // Pieces in a suspension displace liquid from the density filter.
+    // A full carrier sample surrounded by pieces still belongs to the sheet.
+    if (cfg.c != 0u && f32(atomicLoad(&dens[c])) >= FX * ctl.thr) {
+        let m = atomicLoad(&tag[c]) & 63u;
+        if (m != 0u && look[arrayLength(&look)-2u*ctl.nmat+slot(m)] != 0u) {
+            atomicOr(&flags[c], LIQUID);
+            return;
+        }
+    }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
     // The first open pixels beside a chamber see the same filtered
     // free surface as the strip. A half-depth neighbour would leave a
