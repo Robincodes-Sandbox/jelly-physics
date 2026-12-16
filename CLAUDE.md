@@ -171,6 +171,7 @@ record its SHA with the live URL.
 
 Go in `docs/learnings/<topic>.md`; add a one-line pointer here only for ones that bite repeatedly.
 - The game is 2D play (Robin, 2026-10-25): 3D only to build and animate things, rendered flat; the world's depth is a
-  render-only extrusion of the one grid, Limbo-style. Hinterland is unrelated; never propose it for the game. Concept in `scratchpad.md`, "the game".
+  render-only extrusion of one grid except for the connected flow section over chambers (Robin, 2026-12-16,
+  `docs/learnings/close-plane.md`). Hinterland is unrelated. Never propose it for the game. See `scratchpad.md`, "the game".
 - Cheats are welcome where they get away with it (Robin, 2026-11-05): cheat the mechanism when the outcome reads
   right and it is cheaper, labelled a game choice, mass exact and deterministic. engine-design 9.4.

@@ -141,7 +141,7 @@ pub(crate) fn ops(
         [vec![c], vec![c, Op { pipe: shared, bind, groups: Dispatch::Indirect(shared_args) }]]
     };
     let each = |gpu: &mut Gpu, name: &str| Op { pipe: gpu.pipe(&cm, name), bind: on_dq, groups: groups(MAX_BODIES as u32) };
-    let faces = vec![each(gpu, "fall"), face];
+    let faces = vec![each(gpu, "fall"), op(gpu, "incident", nf)];
     let kick = each(gpu, "kick");
     let solved = vec![force, kick, face];
     let (open, close) = (each(gpu, "tick_open"), each(gpu, "tick_close"));

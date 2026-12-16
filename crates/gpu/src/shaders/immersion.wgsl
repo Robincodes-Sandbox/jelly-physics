@@ -180,6 +180,7 @@ fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
     if (!body_at(c)) { cover_bed(c); return; }
+    if (chamber_pixel(c)) { close_water(c); return; }
     if ((terrain(c) >> 24u) == 254u && wet_deck(c)) { return; }
     var gap_px = 0u;
     for (var k = 1u; k <= 120u; k++) {
@@ -240,17 +241,29 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         } else {
             air_run++;
             longest = max(longest, air_run);
-            if (longest > 32u * cfg.b) { return; }
+            if (longest > 96u * cfg.b) { return; }
         }
     }
     if (span < 2u || (span > 128u * cfg.b && span - solids > 6u * cfg.b)) { return; }
+    if (solids > 0u && longest > 32u * cfg.b) { return; }
     let b = a+span;
     let mid = a + span / 2u;
     let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;
     // Two splashes above a pool must not bridge a wide air gap. A wake
     // without a displacing object needs a nearby, continuous pool underneath.
     let shallow = min(mid / ctl.vw, 3u * cfg.b) * ctl.vw;
-    if (solids == 0u && (span > 12u * cfg.b || liquid_at(mid-shallow) != m)) { return; }
+    let cavity = solids == 0u && (span > 12u * cfg.b || liquid_at(mid-shallow) != m || liquid_at(mid-below) != m);
+    if (cavity) {
+        for (var j = 1u; j <= 768u; j++) {
+            if (j >= span) { break; }
+            let c = a+j;
+            if (!air_pocket(c,m)) { continue; }
+            let tint = mix(bytes_rgb(img[a]), bytes_rgb(img[b]), f32(j)/f32(span));
+            let bubble = bhash(i32(c%ctl.vw),i32(c/ctl.vw),0x825a1u);
+            front_layer(c,a,tint*select(0.97,1.18,bubble<0.025),1.0);
+        }
+        return;
+    }
     var wake = longest <= 32u * cfg.b && liquid_at(mid-below) == m;
     if (wake) {
         for (var j = 1u; j <= 24u; j++) {
@@ -280,6 +293,9 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         let c = a+j;
         let f = f32(j) / f32(span);
         if ((terrain(c) >> 24u) == 254u && (atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
+        // A fully opaque bank can hide even a dry face. Transparent
+        // chambers use only their own local front film.
+        if (chamber_pixel(c) && !opaque) { continue; }
         let grain_here = grain_at(c);
         var alpha = select(opacity, 1.0, opaque);
         if (grain_here) {
@@ -556,42 +572,4 @@ fn runner_row(@builtin(global_invocation_id) id: vec3<u32>) {
             front_layer(q, select(a,b,f>0.5), mix(ca,cb,f), 1.0);
         }
     }
-}
-
-// A sheared bed can leave a tall slit with no particle directly above or
-// below. Use the completed grain mask, including the pores filled by drops.
-// Only lit grain pixels supply colour. Never extend the mask from this pass.
-fn bed_slit(c: u32) {
-    let x = c % ctl.vw;
-    if (x < 4u || x + 4u >= ctl.vw || c < ctl.vw || c + ctl.vw >= npix()) { return; }
-    if (grain_at(c)) { return; }
-    if (img[c] != 0u && (img[c] & 0xffffffu) != (look[0] & 0xffffffu)) { return; }
-    // A subpixel drop can mark a pore without ever drawing a liquid pixel.
-    // Only bridge it with support on both sides and above and below.
-    if ((grain_at(c-ctl.vw) || liquid_at(c-ctl.vw) != 0u) && (grain_at(c+ctl.vw) || liquid_at(c+ctl.vw) != 0u) &&
-        (grain_at(c-1u) || liquid_at(c-1u) != 0u) && (grain_at(c+1u) || liquid_at(c+1u) != 0u)) {
-        front_layer(c, c+ctl.vw, bytes_rgb(img[c+ctl.vw]), 1.0);
-        return;
-    }
-    if ((atomicLoad(&flags[c]) & (SPRAY | LIQUID)) != 0u) { return; }
-    if (!grain_at(c-1u) && !grain_at(c+1u) && !grain_at(c-2u) && !grain_at(c+2u)) { return; }
-    var src = c;
-    var distance = 5;
-    for (var side = -1; side <= 1; side += 2) {
-        var near = false;
-        var support = 0u;
-        for (var i = 1; i <= 4; i++) {
-            let q = u32(i32(c) + side * i);
-            if (terrain(q) != 0u || liquid_at(q) != 0u) { break; }
-            if (grain_at(q)) {
-                near = true;
-                if (i < distance) { src = q; distance = i; }
-            }
-            if (grain_at(q-ctl.vw)) { support |= 1u; }
-            if (grain_at(q+ctl.vw)) { support |= 2u; }
-            if (near && support == 3u) { break; }
-        }
-        if (!near || support != 3u) { return; }
-    }
-    front_layer(c, src, bytes_rgb(img[src]), 1.0);
 }

@@ -221,7 +221,8 @@ pub(super) fn build(
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
     let src =
         format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
-            + include_str!("../shaders/columns.wgsl") + include_str!("../shaders/settle.wgsl") + include_str!("../shaders/immersion.wgsl");
+            + include_str!("../shaders/columns.wgsl") + include_str!("../shaders/settle.wgsl") + include_str!("../shaders/immersion.wgsl")
+            + include_str!("../shaders/close.wgsl");
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];

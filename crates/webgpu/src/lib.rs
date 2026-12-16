@@ -692,6 +692,9 @@ impl GpuView {
         self.clear_growth();
         self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
+        // A same-frame paint must see the empty world, including the
+        // chamber's depth and placement masks.
+        self.live.set_bodies(&[]);
         self.live.reset();
         self.player = None;
         self.robots.clear();

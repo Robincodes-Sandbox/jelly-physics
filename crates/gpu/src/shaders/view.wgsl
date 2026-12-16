@@ -267,6 +267,16 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if ((fl & DENSE) != 0u) { atomicOr(&flags[c], LIQUID); return; }
     if (terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return; }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
+    // The first open pixels beside a chamber see the same filtered
+    // free surface as the strip. A half-depth neighbour would leave a
+    // notch if tested at full depth here.
+    if (cfg.c != 0u && (atomicLoad(&dens[edge_at()+c]) & 65535u) != 0u) {
+        let r = 2u * cfg.b;
+        if ((chamber_pixel(c-min(u32(x),r)) || chamber_pixel(c+min(ctl.vw-1u-u32(x),r))) && across(c) >= ctl.thr) {
+            atomicOr(&flags[c], LIQUID);
+            return;
+        }
+    }
     // Below and above first: with nothing met on either, neither rule fills, and most of the air stops here.
     let d = meets(x, y, 0, -1, REACH_LIQUID, DENSE);
     if ((d & 0xffu) == 0u) { return; }

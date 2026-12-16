@@ -122,3 +122,5 @@ section.
 - Sprite projectile flight (#381, ADR 0137). The native game owns grip clearance, launch, recoil, flight, contact and the mass ledger. The CPU viewer needs a fixed-step caller, bounded body contacts and the energetic material effects from the WebGPU shell.
 
 - Workshop contact and HUD (#418, #420–423, ADR 0144). The native runner owns contact immunity. Supply solver velocity changes to spray_damage and suspend simulation time while menus are open when adding a CPU player.
+
+- Chamber flow (#455, ADR 0149). Carry section depth through divergence, the pressure matrix, occupancy and the mesh reaction. Use the same liquid samples for the front contour.

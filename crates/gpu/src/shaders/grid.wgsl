@@ -17,7 +17,10 @@ fn kind_at(i: i32, j: i32) -> u32 {
     return kind[u32(j) * P.nx + u32(i)];
 }
 
-// A cell's occupancy: four loose pixels fill it, less the volume compacted grains gave up (ADR 0102, `p2g.wgsl`).
+fn capacity(c: u32) -> f32 {
+    return select(1.0, 0.5, solid[P.ncell + c] != 0u);
+}
+// Four uncompressed pixels per full-depth cell (ADR 0102).
 fn occupancy(c: u32) -> f32 { return (f32(count[c]) - f32(acc[3u * (nu() + nv()) + c]) / FX) * 0.25; }
 // An enclosed cell this little under full is left alone (project.rs `DEADBAND`): only compaction makes such a cell.
 const DEADBAND: f32 = 0.05;
@@ -28,7 +31,7 @@ fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.ncell) { return; }
     var k = AIR;
-    if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (occupancy(c) >= P.fill) { k = MATTER; }
+    if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (occupancy(c) >= P.fill * capacity(c)) { k = MATTER; }
     kind[c] = k;
 }
 
@@ -90,10 +93,17 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let fu = j * (P.nx + 1u) + i;
     let fv = nu() + j * P.nx + i;
     let occ = occupancy(c);
-    var b = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
-    if (P.pour_sub > 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - 1.0, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
+    // Flux through the narrower section. The same aperture multiplies the
+    // matrix entry in tiles.wgsl, never the velocity update itself.
+    let vol = capacity(c);
+    let r = min(vol, capacity(select(c, c + 1u, i + 1u < P.nx)));
+    let l = min(vol, capacity(select(c, c - 1u, i > 0u)));
+    let t = min(vol, capacity(select(c, c + P.nx, j + 1u < P.ny)));
+    let a = min(vol, capacity(select(c, c - P.nx, j > 0u)));
+    var b = -(r * vel[fu + 1u] - l * vel[fu] + t * vel[fv + P.nx] - a * vel[fv]);
+    if (P.pour_sub > 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - vol, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
     b1[c] = b;
     let ii = i32(i); let jj = i32(j);
     let enclosed = kind_at(ii - 1, jj) != AIR && kind_at(ii + 1, jj) != AIR && kind_at(ii, jj - 1) != AIR && kind_at(ii, jj + 1) != AIR;
-    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0 || (enclosed && occ <= 1.0 - DEADBAND));
+    b2[c] = select(0.0, P.corr * (occ - vol) * P.h / P.dt, occ > vol || (enclosed && occ <= vol - DEADBAND));
 }

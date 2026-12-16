@@ -264,6 +264,7 @@ impl Live {
             }
             for &i in &s.pixels {
                 g.body[i] = 0;
+                g.close[i] = 0;
                 g.kg[i] = 0.0;
             }
             for &c in &s.looked {
@@ -313,9 +314,12 @@ impl Live {
                         let i = (by * pw + bx) as usize;
                         // Load the entire footprint, including the space shared with loose matter.
                         // Never clear another body's stop to open a passage through this one.
-                        let solid = depth == BodyDepth::Full || depth.blocks(bx / pitch, by / pitch);
+                        let thin = depth == BodyDepth::HalfTall;
+                        let solid = !thin && (depth == BodyDepth::Full || depth.blocks(bx / pitch, by / pitch));
                         if solid || g.body[i] == 0 {
-                            if solid {
+                            if thin {
+                                g.close[i] = k as u32 + 2;
+                            } else if solid {
                                 g.body[i] = if b.fixed { 1 } else { k as u32 + 2 };
                             }
                             g.kg[i] = if b.fixed { 0.0 } else { per_px };

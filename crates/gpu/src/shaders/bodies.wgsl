@@ -56,7 +56,17 @@ fn sweep_v(b: u32, x: vec2<f32>) -> vec2<f32> {
 // forces left it at zero.
 @compute @workgroup_size(256)
 fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
-    let f = idx(id);
+    wall_flux(idx(id), false);
+}
+
+// Once per substep, before projection. The blocked half intercepts the
+// incoming normal momentum flux. The tangential component passes freely.
+@compute @workgroup_size(256)
+fn incident(@builtin(global_invocation_id) id: vec3<u32>) {
+    wall_flux(idx(id), true);
+}
+
+fn wall_flux(f: u32, incoming: bool) {
     if (f >= nu() + nv()) { return; }
     var i1: i32; var j1: i32; var i0: i32; var j0: i32; var at: vec2<f32>;
     if (f < nu()) {
@@ -68,6 +78,30 @@ fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
         at = vec2<f32>(f32(i1) + 0.5, f32(j1));
     }
     let a = cell_word(i0, j0); let b = cell_word(i1, j1);
+    if (a == 0u && b == 0u && incoming && i0 >= 0 && j0 >= 0 && i1 < i32(P.nx) && j1 < i32(P.ny)) {
+        let lo = u32(j0) * P.nx + u32(i0);
+        let hi = u32(j1) * P.nx + u32(i1);
+        let l = solid[P.ncell + lo]; let r = solid[P.ncell + hi];
+        if ((l == 0u) == (r == 0u) || kind[select(lo,hi,l!=0u)] != MATTER) { return; }
+        let owner = max(l,r) - 2u;
+        let pos = vec2<f32>(P.ox, P.oy) + at * P.h;
+        let axis = select(vec2<f32>(0,1), vec2<f32>(1,0), f < nu());
+        let speed = vel[f] - dot(point_v(owner,pos), axis);
+        // At exit a jet expands into twice its cross-section, entraining
+        // the wake at the trailing face. Both directions exchange half of
+        // the swept volume's relative momentum with the shoulder.
+        // The face control volume spans half of each adjoining cell.
+        let blocked = 0.5;
+        let fraction = 1.0 - 0.5 * blocked;
+        let change = blocked * min(abs(speed) * P.dt / (fraction * P.h), 1.0) * speed;
+        vel[f] -= change;
+        let hit = axis * (fraction * change * bitcast<f32>(cfg.a) * P.h * P.h * P.s / P.dt);
+        let arm = pos - bodies[owner].com;
+        atomicAdd(&forces[4u * owner], i32(round(hit.x * FN)));
+        atomicAdd(&forces[4u * owner + 1u], i32(round(hit.y * FN)));
+        atomicAdd(&forces[4u * owner + 2u], i32(round((arm.x * hit.y - arm.y * hit.x) * FN)));
+        return;
+    }
     var slot = 0u;
     if (a >= 2u && b == 0u) { slot = a - 2u; } else if (b >= 2u && a == 0u) { slot = b - 2u; } else { return; }
     let v = point_v(slot, vec2<f32>(P.ox, P.oy) + at * P.h);
@@ -88,14 +122,21 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
     var dirs = array<vec2<i32>, 4>(vec2<i32>(1, 0), vec2<i32>(-1, 0), vec2<i32>(0, 1), vec2<i32>(0, -1));
     for (var k = 0u; k < 4u; k++) {
         let d = dirs[k];
-        let word = cell_word(i + d.x, j + d.y);
+        var word = cell_word(i + d.x, j + d.y);
+        var area = 1.0;
+        let a = i + d.x; let b_y = j + d.y;
+        if (word == 0u && solid[P.ncell + c] == 0u && a >= 0 && b_y >= 0 && a < i32(P.nx) && b_y < i32(P.ny)) {
+            // Only the blocked half of a section change loads the chamber.
+            word = solid[P.ncell + u32(b_y) * P.nx + u32(a)];
+            area = 0.5;
+        }
         if (word < 2u) { continue; }
         let b = word - 2u;
         let n = vec2<f32>(d);
         // At the face, half a cell up or down from the centre, by the weight of the liquid between.
         // The potential is the stiffened projection's, which a stiffened body felt over its stiffness (couple.wgsl).
         let st = select(1.0, bitcast<f32>(bodies[b].pad), bodies[b].pad != 0u);
-        let f = (p / st - 0.5 * P.h * rho * P.g * n.y) * P.h * P.s * n;
+        let f = area * (p / st - 0.5 * P.h * rho * P.g * n.y) * P.h * P.s * n;
         let r = centre + 0.5 * P.h * n - bodies[b].com;
         atomicAdd(&forces[4u * b], i32(round(f.x * FN)));
         atomicAdd(&forces[4u * b + 1u], i32(round(f.y * FN)));

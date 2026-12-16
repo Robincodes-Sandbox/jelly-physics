@@ -11,6 +11,7 @@
 @group(0) @binding(6) var<storage, read_write> coef: array<vec4<f32>>;
 // The fine level's face weights (mix.wgsl); coarser levels bind it and never read it.
 @group(0) @binding(7) var<storage, read_write> wf: array<f32>;
+@group(0) @binding(8) var<storage, read_write> solid: array<u32>;
 
 var<workgroup> any_matter: atomic<u32>;
 
@@ -53,13 +54,19 @@ fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = c % cfg.nx; let j = c / cfg.nx;
     let fu = j * (cfg.nx + 1u) + i;
     let fv = (cfg.nx + 1u) * cfg.ny + j * cfg.nx + i;
-    let w = array<f32, 4>(wf[fu + 1u], wf[fu], wf[fv + cfg.nx], wf[fv]);
+    var w = array<f32, 4>(wf[fu + 1u], wf[fu], wf[fv + cfg.nx], wf[fv]);
     var d = 0.0;
     let nb = array<vec2<i32>, 4>(vec2(i32(i) + 1, i32(j)), vec2(i32(i) - 1, i32(j)), vec2(i32(i), i32(j) + 1), vec2(i32(i), i32(j) - 1));
     var k = array<u32, 4>(AIR, AIR, AIR, AIR);
     for (var q = 0u; q < 4u; q++) {
         let p = nb[q];
-        if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) { k[q] = kind[u32(p.y) * cfg.nx + u32(p.x)]; }
+        var other = c;
+        if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) {
+            other = u32(p.y) * cfg.nx + u32(p.x);
+            k[q] = kind[other];
+        }
+        let base = cfg.nx * cfg.ny;
+        if ((solid[base + c] | solid[base + other]) != 0u) { w[q] *= 0.5; }
         d += select(w[q], P.anchor, k[q] == SOLID || w[q] < 0.0);
     }
     coef[c] = vec4<f32>(d, select(0.0, -w[0], k[0] == MATTER && w[0] > 0.0), select(0.0, -w[2], k[2] == MATTER && w[2] > 0.0), 1.0);

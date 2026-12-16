@@ -11,6 +11,8 @@ pub(crate) struct Ground {
     pub px: Vec<u32>,
     /// An immovable pinned mask is 1, other bodies use their slot plus 2, else 0.
     pub body: Vec<u32>,
+    /// Owner of a half-depth section. The second plane of solid holds its cell map.
+    pub close: Vec<u32>,
     /// The same pixels: the mass of the body standing there, kg, else 0 (`body_load`, ADR 0119).
     pub kg: Vec<f32>,
     pub w: usize,
@@ -80,6 +82,13 @@ impl Ground {
             let cells = rows.flat_map(|y| (i0..i1).map(move |x| (x, y)));
             let words: Vec<u32> = cells.clone().map(|(x, y)| self.cell_at(x, y)).collect();
             q.write_buffer(&self.solid, offset, bytemuck::cast_slice(&words));
+            let close: Vec<u32> = cells.clone().zip(words).map(|((x, y), stop)| {
+                if stop != 0 { return 0; }
+                let i = 2 * (y * self.w + x);
+                let owners = [i, i+1, i+self.w, i+self.w+1].map(|p| self.close[p]);
+                if owners.iter().filter(|&&v| v != 0).count() >= 2 { owners.into_iter().max().unwrap_or(0) } else { 0 }
+            }).collect();
+            q.write_buffer(&self.solid, 4 * (nx * ny) as u64 + offset, bytemuck::cast_slice(&close));
             if let Some((buf, at, per_area)) = &self.load {
                 let mass: Vec<f32> = cells.map(|(x, y)| self.body_mass(x, y) * per_area).collect();
                 q.write_buffer(buf, at + offset, bytemuck::cast_slice(&mass));

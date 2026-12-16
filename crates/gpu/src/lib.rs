@@ -329,7 +329,7 @@ impl GpuMatter {
                 *v = u32::from(table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0);
             }
         }
-        let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
+        let mut solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
         parts_host.resize(capacity as usize, Part::default());
 
         let nf = (nx + 1) * ny + nx * (ny + 1);
@@ -341,6 +341,7 @@ impl GpuMatter {
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
         let src = gpu.storage("pour source", w4(2 * nc));
+        solid_cell.resize(2 * nc as usize, 0);
         let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
         let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
         let kind = gpu.storage("kind", w4(nc));
@@ -357,6 +358,7 @@ impl GpuMatter {
                 params: &params,
                 kind: &kind,
                 wf: &wf,
+                solid: &solid,
                 nx,
                 ny,
                 coarsest_cells: settings.gpu.coarsest_cells,
@@ -549,7 +551,7 @@ impl GpuMatter {
             solver,
             kind,
             b1,
-            ground: ground::Ground { body: vec![0; solid_px.len()], kg: vec![0.0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb, load },
+            ground: ground::Ground { close: vec![0; solid_px.len()], body: vec![0; solid_px.len()], kg: vec![0.0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb, load },
             taken,
             heat,
             sleep,
