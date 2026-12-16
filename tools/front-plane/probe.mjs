@@ -1,9 +1,9 @@
 import Verifiable from './verify.mjs';
 import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
-import {sample} from './raster.mjs';
+import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items}){
+export async function init({base,d,items,play=.015}){
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
   await mod.default();
   let queue;
@@ -13,7 +13,7 @@ export async function init({base,d,items}){
   const w=canvas.width=192*d,h=canvas.height=124*d;
   const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
   ctx.canvas.width=w;ctx.canvas.height=h;
-  const v=await mod.GpuView.create_sandbox(canvas,184,120,.015/d,.015,76000);
+  const v=await mod.GpuView.create_sandbox(canvas,184,120,play/d,play,76000);
   v.game_world(w,h);v.clear_air(true);v.set_lighting(false);v.set_smoothing_rule(0);
   const ids=Object.fromEntries(JSON.parse(v.materials()).map(m=>[m.name,m.id]));
   for(const [k,m] of Object.entries(items))if(ids[k]!==m.id)throw Error('material mismatch '+k);
@@ -56,7 +56,13 @@ export async function init({base,d,items}){
       if(['change','contact','move','pour','through'].includes(c.kind))v.sense();
       const img=image();
       const bytes=await snap();
-      const {row}=unpack(bytes,c);
+      const state=unpack(bytes,c);
+      const {row}=state;
+      if(c.kind==='flow'||c.kind==='through'){
+        Object.assign(row,transport(s,state,img));
+        if(!open&&c.shape==='chamber'&&v.gelatin_state().length<9)throw Error('missing chamber');
+        if(!open&&c.shape==='runner'&&!v.runner_state().length)throw Error('missing runner');
+      }
       const raster=sample(s,img,t);
       const a=v.runner_state();
       if(a.length)row.player=[a[0]/d,a[1]/d,a[9],a[10],a[4],a[13]];

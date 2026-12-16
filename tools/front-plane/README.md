@@ -17,3 +17,11 @@ A generated name runs both densities. A saved failing name in setups/TEST-W3.jso
 The scene cases measure native alpha and colour against a dry reference at each tick. The open run omits the obstruction. In lakes the named layers run bottom to top. Time is 60 ticks/s, scale 0.0375 m/play px. The lake guard watches each step and the mesh velocity uses each step. Snapshots every five steps record the surface, fluid and boundary energy. The signed centre velocity integral is in metres, not volume transported. Mechanical energy excludes internal strain, slosh and heat. Compare each density to its own baseline since the out-of-plane cell thickness changes.
 
 See docs/receipts/TEST-W3.json for the measured failures, known limitations and open tickets.
+
+For #467 use the same pulses with an unregistered wall, a higher launch above the obstacle, and the Workshop scale. These runs isolate registration, contact and scale while retaining the original thresholds. The raised pulse clears the silhouette so the low foreground window can stay empty. Compare transported counts directly. The pulse probes also measure forward and reverse velocity sums, downstream counts and native opacity in a 3 by 3 sample around each particle. Opacity cannot establish material identity inside a solid.
+
+```sh
+CONTRAST=terrain RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/plain '^flow-'
+CONTRAST=clear RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/raised '^(flow|through)-'
+CONTRAST=workshop RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/workshop '^(flow|through)-'
+```

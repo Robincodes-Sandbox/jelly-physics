@@ -106,7 +106,8 @@ export async function scene(s){
     paint(m,68,12,124,40);
   }else if(kind==='through'){
     const x=c.side>0?40:122;
-    paint(m,x,12,x+30,32);
+    const bottom=c.contrast==='clear'?102:12;
+    paint(m,x,bottom,x+30,bottom+20);
     await s.step();
     // Snapshot reload does not carry actors. Set the velocity before
     // placing the actor, preserving identical source positions.
@@ -116,9 +117,12 @@ export async function scene(s){
     // A horizontal pulse straddles the rim. Its lower half meets the
     // obstacle, the upper half can pass over it in the physical plane.
     const x=c.side>0?60:110;
-    paint(m,x,23,x+22,53);
+    const bottom=c.contrast==='clear'?78:23;
+    paint(m,x,bottom,x+22,bottom+30);
     await s.step();
-    s.loadPulse(v,await snap(),c);
+    const pulse=await snap();
+    if(!open&&c.contrast==='terrain')s.legacy(v,pulse,c);
+    s.loadPulse(v,pulse,c);
   }else if(kind==='pour'){
     const x=op==='onto'?88:65;
     paint(m,x,71,x+16,92);

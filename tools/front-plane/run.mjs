@@ -16,6 +16,14 @@ const saved=replay&&existsSync('setups/TEST-W3.json')?JSON.parse(readFileSync('s
 const selected=saved?[saved.c]:plan.cases.filter(c=>replay?c.key===replay:new RegExp(match).test(c.key));
 const densities=saved?[saved.d]:process.env.DENSITY?[Number(process.env.DENSITY)]:[1,2];
 if(!densities.every(d=>d===1||d===2))throw Error('DENSITY must be 1 or 2');
+const contrast=process.env.CONTRAST;
+if(contrast){
+  if(!['terrain','workshop','clear'].includes(contrast))throw Error('CONTRAST must be terrain, workshop or clear');
+  for(const c of selected){
+    if(c.kind!=='flow'&&!(contrast!=='terrain'&&c.kind==='through'))throw Error('Select matching pulses');
+    c.contrast=contrast;
+  }
+}
 const routes=!replay&&match==='.*'&&densities.length===2;
 const fingerprint=createHash('sha256');
 for(const f of ['scenes','lake','raster','probe','world'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
@@ -49,7 +57,7 @@ try{
   });
   await page.goto(url);
   const wasm=page.waitForResponse(r=>r.url().endsWith('jp_webgpu_bg.wasm'));
-  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group});
+  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,play:contrast==='workshop'?.0375:.015});
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';

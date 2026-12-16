@@ -137,7 +137,26 @@ function check(run,items){
     stats.gain=gain(a);stats.open=gain(b);
     stats.exit=a.find(f=>f.past>first.past)?.t??null;
     stats.residence=round(sum(a.map(x=>x.inside))/count(first));
+    // The dry wall can change colour on its own. Keep the original
+    // gate and require independent raster evidence at the pulse too.
     stats.frontTicks=a.filter(x=>x.front).length;
+    if(first.bandsAtGate){
+      const gate=(frames,i)=>frames.map(f=>f.bandsAtGate[i]);
+      const inside=gate(a,1),past=gate(a,2);
+      const outside=past.reduce((p,x)=>p+x.n-x.visible,0);
+      stats.transport={
+        seenTicks:inside.filter(x=>x.visible>0).length,
+        over:Math.max(...inside.map(x=>x.over)),
+        projected:sum(past.map(x=>x.n)),belowAlpha:outside,
+        visibleExit:Math.max(...past.map(x=>x.visible)),
+        finalBands:z.bandsAtGate.map(x=>x.n),
+        finalForward:round(sum(z.bandsAtGate.map(x=>x.forward))/stats.initial),
+        finalBackward:round(sum(z.bandsAtGate.map(x=>x.back))/stats.initial)
+      };
+      test('flux',a.every(x=>x.bandsAtGate[1].n===x.inside&&x.bandsAtGate[2].n===x.past),
+        'particle band count disagrees with transport');
+      if(stats.gain>0)test('flux',stats.transport.visibleExit>0&&stats.transport.seenTicks>0,'invisible transit');
+    }
     stats.remaining=[z.inside,b.at(-1).inside,count(first)];
     test('flux',!stats.open||(stats.gain>=.25*stats.open&&stats.frontTicks>0),[stats.gain,stats.open,stats.frontTicks]);
     test('motion',!stats.missing,['missing under flanks',stats.missing,stats.supported]);
