@@ -6,6 +6,33 @@
 // output colours. Air, walls and other liquids contribute no samples.
 fn pool_colour(c: u32, fl: u32, mat: u32) -> u32 {
     var depth = fl >> PATH_AT;
+    // A chamber protruding from a bath interrupts the vertical optical
+    // path. Borrow the shallower bank only under its submerged base.
+    let roof = c + (depth+3u*cfg.b)*ctl.vw;
+    if (depth < 16u*cfg.b && roof < npix() && chamber_pixel(roof)) {
+        var banks = vec2<u32>(0u);
+        for (var side = 0u; side < 2u; side++) {
+            let dir = select(-1,1,side == 1u);
+            for (var i = 1u; i <= 100u; i++) {
+                let q = u32(i32(c)+dir*i32(i*cfg.b));
+                if (q/ctl.vw != c/ctl.vw) { break; }
+                if (chamber_pixel(q)) { continue; }
+                let flags_q = atomicLoad(&flags[q]);
+                if (((flags_q >> LMAT_AT) & 63u) != mat) { break; }
+                if (!chamber_pixel(q+roof-c)) {
+                    // The curved lip may still have a short path.
+                    let outside = u32(i32(q)+dir*i32(4u*cfg.b));
+                    if (outside/ctl.vw == c/ctl.vw) {
+                        let bank = atomicLoad(&flags[outside]);
+                        if (((bank >> LMAT_AT) & 63u) == mat) { banks[side] = bank >> PATH_AT; }
+                    }
+                    break;
+                }
+            }
+        }
+        let bath = min(banks.x,banks.y);
+        if (bath > depth) { return look[1u + ctl.nmat + slot(mat)*ctl.nramp + min(bath,ctl.nramp-1u)]; }
+    }
     // A column first exposed below the boots can have zero path despite
     // being deep underwater. Use the flanking depth there from the first row.
     let under = ctl.runner_x != 0u && abs(i32(c % ctl.vw) - i32(ctl.runner_x-1u)) <= i32(14u*cfg.b);
@@ -225,6 +252,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     var span = 0u;
     var air_run = 0u;
     var longest = 0u;
+    var board = false;
     var solids = 0u;
     for (var j = 1u; j <= 768u; j++) {
         // A fully submerged bridge can be longer than the usual wake.
@@ -237,6 +265,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         let kind = terrain(c) >> 24u;
         if (kind == 255u || kind == 252u) { return; }
+        board = board || kind == 254u;
         // A pressure face can leave a one-pixel slit. Count only pixels
         // directly between a moving mask and this same pool as supported.
         var support = terrain(c) != 0u || grain_at(c);
@@ -254,7 +283,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     if (span < 2u || (span > 128u * cfg.b && span - solids > 6u * cfg.b)) { return; }
-    if (solids > 0u && longest > 32u * cfg.b) { return; }
+    if (solids > 0u && longest > select(32u,2u,board) * cfg.b) { return; }
     let b = a+span;
     let mid = a + span / 2u;
     let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;

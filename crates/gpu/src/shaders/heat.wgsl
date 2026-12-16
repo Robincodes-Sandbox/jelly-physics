@@ -412,7 +412,10 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     if (open != 0u && ((over > 0.0 && m.lv > 0.0) || burn > 0.0)) {
         let mass = m.cap / m.c;
         let whole = round(mass / unit_kg());
-        let left = max(whole - f32(state[k].w), 0.0);
+        // ADR 0154. Above 2^24 a partial parcel can owe an odd unit
+        // that a float cannot represent. Settle the last debit exactly.
+        let remaining = u32(whole) - min(u32(whole), state[k].w);
+        let left = f32(remaining);
         var boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
         var blocked = false;
         // A fuel pool under flame burns no faster than Babrauskas's m'' for its width (#154): with air to spare the flame
@@ -441,7 +444,8 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             atomicAdd(&out[0], i32(q));
         }
         let scale = select(1.0, pool_scale(c, m.e), !pixels && u32(m.vapour) == 1u);
-        state[k].w += u32(units);
+        let transfer = select(min(u32(units), remaining), remaining, units >= left);
+        state[k].w += transfer;
         if (pixels) {
             // Fuel vapour as fire pixels (ADR 0074) in place of the air's, dithered, at most 16 a tick.
             let f = units * unit_kg() * fire_px_kg();
@@ -458,13 +462,13 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
                 gas_spawn_at(at + o, FIRE, r);
             }
         } else {
-            let column_units = i32(round(units * scale));
+            let column_units = select(i32(round(units * scale)), i32(transfer), scale == 1.0);
             atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], column_units);
-            if (u32(m.vapour) == 1u) { atomicAdd(&out[11], column_units - i32(units)); }
+            if (u32(m.vapour) == 1u) { atomicAdd(&out[11], column_units - i32(transfer)); }
         }
         atomicAdd(&out[0], i32(lat));
-        atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
-        if (f32(state[k].w) >= whole) {
+        atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(transfer));
+        if (state[k].w >= u32(whole)) {
             // Gone: the heat it still holds leaves with its last vapour into the air beside, whole units of it, into
             // the tally. Until then the particle kept its full mass in the matter (ADR 0052).
             let rest = round(mass * h / heat_unit());

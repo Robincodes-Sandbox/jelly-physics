@@ -132,3 +132,6 @@ section.
 ADR 0153 · Keep physical transit separate from projected coverage. A wall
 can terminate a face only when the object is flush against it. Do not
 stretch a lone grain up to an overhang. These are viewer-only rules.
+
+ADR 0154 · Keep the final vapour debit and retirement in unsigned integer
+mass units. The CPU viewer currently has no corresponding gas grid.

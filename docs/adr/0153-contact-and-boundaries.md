@@ -50,3 +50,19 @@ above the waterline. A falling drop at a submerged boot has the pool
 behind it, as seen at x 132, y 36, tick 28 of HIGH wading (alpha 238).
 A trial that skipped the root test filled 97 dry pixels in the banks
 fixture. Keep the root test and allow a second sample beside a thin lip.
+
+## Detached rows and the base of a chamber
+
+Two otherwise unrelated errors can produce horizontal stripes. A turf
+clump at tick 35 can share one backed edge with a hollow vessel across
+a gap. A crate at tick 15 can drag the same row of water through air.
+For grains spanning a rigid body require support on each side. Keep both the suspended
+platform and the immersed body cases. Avoid painting long slits behind
+a moving rigid edge where there is air below the inferred surface.
+
+In the lowered honey trial at tick 3, the first liquid under the chamber
+starts at optical depth zero. Check the actual path on both sides of the
+same chamber before using either bank's depth. Never infer a path across
+a different liquid or across open air. The first liquid check also
+rejected the empty interior of a vessel. Limit the two-pixel air guard to
+board masks. The twelve LOW and HIGH ring, liquid and box checks pass. These are optical decisions only.

@@ -168,6 +168,10 @@ fn bridge(a: u32, source: u32, id: u32) {
     let room = ctl.vw-1u-a%ctl.vw;
     var span = 0u;
     var object = false;
+    var rigid = false;
+    var board = false;
+    var air = 0u;
+    var longest = 0u;
     var chamber = false;
     var end = 0u;
     for (var j = 1u; j <= 768u; j++) {
@@ -177,11 +181,16 @@ fn bridge(a: u32, source: u32, id: u32) {
         if (kind == 255u) { return; }
         if (kind != 0u) {
             object = true;
+            rigid = rigid || kind == 252u || kind == 254u;
+            board = board || kind == 254u;
+            air = 0u;
             chamber = chamber || chamber_pixel(c);
             continue;
         }
         let other = bank_source(c);
         let k = contact_id(other);
+        if (medium(c) == 0u) { air++; longest = max(longest,air); }
+        else { air = 0u; }
         if (k == 0u) { continue; }
         end = other;
         if (k != m) {
@@ -203,12 +212,17 @@ fn bridge(a: u32, source: u32, id: u32) {
     let lifted = source != a || end < b;
     if (span < 2u || !object || (source != a && end < b)) { return; }
     let pad = 4u*cfg.b;
+    // The wake pass owns a wide depression beside a moving crate.
+    if (board && m < 64u && !chamber && longest > 2u*cfg.b) { return; }
     // Thick banks against a suspended platform can be held above ground.
     let paired = m > 64u && src == a && end == b && (terrain(a+1u)>>24u) == 254u &&
         (terrain(b-1u)>>24u) == 254u && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
         medium(src-pad) == m && medium(end+pad) == m;
-    if (!paired && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw &&
-        !rooted(src-pad,m) && !rooted(end+pad,m) && !rooted(src,m) && !rooted(end,m)) { return; }
+    if (!paired && src%ctl.vw >= pad && end%ctl.vw+pad < ctl.vw) {
+        let left_bank = rooted(src-pad,m) || rooted(src,m);
+        let right_bank = rooted(end+pad,m) || rooted(end,m);
+        if ((!left_bank && !right_bank) || (rigid && m > 64u && left_bank != right_bank)) { return; }
+    }
     let powder = m > 64u;
     if (chamber && !powder) { return; }
     let left = max(1.0,rise_at(src,m)) - 0.5 - f32(a/ctl.vw-src/ctl.vw);
