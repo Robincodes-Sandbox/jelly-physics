@@ -112,8 +112,7 @@ fn bank_source(c: u32) -> u32 {
     if (dist == 0u || dist > 10u*cfg.b) { return c; }
     let q = c-dist*ctl.vw;
     let k = medium(q);
-    // A single seed surrounded by a different medium is not a ledge.
-    if (q < ctl.vw || medium(q-ctl.vw) != k) { return c; }
+    if (suspension(k)) { return c; }
     let r = 3u*cfg.b;
     if (c%ctl.vw < r || c%ctl.vw+r >= ctl.vw) { return c; }
     // A ledge needs backing. Ignore the exposed lip along a curved wall.
@@ -137,8 +136,16 @@ fn rooted(c: u32, m: u32) -> bool {
 // It must not divide one span into two unsupported half-spans.
 fn contact_id(c: u32) -> u32 {
     let m = medium(c);
-    if (m > 64u && atomicLoad(&tag[2u*npix()+c]) == 0u) { return 0u; }
+    if (suspension(m)) {
+        let base = select(0u,2u*npix(),m > 64u);
+        if (atomicLoad(&tag[base+c]) == 0u) { return 0u; }
+    }
     return m;
+}
+
+fn suspension(m: u32) -> bool {
+    let id = select(m,m-65u,m > 64u);
+    return id != 0u && look[arrayLength(&look)-2u*ctl.nmat+slot(id)] != 0u;
 }
 
 fn piece_in(k: u32, liquid: u32) -> bool {
@@ -202,10 +209,7 @@ fn bridge(a: u32, source: u32, id: u32) {
     let hi = end+min(ctl.vw-1u-end%ctl.vw,margin);
     let l = select(src,lo,rise_at(lo,m) > rise_at(src,m));
     let r = select(end,hi,rise_at(hi,m) > rise_at(end,m));
-    let mixed = piece_in(m,medium(end)) || piece_in(medium(end),m) ||
-        piece_in(m,medium(lo)) || piece_in(m,medium(hi)) ||
-        piece_in(m,medium(src-min(src%ctl.vw,pad))) || piece_in(m,medium(end+min(ctl.vw-1u-end%ctl.vw,pad)));
-    if (powder && !mixed && (medium(lo) != m || medium(hi) != m) &&
+    if (powder && !suspension(m) && (medium(lo) != m || medium(hi) != m) &&
         (medium(src-min(src%ctl.vw,pad)) != m || medium(end+min(ctl.vw-1u-end%ctl.vw,pad)) != m)) { return; }
     for (var j = 1u; j <= 768u; j++) {
         if (j >= span) { break; }
@@ -215,8 +219,7 @@ fn bridge(a: u32, source: u32, id: u32) {
         // At direct contact the two grain banks already supply the
         // feathered crest (ADR 0139). Keep that short optical path.
         if (powder && head < f32(10u*cfg.b) && (terrain(a+1u)>>24u) == 253u &&
-            (terrain(b-1u)>>24u) == 253u && (terrain(a+j)>>24u) == 253u &&
-            (atomicLoad(&dens[edge_at()+a+j]) & 0x80000u) != 0u) { continue; }
+            (terrain(b-1u)>>24u) == 253u && (terrain(a+j)>>24u) == 253u) { continue; }
         let c = a+j;
         if (!powder && body_at(c) && (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
         var tint = mix(bytes_rgb(section(l)), bytes_rgb(section(r)), f);
@@ -389,7 +392,7 @@ fn wading_gaps(mid: u32) {
     for (var j = 1u; j < 96u; j++) {
         if (j >= 2u*width) { break; }
         let c = a+j;
-        if (medium(c) != 0u || (!powder && terrain(c) != 0u) || (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
+        if (medium(c) != 0u || (terrain(c) != 0u && (!powder || (terrain(a+1u) != 0u && terrain(b-1u) != 0u))) || (atomicLoad(&dens[edge_at()+c]) & 0x80000u) != 0u) { continue; }
         if (powder) { front_layer(c,a,powder_tint(m,c),1.0); continue; }
         let tint = mix(bytes_rgb(section(a)),bytes_rgb(section(b)),f32(j)/f32(2u*width));
         front_layer(c,a,tint,1.0);

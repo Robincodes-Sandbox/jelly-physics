@@ -128,7 +128,12 @@ fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, |c| look.static_word(i, c))));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
     out.extend_from_slice(stains);
-    out.extend((0..nmat).map(|i| look.pieces.get(i).copied().unwrap_or(0)));
+    // Mark both participants. Low bits name the piece, bit 16 says
+    // this grain can be carried (possibly by more than one liquid).
+    out.extend((0..nmat).map(|i| {
+        let carried = i != 0 && look.pieces.contains(&(i as u32));
+        look.pieces.get(i).copied().unwrap_or(0) | (u32::from(carried) << 16)
+    }));
     out.extend((0..nmat).map(|i| look.extinction.get(i).copied().unwrap_or(0.).to_bits()));
     out
 }
