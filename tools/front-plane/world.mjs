@@ -32,8 +32,12 @@ export function unpack(buf, c) {
     if(!(id>0&&id<slots&&Number.isFinite(x+y+vx+vy)))throw Error('invalid particle '+i);
     count[id]=(count[id]||0)+1;
     const wet=u(w+4);
-    if(wet&&!(wet>>>24))debited[id]=(debited[id]||0)+wet;
-    if(wet>>>24)held[wet>>>24]=(held[wet>>>24]||0)+(wet&0xffffff);
+    // Pore grains pack a slot into the top byte. Boiling liquids
+    // use all 32 bits of the same word, including at the LOW scale.
+    if(wet){
+      if(!(wet>>>24)||id===2||id===29)debited[id]=(debited[id]||0)+wet;
+      else held[wet>>>24]=(held[wet>>>24]||0)+(wet&0xffffff);
+    }
     if(u(w+8))solutes[id]=(solutes[id]||0)+u(w+8);
     if(f(w)>0)hot++;
     speed=Math.max(speed,vx*vx+vy*vy);

@@ -25,3 +25,12 @@ CONTRAST=terrain RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ 
 CONTRAST=clear RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/raised '^(flow|through)-'
 CONTRAST=workshop RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/workshop '^(flow|through)-'
 ```
+
+For #468 and #469 record both qualities. The test-only readback copies the heat counters and the air field after the timed frame. The steam source is external. Nitrogen uses the same gas grid in a separate scene. Compare the signed stock changes, phase rounding and partial particle debits with the gas ledger. A missing reaction sink stays flagged.
+
+```sh
+RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/reactions '^(change|contact)-'
+node tools/front-plane/transfers.mjs target/reactions
+```
+
+The second command requires both densities and writes cases.json and totals.json under the transfers receipt. It can also read a complete run.

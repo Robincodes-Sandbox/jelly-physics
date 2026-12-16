@@ -28,7 +28,7 @@ const focus=process.env.TIMING_KEYS?new Set(Object.keys(JSON.parse(readFileSync(
 if(focus&&(replay||contrast||match!=='.*'||densities.length!==2))throw Error('TIMING_KEYS needs both densities and no additional selection');
 const routes=!focus&&!replay&&match==='.*'&&densities.length===2;
 const fingerprint=createHash('sha256');
-for(const f of ['scenes','lake','raster','probe','world'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
+for(const f of ['scenes','lake','raster','probe','world','ledger'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
 fingerprint.update(JSON.stringify(plan.items));
 const recipe=fingerprint.digest('hex');
 if(!selected.length)throw Error('No matching cases');
@@ -52,14 +52,14 @@ try{
   await page.route(url+'**',r=>{
     const f=r.request().url().slice(url.length);
     if(!f)return r.fulfill({contentType:'text/html',body:'<style>body{margin:0}canvas{width:192px}</style><canvas></canvas>'});
-    if(!['lake.mjs','probe.mjs','verify.mjs','world.mjs','scenes.mjs','raster.mjs'].includes(f))return r.abort();
+    if(!['lake.mjs','probe.mjs','ledger.mjs','verify.mjs','world.mjs','scenes.mjs','raster.mjs'].includes(f))return r.abort();
     const path=f==='verify.mjs'?homedir()+'/Projects/.container/lib/components/Verifiable.js':'tools/front-plane/'+f;
     if(f==='verify.mjs'&&!existsSync(path))return r.fulfill({contentType:'text/javascript',body:'export default null'});
     return r.fulfill({contentType:'text/javascript',body:readFileSync(path)});
   });
   await page.goto(url);
   const wasm=page.waitForResponse(r=>r.url().endsWith('jp_webgpu_bg.wasm'));
-  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,play:contrast==='workshop'?.0375:.015});
+  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,meter:!focus,play:contrast==='workshop'?.0375:.015});
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';

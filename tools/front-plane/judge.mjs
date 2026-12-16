@@ -1,5 +1,6 @@
 // The runs keep all raw samples. Only reduce to peaks and onsets here.
 import {readFileSync,existsSync,writeFileSync} from 'node:fs';
+import {account} from './ledger.mjs';
 import {gzipSync} from 'node:zlib';
 const read=p=>JSON.parse(readFileSync(p));
 const sum=a=>a.reduce((s,x)=>s+x,0);
@@ -16,7 +17,7 @@ function inventory(f){
   }
   return JSON.stringify(ids);
 }
-function transition(c,a){
+function transition(c,a,meter=true){
   const original={'lava':32,'snow':2,'ice':2,'molten glass':39}[c.m];
   const first=count(a[0]);
   const detect=f=>{
@@ -24,8 +25,8 @@ function transition(c,a){
     if(original)return f.count[original];
     if(c.m==='thermite')return f.events.thermite_melted;
     if(['gunpowder','c4','nitroglycerin'].includes(c.m))return f.events.blasts;
-    if(c.m==='water'||c.m==='liquid nitrogen')return count(f)<first||sum(Object.values(f.debited))>0;
-    if(c.m==='steam')return !count(f)&&f.sky>0;
+    if(c.m==='water'||c.m==='liquid nitrogen')return meter&&f.transfer?f.transfer.boil>0:count(f)<first||sum(Object.values(f.debited))>0;
+    if(c.m==='steam')return !count(f)&&(meter&&f.transfer?f.transfer.puff>0&&f.transfer.steam>0:f.sky>0);
     if(c.m==='foam')return a.every(x=>x.count[33]===first&&first>0);
     return false;
   };
@@ -58,6 +59,14 @@ function check(run,items){
   const closed=!['edit','drain','geometry','fuzz','change','contact'].includes(kind);
   for(const [which,frames] of [['object',a],['open',b]]){
     if(!frames)continue;
+    if(['change','contact'].includes(kind)&&frames[0].input){
+      const {samples}=account(c,d,items,frames);
+      const fault=samples.find(s=>s.faults.length);
+      stats.ledger??={};
+      stats.ledger[which]={end:samples.at(-1),firstFault:fault};
+      test('mass',!fault,fault&&[which,fault.t,...fault.faults]);
+      continue;
+    }
     const bad=frames.find((x,i)=>{
       if(!i)return false;
       const prev=frames[i-1];
@@ -170,6 +179,7 @@ function check(run,items){
   if(kind==='change'||kind==='contact'){
     const [t,p]=transition(c,a),[u,q]=transition(c,b);
     stats.phase=[t,u,p,q];
+    stats.snapshotPhase=[transition(c,a,false)[0],transition(c,b,false)[0],p,q];
     test('phase',t!==null&&u!==null&&Math.abs(t-u)<=5&&p===q,stats.phase);
     if(kind==='contact')test('layer',first.count[2]&&first.count[id],[first.count]);
   }

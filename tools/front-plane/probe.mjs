@@ -3,7 +3,8 @@ import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
 import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items,play=.015}){
+export async function init({base,d,items,play=.015,meter=true}){
+  const read=meter?(await import('./ledger.mjs')).watchTransfers():null;
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
   await mod.default();
   let queue;
@@ -47,6 +48,8 @@ export async function init({base,d,items,play=.015}){
     const s={v,w,h,d,c,items,open,ids,paint,erase,snap,step,image,loadPulse,moveBody,legacy,log};
     await scene(s);
     if(c.shape==='wide'&&canvas.getBoundingClientRect().width*182/192<=innerWidth)throw Error('body fits viewport');
+    const track=read&&(c.kind==='contact'||c.kind==='change')&&c.key!=='reset-source';
+    const input=track?{...unpack(await snap(),c).row,transfer:await read()}:null;
     const frames=[],shots={};
     for(let t=0;t<s.length;t++){
       const ticks=await advance(s,t);
@@ -70,6 +73,12 @@ export async function init({base,d,items,play=.015}){
       if(s.blob!=null)row.blob=Array.from(v.entity_pose_v1(s.blob)).slice(0,2).map(x=>x/d);
       if(s.c.op==='sleep')row.sleep=Array.from(v.settle_counts());
       if(s.c.kind==='change')row.events=JSON.parse(v.explosives_stats());
+      if(track){
+        if(!t)row.input=input;
+        const {kg,whole,ratio,...transfer}=await read();
+        if(kg!==input.transfer.kg)throw Error('air units changed');
+        row.transfer=transfer;
+      }
       const frame={t,ticks,tick:v.ticks(),ms,...row,...raster};
       if(!(row.speed<40))throw Error('velocity guard '+row.speed);
       frames.push(frame);
