@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lake energy · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1060px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+p{max-width:80ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}select,input,code{background:#1b2531;color:inherit;max-width:100%;padding:9px;border:1px solid #425266}code{display:block;user-select:all}
+img{display:block;image-rendering:pixelated;max-width:100%;background:#253449}svg{width:100%;max-width:900px;background:#191f27}</style>
+<a href="../">Experiments</a> / #475 · #473 · #471 · #472
+<h1>The last 15 seconds</h1>
+<p>All runs here last 20 seconds and receive no new material after placement. The 1% limit uses the peak increase after second five divided by initial mechanical energy. The original test counts the full mass of the chamber. The second column changes only the work of lifting the chamber, using the half-depth displacement from ADR 0152. Both columns keep all measured kinetic energy.</p>
+<p>That comparison estimates the effect of representing depth. It applies most directly to a freely floating chamber. In contact with the floor the solver uses the full supported mass. Neither sum measures elastic energy, internal slosh or heat. The original flags stand.</p>
+<select id="pick" aria-label="Lake experiment"></select>
+<p id="delta"></p>
+<svg viewBox="0 0 760 200" role="img" aria-label="Change in mechanical energy since the fifth second"></svg>
+<p><strong>Green</strong> shows the displaced share. <span style="color:#ffb477">Orange</span> counts the full chamber. The zero line marks the five second reading.</p>
+<code id="command"></code>
+<div class="wrap"><table><thead><tr><th>Run</th><th>Full peak %</th><th>Half peak %</th><th>Fluid K at 5 s</th><th>Lowest K</th><th>Next peak K</th><th>K at 20 s</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>Water, jelly and oil keep moving after impact. The kinetic minimum and the following maximum show a rebound. Check the gravitational change alongside it before attributing that motion to a source of energy. The four-layer trials include mercury, honey, water and oil.</p>
+<h2>Colour in a suspension</h2>
+<img src="beans.png" alt="Baked beans on a half-submerged ring">
+<p id="colour"></p>
+<h2>A blob crossing sand</h2>
+<p>Peak displacement along either axis, in play pixels. The 60-tick minimum stays at one pixel. Compare the two qualities and the first tick that met the minimum. A dash means no crossing within the observation window.</p>
+<div class="wrap"><table><thead><tr><th>Pass</th><th>Quality</th><th>Displacement</th><th>First tick</th></tr></thead><tbody id="crawl"></tbody></table></div>
+<p>Placement is seeded. Contact and the creature’s movement can vary across repeats. The first small movement remains a failure.</p>
+<p><a href="recovery.json">All energy samples</a> · <a href="samples.json">Colour patches and paths</a> · <a href="sweep.json">Full sweep</a></p>
+<script type="module">
+const get=id=>document.getElementById(id),load=async f=>(await fetch(f+'.json')).json(),fmt=x=>x.toFixed(3);
+const [rows,{colour:c,crawl}]=await Promise.all(['recovery','samples'].map(load));
+const add=(id,values)=>{
+ const row=get(id).insertRow();
+ for(const v of values)row.insertCell().textContent=v;
+ return row;
+};
+function show(){
+ const row=rows[+get('pick').value],e=row.end,a=row.samples;
+ get('delta').textContent='Change from 5 to 20 s in joules. Fluid potential '+fmt(e.fluidU)+', fluid kinetic '+fmt(e.fluidK)+', chamber potential '+fmt(e.cubeU)+', chamber kinetic '+fmt(e.cubeK)+'. Combined change '+fmt(e.full)+' J. With half displacement '+fmt(e.slice)+' J.';
+ const limit=Math.max(.01,...a.flatMap(s=>[1,2].map(i=>Math.abs(s[i]-a[0][i]))));
+ const paths=[1,2].map(i=>a.map(f=>(70+(f[0]-300)*.74)+','+(96-82*(f[i]-a[0][i])/limit)).join(' '));
+ document.querySelector('svg').innerHTML='<path d="M70 96H736" stroke="#668093"/><g fill="#b9cdd5" font-size="12"><text x="4" y="18">'+limit.toFixed(2)+' J</text><text x="46" y="100">0</text><text x="70" y="194">5 s</text><text x="704" y="194">20 s</text></g>'+paths.map((p,i)=>'<polyline fill="none" points="'+p+'" stroke="'+['#ffb477','#83e2c1'][i]+'" stroke-width="2"/>').join('');
+ get('command').textContent='DENSITY=1 LAKE_TICKS=1200 node tools/front-plane/run.mjs --replay '+row.key;
+}
+rows.forEach((r,i)=>{
+ const title=r.label+' · '+r.key;
+ get('pick').add(new Option(title,i));
+ const tr=add('rows',[title,fmt(r.raw),fmt(r.coupled),...r.fluidK.map(fmt)]);
+ if(r.raw>1)tr.cells[1].style.color='#ffb477';
+ tr.onclick=()=>{get('pick').value=i;show();get('pick').scrollIntoView()};
+});
+get('pick').value=rows.findIndex(r=>r.raw>1);get('pick').onchange=show;show();
+get('colour').textContent='HIGH at tick zero. Of 36 pixels in the centre patch, '+c.centre.bean+' are closer to the bean palette. The control patch at x=60 has '+c.bank.bean+'. Mean RGB error '+fmt(c.error)+' exceeds 32. Among '+c.background.length+' equally sized patches at the same height away from the ring, the closest at x='+c.closest.x+' has '+c.closest.bean+' bean-like samples and error '+fmt(c.closestError)+'. The original comparison still fails. The second patch shows how much local composition varies.';
+for(const r of crawl)add('crawl',[['Original','Flow','Boundaries','Coverage','Transfers','Final'][r.pass],r.d===1?'LOW':'HIGH',fmt(r.peak),r.firstPixel<0?'—':r.firstPixel]);
+</script></html>

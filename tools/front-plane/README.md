@@ -57,3 +57,16 @@ A standalone replay may place different pieces in a suspension. The particle pla
 ```sh
 PREFIX=1 RECORD=1 SHOTS=0 node tools/front-plane/run.mjs --replay bank-30-ring-2 http://127.0.0.1:8796/ target/beans
 ```
+
+Rebuild the investigation after a sweep. Supply measured folders in order. Run review.py with a separate stage name for each full run. It preserves the original receipt. findings.py adds the final per-key ledger and a comparison for each original flag. It stops on an unrecognised failure. Energy recovery uses both the original subtotal and the same subtotal with half the chamber lifting work. Its second series is a sensitivity check. The original 1% rule still scores the full series.
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1
+RECORD=1 ARCHIVE=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/sweep
+DENSITY=1 LAKE_TICKS=1200 RECORD=1 node tools/front-plane/run.mjs http://127.0.0.1:8796/ target/long '^lake-(05-chamber-2-water|15-chamber-0-water[+]jelly[+]oil|07-chamber-0-mercury[+]honey[+]water[+]oil|02-none-0-water[+]jelly[+]oil)-300$'
+python3.12 tools/front-plane/review.py energy target/sweep
+python3.12 tools/front-plane/energy.py target/long
+python3.12 tools/front-plane/findings.py energy
+```
+
+samples.mjs takes the original raw directory (with tick 0 screenshots), then the flow, boundary, wake, transfer and final sweeps. It reads the photographed bean patches and the full blob path at both densities. boundaries.mjs takes the wake and final screenshot directories (SHOTS=3,15,35), followed optionally by the original nested case and the two PREFIX=1 bean runs (SHOTS=0). The two geometry and motion shots use the same camera coordinates at HIGH. Rebuild the gallery HTML from tools/front-plane/{transfers,energy}.html when updating the measurements.
