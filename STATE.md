@@ -1,3 +1,14 @@
+# Game engine plan · #487 · 16 December 2026
+
+Plan only on feat/game-engine, based on controls ef2e1eae.
+Read docs/plans/game-engine.html or the local preview at
+http://127.0.0.1:8796/b/controls/game-engine/. No implementation
+started. Robin has asked for planning only. Next, once requested,
+measure the existing sandbox baseline and validate a seeded route
+with the unchanged Workshop player. #221 is the scaling reference.
+Sandbox and game-mode settings remain separate. W-series debugging
+is paused, including #485 and the #486 rendering idea. No deployment.
+
 # Grounded bridge and debugging pause · 16 December 2026
 
 Controls only, no deploy. #483 c68d124b and #484 ADR 0167.

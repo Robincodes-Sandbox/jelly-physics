@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game mode · Jelly Physics · Plan 487</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:4vw 5vw 8em;max-width:1030px;background:#10191e;color:#d2e2e7;font:17px/1.55 system-ui}header,nav{display:flex;flex-wrap:wrap;gap:1.1em;align-items:center}
+header{font:14px ui-monospace,monospace;letter-spacing:.07em;border-bottom:1px solid #45626b;padding-bottom:1em;color:#92c9c2}
+a{color:#96deff;text-underline-offset:4px}h1,h2,b,strong{color:#fff}h1{font-size:clamp(2.4rem,6vw,4.6rem);line-height:1.02;letter-spacing:-.055em;margin:1em 0 .35em}h2{margin:2em 0 .4em;font-size:1.65rem;line-height:1.18;letter-spacing:-.03em}p,li{max-width:79ch}li{margin:.65em 0}
+.lead{font-size:1.25rem;line-height:1.4;color:#dceef1}code{overflow-wrap:anywhere;font-size:.9em;color:#abebd4}
+.route{display:grid;grid-template-columns:repeat(3,1fr);background:#1c2e35;gap:2px;margin:2em 0 0}article{padding:1.15em;background:#1a282f;border-top:4px solid #79c699}article:nth-child(2){border-color:#82c5ef}article:last-child{border-color:#f7b06d}small{display:block;color:#9fb7c4;font-size:14px;margin:.5em 0}article b{display:block;margin:.2em 0 .6em}summary{cursor:pointer;color:#aceadf}details{margin:1em 0}section{border-left:3px solid #efbd76;padding-left:1.15em;margin-top:1.5em}@media(max-width:680px){.route{grid-template-columns:1fr}body{font-size:16px}ol,ul{padding-left:1.2em}}
+</style>
+<header>JELLY PHYSICS / #487 <span>PLAN ONLY</span> <span>16 DEC 2026</span></header>
+<h1>A landscape that holds still</h1>
+<p class="lead">Start on a grassy ledge. Cross three screens of seeded terrain with the Workshop player. Cut a channel into a bank, watch the loose soil settle, then return to find the channel exactly where you left it.</p>
+<nav><a href="#terrain">Terrain</a><a href="#cost">Simulation budget</a><a href="#player">Player and camera</a><a href="#build">Build order</a></nav>
+<p>Proposed branch <code>feat/game-engine</code> from <code>controls ef2e1eae</code>. The existing sandbox remains the default. A separate game entry owns generation, streaming and the material budget. Use Noita as a reference for exploring a world of interacting materials. All terrain, layout and art are original.</p>
+<div class="route">
+<article><small>01 / SPAWN</small><b>Grass shelves</b>Fixed soil steps teach the existing jump. A safe floor catches a missed landing. No active particles at spawn.</article>
+<article><small>02 / CROSSING</small><b>Hanging garden</b>A narrow soil island sits above a catch basin. A hard water jet opens a channel. Loose grains fall and mix with the flow.</article>
+<article><small>03 / RETURN</small><b>Stone basin</b>Try the lava and gravel tools, then backtrack. The earlier cut, displaced mass and deposited gravel persist.</article>
+</div>
+<small>Proposed first seed layout. Screen widths refer to a fixed design viewport, independent of window resizing.</small>
+<h2 id="terrain">A settled first frame</h2>
+<p>Generate the route in integer world pixels from a versioned seed. Lay down a reachable path first, vary island outlines and optional side routes second. Validate head clearance, takeoff depth, landing room and a safe spawn using the current runner and Workshop scale of 0.0375 m per play pixel. Reject or repair unreachable seeds deterministically. Store material IDs, appearance seeds and initial temperature. No startup settling pass.</p>
+<p>Reuse anchored world pixels and the ground lookup in <code>crates/webgpu/src/strike.rs:50</code>. Each terrain cell owns its material until a local disruption releases it. Use a thin grass or turf surface over soil. Check the material table for the exact loose counterpart. Keep undisturbed island cells anchored even when adjacent pieces are removed. The existing support search in <code>crates/sim/src/hold.rs:1</code> can cascade through whole components, so keep the demo terrain out of that automatic release path.</p>
+<ol>
+<li><b>Collect local events.</b> The game’s grenade impact supplies the existing blast footprint. A hose contributes only at exposed faces it actually hits. Use the normal impulse delivered over the fixed tick, with material resistance and decay between hits. Standing, rain and a gentle flow leave the bank intact.</li>
+<li><b>Reserve before cutting.</b> Deduplicate affected pixels by world coordinate. Reserve particle slots and record the static mass, moisture and heat to transfer. Remove only accepted pixels, refresh collision and appearance together, then release the same mass into the existing solver. Resolve conflicting simultaneous edits once.</li>
+<li><b>Keep the result.</b> Save a sparse edit map over the seed. A loose parcel can sleep or form a stable deposit once settled. Store its identity exactly once. Wake deposits when hit, undermined or reached by moving material. Leave liquids as liquids.</li>
+</ol>
+<h2 id="cost">Bound the cost of motion</h2>
+<p>Start with three screens of inexpensive static data. Measure memory and time for the pressure grid, lighting, particle buffers and CPU maps separately. A particle limit alone leaves full-world grid work. Target a fixed-size active region around the player, with a guard band for motion and rendering. Keep a global coordinate system, with a local origin aligned to solver cells. Camera movement cannot wake or erase matter.</p>
+<ul>
+<li><b>First measurements.</b> Compare one, three and eight screens with equal active contents. Try 128-play-pixel chunks and one guard chunk per edge as starting values. Derive guard width from maximum travel before the next update and the widest solver or lighting neighbourhood. Include a fast traversal in both directions.</li>
+<li><b>Priority.</b> Keep contacts at the player, incoming game projectiles, in-flight debris and connected moving pools active. Request neighbouring chunks before a flow or impact reaches an edge. A moving river must never hit an artificial wall at a chunk boundary. Keep pressure-connected cells in one solve for the prototype.</li>
+<li><b>Capacity.</b> Profile the existing GPU budget of 10 ms per frame at 60 fps, including drawing, on representative hardware. Pick the particle cap from measured headroom at LOW and HIGH. Reserve space for player interactions and pending transfers. Track peak live count, queued mass, bytes per chunk, dispatches and p95 frame time.</li>
+<li><b>When full.</b> Sleep eligible deposits first. Then throttle optional emitters and defer unreserved cuts, leaving the source intact. Keep pending matter and its energy in the ledger. Never silently delete, compress or duplicate particles. Bound the size of the first basin so its full connected flow fits. If it cannot fit, stop expanding the level until the boundary design is proven.</li>
+<li><b>Going away and coming back.</b> Persist stable chunks with their edit map and sleeping state. Store tick and thermal state for dormant parcels. A distant active event keeps its region scheduled until stable. Test whether a cheaper distant model is needed before attempting #222. Never use the visible rectangle to decide a physical outcome.</li>
+</ul>
+<p>Related work in #221 explores eight screens at 0.15 m per pixel and view-only zoom. Use that as a scaling test. The first demo keeps Workshop scale and fixed zoom for player parity. Twenty screens are a later stress case.</p>
+<h2 id="player">One player in both modes</h2>
+<p>Both entries call the same <code>Runner::step</code> in <code>crates/play/src/runner.rs:170</code> through <code>crates/webgpu/src/runner.rs:107</code>. Share sprite masks, controls, motion tuning, damage, swimming, collision queries and tool handling. The mode supplies a world, a spawn and a loadout. No forked player class or second movement table. Use the current material stream and eligibility checks for lava and gravel. Debit the mode’s emitter allowance only when the solver accepts material.</p>
+<p>Start with <code>public/viewer/play-camera.js:7</code> for look-ahead and vertical tracking. Apply one world-to-screen transform to terrain, lighting, sprites and overlays. Invert that transform for pointer and touch aim. Keep positions and replay inputs in world coordinates. Never call <code>game_world</code> on a scroll, since <code>crates/webgpu/src/strike.rs:287</code> clears live state. Keep saves, settings and mode selection separate from the Workshop.</p>
+<h2 id="build">Build order and acceptance</h2>
+<ol>
+<li><b>Baseline and route.</b> Snapshot the sandbox defaults. Run identical fixed-tick movement inputs on identical terrain through both entries. Match player position, velocity, contact flags and health. The untouched seeded scene has zero loose emissions and identical collision masks after 600 ticks.</li>
+<li><b>Scrolling.</b> Cross every seam on foot, return and resize the window. Verify no camera pop, lost aim, changed collision coordinates or duplicate sprites. Test a narrow phone and desktop.</li>
+<li><b>One island.</b> Exercise a weak stream, a sustained hard stream and a blast separately. Confirm only the contacted region changes. Compare material totals before, during and after transfer, including pending mass and phase changes.</li>
+<li><b>Bounded world.</b> Move away during a spill, return, save and reload. Match a stationary-camera replay at equal ticks. Force saturation and verify no mass loss, no visible startup jitter, and no artificial pressure step. Record costs and choose the cap before scaling.</li>
+<li><b>Material tools.</b> Run the lava and gravel interactions through the shared player. Repeat the existing sandbox setup, edit, save and load checks. Ship only after independent review.</li>
+</ol>
+<section><b>Scope boundary</b><p>This branch contains a plan. No runtime changes, new controls, deployment or W-series debugging. #485 remains a separate tilted-cube investigation. #486 is a future rendering task for the underside of water seen from below.</p></section>
+</html>
