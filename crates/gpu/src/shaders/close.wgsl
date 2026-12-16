@@ -74,31 +74,6 @@ fn close_water(c: u32) {
     front_layer(c,c,colour,cover*min(1.0,opacity+0.42*rim+0.14*stream));
 }
 
-// The lower bank owns one vertical gap. Mark its supported interior once
-// per column. The horizontal sweep in immerse can then check a single word.
-// No writer overlaps another span or changes liquid_at's bits.
-const POCKET_AT: u32 = 20u;
-fn pocket_column(c: u32) {
-    let m = liquid_at(c);
-    if (m == 0u || c+ctl.vw >= npix() || liquid_at(c+ctl.vw) != 0u) { return; }
-    let limit = 64u * cfg.b;
-    var roof = 0u;
-    for (var j = 1u; j <= 384u; j++) {
-        let q = c + j*ctl.vw;
-        if (j > 2u*limit || q >= npix() || terrain(q) != 0u || grain_at(q)) { return; }
-        let l = liquid_at(q);
-        if (l == 0u) { continue; }
-        if (l != m) { return; }
-        roof = j;
-        break;
-    }
-    if (roof == 0u) { return; }
-    for (var j = 1u; j <= 192u; j++) {
-        if (j >= roof || j > limit) { break; }
-        if (roof-j <= limit) { atomicOr(&dens[edge_at()+c+j*ctl.vw], m << POCKET_AT); }
-    }
-}
-
 // A sheared bed can leave a tall slit with no particle directly above or
 // below. Use the completed grain mask, including the pores filled by drops.
 // Only lit grain pixels supply colour. Never extend the mask from this pass.

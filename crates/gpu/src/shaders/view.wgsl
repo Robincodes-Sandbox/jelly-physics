@@ -155,6 +155,7 @@ fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&tag[c], 0u);
     atomicStore(&tag[npix() + c], 0u);
     atomicStore(&tag[2u * npix() + c], 0u);
+    if (cfg.c != 0u) { atomicStore(&tag[3u * npix() + c], 0u); }
 }
 
 @compute @workgroup_size(256)

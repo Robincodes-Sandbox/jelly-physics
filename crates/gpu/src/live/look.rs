@@ -220,13 +220,13 @@ pub(super) fn build(
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
-    let tag = g.storage("view tags", 12 * u64::from(np));
+    let tag = g.storage("view tags", 16 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
     let src =
         format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
             + include_str!("../shaders/columns.wgsl") + include_str!("../shaders/settle.wgsl") + include_str!("../shaders/immersion.wgsl")
-            + include_str!("../shaders/close.wgsl");
+            + include_str!("../shaders/close.wgsl") + include_str!("../shaders/volume.wgsl");
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
@@ -318,6 +318,8 @@ pub(super) fn build(
         view_ops.push(Op { pipe: g.pipe(&m, "immerse"), bind: b, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&m, "bury"), bind: b, groups: groups(np) });
         view_ops.push(Op { pipe: g.pipe(&m, "runner_row"), bind: b, groups: Dispatch::Direct([h.div_ceil(64), 1]) });
+        view_ops.push(Op { pipe: g.pipe(&m, "relief_column"), bind: b, groups: groups(np) });
+        view_ops.push(Op { pipe: g.pipe(&m, "volume"), bind: b, groups: groups(np) });
         debug_assert_eq!(g.pipe_names[view_ops[RUNNER_PASS].pipe], "view.runner_row");
         debug_assert_eq!(g.pipe_names[view_ops[BURIAL_PASS].pipe], "view.bury");
     }

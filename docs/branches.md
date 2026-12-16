@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#456. Half bury a ring or a crate. Raise one bank and erase it again. Try the player in sand and in water. Cut into a deep pile or pour into a pool and watch the dish and the entry bubbles. Compare LOW and HIGH. See ADR 0150 and docs/receipts/FIX-W2.json.
+
 #455. Load ?setup=@chamber, pour water onto the lava cube, then erase water on one side. Watch the stream cross the skin and the bank drain through a continuous half-depth passage. Compare LOW and HIGH. See ADR 0149 and the FIX-W1 replay.
 
 #450. In ?setup=@chamber aim a 12 px water jet left across the lava cube. Stop and leave the cubes in place. Watch the current return through the submerged passages at HIGH and LOW. See ADR 0148.

@@ -124,3 +124,5 @@ section.
 - Workshop contact and HUD (#418, #420–423, ADR 0144). The native runner owns contact immunity. Supply solver velocity changes to spray_damage and suspend simulation time while menus are open when adding a CPU player.
 
 - Chamber flow (#455, ADR 0149). Carry section depth through divergence, the pressure matrix, occupancy and the mesh reaction. Use the same liquid samples for the front contour.
+
+- Material volume (#456, ADR 0150). Keep the vessel bit with ground edits. Derive each floor and crest from the CPU raster's material IDs and depth runs, then shade matching bank spans before gas. No change to the solver.

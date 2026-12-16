@@ -66,6 +66,7 @@ fn locator(c: u32) -> bool {
 }
 
 fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
+    atomicOr(&dens[edge_at()+c], 0x80000u);
     let body = terrain(c) >> 24u;
     if (body >= 96u && body < 224u) {
         // Gelatin is composited later in draw.wgsl. The glow pass has finished with this scratch word.
@@ -179,7 +180,7 @@ fn wet_deck(c: u32) -> bool {
 fn curtain(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode != 0u) { return; }
-    if (!body_at(c)) { pocket_column(c); cover_bed(c); return; }
+    if (!body_at(c)) { volume_column(c); cover_bed(c); return; }
     if (chamber_pixel(c)) { close_water(c); return; }
     if ((terrain(c) >> 24u) == 254u && wet_deck(c)) { return; }
     var gap_px = 0u;
@@ -227,7 +228,8 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
             if (l == m) { span = j; }
             break;
         }
-        if ((terrain(c) >> 24u) == 255u) { return; }
+        let kind = terrain(c) >> 24u;
+        if (kind == 255u || kind == 252u) { return; }
         // A pressure face can leave a one-pixel slit. Count only pixels
         // directly between a moving mask and this same pool as supported.
         var support = terrain(c) != 0u || grain_at(c);
