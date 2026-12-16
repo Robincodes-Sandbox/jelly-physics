@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| Wet chamber motion (0152) | Pressure and translating mass share a slice fraction | No chamber | Match fraction and integrate external work separately. |
 | Material shoulders (0151) | One-plane spans across registered objects | No optical section | Keep dry IDs, carrier pairs and pre-composite colour. Clear air on reset. |
 | Chamber boundary (0148, replaces 0147) | Prescribed face motion and mesh load receivers | No chamber coupling | Apply boundary flux from the mesh, integrate loads once and allow free tangential flow. |
 | Fixed pressure faces (0145) | Incoming liquid respects closed half cells | Existing pixel sweep | Apply the fixed mask threshold on cell entry only |

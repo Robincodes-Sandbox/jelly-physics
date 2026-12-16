@@ -27,6 +27,8 @@ const SIDES: usize = 4;
 const SPILL_PER_TICK: u32 = 768;
 const SPEED_M_S: f32 = 7.0;
 const PRESSURE_RESPONSE_S: f32 = 0.15;
+// The coupled slice blocks half a cell through the chamber (ADR 0149).
+const BLOCKED_FRACTION: f32 = 0.5;
 const BRUSH_ACCEL_M_S2: f32 = 34.0;
 
 #[derive(Default)]
@@ -464,10 +466,13 @@ impl GpuView {
                 let wet = cube.wet.powi(3);
                 let displaced = 1000. * s.powi(3) * cube.cells() as f32 * wet;
                 let response = mats.kg / (mats.kg + displaced);
-                // Implicit drag acts on this tick's incoming load too.
-                // Weight and pressure share the same centre-of-mass factor.
                 let pooled = wet * wet;
-                let drag = 1. / (1. + dt * (65. * wet + 535. * pooled));
+                let side_m = cube.side_px as f32 * s;
+                let crossing_hz = (length(velocity_before) * s + (gravity_m_s2 * side_m).sqrt()) / side_m;
+                // Only a free chamber in a bath uses the immersed load and crossing time (ADR 0152).
+                let supported = cube.wet <= 0.5 || cube.mesh.points.iter().any(|&[x, y]| wall([x, y - 1.]).is_some());
+                let resistance = if supported { 65. * wet + 535. * pooled } else { crossing_hz * (1. - response) * 4. };
+                let drag = 1. / (1. + dt * resistance);
                 let loss = 1. / (1. + dt * (78. * wet + 720. * pooled));
                 // Spread each pressure reply over the entrained water's
                 // response time. Retain the remainder. Direct hits bypass it.
@@ -478,7 +483,8 @@ impl GpuView {
                     *pending = sub(total, *change);
                 }
                 let mean = average(&dv);
-                let translation = add(mul(mean, response * drag), mul(velocity_before, drag - 1.));
+                let fraction = if supported { 1. } else { BLOCKED_FRACTION };
+                let translation = add(mul(mean, response * drag / fraction), mul(velocity_before, drag - 1.));
                 let dv = std::array::from_fn(|i| {
                     let relative = sub(cube.mesh.velocity[i], velocity_before);
                     let flex = add(mul(sub(dv[i], mean), response * loss), mul(relative, loss - 1.));

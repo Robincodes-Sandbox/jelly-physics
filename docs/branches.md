@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#463. Drop equal-size oil, honey and lava chambers in a deep lake. Compare late motion against empty and layered controls with the lake recipes in tools/front-plane/.
+
 #458. Layer oil over water beside a hollow ring, bury the player in powder and pour creamed corn over a crate. Clear a smoky scene and switch setups. See ADR 0151 and tools/front-plane/.
 
 #456. Half bury a ring or a crate. Raise one bank and erase it again. Try the player in sand and in water. Cut into a deep pile or pour into a pool and watch the dish and the entry bubbles. Compare LOW and HIGH. See ADR 0150 and docs/receipts/FIX-W2.json.
