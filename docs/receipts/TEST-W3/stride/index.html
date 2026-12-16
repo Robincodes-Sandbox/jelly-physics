@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Walking · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<h1>Ten seconds on foot</h1>
+<p>One runner, five turns, 600 ticks on each surface at the Workshop scale of 37.5 mm per play pixel. Flat ground is rock. Level sand starts as a 22 px layer. Fresh sand falls from a moving source before the walk starts.</p>
+<div class="controls"><label>Surface <select id="bed"><option value="fresh">Fresh sand</option><option value="sand">Level sand</option><option value="rock">Flat rock</option></select></label>
+<label>Quality <select id="quality"><option value="1">LOW</option><option value="2">HIGH</option></select></label>
+<span style="color:#ffac74">━ Before</span><span style="color:#68e5dc">━ After</span></div>
+<p>Vertical movement per tick in px. Dashed lines mark ±1 px.</p>
+<svg id="dy" role="img" aria-label="Vertical steps over time" viewBox="0 0 960 226"></svg>
+<p>Foot height in px above the world origin</p>
+<svg id="y" role="img" aria-label="Player height over time" viewBox="0 0 960 226"></svg>
+<div id="links"></div>
+<h2>All six walks</h2>
+<section><table><thead><tr><th>Bed</th><th>Quality</th><th>Peak |Δy|</th><th>95th percentile</th><th>Ticks &gt; 1 px</th><th>Travel after</th></tr></thead>
+<tbody id="rows"></tbody></table></section>
+<p>The body could climb 1.8 px in a tick. It could also lose the downslope between its boots, then snap to rock as grains moved aside. A moving boot can now follow a supported bank up or down at 57 px/s. The full downhill snap requires a real step. Jumps and unsupported falls retain their own motion.</p>
+<p>A normal horizontal stride is 1.9 px per tick. The horizontal deviation compares displacement with velocity integrated over the tick. The files include x, y, velocity, direction and grounded state, plus peak horizontal error and vertical second differences. All distances use play pixels at both render densities.</p>
+<script type="module">
+const el=id=>document.getElementById(id);
+const data={};
+const keys=['rock-1','rock-2','sand-1','sand-2','fresh-1','fresh-2'];
+await Promise.all(keys.map(async key=>{
+ data[key]=await Promise.all(['before','after'].map(async stage=>{
+  const url=stage+'-'+key+'.json';
+  const run=await fetch(url).then(r=>r.json());
+  return {...run,url,stage};
+ }));
+}));
+for(const key of keys){
+ const pair=data[key],row=el('rows').insertRow(),{surface,d,summary}=pair[1];
+ const column=k=>pair.map(x=>+x.summary[k].toFixed(3)).join(' → ');
+ for(const v of [{rock:'Rock',sand:'Level sand',fresh:'Fresh sand'}[surface],d===1?'LOW':'HIGH',column('maxDy'),column('p95'),column('over'),Math.round(summary.travel)+' px'])row.insertCell().textContent=v;
+}
+function chart(id,sets,lo,hi,labels){
+ const y=v=>12+180*(hi-v)/(hi-lo);
+ const x=i=>50+1.48*i;
+ let s='<g fill="#bbced8" font-family="monospace" font-size="15">';
+ for(const v of labels){
+  s+='<text x="6" y="'+(y(v)+5)+'">'+v+'</text><path d="M45 '+y(v)+'h895" stroke="#708594" stroke-dasharray="'+(id==='dy'&&Math.abs(v)===1?'6 4':'none')+'"/>';
+ }
+ for(let t=0;t<=10;t+=2)s+='<text text-anchor="middle" x="'+x(t*60)+'" y="218">'+t+'s</text>';
+ for(const [i,a] of sets.entries())s+='<polyline fill="none" stroke-width="1.6" stroke="'+['#ffac74','#68e5dc'][i]+'" points="'+a.map((v,j)=>x(j)+','+y(v)).join(' ')+'"/>';
+ el(id).innerHTML=s+'</g>';
+}
+function render(){
+ const pair=data[el('bed').value+'-'+el('quality').value];
+ const height=pair.map(run=>run.rows.map(a=>a[2]));
+ const steps=height.map(a=>a.map((y,i)=>i?y-a[i-1]:0));
+ chart('dy',steps,-2.5,2.5,[-2,-1,0,1,2]);
+ const lo=Math.floor(Math.min(...height.flat()))-1,hi=Math.max(lo+6,Math.ceil(Math.max(...height.flat()))+1);
+ chart('y',height,lo,hi,[lo,Math.floor((lo+hi)/2),hi]);
+ el('links').innerHTML=pair.map(r=>'<a href="'+r.url+'">'+r.stage+' positions</a> · max x error '+r.summary.maxXError+' px').join(' &nbsp; ');
+}
+document.onchange=render;render();
+</script></html>

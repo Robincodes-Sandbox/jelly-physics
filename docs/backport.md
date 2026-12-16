@@ -7,6 +7,7 @@ section.
 | feature | GPU | CPU | backport |
 |---|---|---|---|
 | Wet burial (0160) | Reserve the opaque foreground through relief | No relief | Keep covered pores behind the buried row. |
+| Loose footing (0159) | Limit supported stride and distinguish real ledges | Shared runner | No port needed. |
 | Sand wake (0158) | Both tapered banks must reach an open cut | No relief | Limit lift to the lower supported peak. |
 | Picture inspector (0157) | Final draw only, off by default | No inspector | Use the unscaled image and solid and foreground masks to classify the same neighbours. |
 | Dry transit (0156) | Intermittent contact in fast lateral streams | Reference unchanged | Carry the release state through deflections and scale both yield terms before the sweeps. |

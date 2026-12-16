@@ -1816,5 +1816,159 @@
       }
     },
     "scope": "Matched inspector samples only. Preserve the W3 verdict and review queues. Timing not isolated."
+  },
+  "stride": {
+    "ticket": 478,
+    "gallery": "stride/index.html",
+    "scaleM": 0.0375,
+    "seconds": 10,
+    "ticks": 600,
+    "bounds": "Vertical step <= 1 play px. Horizontal deviation from integrated velocity <= 1 px.",
+    "results": {
+      "after-fresh-1": {
+        "maxDy": 0.95,
+        "p95": 0.95,
+        "over": 0,
+        "maxDx": 1.9039,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 1.9,
+        "rise": 17.225,
+        "travel": 1084.44788,
+        "turns": 5,
+        "ground": 515
+      },
+      "after-fresh-2": {
+        "maxDy": 0.95,
+        "p95": 0.95,
+        "over": 0,
+        "maxDx": 1.90067,
+        "maxXError": 3e-05,
+        "maxDeltaDy": 1.22301,
+        "rise": 10.64972,
+        "travel": 1087.84402,
+        "turns": 5,
+        "ground": 565
+      },
+      "after-rock-1": {
+        "maxDy": 0.14167,
+        "p95": 0,
+        "over": 0,
+        "maxDx": 1.9,
+        "maxXError": 1e-05,
+        "maxDeltaDy": 0.14167,
+        "rise": 0.14167,
+        "travel": 1120.8785,
+        "turns": 5,
+        "ground": 600
+      },
+      "after-rock-2": {
+        "maxDy": 0.14167,
+        "p95": 0,
+        "over": 0,
+        "maxDx": 1.90002,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 0.14167,
+        "rise": 0.14167,
+        "travel": 1120.8862,
+        "turns": 5,
+        "ground": 600
+      },
+      "after-sand-1": {
+        "maxDy": 0.95,
+        "p95": 0.54567,
+        "over": 0,
+        "maxDx": 1.88623,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 1.49567,
+        "rise": 5.09029,
+        "travel": 1041.8682,
+        "turns": 5,
+        "ground": 600
+      },
+      "after-sand-2": {
+        "maxDy": 0.95,
+        "p95": 0.31252,
+        "over": 0,
+        "maxDx": 1.86761,
+        "maxXError": 3e-05,
+        "maxDeltaDy": 1.22605,
+        "rise": 2.45275,
+        "travel": 1033.54172,
+        "turns": 5,
+        "ground": 600
+      },
+      "before-fresh-1": {
+        "maxDy": 2.34267,
+        "p95": 1.8,
+        "over": 89,
+        "maxDx": 1.9,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 3.17708,
+        "rise": 19.54527,
+        "travel": 1088.06295,
+        "turns": 5,
+        "ground": 537
+      },
+      "before-fresh-2": {
+        "maxDy": 1.8,
+        "p95": 1.426,
+        "over": 51,
+        "maxDx": 1.90002,
+        "maxXError": 3e-05,
+        "maxDeltaDy": 3.58222,
+        "rise": 11.34118,
+        "travel": 1085.82693,
+        "turns": 5,
+        "ground": 568
+      },
+      "before-rock-1": {
+        "maxDy": 0.14167,
+        "p95": 0,
+        "over": 0,
+        "maxDx": 1.9,
+        "maxXError": 1e-05,
+        "maxDeltaDy": 0.14167,
+        "rise": 0.14167,
+        "travel": 1120.8785,
+        "turns": 5,
+        "ground": 600
+      },
+      "before-rock-2": {
+        "maxDy": 0.14167,
+        "p95": 0,
+        "over": 0,
+        "maxDx": 1.90002,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 0.14167,
+        "rise": 0.14167,
+        "travel": 1120.8862,
+        "turns": 5,
+        "ground": 600
+      },
+      "before-sand-1": {
+        "maxDy": 1.8,
+        "p95": 0.54374,
+        "over": 18,
+        "maxDx": 1.88623,
+        "maxXError": 2e-05,
+        "maxDeltaDy": 2.34374,
+        "rise": 5.52132,
+        "travel": 1039.53054,
+        "turns": 5,
+        "ground": 596
+      },
+      "before-sand-2": {
+        "maxDy": 1.8,
+        "p95": 0.33238,
+        "over": 10,
+        "maxDx": 1.90002,
+        "maxXError": 3e-05,
+        "maxDeltaDy": 2.06684,
+        "rise": 3.3436,
+        "travel": 1037.01638,
+        "turns": 5,
+        "ground": 600
+      }
+    }
   }
 }

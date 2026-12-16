@@ -2,6 +2,8 @@
 use super::{Cell, Runner};
 
 const STEP_PX: i32 = 7;
+/// Just under one authored pixel per 60 Hz stride tick on loose ground (ADR 0159).
+pub(super) const BED_SPEED_PX_S: f32 = 57.;
 /// The highest toe probe includes the three packed rows above a climbable step.
 pub const FOOT_CONTACT_PX: i32 = STEP_PX + 3;
 pub(super) const TOE_PX: i32 = 11;
@@ -76,10 +78,23 @@ impl Runner {
         Bed { height, level, blocked }
     }
 
-    pub(super) fn follow_bed(&mut self, height: f32, travel: f32, get: &impl Fn(i32, i32) -> Cell) {
+    // A boot can lower onto a nearby tread. A bare ledge with no
+    // reachable ground must still drop the actor at full gravity.
+    pub(super) fn tread_below(&self, get: &impl Fn(i32, i32) -> Cell) -> bool {
+        let [x, y] = self.at.map(|v| v.round() as i32);
+        let d = self.d;
+        [-TOE_PX, -4, 0, 4, TOE_PX].into_iter().any(|u| {
+            (1..=2 * STEP_PX).any(|j| {
+                let c = get(x + u * d, y - j * d);
+                c.hard || (c.grain && get(x + u * d, y - (j + 1) * d).grain)
+            })
+        })
+    }
+
+    pub(super) fn follow_bed(&mut self, height: f32, travel: f32, dt: f32, get: &impl Fn(i32, i32) -> Cell) {
         let d = self.d as f32;
         let change = height - self.at[1];
-        let lift = (travel.abs() * 1.2).min(1.8 * d);
+        let lift = (travel.abs() * 1.2).min(BED_SPEED_PX_S * dt * d);
         if change <= 0. || lift == 0. {
             return;
         }
@@ -151,13 +166,34 @@ mod tests {
     }
 
     #[test]
+    fn a_stride_follows_a_loose_bank_without_a_snap_at_either_end() {
+        for d in [1, 2, 3] {
+            let scale = d as f32;
+            let mut r = Runner::new([0., 0.], d);
+            r.input.axis = 1.;
+            let mut peak = 0_f32;
+            for _ in 0..110 {
+                let prev = r.at[1];
+                let ground = |x: i32, y: i32| {
+                    let height = ((48 - (x / d - 70).abs()) / 3).max(0);
+                    Cell { grain: y >= 0 && y < height * d, hard: y < 0, ..Cell::default() }
+                };
+                r.step(1. / 60., 0.0375 / scale, 9.81, [0.; 2], ground, |_, _, _| {});
+                peak = peak.max(r.at[1] / scale);
+                assert!((prev - r.at[1]).abs() <= scale, "{d} {prev} {:?}", r.at);
+            }
+            assert!(peak > 14. && r.at[0] > 150. * scale && r.at[1].abs() < scale);
+        }
+    }
+
+    #[test]
     fn no_lift_when_still_buried_or_under_a_ceiling() {
         for d in [1, 2, 3] {
             let mut r = Runner::new([0., 0.], d);
             let roof = 1 + r.shape().pixels.iter().map(|p| p[1]).max().unwrap();
             let ceiling = |_, y| Cell { hard: y >= roof, ..Cell::default() };
-            r.follow_bed(5., 0., &|_, _| Cell::default());
-            r.follow_bed(5., 2., &ceiling);
+            r.follow_bed(5., 0., 1. / 60., &|_, _| Cell::default());
+            r.follow_bed(5., 2., 1. / 60., &ceiling);
             assert_eq!(r.at[1], 0.);
             r.input.axis = 1.;
             for _ in 0..30 {

@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#478. Walk across poured sand onto a rigid floor. Compare six ten-second recordings and boot movement in w3/stride/.
+
 #481. Bury the runner in sand over shallow water. Later depth passes preserve the opaque foreground around trapped water.
 
 #479. Check the left-going sand pulse at tick 35 in w3/wake/. A distant pile alone can no longer project stripes over the floor. Try digging a deep channel between two sand banks.
