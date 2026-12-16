@@ -180,6 +180,9 @@ fn bridge(a: u32, source: u32, id: u32) {
         let kind = terrain(c)>>24u;
         if (kind == 255u) { return; }
         if (kind != 0u) {
+            // A silhouette cannot supply a grain bank across clear air.
+            // Only check the outside lips. A vessel can be hollow.
+            if (!object && kind == 252u && m > 64u && air > 4u*cfg.b) { return; }
             object = true;
             vessel = vessel || kind == 252u;
             board = board || kind == 254u;
@@ -189,6 +192,7 @@ fn bridge(a: u32, source: u32, id: u32) {
         }
         let other = bank_source(c);
         let k = contact_id(other);
+        if (k != 0u && vessel && m > 64u && air > 4u*cfg.b) { return; }
         if (medium(c) == 0u) { air++; longest = max(longest,air); }
         else { air = 0u; }
         if (k == 0u) { continue; }
@@ -307,7 +311,11 @@ fn relief_column(@builtin(global_invocation_id) id: vec3<u32>) {
     // Retain part of the real indentation. Using the full mean of
     // two sloping shoulders cancels their slopes into a flat lid.
     let liquid_lift = min(0.68*cap, 0.62*larger);
-    let depth = select(liquid_lift,larger,powder);
+    // Project a cut only where both grain banks reach this floor.
+    // One high bank across a flat bed would stencil its full height
+    // into the Cartesian product of occupied rows and columns.
+    let grain_lift = select(0.0, min(larger,cap), all(sides > vec2<f32>(0.0)));
+    let depth = select(liquid_lift,grain_lift,powder);
     let fill = u32(depth*f32(d));
     if (!powder && fill >= 2u*d && (atomicLoad(&dens[edge_at()+bottom]) & BED_COVER) == 0u) {
         // Below the new crest the physical floor is an internal surface.

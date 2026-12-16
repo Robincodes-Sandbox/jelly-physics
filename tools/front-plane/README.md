@@ -143,3 +143,19 @@ INSPECT adds seven presentations of the same selected frame to SHOTS.
 Measurements use the original frame. The script turns off the markers
 and compares the restored PNG byte for byte before it can advance.
 Use this with selected non-lake cases only. Do timing separately.
+
+## Matched inspector sweep (#479)
+
+Use two fixed builds, before and after. For each STAGE run
+
+    MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$URL" "target/wake-$STAGE"
+    INSPECT=1 MARKERS=1 RECORD=1 SHOTS=15,25,35 node tools/front-plane/run.mjs "$URL" "target/shot-$STAGE" '^flow-03-vessel--1$'
+
+Then compare with
+
+    python3.12 tools/front-plane/wake.py target/shot-
+    python3.12 tools/front-plane/wake.py target/wake-before target/wake-after
+
+The marker pass doubles the number of presentations. Ignore timing in
+these runs. Count pink seam and strand pixels separately, using the
+unmarked frame to exclude small drops. See ADR 0158.

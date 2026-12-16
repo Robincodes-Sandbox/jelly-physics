@@ -1739,5 +1739,82 @@
       ]
     },
     "open": "#479. Vertical air slits and stepped horizontal bands. LOW also has 45 missing under flanks out of 100 at the W3 motion check. This is a diagnostic, with no normal rendering correction."
+  },
+  "sandWake": {
+    "tickets": [
+      477,
+      479
+    ],
+    "gallery": "wake/index.html",
+    "matrix": "wake/matrix.json",
+    "perFrame": "wake/markers.json.gz",
+    "exclusion": "Detached components smaller than 16 play pixels of area",
+    "before": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 238889,
+      "strands": 158679,
+      "rawSeams": 274572,
+      "rawStrands": 173889
+    },
+    "after": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 180806,
+      "strands": 136148,
+      "rawSeams": 199624,
+      "rawStrands": 145827
+    },
+    "frame35": {
+      "before": {
+        "1": {
+          "sha": "700c9443736c30dc12cac4d55a2473f9308673b9847ffa0f64db5f1b073b7324",
+          "count": {
+            "3": 660
+          },
+          "past": 394,
+          "seams": 123,
+          "strands": 11,
+          "rawSeams": 154,
+          "rawStrands": 20
+        },
+        "2": {
+          "sha": "700c9443736c30dc12cac4d55a2473f9308673b9847ffa0f64db5f1b073b7324",
+          "count": {
+            "3": 2640
+          },
+          "past": 1626,
+          "seams": 345,
+          "strands": 43,
+          "rawSeams": 404,
+          "rawStrands": 59
+        }
+      },
+      "after": {
+        "1": {
+          "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+          "count": {
+            "3": 660
+          },
+          "past": 394,
+          "seams": 11,
+          "strands": 2,
+          "rawSeams": 16,
+          "rawStrands": 5
+        },
+        "2": {
+          "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+          "count": {
+            "3": 2640
+          },
+          "past": 1626,
+          "seams": 20,
+          "strands": 12,
+          "rawSeams": 22,
+          "rawStrands": 14
+        }
+      }
+    },
+    "scope": "Matched inspector samples only. Preserve the W3 verdict and review queues. Timing not isolated."
   }
 }

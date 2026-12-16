@@ -1,0 +1,479 @@
+{
+  "before": {
+    "sha": "700c9443736c30dc12cac4d55a2473f9308673b9847ffa0f64db5f1b073b7324",
+    "groups": {
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 238889,
+        "strands": 158679,
+        "rawSeams": 274572,
+        "rawStrands": 173889
+      },
+      "low": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 67805,
+        "strands": 27761,
+        "rawSeams": 78459,
+        "rawStrands": 31095
+      },
+      "single": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "high": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 171084,
+        "strands": 130918,
+        "rawSeams": 196113,
+        "rawStrands": 142794
+      },
+      "fixed": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0
+      },
+      "bank": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 178299,
+        "strands": 133129,
+        "rawSeams": 204524,
+        "rawStrands": 145002
+      },
+      "drain": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "layer": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "geometry": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600
+      },
+      "pour": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6915,
+        "strands": 1323,
+        "rawSeams": 10544,
+        "rawStrands": 1535
+      },
+      "edit": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 206,
+        "strands": 3,
+        "rawSeams": 206,
+        "rawStrands": 3
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 5708,
+        "strands": 3686,
+        "rawSeams": 5940,
+        "rawStrands": 3838
+      },
+      "fuzz": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 765,
+        "strands": 224,
+        "rawSeams": 773,
+        "rawStrands": 240
+      },
+      "through": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 19691,
+        "strands": 11805,
+        "rawSeams": 24582,
+        "rawStrands": 13067
+      },
+      "change": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 8760,
+        "strands": 2675,
+        "rawSeams": 9045,
+        "rawStrands": 4193
+      },
+      "contact": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 786,
+        "strands": 83,
+        "rawSeams": 786,
+        "rawStrands": 83
+      },
+      "reset": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "lake": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 14399,
+        "strands": 2151,
+        "rawSeams": 14812,
+        "rawStrands": 2328
+      }
+    },
+    "originalJudge": {
+      "identity": [
+        0,
+        138
+      ],
+      "mass": [
+        9,
+        1248
+      ],
+      "safety": [
+        0,
+        1248
+      ],
+      "thickness": [
+        0,
+        470
+      ],
+      "surface": [
+        0,
+        446
+      ],
+      "colour": [
+        1,
+        266
+      ],
+      "flux": [
+        43,
+        212
+      ],
+      "residence": [
+        16,
+        212
+      ],
+      "drain": [
+        0,
+        82
+      ],
+      "layer": [
+        0,
+        22
+      ],
+      "phase": [
+        7,
+        26
+      ],
+      "motion": [
+        54,
+        278
+      ],
+      "state": [
+        0,
+        114
+      ],
+      "mirror": [
+        0,
+        228
+      ],
+      "density": [
+        0,
+        1248
+      ],
+      "performance": [
+        241,
+        1060
+      ],
+      "variants": [
+        0,
+        12
+      ],
+      "lake": [
+        0,
+        76
+      ],
+      "fuzz": [
+        0,
+        64
+      ]
+    }
+  },
+  "after": {
+    "sha": "b6235cb12da8967fa8a1302d4b0ea4c7cf3ec612bc3a75e7fdbb6c2d44aec1a2",
+    "groups": {
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 180806,
+        "strands": 136148,
+        "rawSeams": 199624,
+        "rawStrands": 145827
+      },
+      "low": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 53140,
+        "strands": 26162,
+        "rawSeams": 59465,
+        "rawStrands": 28368
+      },
+      "single": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "high": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 127666,
+        "strands": 109986,
+        "rawSeams": 140159,
+        "rawStrands": 117459
+      },
+      "fixed": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0
+      },
+      "bank": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 123945,
+        "strands": 113184,
+        "rawSeams": 133546,
+        "rawStrands": 119606
+      },
+      "drain": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "layer": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "geometry": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600
+      },
+      "pour": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6835,
+        "strands": 1251,
+        "rawSeams": 10472,
+        "rawStrands": 1455
+      },
+      "edit": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 206,
+        "strands": 1,
+        "rawSeams": 206,
+        "rawStrands": 1
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 6526,
+        "strands": 3290,
+        "rawSeams": 6825,
+        "rawStrands": 3461
+      },
+      "fuzz": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 748,
+        "strands": 240,
+        "rawSeams": 756,
+        "rawStrands": 256
+      },
+      "through": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 11835,
+        "strands": 9509,
+        "rawSeams": 16391,
+        "rawStrands": 10555
+      },
+      "change": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 11521,
+        "strands": 2619,
+        "rawSeams": 11829,
+        "rawStrands": 4262
+      },
+      "contact": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 767,
+        "strands": 70,
+        "rawSeams": 769,
+        "rawStrands": 70
+      },
+      "reset": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "lake": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 15063,
+        "strands": 2384,
+        "rawSeams": 15470,
+        "rawStrands": 2561
+      }
+    },
+    "originalJudge": {
+      "identity": [
+        0,
+        138
+      ],
+      "mass": [
+        9,
+        1248
+      ],
+      "safety": [
+        0,
+        1248
+      ],
+      "thickness": [
+        0,
+        470
+      ],
+      "surface": [
+        0,
+        446
+      ],
+      "colour": [
+        1,
+        266
+      ],
+      "flux": [
+        43,
+        212
+      ],
+      "residence": [
+        16,
+        212
+      ],
+      "drain": [
+        0,
+        82
+      ],
+      "layer": [
+        0,
+        22
+      ],
+      "phase": [
+        6,
+        26
+      ],
+      "motion": [
+        52,
+        278
+      ],
+      "state": [
+        0,
+        114
+      ],
+      "mirror": [
+        0,
+        228
+      ],
+      "density": [
+        0,
+        1248
+      ],
+      "performance": [
+        211,
+        1060
+      ],
+      "variants": [
+        0,
+        12
+      ],
+      "lake": [
+        0,
+        76
+      ],
+      "fuzz": [
+        0,
+        64
+      ]
+    }
+  },
+  "columns": [
+    "frame",
+    "seams",
+    "strands",
+    "rawSeams",
+    "rawStrands"
+  ]
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand wake · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<h1>Sand through a vessel</h1>
+<p>One tall bank lifted the foreground across a gap. Scattered grains extended the fill along individual rows, leaving a grid. Both banks now have to reach the bed. A vessel can also bridge only a short exterior gap at each lip.</p>
+<div class="controls">
+<label>Quality <select id="quality"><option value="1">LOW</option><option value="2">HIGH</option></select></label>
+<label>Frame <select id="frame"><option>15</option><option>25</option><option selected>35</option></select></label>
+<label>View <select id="layer"><option value="-all">Inspector · all</option><option value="-seams">Seams</option><option value="-strands">Strands</option><option value="-depth">Depth</option><option value="">Plain</option></select></label>
+<label><input type="checkbox" id="full"> Full frame</label>
+</div>
+<div class="pair"></div>
+<p>Pink marks candidates. The overlay includes drops. The counts below exclude detached patches smaller than 16 play pixels in area. A seam marks clear space between occupied neighbours. A strand marks a thin line of material.</p>
+<h2>Frame 35 · sand flowing left</h2>
+<section><table><thead><tr><th>Quality</th><th>Seams</th><th>Strands</th><th>Downstream</th><th>Total</th></tr></thead>
+<tbody><tr><td>LOW</td><td>123 → 11</td><td>11 → 2</td><td>394 → 394</td><td>660</td></tr>
+<tr><td>HIGH</td><td>345 → 20</td><td>43 → 12</td><td>1,626 → 1,626</td><td>2,640</td></tr></tbody></table></section>
+<h2>W3 · matched samples</h2>
+<p>Each run scored at the same ticks before and after. The lake samples every fifth tick. The 12 interface checks have no comparable grid. Counts are marked pixels across time, so a stationary line can contribute on many frames.</p>
+<section><table><thead><tr><th>Set</th><th>Runs</th><th>Frames</th><th>Seams</th><th>Strands</th></tr></thead>
+<tbody id="matrix"></tbody></table></section>
+<p><a href="frame.json">Frame data</a> · <a href="matrix.json">Matrix and original verdicts</a> · <a href="markers.json.gz">Per-frame counts (gzip)</a> · <a href="../paths/">Flow cases for review</a></p>
+<script>
+const el=id=>document.getElementById(id);
+function draw(){
+ document.querySelector('.pair').innerHTML=['Before','After'].map(label=>{
+ const src=label.toLowerCase()+'-'+el('quality').value+'-'+el('frame').value+el('layer').value+'.png';
+ return '<figure><a href="'+src+'"><div class="'+(el('full').checked?'':'crop')+'"><img alt="'+label+' sand pulse" src="'+src+'"></div></a><figcaption>'+label+'</figcaption></figure>';
+ }).join('');
+}
+document.onchange=draw;draw();
+fetch('matrix.json').then(r=>r.json()).then(({before,after})=>{
+ const n=x=>x.toLocaleString('en-GB');
+ for(const key of ['all','low','high',...Object.keys(before.groups).filter(k=>!['all','low','high'].includes(k))]){
+  const a=before.groups[key],b=after.groups[key];
+  const pair=k=>n(a[k])+' → '+n(b[k]);
+  const row=el('matrix').insertRow();
+  for(const value of [key.toUpperCase(),n(a.cases),n(a.frames),pair('seams'),pair('strands')])row.insertCell().textContent=value;
+ }
+});
+</script></html>

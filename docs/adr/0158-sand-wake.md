@@ -37,3 +37,9 @@ lift to the lesser filtered peak, retaining the original taper from the
 stronger bank inside that bound. Using the lesser *taper* cut a real
 excavation too deeply (12.5 px HIGH, limit 12). Keep roofed recesses,
 terrain stops, silhouette projection and liquid relief independent.
+
+A negative control in the sweep caught another path. In the kernel
+pulse to the right at frame 32 the grain bridge could use the far wall
+as the opposite bank. Check its existing four-pixel contact allowance
+between each exterior lip and the bank. Stop on clear air beyond that
+reach. Leave the air between the two walls of one vessel alone.

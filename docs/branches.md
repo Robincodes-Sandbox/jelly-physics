@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#479. Check the left-going sand pulse at tick 35 in w3/wake/. A distant pile alone can no longer project stripes over the floor. Try digging a deep channel between two sand banks.
+
 #477. Use Shift+G to inspect the picture on WebGPU. K pauses. Choose a single pink marker type and use Hide pink to compare. Depth outline includes intended cover. Try ?setup=@workshop&glitches=all or open w3/inspection/ for the striped sand replay.
 
 #467. Compare sand, gravel, flour and salt in the clearance gallery at w3/grains/. Try a horizontal pour, then dig a pit in a resting bank. The fast stream should pass while the bank keeps its slope.
