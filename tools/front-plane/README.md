@@ -238,3 +238,24 @@ IDs and native centre locations on both builds, and zero centres in the
 lost pixels. Pixel colours need not be identical. A coverage sample can
 belong to another object, so a blank neighbourhood is a stronger warning
 than a below-threshold one. Neither measures depth.
+
+## Water in motion (#479 and #464)
+
+The baseline W3 run in target/w9complete was captured on 2b754dd1.
+For the short motion comparison use the later stride viewer at 00742db9
+as BEFORE and the same build with the 0164 immersion change as AFTER.
+Run from the project root, with both URLs ending in a slash.
+
+```sh
+INSPECT=1 SHOTS=8 MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$BEFORE" target/w10walkBefore '^move-'
+INSPECT=1 SHOTS=8 MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$AFTER" target/w10walkPool '^move-'
+MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$AFTER" target/w10matrix
+python3.12 tools/front-plane/water-wake.py target/w9complete target/w10matrix target/w10walkBefore target/w10walkPool
+```
+
+Use short as the second directory to run just the motion checks in
+a scratch checkout. That mode writes only the short data. The complete
+comparison checks all sample indices, both raw and filtered marker
+counts and matched player positions. Keep the two sand runs in the
+page history before extracting the 24 water cases. GPU timings in
+these reports include extra draws.

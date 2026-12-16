@@ -7,6 +7,7 @@ section.
 | feature | GPU | CPU | backport |
 |---|---|---|---|
 | Wet burial (0160) | Reserve the opaque foreground through relief | No relief | Keep covered pores behind the buried row. |
+| Moving water (0164) | Limit unsupported liquid rows beside the sprite | No foreground pass | No port needed. |
 | Supported stride (0163) | Two successive tread samples for loose ground | Shared runner | No port needed. |
 | Loose footing (0159) | Limit supported stride and distinguish real ledges | Shared runner | No port needed. |
 | Dig to rock (0161) | Use matching banks and a packed roof at a static floor | No relief | Keep open shafts clear. |

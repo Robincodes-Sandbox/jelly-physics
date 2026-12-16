@@ -254,7 +254,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     var span = 0u;
     var air_run = 0u;
     var longest = 0u;
-    var board = false;
+    var moving_face = false;
     var solids = 0u;
     for (var j = 1u; j <= 768u; j++) {
         // A fully submerged bridge can be longer than the usual wake.
@@ -267,13 +267,16 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         let kind = terrain(c) >> 24u;
         if (kind == 255u || kind == 252u) { return; }
-        board = board || kind == 254u;
+        // A passing sprite can split a shallow trough. Do not draw
+        // individual scanlines across the air behind a moving face.
+        moving_face = moving_face || kind == 254u || kind == 253u;
         // A pressure face can leave a one-pixel slit. Count only pixels
         // directly between a moving mask and this same pool as supported.
         var support = terrain(c) != 0u || grain_at(c);
         if (!support && c >= ctl.vw && c + ctl.vw < npix()) {
             support = (body_at(c+ctl.vw) && liquid_at(c-ctl.vw) == m) ||
                       (body_at(c-ctl.vw) && liquid_at(c+ctl.vw) == m);
+            if (support && ((terrain(c+ctl.vw)>>24u) == 253u || (terrain(c-ctl.vw)>>24u) == 253u)) { moving_face = true; }
         }
         if (support) {
             solids++;
@@ -285,7 +288,7 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     if (span < 2u || (span > 128u * cfg.b && span - solids > 6u * cfg.b)) { return; }
-    if (solids > 0u && longest > select(32u,2u,board) * cfg.b) { return; }
+    if (solids > 0u && longest > select(32u,2u,moving_face) * cfg.b) { return; }
     let b = a+span;
     let mid = a + span / 2u;
     let below = min(mid / ctl.vw, 8u * cfg.b) * ctl.vw;
