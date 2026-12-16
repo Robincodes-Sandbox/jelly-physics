@@ -259,3 +259,14 @@ comparison checks all sample indices, both raw and filtered marker
 counts and matched player positions. Keep the two sand runs in the
 page history before extracting the 24 water cases. GPU timings in
 these reports include extra draws.
+
+## Rank the original 99 non-timing cases
+
+Run `python3.12 tools/front-plane/non-timing.py target/w9complete` with
+the original 2b754dd1 recording. The program checks the embedded viewer
+hash against Git. It keeps every triggered rule per case, verifies the
+motion peak and records the largest category by cumulative missing
+samples. The geometric and material classifications come from the
+earlier paths and grains studies. Run
+`python3.12 tools/front-plane/non-timing.py target/w10matrix ad107f4f`
+for the later comparison saved separately in current.json.

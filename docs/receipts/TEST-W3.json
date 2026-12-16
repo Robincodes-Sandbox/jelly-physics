@@ -2248,5 +2248,96 @@
         "rawStrands": 2097
       }
     }
+  },
+  "failureRanking": {
+    "gallery": "non-timing/",
+    "data": "non-timing/cases.json",
+    "commit": "2b754dd1",
+    "hash": "a1f8a31465709f5194a8f457135fa068d2ffa5af17c9a8e250220a23e8baea1c",
+    "cases": 99,
+    "hits": 129,
+    "rules": {
+      "motion": 54,
+      "flux": 43,
+      "residence": 16,
+      "mass": 9,
+      "phase": 6,
+      "colour": 1
+    },
+    "scenarios": {
+      "flow": 44,
+      "move": 18,
+      "through": 18,
+      "change": 9,
+      "pour": 8,
+      "bank": 1,
+      "contact": 1
+    },
+    "overlap": {
+      "motion": 45,
+      "flux": 18,
+      "flux + residence": 16,
+      "flux + motion": 9,
+      "mass + phase": 5,
+      "mass": 4,
+      "colour": 1,
+      "phase": 1
+    },
+    "mainGap": {
+      "enclosed": 24,
+      "translucent": 11,
+      "open": 10,
+      "detached": 9
+    },
+    "lowFlux": {
+      "cohesive": 35,
+      "viscous": 4,
+      "oobleck": 4
+    },
+    "current": {
+      "data": "non-timing/current.json",
+      "commit": "ad107f4f",
+      "hash": "6788629d5906aef445aaede067d2745cb18dfe1d413e033caecf1d9a1e0cecdf",
+      "cases": 99,
+      "hits": 129,
+      "rules": {
+        "motion": 53,
+        "flux": 43,
+        "residence": 16,
+        "mass": 9,
+        "phase": 7,
+        "colour": 1
+      },
+      "scenarios": {
+        "flow": 44,
+        "through": 20,
+        "move": 15,
+        "change": 9,
+        "pour": 8,
+        "contact": 2,
+        "bank": 1
+      },
+      "overlap": {
+        "motion": 44,
+        "flux": 18,
+        "flux + residence": 16,
+        "flux + motion": 9,
+        "mass + phase": 5,
+        "mass": 4,
+        "phase": 2,
+        "colour": 1
+      },
+      "mainGap": {
+        "enclosed": 25,
+        "open": 11,
+        "detached": 9,
+        "translucent": 8
+      },
+      "lowFlux": {
+        "cohesive": 35,
+        "viscous": 4,
+        "oobleck": 4
+      }
+    }
   }
 }

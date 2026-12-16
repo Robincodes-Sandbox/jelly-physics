@@ -1,3 +1,17 @@
+# W3 real hollows and moving water · 16 December 2026
+
+Controls only, no deployment. 822cd4fa compares 07684bfe and 2b754dd1
+for the baked bean pulse. No centre under the disappearing strips,
+no blank 3 by 3 particle neighbourhood in either 5,904-frame sweep.
+The 0164 immersion fix ad107f4f limits the air gap at a passing sprite.
+3157ad80 records the full rerun. Moving water 9,194 to 7,077 markers,
+including the runner 6,500 to 3,960. Full W3 173,715 to 169,559.
+All 495 native tests passed, seven ignored. Viewer, volume and depth
+checks passed. W3 still WRONG with 99 cases outside timing. See
+http://127.0.0.1:8796/b/controls/w3/non-timing/ for both rankings,
+overlap and changed keys. The exit trough remains visible. Leave
+cohesive and viscous judgments for Robin and timing for idle #470.
+
 # W3 vessel pulses, stride and motion attribution · 16 December 2026
 
 Controls only. No deploy. Ranked inspector replays in w3/sources/ at
