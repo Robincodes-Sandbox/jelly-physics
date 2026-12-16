@@ -1,0 +1,81 @@
+{
+  "stage": "boundaries",
+  "sha": "4a3d7157974f58292af6652731e177f0e73d477f5c5b8597c2a9989aadccb1a6",
+  "runs": 1260,
+  "nonTiming": 128,
+  "flags": "boundaries/flags.json",
+  "groups": {
+    "identity": [
+      0,
+      138
+    ],
+    "mass": [
+      20,
+      1248
+    ],
+    "safety": [
+      0,
+      1248
+    ],
+    "thickness": [
+      0,
+      470
+    ],
+    "surface": [
+      0,
+      446
+    ],
+    "colour": [
+      1,
+      266
+    ],
+    "flux": [
+      57,
+      212
+    ],
+    "residence": [
+      20,
+      212
+    ],
+    "drain": [
+      0,
+      82
+    ],
+    "layer": [
+      0,
+      22
+    ],
+    "phase": [
+      7,
+      26
+    ],
+    "motion": [
+      60,
+      278
+    ],
+    "state": [
+      0,
+      114
+    ],
+    "mirror": [
+      0,
+      228
+    ],
+    "density": [
+      0,
+      1248
+    ],
+    "variants": [
+      0,
+      12
+    ],
+    "lake": [
+      0,
+      76
+    ],
+    "fuzz": [
+      0,
+      64
+    ]
+  }
+}
