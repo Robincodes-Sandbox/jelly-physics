@@ -1,0 +1,117 @@
+{
+  "flux": {
+    "n": 57,
+    "before": {
+      "below": 57
+    },
+    "after": {
+      "below": 57
+    },
+    "split": {
+      "a": 0,
+      "b": 57
+    },
+    "groups": {
+      "granular": 41,
+      "viscous": 4,
+      "cohesive": 12
+    }
+  },
+  "residence": {
+    "n": 20,
+    "before": {
+      "below": 20
+    },
+    "after": {
+      "below": 20
+    },
+    "split": {
+      "a": 0,
+      "b": 20
+    },
+    "groups": {
+      "viscous": 2,
+      "granular": 14,
+      "cohesive": 4
+    }
+  },
+  "runny": {
+    "n": 80,
+    "before": {
+      "pass": 76,
+      "below": 4
+    },
+    "after": {
+      "pass": 80
+    }
+  },
+  "cohesive": {
+    "n": 36,
+    "before": {
+      "pass": 10,
+      "below": 26
+    },
+    "after": {
+      "pass": 10,
+      "below": 26
+    }
+  },
+  "viscous": {
+    "n": 16,
+    "before": {
+      "below": 12,
+      "pass": 4
+    },
+    "after": {
+      "below": 12,
+      "pass": 4
+    }
+  },
+  "granular": {
+    "n": 80,
+    "before": {
+      "below": 68,
+      "pass": 12
+    },
+    "after": {
+      "below": 68,
+      "pass": 12
+    }
+  },
+  "all": {
+    "n": 212,
+    "before": {
+      "pass": 102,
+      "below": 110
+    },
+    "after": {
+      "pass": 106,
+      "below": 106
+    }
+  },
+  "samples": {
+    "opened": 8784,
+    "low": 8784,
+    "n": 8784
+  },
+  "originalSamples": {
+    "opened": 2388,
+    "low": 2388,
+    "n": 2388
+  },
+  "playerSamples": {
+    "opened": 1440,
+    "low": 1440,
+    "n": 1440
+  },
+  "afterFlags": {
+    "flux": 47,
+    "residence": 16
+  },
+  "fixes": [
+    "through-02-runner--1-2",
+    "through-02-runner-1-2",
+    "through-05-runner--1-2",
+    "through-05-runner-1-2"
+  ]
+}

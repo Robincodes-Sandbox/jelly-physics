@@ -70,3 +70,40 @@ python3.12 tools/front-plane/findings.py energy
 ```
 
 samples.mjs takes the original raw directory (with tick 0 screenshots), then the flow, boundary, wake, transfer and final sweeps. It reads the photographed bean patches and the full blob path at both densities. boundaries.mjs takes the wake and final screenshot directories (SHOTS=3,15,35), followed optionally by the original nested case and the two PREFIX=1 bean runs (SHOTS=0). The two geometry and motion shots use the same camera coordinates at HIGH. Rebuild the gallery HTML from tools/front-plane/{transfers,energy}.html when updating the measurements.
+
+## Passage and motion (#467 and #464)
+
+Use two locally served viewer roots. BEFORE is controls at 43598e4b with the
+52186183 GPU build. AFTER is the current player build. Use the current tools
+for both. The runner-only selection matches the page history on each side.
+The remaining 188 pulses have no player. Their code path is unchanged and
+the contact and raised pair is measured once. These jobs do not measure #470.
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1
+python3.12 tools/front-plane/routes.py
+export RECORD=1 SHOTS=0,6,9,15,25,26,32,33,35,59
+PATH_GRID=1 node tools/front-plane/run.mjs "$BEFORE" target/contact '^(flow|through)-'
+CONTRAST=clear node tools/front-plane/run.mjs "$BEFORE" target/raised '^(flow|through)-'
+PATH_GRID=1 node tools/front-plane/run.mjs "$BEFORE" target/old runner
+PATH_GRID=1 node tools/front-plane/run.mjs "$AFTER" target/player runner
+CONTRAST=clear node tools/front-plane/run.mjs "$AFTER" target/lift '^through-.*runner'
+node tools/front-plane/flanks.mjs target/contact
+python3.12 tools/front-plane/passage.py target/contact target/raised target/old target/player target/lift
+cp tools/front-plane/paths.html docs/receipts/TEST-W3/paths/index.html
+```
+
+The 57 keys come from energy/explained.json, including the 20 residence
+flags. Seed history can move a count across the old 25% cut. Preserve the
+original gain and the replay gain. The added check rejects any connected
+runny case below half of the raised peak downstream gain. The original
+W3 judge and its empty-lane reference are unchanged.
+
+In paths/grids.json.gz each key holds an ordered series of downstream,
+raised, inside, visible and empty-lane counts. Each distinct grid records
+the ticks that used it. Rows start at the bottom. Runs are [start, end,
+bits] in row-major order, end exclusive. Bit 1 marks a pressure stop,
+2 an owner with a connected half section, 4 a native pixel stop. Route
+points are cell coordinates at direction changes. Each pressure cell is
+two native pixels wide. Shortest paths use only faces. A path within the
+launch height also proves a path in the unrestricted grid.

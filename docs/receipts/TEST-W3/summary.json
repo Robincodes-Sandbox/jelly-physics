@@ -1306,5 +1306,228 @@
       "idleSamples": 180,
       "status": "Host busy. Standalone times excluded."
     }
+  },
+  "paths": {
+    "commit": "eaa0fa05",
+    "baseline": "43598e4b",
+    "sha": "22cc19e17949a16254260e524457eea31f7edc84caad0261fd288c45108a8ba1",
+    "verdict": "WRONG",
+    "headline": "All 80 runny pulses clear half the raised control. All 57 original low-flow setups have open paths and remain below half.",
+    "scope": "212 paired pulses. Both builds replayed all 138 player setups including 24 pulses, with 24 matched raised controls per build. The other 188 pairs are unchanged non-player scenes measured once.",
+    "splitRule": "a = blocked in every frame. b = open path and peak downstream gain below 50% of the raised pulse. Residence is a subset of flux.",
+    "geometry": "Face neighbours on the pressure grid. Exclude full stops and cells containing even one stopped pixel. Keep connected half sections. All paths fit below the top of the launch band.",
+    "controls": "W3 still uses a separate 25% empty-lane rule with visibility. The targeted replay leaves 47 original-rule flux and 16 residence flags. One LOW honey replay reached the old threshold before the fix. Archived keys are preserved.",
+    "totals": {
+      "flux": {
+        "n": 57,
+        "before": {
+          "below": 57
+        },
+        "after": {
+          "below": 57
+        },
+        "split": {
+          "a": 0,
+          "b": 57
+        },
+        "groups": {
+          "granular": 41,
+          "viscous": 4,
+          "cohesive": 12
+        }
+      },
+      "residence": {
+        "n": 20,
+        "before": {
+          "below": 20
+        },
+        "after": {
+          "below": 20
+        },
+        "split": {
+          "a": 0,
+          "b": 20
+        },
+        "groups": {
+          "viscous": 2,
+          "granular": 14,
+          "cohesive": 4
+        }
+      },
+      "runny": {
+        "n": 80,
+        "before": {
+          "pass": 76,
+          "below": 4
+        },
+        "after": {
+          "pass": 80
+        }
+      },
+      "cohesive": {
+        "n": 36,
+        "before": {
+          "pass": 10,
+          "below": 26
+        },
+        "after": {
+          "pass": 10,
+          "below": 26
+        }
+      },
+      "viscous": {
+        "n": 16,
+        "before": {
+          "below": 12,
+          "pass": 4
+        },
+        "after": {
+          "below": 12,
+          "pass": 4
+        }
+      },
+      "granular": {
+        "n": 80,
+        "before": {
+          "below": 68,
+          "pass": 12
+        },
+        "after": {
+          "below": 68,
+          "pass": 12
+        }
+      },
+      "all": {
+        "n": 212,
+        "before": {
+          "pass": 102,
+          "below": 110
+        },
+        "after": {
+          "pass": 106,
+          "below": 106
+        }
+      },
+      "samples": {
+        "opened": 8784,
+        "low": 8784,
+        "n": 8784
+      },
+      "originalSamples": {
+        "opened": 2388,
+        "low": 2388,
+        "n": 2388
+      },
+      "playerSamples": {
+        "opened": 1440,
+        "low": 1440,
+        "n": 1440
+      },
+      "afterFlags": {
+        "flux": 47,
+        "residence": 16
+      },
+      "fixes": [
+        "through-02-runner--1-2",
+        "through-02-runner-1-2",
+        "through-05-runner--1-2",
+        "through-05-runner-1-2"
+      ]
+    },
+    "highPlayer": {
+      "through-02-runner--1-2": [
+        1101,
+        1421,
+        2400
+      ],
+      "through-02-runner-1-2": [
+        1129,
+        1450,
+        2400
+      ],
+      "through-05-runner--1-2": [
+        1081,
+        1444,
+        2400
+      ],
+      "through-05-runner-1-2": [
+        1067,
+        1459,
+        2400
+      ]
+    },
+    "cohesive": "Below half across 12 each: honey 8, jelly 6, oobleck 12. Oobleck grouped by request despite low base viscosity. The sand pulse uses dry sand. No separate wet sand case.",
+    "motion": {
+      "originalFlags": 58,
+      "frames": [
+        {
+          "key": "flow-26-vessel-1-2",
+          "t": 25,
+          "missing": 837,
+          "supported": 1240,
+          "d": 2,
+          "file": "flow-26-vessel-1-2-25.png",
+          "air": 961,
+          "inside": 837,
+          "outside": 0
+        },
+        {
+          "key": "flow-26-vessel--1-2",
+          "t": 25,
+          "missing": 775,
+          "supported": 1120,
+          "d": 2,
+          "file": "flow-26-vessel--1-2-25.png",
+          "air": 961,
+          "inside": 775,
+          "outside": 0
+        },
+        {
+          "key": "flow-26-vessel--1-2",
+          "t": 26,
+          "missing": 744,
+          "supported": 1040,
+          "d": 2,
+          "file": "flow-26-vessel--1-2-26.png",
+          "air": 961,
+          "inside": 744,
+          "outside": 0
+        }
+      ],
+      "finding": "Visible sealed interior. Zero flagged pixels outside it on the top three frames. Other flags stay open."
+    },
+    "other": "Both 138-case runner selections flagged 17 motion setups and one unchanged opaque pixel on LOW creamed corn. See player.json for changes of key.",
+    "verification": {
+      "native": {
+        "passed": 490,
+        "failed": 0,
+        "ignored": 7
+      },
+      "viewer": [
+        "viewer",
+        "volume",
+        "depth-visual",
+        "close-plane",
+        "upload",
+        "gelatin",
+        "workshop-motion",
+        "chamber-level",
+        "chamber-flow"
+      ],
+      "wadeSeamPx": [
+        3.09,
+        3.03
+      ],
+      "wadeLimitPx": 6
+    },
+    "timing": "No #470 rerun or timing verdict in this pass.",
+    "evidence": [
+      "paths/index.html",
+      "paths/cases.json",
+      "paths/grids.json.gz",
+      "paths/totals.json",
+      "paths/flanks.json",
+      "paths/player.json"
+    ]
   }
 }

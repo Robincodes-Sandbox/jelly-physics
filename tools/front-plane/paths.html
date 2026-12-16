@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jelly Physics / Flow past objects</title>
+<style>
+*{box-sizing:border-box}body{background:#10151b;color:#ecf2f6;font:16px/1.5 system-ui;margin:auto;max-width:1180px;padding:25px 4vw 90px}
+a,button{color:#89d9f5}nav,small,select,table,code,figcaption,label{font:14px/1.55 ui-monospace,monospace}
+nav{display:flex;flex-wrap:wrap;gap:15px;border-bottom:1px solid #394554;padding-bottom:16px}
+h1{font-size:clamp(34px,5vw,60px);letter-spacing:-.05em;line-height:1.05;margin:36px 0 18px}
+h2{border-top:1px solid #394554;padding-top:24px;margin:40px 0 8px}
+p{max-width:82ch;color:#bfced9}strong,.good{color:#88e4bf}.bad{color:#ffbe87}
+.wrap{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}
+td,th{border-bottom:1px solid #2d3944;padding:7px 15px 7px 0}
+button{background:transparent;border:0;cursor:pointer;text-decoration:underline;font:inherit;padding:0}
+select,input,code{background:#1a2833;color:#ecf2f6;border:1px solid #384c5b;padding:8px;max-width:100%}
+select{width:100%}code{display:block;overflow-wrap:anywhere}figure{margin:0}figcaption,small,label{color:#b5c8d4}
+img,canvas{width:100%;display:block;image-rendering:pixelated;background:#304053}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}canvas{background:#19222d}
+input[type=range]{width:100%;accent-color:#88e4bf}#detail{scroll-margin-top:18px}
+@media(max-width:650px){.strip,.two{grid-template-columns:1fr}td,th{padding-right:9px}}
+</style>
+<nav><b>JELLY PHYSICS / W3</b><a href="../">Report</a><a href="../../?setup=@workshop">Play</a><a href="#motion">Worst motion frames</a><a href="#list">All pulses</a><a href="cases.json">Numbers</a><a href="player.json">Player flags</a><a href="grids.json.gz">Grids and traces</a></nav>
+<h1>Flow past objects</h1>
+<p id="overview"></p><p id="result"></p>
+<div class="wrap"><table><thead><tr><th>HIGH player</th><th>Before</th><th>After</th><th>Raised</th></tr></thead><tbody id="fixes"></tbody></table></div>
+<p>The pressure grid used to put solid bars across the player. The torso now shares a connected half-depth with the flow. The boots retain their contact with the ground. A rectangular fill also occupies the available space in front of the torso.</p>
+<section id="detail">
+<label>Inspect a pulse <select id="pick"></select></label>
+<p id="numbers"></p><div id="shots"></div>
+<details open><summary>Inspect the collision grid and the downstream count</summary>
+<p>Grey cells stop the pressure solve or at least one particle pixel. Blue cells are half open. The green line follows face neighbours from the leading edge of the pulse to its mirror across the object. The search first stays below the top of the pulse, then allows a climb anywhere in the tank.</p>
+<label id="when" for="tick"></label><input id="tick" type="range" min="0">
+<div class="two" id="maps"></div>
+</details>
+<small id="meta"></small>
+</section>
+<h2 id="motion">The three largest flank deficits</h2>
+<p>Yes, a player can see the square hole. It is the sealed interior of the vessel. All three frames show loose soil spilling over the roof. The wide empty square stays put when the flow reverses. Small wedges of air also appear beside the falling soil. None of the flagged pixels are in those wedges.</p>
+<div class="strip" id="worst"></div>
+<p>The original test expects an opaque middle wherever both sides are covered. A four-way flood fill from the centre of each screenshot finds a 31 × 31 transparent region bounded by the inner walls. These are the three highest frame counts across 58 flagged setups. Two are consecutive frames of the same run. This check does not clear the other motion flags.</p>
+<h2 id="list">Compare all 212 pulses</h2>
+<p>Of the original 57, 41 are grains, four are tar or molten glass, and 12 are honey, jelly or oobleck. The 20 residence flags split into 14 grains, two tar and four oobleck. All 20 had an open route.</p>
+<p>Across both directions and both densities, 8 of 12 honey, 6 of 12 jelly and all 12 oobleck runs fell below half. Oobleck never crossed the chamber. Honey and jelly cleared half in every vessel run.</p>
+<p>Downstream gain is the highest count beyond the exit minus the initial count. Compare with an identical pulse raised clear of the object. Orange marks results below 50%. The retained W3 flux rule uses 25% of an empty lane and a visibility check. Residence flags overlap flux. A low ratio with an open route stays available for review.</p>
+<p>Runny means a liquid with base viscosity below honey (29.6 Pa·s), except oobleck, grouped with honey and jelly for review. Sand is the catalogue grain. There is no separate wet sand material in these pulses. Exit counts describe physical transit, independent of the front layer.</p>
+<div class="two"><label>Show<select id="filter"><option value="flag">Original flux and residence</option><option value="cohesive">Cohesive materials</option><option value="runny">Runny liquids</option><option value="granular">Grains</option><option value="viscous">Other thick liquids</option><option value="below">Still below half</option><option value="all">Everything</option></select></label>
+<label>Find material or setup<br><input type="search" id="q"></label></div>
+<p id="count"></p><div class="wrap"><table><thead><tr><th>Frames</th><th>Original</th><th>Path / ticks</th><th>Before</th><th>Now</th><th>Raised</th><th>Now %</th><th>First exit</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script type="module">
+const get=id=>document.getElementById(id),json=f=>fetch(f+'.json').then(r=>r.json());
+const [data,t,flanks]=await Promise.all(['cases','totals','flanks'].map(json));
+const zip=await fetch('grids.json.gz').then(r=>r.arrayBuffer());
+const raw=new Uint8Array(zip),stream=new Blob([raw]).stream();
+const grids=await new Response(raw[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream).json();
+const label=v=>v.material+' / '+v.shape+' '+(v.side>0?'→':'←')+' '+(v.d===2?'HIGH':'LOW');
+const pct=r=>(100*r.gain/r.raised).toFixed(1)+'%';
+const cell=(v)=>'<td>'+v+'</td>';
+const link=k=>'<button data-key="'+k+'">'+label(data[k])+'</button>';
+const values=r=>r.gain+' ('+pct(r)+')';
+const fig=(file,caption)=>'<figure><a href="'+file+'"><img src="'+file+'" alt="'+caption+'"></a><figcaption>'+caption+'</figcaption></figure>';
+get('overview').innerHTML='<strong>0 dams.</strong> All 57 original flux cases, including all 20 residence cases, had an open path below the launch height on every one of '+t.originalSamples.n+' frames. All 57 were below half of the raised control. '+t.flux.after.below+' remain below half.';
+get('result').innerHTML='Testing all 212 setups caught four more cases. <strong>'+t.runny.after.pass+' of '+t.runny.n+' runny pulses now pass.</strong> '+t.cohesive.after.below+' of '+t.cohesive.n+' cohesive pulses still fall below half. <a href="#list" id="cohesive">Review the cohesive cases</a>.';
+get('fixes').innerHTML=t.fixes.map(k=>{const v=data[k];return '<tr>'+[link(k),values(v.before),values(v.after),v.after.raised].map(cell).join('')+'</tr>'}).join('');
+get('worst').innerHTML=flanks.map(f=>fig(f.file,(data[f.key].side>0?'→':'←')+' t'+f.t+' · '+f.inside+' inside · '+f.outside+' outside')).join('');
+const pick=get('pick'),tick=get('tick');
+for(const [key,v] of Object.entries(data))pick.add(new Option(label(v),key));
+function map(){
+ const k=pick.value,v=data[k],t=+tick.value;
+ get('when').textContent='Frame '+t+' of 0–'+tick.max;
+ get('maps').replaceChildren();
+ for(const side of ['before','after']){
+  const raw=grids[k][side];if(!raw)continue;
+  const g=raw.masks.find(m=>m.ticks.includes(t));
+  const fig=document.createElement('figure'),canvas=document.createElement('canvas');
+  canvas.width=g.w*4;canvas.height=g.h*4;
+  const ctx=canvas.getContext('2d');
+  for(const [a,b,bits]of g.runs){
+   ctx.fillStyle=bits&5?'#8898a5':'#387eae';
+   for(let j=a;j<b;j++)ctx.fillRect(j%g.w*4,(g.h-1-Math.floor(j/g.w))*4,4,4);
+  }
+  ctx.beginPath();ctx.strokeStyle='#6fffc6';ctx.lineWidth=3;
+  for(const [x,y]of g.route)ctx.lineTo(4*x+2,4*(g.h-1-y)+2);
+  ctx.stroke();fig.append(canvas);
+  const caption=document.createElement('figcaption');
+  caption.textContent=(v.after?side:'contact')+' · '+raw.past[t]+' past / '+raw.raised[t]+' raised · '+raw.inside[t]+' inside';
+  fig.append(caption);get('maps').append(fig);
+ }
+}
+function show(k,scroll){
+ pick.value=k;
+ const v=data[k],r=v.after||v.before;
+ get('numbers').textContent=(v.flags.join(' + ')||'Extended comparison')+' · '+(v.after?values(v.before)+' → ':'')+values(r)+' of '+r.raised+' raised · path on '+r.opened+'/'+r.n+' frames.';
+ const strip=(files,title)=>'<div class="strip">'+files.map((f,i)=>fig(f,title+' · t'+v.ticks[i])).join('')+'</div>';
+ get('shots').innerHTML=strip(v.images.before,v.after?'Before':'Contact')+(v.after?strip(v.images.after,'After'):'')+'<details><summary>Raised control at t'+v.ticks.at(-1)+'</summary><div class="two">'+fig(v.images.raised[0],v.after?'Before':'Raised')+(v.after?fig(v.images.control[0],'After'):'')+'</div></details>';
+ get('meta').textContent=k+' · '+(v.mu==null?'grain':v.mu+' Pa·s'+(v.sheared==null?'':' → '+v.sheared+' under shear'))+' · '+(v.after?'matched player replays':'unchanged obstacle, one paired measurement')+(v.original==null?'':' · archived gain '+v.original);
+ tick.max=r.n-1;tick.value=v.ticks[1];map();
+ if(scroll){history.replaceState(null,'','#'+k);get('detail').scrollIntoView()}
+}
+function list(){
+ const f=get('filter').value,q=get('q').value.toLowerCase();
+ const rows=Object.entries(data).filter(([k,v])=>(f==='all'||f==='flag'&&v.flags.length||f===v.group||f==='below'&&(v.after||v.before).outcome==='below')&&(k+' '+label(v)).toLowerCase().includes(q));
+ get('count').textContent=rows.length+' matching setups';
+ get('rows').innerHTML=rows.map(([k,v])=>{
+  const a=v.before,b=v.after||a;
+  return '<tr>'+[link(k),v.flags.join(' + ')||'—',a.opened+' / '+a.n,a.gain,b.gain,b.raised,'<span class="'+(b.outcome==='below'?'bad':'good')+'">'+pct(b)+'</span>',b.firstExit??'none'].map(cell).join('')+'</tr>';
+ }).join('');
+}
+get('filter').onchange=get('q').oninput=list;
+get('cohesive').onclick=()=>{get('filter').value='cohesive';get('q').value='';list()};
+pick.onchange=()=>show(pick.value,true);tick.oninput=map;
+document.onclick=e=>{if(e.target.dataset.key)show(e.target.dataset.key,true)};
+const hash=location.hash.slice(1);
+if(hash==='cohesive')get('filter').value='cohesive';
+list();show(data[hash]?hash:t.fixes[0],!!data[hash]);
+if(hash==='cohesive')get('list').scrollIntoView();
+if(hash==='motion'||hash==='list')get(hash).scrollIntoView();
+</script></html>

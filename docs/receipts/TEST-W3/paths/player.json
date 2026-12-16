@@ -1,0 +1,483 @@
+{
+  "before": {
+    "bank-41-runner-1": {
+      "thickness": [
+        [
+          0,
+          0,
+          1,
+          116,
+          2
+        ]
+      ]
+    },
+    "pour-02-runner-onto-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          20,
+          140
+        ]
+      ]
+    },
+    "pour-03-runner-onto-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          16,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-walk-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-walk-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          6,
+          960
+        ]
+      ]
+    },
+    "move-02-runner-run-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          5,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-run-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          960
+        ]
+      ]
+    },
+    "move-02-runner-jump-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          6,
+          360
+        ]
+      ]
+    },
+    "move-02-runner-jump-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          172,
+          1160
+        ]
+      ]
+    },
+    "move-02-runner-land-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          300
+        ]
+      ]
+    },
+    "move-02-runner-land-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          7,
+          1120
+        ]
+      ]
+    },
+    "move-02-runner-exit-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          17,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-exit-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          219,
+          960
+        ]
+      ]
+    },
+    "through-02-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          600
+        ]
+      ]
+    },
+    "through-05-runner--1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          6,
+          440
+        ]
+      ]
+    },
+    "through-05-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          8,
+          720
+        ]
+      ]
+    },
+    "through-03-runner--1-1": {
+      "flux": [
+        [
+          0,
+          317,
+          60
+        ]
+      ],
+      "residence": [
+        [
+          null,
+          169,
+          128,
+          600
+        ]
+      ]
+    },
+    "through-03-runner--1-2": {
+      "flux": [
+        [
+          22,
+          1263,
+          60
+        ]
+      ]
+    },
+    "through-03-runner-1-1": {
+      "flux": [
+        [
+          0,
+          316,
+          60
+        ]
+      ],
+      "residence": [
+        [
+          null,
+          213,
+          129,
+          600
+        ]
+      ]
+    },
+    "through-03-runner-1-2": {
+      "flux": [
+        [
+          38,
+          1266,
+          60
+        ]
+      ]
+    },
+    "through-15-runner--1-1": {
+      "flux": [
+        [
+          88,
+          384,
+          60
+        ]
+      ]
+    },
+    "through-15-runner--1-2": {
+      "flux": [
+        [
+          225,
+          1476,
+          60
+        ]
+      ]
+    },
+    "through-15-runner-1-2": {
+      "flux": [
+        [
+          303,
+          1475,
+          60
+        ]
+      ]
+    },
+    "through-54-runner--1-1": {
+      "flux": [
+        [
+          53,
+          327,
+          60
+        ]
+      ]
+    },
+    "through-54-runner--1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          320
+        ]
+      ]
+    },
+    "through-54-runner-1-1": {
+      "flux": [
+        [
+          45,
+          327,
+          60
+        ]
+      ]
+    },
+    "through-54-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          440
+        ]
+      ]
+    },
+    "through-28-runner--1-2": {
+      "flux": [
+        [
+          0,
+          176,
+          60
+        ]
+      ],
+      "residence": [
+        [
+          null,
+          670,
+          602,
+          2400
+        ]
+      ]
+    },
+    "through-28-runner-1-2": {
+      "flux": [
+        [
+          0,
+          141,
+          60
+        ]
+      ],
+      "residence": [
+        [
+          null,
+          635,
+          631,
+          2400
+        ]
+      ]
+    }
+  },
+  "after": {
+    "bank-41-runner-1": {
+      "thickness": [
+        [
+          0,
+          0,
+          1,
+          116,
+          2
+        ]
+      ]
+    },
+    "move-02-runner-walk-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-walk-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          11,
+          960
+        ]
+      ]
+    },
+    "move-02-runner-run-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-run-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          960
+        ]
+      ]
+    },
+    "move-02-runner-jump-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          260
+        ]
+      ]
+    },
+    "move-02-runner-jump-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          136,
+          1040
+        ]
+      ]
+    },
+    "move-02-runner-land-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          6,
+          1080
+        ]
+      ]
+    },
+    "move-02-runner-exit-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          240
+        ]
+      ]
+    },
+    "move-02-runner-exit-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          297,
+          960
+        ]
+      ]
+    },
+    "through-02-runner--1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          5,
+          440
+        ]
+      ]
+    },
+    "through-02-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          2,
+          480
+        ]
+      ]
+    },
+    "through-05-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          7,
+          480
+        ]
+      ]
+    },
+    "through-03-runner--1-1": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          100
+        ]
+      ]
+    },
+    "through-03-runner-1-1": {
+      "flux": [
+        [
+          50,
+          316,
+          60
+        ]
+      ]
+    },
+    "through-03-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          480
+        ]
+      ]
+    },
+    "through-15-runner--1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          8,
+          600
+        ]
+      ]
+    },
+    "through-15-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          3,
+          600
+        ]
+      ]
+    },
+    "through-54-runner-1-2": {
+      "motion": [
+        [
+          "missing under flanks",
+          1,
+          520
+        ]
+      ]
+    },
+    "through-28-runner--1-2": {
+      "flux": [
+        [
+          25,
+          177,
+          60
+        ]
+      ]
+    }
+  }
+}

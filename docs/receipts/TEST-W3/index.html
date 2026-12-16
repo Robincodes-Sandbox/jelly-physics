@@ -18,6 +18,8 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 </style>
 <nav><b>JELLY PHYSICS / W3</b><a href="../?setup=@chamber">Play</a><a href="transport/">Flow and contact</a><a href="coverage/">Moving edges</a><a href="timing/">Timing</a><a href="transfers/">Mass</a><a href="energy/">Energy and motion</a><a href="#lab">Lake runs</a><a href="#pairs">Comparisons</a><a href="#issues">Findings</a><a href="#checks">Checklist</a><a href="#replay">Replay</a></nav>
 <h1>Inside a water tank</h1>
+<p><strong>Flow recheck</strong> · <a href="paths/">Grid paths and before/after frames</a> · <a href="paths/#cohesive">Cohesive materials</a> · <a href="paths/#motion">Three worst motion frames</a></p>
+<p id="pathStatus"></p>
 <section id="latest" hidden>
 <div class="mono bad" id="verdict"></div>
 <p id="now"></p><p><a id="disposition">All original flags by setup and rule</a> · <a id="series1">Latest LOW series</a> · <a id="series2">Latest HIGH series</a></p>
@@ -59,6 +61,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 const el=id=>document.getElementById(id),get=async name=>(await fetch(name+'.json')).json();
 const [v,lakes,all]=await Promise.all(['summary','lakes','results'].map(get));
 if(v.latest){
+ if(v.paths)el('pathStatus').textContent=v.paths.headline+' The full sweep below predates this targeted replay.';
  const a=v.latest,details=await get(a.stage+'/explained');
  el('latest').hidden=false;
  el('disposition').href=a.evidence.baseline;
