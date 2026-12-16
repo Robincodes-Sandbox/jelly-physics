@@ -98,6 +98,14 @@ function check(run,items){
       if(m==='oil')test('lake',a.find(f=>f.t===300)?.cube?.immersion<1,['oil',stats.immersion]);
     }
     if(c.side)test('lake',stats.flux*c.side>0,['current reversed or blocked',stats.flux,c.side]);
+    if(z.t>300&&!c.side){
+      const since=a.filter(f=>f.t>=300);
+      const crest=since.reduce((best,f)=>f.energy>best.energy?f:best);
+      const rise=(crest.energy-since[0].energy)/first.energy;
+      stats.recovery=round((z.energy-since[0].energy)/first.energy);
+      stats.peakRecovery=round(rise);
+      test('lake',rise<=.01,['recovery after 5 s',stats.peakRecovery,crest.t]);
+    }
     test('lake',stats.gain<=.01,['late mechanical gain',stats.gain]);
     return result;
   }

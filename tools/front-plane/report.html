@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jelly Physics / Material experiments</title>
+<style>
+*{box-sizing:border-box}body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1130px;padding:2vw 4vw 6em}
+a{color:#80dbed;text-underline-offset:.22em}nav,small,label,code,select,input,summary,th,.mono{font:14px/1.5 ui-monospace,monospace}
+nav{display:flex;gap:18px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #394554}
+h1{font-size:clamp(32px,5vw,64px);line-height:1.05;letter-spacing:-.05em;margin:42px 0 16px}
+h2{font-size:26px;letter-spacing:-.025em;border-top:1px solid #41505b;padding-top:20px;margin-top:48px}
+p,li{color:#bed0d9;max-width:80ch}strong,.good{color:#83e2c1}.bad{color:#ffb477}
+select,input,pre,code{background:#1b2531;padding:10px;color:#edf3f5;border:1px solid #425266;max-width:100%}
+select{width:100%;margin:7px 0}code{display:block;overflow-wrap:anywhere;user-select:all}pre{white-space:pre-wrap}
+figure{margin:0}img{display:block;width:100%;image-rendering:pixelated;background:#202e3c}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:26px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:9px 0}small{color:#b0c4d1}summary{cursor:pointer;padding:12px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;border-bottom:1px solid #32404c;padding:8px 8px 8px 0;vertical-align:top}
+.wrap{overflow:auto}svg{background:#17212b;width:100%;display:block;margin-top:14px}input[type=range]{width:100%;accent-color:#80dbed}
+</style>
+<nav><b>JELLY PHYSICS / W3</b><a href="../?setup=@chamber">Play</a><a href="#lab">Lake runs</a><a href="#pairs">Comparisons</a><a href="#issues">Findings</a><a href="#checks">Checklist</a><a href="#replay">Replay</a></nav>
+<h1>Inside a water tank</h1>
+<div class="mono bad" id="status">Loading measurements</div>
+<p>In five seconds a lava cube now travels the last 15 px to the floor. An oil cube floats with its top above water. Water crosses a chamber from either side at 73–84% of the open control. A separate long run flags a 1.43% mechanical energy rebound as the large oil cube rises.</p>
+<h2 id="lab">Lake experiments</h2>
+<label>Fill · size · layers from bottom to top · duration · density<select id="case"></select></label>
+<label>Measurement<select id="metric"></select></label>
+<svg viewBox="0 0 820 200" role="img" aria-label="Selected measurement over time" id="graph"></svg>
+<input type="range" id="cursor" min="0" aria-label="Sample number">
+<div class="mono" id="sample"></div><p id="result"></p><code id="cmd"></code>
+<p>Drag the time slider to inspect each five-tick sample. The floor is at y = 4 px. A ratio of 1 means the top is at the waterline. The energy subtotal omits stored strain, heat and slosh. A rise warrants investigation.</p>
+<h2 id="pairs">Before and after</h2>
+<p>Left is 203be9a3. Right is 44b2b665. Select a measurement for both raw runs. These are unlit canvas captures.</p><div class="grid" id="gallery"></div>
+<h2 id="issues">Open findings</h2>
+<div id="totals"></div>
+<table><thead><tr><th>Ticket</th><th>Cases</th><th>Observation and next check</th></tr></thead><tbody id="issuesTable"></tbody></table>
+<h2 id="checks">Recorded checks</h2>
+<p>Counts cover the standard sweep. The lake row also links the extended result. The full verdict includes both. Each check links to its thresholds and raw case IDs.</p>
+<table><thead><tr><th>Rule</th><th>Flags / runs</th><th>Threshold</th></tr></thead><tbody id="rules"></tbody></table>
+<h2 id="replay">Replay a case</h2>
+<label>Filter by material, ticket number or name <input type="search" id="filter" placeholder="water"></label>
+<select id="pick" aria-label="Test case"></select>
+<code id="command"></code><details><summary>Measurements and recipe</summary><pre id="row"></pre></details>
+<p>Run from the controls worktree with the local viewer running on port 8796. Include both signs for mirror checks and both densities for comparison. Replays may vary with GPU scheduling.</p>
+<code>ARCHIVE=1 node tools/front-plane/run.mjs</code>
+<h2>Scope and evidence</h2>
+<div id="notes"></div>
+<nav><a href="summary.json">Receipt</a><a href="results.json">Verdicts</a><a href="lakes.json">Lake series</a><a href="oil-repeat.json">Oil repeat</a><a href="ticks-1.json.gz" download>LOW archive</a><a href="ticks-2.json.gz" download>HIGH archive</a></nav>
+<script type="module">
+const el=id=>document.getElementById(id),get=async name=>(await fetch(name+'.json')).json();
+const [v,lakes,all]=await Promise.all(['summary','lakes','results'].map(get));
+const ext=v.extended.filter(r=>Object.values(r.tests).some(t=>t.length)).length;
+el('status').textContent='WRONG   /   '+v.failed+' flags in '+v.runs+' runs   /   '+ext+' in '+v.extended.length+' extended runs';
+el('totals').innerHTML='<p>'+v.nonTiming+' standard cases flagged outside the timing check. '+v.groups.performance[0]+' exceeded the timing budget. Some failed both. Six open pulses did not cross.</p>';
+const quality=d=>d===1?'LOW':'HIGH';
+const name=r=>[r.c.shape==='none'?'Open':r.c.m+' '+[48,72,96][r.c.size]+' px',r.c.layers.join(' / '),r.c.side?(r.c.side>0?'from left':'from right'):'drop control',r.c.length/60+' s',quality(r.d)].join(' · ');
+const option=(x,i)=>'<option value="'+i+'">'+x+'</option>';
+el('case').innerHTML=lakes.map((r,i)=>option(name(r),i)).join('');
+el('case').value=lakes.findIndex(r=>r.extended&&r.c.m==='oil');
+const metrics={'Lower edge · px':f=>f.cube?.bottom,'Immersion · ratio':f=>f.cube?.immersion,'Energy subtotal · J':f=>f.energy,'Fluid kinetic · J':f=>f.K,'Cube kinetic · J':f=>f.cube?.K,'Peak fluid speed · m/s':f=>f.speed,'Bank difference · px':f=>f.tilt,'Centre speed · m/s':f=>f.vx,'Strain':f=>f.cube?.strain,'Particle count':f=>Object.values(f.count).reduce((a,b)=>a+b,0)};
+el('metric').innerHTML=Object.keys(metrics).map(option).join('');
+el('metric').value=2;
+const fmt=n=>n==null?'—':Number(n.toFixed(4));
+function chart(reset){
+ const r=lakes[el('case').value],a=r.frames,s=el('cursor');
+ s.max=a.length-1;
+ if(reset)s.value=s.max;
+ let series=a.map(Object.values(metrics)[el('metric').value]);
+ if(series[0]==null){el('metric').value=2;series=a.map(f=>f.energy)}
+ const i=Number(s.value),f=a[i],lo=Math.min(...series),hi=Math.max(...series),x=j=>104+j*690/s.max,y=n=>164-145*(n-lo)/(hi-lo||1);
+ el('graph').innerHTML='<g fill="#afc9d8" font-family="monospace" font-size="14"><text x="8" y="24">'+fmt(hi)+'</text><text x="8" y="165">'+fmt(lo)+'</text><text x="104" y="190">0 s</text><text x="754" y="190">'+fMax(a)+' s</text></g><path stroke="#556674" d="M104 19H794M104 164H794M'+x(i)+' 10V170"/><polyline fill="none" stroke="#7de1c5" stroke-width="2" points="'+series.map((n,j)=>x(j)+','+y(n)).join(' ')+'"/><circle cx="'+x(i)+'" cy="'+y(series[i])+'" r="5" fill="#ffb477"/>';
+ el('sample').textContent=(f.t/60).toFixed(2)+' s  /  '+fmt(series[i])+'  /  fluid K '+fmt(f.K)+' J  /  bottom '+fmt(f.cube?.bottom)+' px  /  immersion '+fmt(f.cube?.immersion);
+ el('result').textContent='Energy at start '+fmt(a[0].energy)+' J, at 5 s '+fmt(a[60].energy)+' J, at end '+fmt(a.at(-1).energy)+' J.';
+ el('cmd').textContent='DENSITY='+r.d+(r.extended?' LAKE_TICKS=1200':'')+' node tools/front-plane/run.mjs --replay '+r.c.key;
+}
+function fMax(a){return a.at(-1).t/60}
+el('cursor').oninput=el('metric').onchange=()=>chart(false);el('case').onchange=()=>chart(true);chart(true);
+el('gallery').innerHTML=v.gallery.map(g=>'<figure><b>'+g.title+'</b> <small>#'+g.id+' · '+g.commit+'</small><div class="pair">'+g.pair.map((p,i)=>'<div><img src="'+p.name+'" alt="'+g.title+(i?' after':' before')+'"><small>'+(i?'After ':'Before ')+p.value+'</small></div>').join('')+'</div><a href="pair-'+g.key+'.json">'+g.measure+'</a></figure>').join('');
+el('issuesTable').innerHTML=Object.entries(v.findings).map(([id,t])=>'<tr><td><a href="'+(id==473?'lakes':'issue-'+id)+'.json">#'+id+'</a></td><td>'+(v.counts[id]??'Long')+'</td><td>'+t+'</td></tr>').join('');
+el('rules').innerHTML=v.rules.map(([k,,,t])=>'<tr><td><a href="'+k+'.json">'+k+'</a></td><td class="'+(v.groups[k][0]||k==='lake'&&ext?'bad':'good')+'">'+v.groups[k].join(' / ')+(k==='lake'?' + '+ext+' / '+v.extended.length:'')+'</td><td>'+t+'</td></tr>').join('');
+el('notes').innerHTML=[...Object.values(v.gates),...v.limits].map(t=>'<p>'+t+'</p>').join('');
+all.sort((a,b)=>Number(!!b.issues.length)-Number(!!a.issues.length));
+function pick(){
+ const r=all[el('pick').value];
+ el('command').textContent=!r?'No match':!r.d?v.replay:'DENSITY='+r.d+' node tools/front-plane/run.mjs --replay '+(r.issues.length?r.key:r.c.key);
+ el('row').textContent=r?JSON.stringify(r,null,2):'';
+}
+function filter(){
+ const q=el('filter').value.toLowerCase();
+ el('pick').innerHTML=all.map((r,i)=>{const text=(r.issues.length?'#'+r.issues.join(' #'):'PASS')+' · '+(r.c.m||'')+' · '+r.key;return text.toLowerCase().includes(q)?option(text,i):''}).join('');
+ pick();
+}
+el('filter').oninput=filter;el('pick').onchange=pick;filter();
+</script></html>
