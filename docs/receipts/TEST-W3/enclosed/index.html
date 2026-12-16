@@ -15,21 +15,61 @@ table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-colla
 <nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
 <style>.shot{aspect-ratio:4.8;overflow:hidden;background:#0b121c}.shot img{transform:translateY(-64%)}td,th{white-space:nowrap}code{overflow-wrap:anywhere}p{max-width:82ch}.pink{color:#fc5994}.cyan{color:#47e6cb}</style>
 <style>.shot{aspect-ratio:4.1}.shot img{transform:translateY(-55%)}.pair img{image-rendering:pixelated}th,td{white-space:nowrap}</style>
+<style>.zoom{display:block;overflow:hidden;aspect-ratio:2.2;background:#10151b;border:1px solid #415268;margin-top:1em}.zoom img{width:320%;transform:translate(-34.375%,-71%)}#toggle{min-width:155px}#toggle[aria-pressed=false]{background:#c4d7e4}</style>
 <h1>Gaps in moving material</h1>
 <p>Each flagged case counts once. We sum missing pixels across its samples and assign the most common type. The original 54 flags come from 2b754dd1. The running wake fix ad107f4f is the starting point for this comparison.</p>
-<section><table><thead><tr id="head"><th>Most frequent cause</th><th>Original</th><th>Before</th></tr></thead><tbody id="counts"></tbody></table></section>
-<p>Enclosed means that two covered pixels were found above and two below within four play pixels. It includes real air pockets. Partial opacity counts as transparency. A dip has air above, a detached sheet has air underneath. <a href="split.json">All case keys, peak samples and category counts</a></p>
-<div id="result"></div>
+<section><table><thead><tr id="head"><th>Most frequent cause</th><th>Original</th><th>Before</th><th>After</th></tr></thead><tbody id="counts"></tbody></table></section>
+<p>Enclosed means that two covered pixels were found above and two below within four play pixels. It includes real air pockets. Partial opacity counts as transparency. A dip has air above, a detached sheet has air underneath. <a href="matrix.json">All case keys, peak samples and category counts</a></p>
+<h2 id="pair">Where the sand meets the floor</h2>
+<p>LOW · sand on a blob · sample 26 · tick 147 · 336 grains</p>
+<div class="controls"><button type="button" id="toggle" aria-pressed="true">Inspector on</button><small>Pink marks show where to inspect. Select a crop for the native frame.</small></div>
+<div class="pair">
+<figure><a class="zoom" href="sand-before-all.png"><img src="sand-before-all.png" alt="Sand partly covers the curved underside of a blob, with dark slits at the floor"></a><figcaption>Before · 14 enclosed pixels · 6 seams</figcaption></figure>
+<figure><a class="zoom" href="sand-after-all.png"><img src="sand-after-all.png" alt="Continuous sand foreground against the floor"></a><figcaption>After · 0 enclosed pixels · 0 seams</figcaption></figure>
+</div>
+<p>The foreground used to stop at the curve of the blob. It now takes colour from nearby material across small, bounded gaps. The dry-bank control still has zero false pixels. This pair uses one paused simulation with the two new render passes off and on. Both draws tested the same 20 supported pixels. Across the entire frame 36 clear pixels gained coverage and no occupied pixel changed. <a href="pair.json">Paired measurements</a></p>
+<details><summary>HIGH at the same sample still has a visible line</summary>
+<p>Here the blob sits above a wider opening. The pass closes small gaps at either side but leaves the long slit beneath it. Neither draw qualifies for the supported motion test at this instant. The inspector count rises from 32 to 53. <a href="sand-high-before-all.png">Before with inspector</a> · <a href="sand-high-after-all.png">After with inspector</a></p>
+<div class="pair"><figure><a class="zoom high" href="sand-high-before.png"><img src="sand-high-before.png" alt="Open space under the blob at high density"></a><figcaption>HIGH before</figcaption></figure>
+<figure><a class="zoom high" href="sand-high-after.png"><img src="sand-high-after.png" alt="A line under the blob remains after closing the side gaps"></a><figcaption>HIGH after</figcaption></figure></div></details>
+<h2>W3 inspector</h2>
+<p>Both builds ran the same 1,260 cases. Marker totals cover 24,966 frames across the 1,248 simulation runs. The remaining 12 cases exercise the viewer. Both totals exclude droplets. The extra draws make these runs unsuitable for timing.</p>
+<section><table><thead><tr><th>Measure</th><th>Before</th><th>After</th></tr></thead><tbody id="metrics"></tbody></table></section>
+<p id="cohort"></p><p>One new LOW motion flag concerns travel alone. The blob crawling on sand moved 0.935 px across and 0.5772 px vertically, below the one pixel minimum. The test threshold is unchanged.</p>
+<p><a href="markers.json.gz">Per-frame counts</a> in order of sample, seams, strands, raw seams and raw strands. Each sweep simulates independently, so individual flags can shift. The paused comparison above isolates the render change.</p>
 <h2 id="exit">The pool exit is a real trough</h2>
 <p>HIGH · sample 8 · simulation tick 935 · ad107f4f</p>
 <div class="pair"><figure><a href="exit.png"><div class="shot"><img alt="Player leaving the pool at the step" src="exit.png"></div></a><figcaption>Archived player frame</figcaption></figure>
 <figure><a href="exit-map.png"><div class="shot"><img alt="Empty space below the player, measured to both banks" src="exit-map.png"></div></a><figcaption><span class="cyan">Particle centres</span> · <span class="pink">limits of the opening</span></figcaption></figure></div>
 <p>The opening contains zero of 5,368 water centres. Starting below the boot, the measurement follows the transparent run out to both sides for each row from y 209 to 223. It covers 277 native pixels. At the floor the opening spans x 203 to 218. The image matches the <a href="../water-wake/">prior receipt</a> byte for byte. <a href="exit.json">Positions and row measurements</a></p>
+<p>The separate paused replay used a shorter scene sequence. The two renders leave the trough open for all 15 rows. At the edges the measured area changes from <a href="trough-before.png">281 pixels</a> to <a href="trough-after.png">264</a>. Both contain zero water centres. The 45 × 18 region under the vessel bank remains entirely clear <a href="bank-before.png">before</a> and <a href="bank-after.png">after</a>.</p>
 <script type="module">
 const el=k=>document.getElementById(k);
-const data=await fetch('split.json').then(x=>x.json());
-const stages=Object.values(data);
-for(const [k,label] of Object.entries({enclosed:'Enclosed gaps',translucent:'Transparency',open:'Surface dips',detached:'Detached sheets',total:'All motion flags'})){
+const data=await fetch('matrix.json').then(x=>x.json());
+const stages=[data.original,data.before,data.after];
+const fmt=n=>n.toLocaleString('en-GB');
+const toggle=el('toggle');
+toggle.onclick=()=>{
+ const on=toggle.getAttribute('aria-pressed')!=='true';
+ toggle.setAttribute('aria-pressed',String(on));
+ toggle.textContent='Inspector '+(on?'on':'off');
+ document.querySelectorAll('.zoom:not(.high)').forEach((a,i)=>{
+  a.href='sand-'+(i?'after':'before')+(on?'-all':'')+'.png';
+  a.firstElementChild.src=a.href;
+ });
+};
+for(const [label,get] of [
+ ['Seams',s=>s.counts.seams],['Strands',s=>s.counts.strands],
+ ['Total markers',s=>s.counts.seams+s.counts.strands],
+ ['Motion flags',s=>s.flags],['All cases failing outside timing',s=>s.nonTiming]
+]){
+ const r=el('metrics').insertRow();
+ r.insertCell().textContent=label;
+ for(const s of stages.slice(1))r.insertCell().textContent=fmt(get(s));
+}
+const {cleared,added,cohort}=data.changes;
+el('cohort').textContent='Across the same '+cohort.keys.length+' previously enclosed cases, enclosed pixels went from '+fmt(cohort.before)+' to '+fmt(cohort.after)+' across all samples. '+cohort.cleared.length+' of those cases cleared the entire motion test. Across all motion causes, '+cleared.length+' flags cleared and '+added.length+' appeared.';
+for(const [k,label] of Object.entries({enclosed:'Enclosed gaps',translucent:'Transparency',open:'Surface dips',detached:'Detached sheets',travel:'Travel only',total:'All motion flags'})){
  const r=el('counts').insertRow();r.insertCell().textContent=label;
  for(const s of stages)r.insertCell().textContent=k==='total'?s.flags:s.groups[k]??0;
 }

@@ -15,8 +15,11 @@ def audit(src,sha):
     for r in v['result']:
         if not r['tests'].get('motion'):
             continue
-        assert r['tests']['motion'][0][0]=='missing under flanks'
         key = r['key']
+        if not any(x[0]=='missing under flanks' for x in r['tests']['motion']):
+            groups['travel']+=1
+            rows[key]=dict(cause='travel',observations=r['tests']['motion'])
+            continue
         f = read(src/(key+'.json'))['frames']
         counts = Counter()
         for t in f:
@@ -41,6 +44,18 @@ if later:
     sha,=read(final/'verdicts.json')['hashes']
     assert sha!=r['before']['hash']
     r['after']=audit(final,sha)
+    assert read(dest/'pair.json')['sand']['sha']==sha
+    before=r['before']['rows']
+    after=r['after']['rows']
+    cleared=sorted(before.keys()-after.keys())
+    added=sorted(after.keys()-before.keys())
+    cohort=[k for k,row in before.items() if row['cause']=='enclosed']
+    def enclosed_total(folder):
+        return sum(t['gaps']['enclosed'] for k in cohort for t in read(folder/(k+'.json'))['frames'])
+    r['changes']=dict(cleared=cleared,added=added,
+                      cohort=dict(keys=cohort,cleared=sorted(set(cohort)&set(cleared)),
+                                  before=enclosed_total(baseline),after=enclosed_total(final)))
+    print(r['changes'])
     data={}
     for stage,path in [('before',baseline),('after',final)]:
         summary,data[stage]=matrix(path,r[stage]['hash'])

@@ -6,8 +6,10 @@ gaps after volume. LOW sand on the blob at tick 147, 14 enclosed misses
 to zero, 6 seams to zero. The viewer, 32 volume and 17 depth checks
 pass. HIGH still shows a longer slit at sample 26. The W3 counts come
 from target/w11matrixFinal, paired frames from target/w11contact.
-Finish the comparison with tools/front-plane/enclosed.py and archive
-the results under docs/receipts/TEST-W3/enclosed/.
+Contact fix b6df7756. The final comparison in w3/enclosed/ has 47
+motion flags from 53, including 15 enclosed from 25. Enclosed samples
+in those 25 cases fell from 1,011 to 345. Markers 169,559 to 162,193.
+W3 still WRONG, 92 non-timing cases. No further W-series sweeps.
 
 Next from the overseer, in order. #483 water stripes and horizontal
 flashes, then #484 material hidden in grounded objects. Inspect #485,

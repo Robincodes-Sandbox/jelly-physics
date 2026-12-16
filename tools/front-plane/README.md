@@ -270,3 +270,26 @@ samples. The geometric and material classifications come from the
 earlier paths and grains studies. Run
 `python3.12 tools/front-plane/non-timing.py target/w10matrix ad107f4f`
 for the later comparison saved separately in current.json.
+
+## Enclosed contacts (#464, #479)
+
+Use w9complete from 2b754dd1 and w10matrix from ad107f4f, as above.
+For the archived pool exit use the HIGH inspector replay in w10walkPool.
+Point AFTER at the viewer with ADR 0165. Preserve the order of scenes
+in the short recording. Their ticks differ from the full matrix.
+
+```sh
+python3.12 tools/front-plane/enclosed.py target/w9complete target/w10matrix
+node tools/front-plane/exit.mjs target/w10walkPool
+CONTACT_PAIR=1 INSPECT=1 MARKERS=1 RECORD=1 SHOTS=8,22,26,27,30,32 node tools/front-plane/run.mjs "$AFTER" target/w11contact '^(pour-03-blob-onto|move-02-runner-exit|flow-30-vessel--1)$'
+node tools/front-plane/contacts.mjs target/w11contact
+MARKERS=1 RECORD=1 node tools/front-plane/run.mjs "$AFTER" target/w11matrixFinal
+python3.12 tools/front-plane/enclosed.py target/w9complete target/w10matrix target/w11matrixFinal
+```
+
+CONTACT_PAIR omits the two named GPU dispatches on extra draws of the
+same paused state. It checks dispatch order and restores the ordinary
+image at the same tick. Only the separate full sweeps supply matrix
+totals. Repeated GPU runs can move loose particles across pixel edges.
+The paired check compares the same state, including the previous bank
+hollow and the exit opening down to the floor.

@@ -1,0 +1,1815 @@
+{
+  "original": {
+    "hash": "a1f8a31465709f5194a8f457135fa068d2ffa5af17c9a8e250220a23e8baea1c",
+    "groups": {
+      "detached": 9,
+      "open": 10,
+      "enclosed": 24,
+      "translucent": 11
+    },
+    "flags": 54,
+    "rows": {
+      "flow-09-vessel--1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 30,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 30
+      },
+      "flow-09-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 310,
+          "detached": 1054,
+          "enclosed": 0
+        },
+        "sample": 20,
+        "peak": 248
+      },
+      "flow-09-vessel-1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 225,
+          "enclosed": 0
+        },
+        "sample": 33,
+        "peak": 45
+      },
+      "flow-09-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 589,
+          "enclosed": 0
+        },
+        "sample": 19,
+        "peak": 124
+      },
+      "flow-21-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1519,
+          "detached": 1674,
+          "enclosed": 0
+        },
+        "sample": 21,
+        "peak": 248
+      },
+      "flow-21-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2697,
+          "detached": 1891,
+          "enclosed": 0
+        },
+        "sample": 25,
+        "peak": 310
+      },
+      "flow-26-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 5611,
+          "detached": 2201,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 682
+      },
+      "flow-26-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 4867,
+          "detached": 1922,
+          "enclosed": 0
+        },
+        "sample": 25,
+        "peak": 651
+      },
+      "flow-33-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2139,
+          "detached": 1674,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 558
+      },
+      "flow-33-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1333,
+          "detached": 2046,
+          "enclosed": 0
+        },
+        "sample": 22,
+        "peak": 248
+      },
+      "pour-02-crate-beside-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 4
+        },
+        "sample": 40,
+        "peak": 4
+      },
+      "pour-02-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 58,
+          "enclosed": 0
+        },
+        "sample": 24,
+        "peak": 58
+      },
+      "pour-03-ring-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 21,
+          "detached": 51,
+          "enclosed": 59
+        },
+        "sample": 36,
+        "peak": 12
+      },
+      "pour-03-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1,
+          "detached": 176,
+          "enclosed": 85
+        },
+        "sample": 26,
+        "peak": 89
+      },
+      "pour-02-blob-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 20
+        },
+        "sample": 26,
+        "peak": 10
+      },
+      "pour-02-blob-onto-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 11,
+          "detached": 5,
+          "enclosed": 34
+        },
+        "sample": 27,
+        "peak": 13
+      },
+      "pour-03-blob-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 19
+        },
+        "sample": 26,
+        "peak": 14
+      },
+      "pour-03-blob-onto-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 1,
+          "detached": 0,
+          "enclosed": 106
+        },
+        "sample": 31,
+        "peak": 18
+      },
+      "move-02-runner-walk-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 1,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 7,
+        "peak": 1
+      },
+      "move-02-runner-walk-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 61,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 9,
+        "peak": 7
+      },
+      "move-02-runner-run-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 2,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 5,
+        "peak": 1
+      },
+      "move-02-runner-run-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 20,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 12,
+        "peak": 6
+      },
+      "move-02-runner-jump-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 3,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 5,
+        "peak": 1
+      },
+      "move-02-runner-jump-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 7,
+          "open": 309,
+          "detached": 1,
+          "enclosed": 137
+        },
+        "sample": 9,
+        "peak": 127
+      },
+      "move-02-runner-land-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 24,
+        "peak": 1
+      },
+      "move-02-runner-land-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 14,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 3
+      },
+      "move-02-runner-exit-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 5,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 15
+        },
+        "sample": 7,
+        "peak": 5
+      },
+      "move-02-runner-exit-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 68,
+          "open": 422,
+          "detached": 111,
+          "enclosed": 266
+        },
+        "sample": 8,
+        "peak": 147
+      },
+      "move-03-blob-crawl-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 8
+        },
+        "sample": 22,
+        "peak": 1
+      },
+      "move-02-crate-fall-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 26,
+        "peak": 1
+      },
+      "move-02-crate-fall-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 21
+        },
+        "sample": 27,
+        "peak": 21
+      },
+      "move-02-crate-drag-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 1541,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 4,
+        "peak": 176
+      },
+      "move-02-crate-drag-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 64,
+          "open": 4931,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 6,
+        "peak": 598
+      },
+      "move-02-crate-eject-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 186,
+          "detached": 10,
+          "enclosed": 156
+        },
+        "sample": 11,
+        "peak": 60
+      },
+      "move-02-crate-eject-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 25,
+          "open": 785,
+          "detached": 100,
+          "enclosed": 391
+        },
+        "sample": 10,
+        "peak": 300
+      },
+      "move-02-ring-sleep-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 191
+        },
+        "sample": 328,
+        "peak": 4
+      },
+      "through-02-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 5
+        },
+        "sample": 12,
+        "peak": 5
+      },
+      "through-02-runner-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 4,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 32,
+        "peak": 3
+      },
+      "through-05-chamber--1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 35,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 18,
+        "peak": 17
+      },
+      "through-05-chamber--1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 513,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 12,
+        "peak": 40
+      },
+      "through-05-chamber-1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 147,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 12,
+        "peak": 20
+      },
+      "through-05-chamber-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 332,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 40
+      },
+      "through-05-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 7
+        },
+        "sample": 10,
+        "peak": 7
+      },
+      "through-03-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 23
+        },
+        "sample": 21,
+        "peak": 16
+      },
+      "through-03-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 53
+        },
+        "sample": 24,
+        "peak": 16
+      },
+      "through-15-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 2,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 10
+        },
+        "sample": 39,
+        "peak": 5
+      },
+      "through-15-chamber-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 27
+        },
+        "sample": 20,
+        "peak": 8
+      },
+      "through-15-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 44
+        },
+        "sample": 37,
+        "peak": 11
+      },
+      "through-15-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 10
+        },
+        "sample": 22,
+        "peak": 8
+      },
+      "through-15-runner-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 3,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 3
+      },
+      "through-54-chamber--1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 2
+        },
+        "sample": 12,
+        "peak": 1
+      },
+      "through-54-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 13
+        },
+        "sample": 23,
+        "peak": 6
+      },
+      "through-54-chamber-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 13,
+        "peak": 1
+      },
+      "through-54-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 80
+        },
+        "sample": 28,
+        "peak": 10
+      }
+    },
+    "nonTiming": 99
+  },
+  "before": {
+    "hash": "6788629d5906aef445aaede067d2745cb18dfe1d413e033caecf1d9a1e0cecdf",
+    "groups": {
+      "detached": 9,
+      "open": 11,
+      "enclosed": 25,
+      "translucent": 8
+    },
+    "flags": 53,
+    "rows": {
+      "flow-09-vessel--1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 30,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 30
+      },
+      "flow-09-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 310,
+          "detached": 1054,
+          "enclosed": 0
+        },
+        "sample": 20,
+        "peak": 248
+      },
+      "flow-09-vessel-1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 225,
+          "enclosed": 0
+        },
+        "sample": 33,
+        "peak": 45
+      },
+      "flow-09-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 589,
+          "enclosed": 0
+        },
+        "sample": 19,
+        "peak": 124
+      },
+      "flow-21-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1519,
+          "detached": 1674,
+          "enclosed": 0
+        },
+        "sample": 21,
+        "peak": 248
+      },
+      "flow-21-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2697,
+          "detached": 1891,
+          "enclosed": 0
+        },
+        "sample": 25,
+        "peak": 310
+      },
+      "flow-26-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 5611,
+          "detached": 2201,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 682
+      },
+      "flow-26-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 4867,
+          "detached": 1922,
+          "enclosed": 0
+        },
+        "sample": 25,
+        "peak": 651
+      },
+      "flow-33-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2139,
+          "detached": 1674,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 558
+      },
+      "flow-33-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1333,
+          "detached": 2046,
+          "enclosed": 0
+        },
+        "sample": 22,
+        "peak": 248
+      },
+      "pour-02-crate-beside-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 1,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 36,
+        "peak": 1
+      },
+      "pour-02-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 58,
+          "enclosed": 0
+        },
+        "sample": 24,
+        "peak": 58
+      },
+      "pour-03-ring-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 21,
+          "detached": 51,
+          "enclosed": 59
+        },
+        "sample": 36,
+        "peak": 12
+      },
+      "pour-03-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1,
+          "detached": 176,
+          "enclosed": 85
+        },
+        "sample": 26,
+        "peak": 89
+      },
+      "pour-02-blob-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 20
+        },
+        "sample": 26,
+        "peak": 10
+      },
+      "pour-02-blob-onto-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 26,
+          "detached": 5,
+          "enclosed": 47
+        },
+        "sample": 27,
+        "peak": 23
+      },
+      "pour-03-blob-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 30
+        },
+        "sample": 27,
+        "peak": 16
+      },
+      "pour-03-blob-onto-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 89
+        },
+        "sample": 30,
+        "peak": 24
+      },
+      "move-02-runner-walk-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 16,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 5
+      },
+      "move-02-runner-run-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 11,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 11,
+        "peak": 4
+      },
+      "move-02-runner-jump-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 1,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 4
+        },
+        "sample": 36,
+        "peak": 2
+      },
+      "move-02-runner-jump-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 1,
+          "open": 343,
+          "detached": 1,
+          "enclosed": 156
+        },
+        "sample": 9,
+        "peak": 118
+      },
+      "move-02-runner-land-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 13,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 29,
+        "peak": 2
+      },
+      "move-02-runner-exit-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 4,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 7
+        },
+        "sample": 4,
+        "peak": 3
+      },
+      "move-02-runner-exit-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 70,
+          "open": 512,
+          "detached": 58,
+          "enclosed": 256
+        },
+        "sample": 8,
+        "peak": 168
+      },
+      "move-03-blob-crawl-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 54,
+        "peak": 1
+      },
+      "move-02-crate-fall-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 27,
+        "peak": 1
+      },
+      "move-02-crate-fall-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 11
+        },
+        "sample": 27,
+        "peak": 11
+      },
+      "move-02-crate-drag-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 1425,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 4,
+        "peak": 176
+      },
+      "move-02-crate-drag-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 63,
+          "open": 4932,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 6,
+        "peak": 598
+      },
+      "move-02-crate-eject-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 213,
+          "detached": 17,
+          "enclosed": 106
+        },
+        "sample": 11,
+        "peak": 82
+      },
+      "move-02-crate-eject-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 26,
+          "open": 785,
+          "detached": 100,
+          "enclosed": 391
+        },
+        "sample": 10,
+        "peak": 300
+      },
+      "move-02-ring-sleep-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 409
+        },
+        "sample": 514,
+        "peak": 7
+      },
+      "through-02-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 5
+        },
+        "sample": 12,
+        "peak": 5
+      },
+      "through-02-runner-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 5,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 32,
+        "peak": 3
+      },
+      "through-05-chamber--1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 35,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 18,
+        "peak": 17
+      },
+      "through-05-chamber--1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 473,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 39
+      },
+      "through-05-chamber-1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 147,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 12,
+        "peak": 20
+      },
+      "through-05-chamber-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 332,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 40
+      },
+      "through-05-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 16
+        },
+        "sample": 24,
+        "peak": 16
+      },
+      "through-05-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 7
+        },
+        "sample": 10,
+        "peak": 7
+      },
+      "through-03-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 23
+        },
+        "sample": 21,
+        "peak": 16
+      },
+      "through-03-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 2,
+          "enclosed": 56
+        },
+        "sample": 24,
+        "peak": 19
+      },
+      "through-15-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 7,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 49
+        },
+        "sample": 35,
+        "peak": 13
+      },
+      "through-15-chamber-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 27
+        },
+        "sample": 20,
+        "peak": 8
+      },
+      "through-15-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 51
+        },
+        "sample": 37,
+        "peak": 11
+      },
+      "through-15-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 10
+        },
+        "sample": 22,
+        "peak": 8
+      },
+      "through-15-runner-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 3,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 3
+      },
+      "through-54-chamber--1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 2
+        },
+        "sample": 12,
+        "peak": 1
+      },
+      "through-54-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 21
+        },
+        "sample": 40,
+        "peak": 9
+      },
+      "through-54-chamber-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 13,
+        "peak": 1
+      },
+      "through-54-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 64
+        },
+        "sample": 32,
+        "peak": 11
+      },
+      "through-54-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 24,
+        "peak": 1
+      }
+    },
+    "nonTiming": 99,
+    "counts": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 121801,
+      "strands": 47758,
+      "rawSeams": 139929,
+      "rawStrands": 57415
+    }
+  },
+  "after": {
+    "hash": "559ce816eb4cc73dfc4b0c21bdf8894b552771980c79e2f128a2059d8dda2fc0",
+    "groups": {
+      "detached": 8,
+      "open": 13,
+      "enclosed": 15,
+      "translucent": 10,
+      "travel": 1
+    },
+    "flags": 47,
+    "rows": {
+      "flow-09-vessel--1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 30,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 30
+      },
+      "flow-09-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 775,
+          "detached": 1240,
+          "enclosed": 0
+        },
+        "sample": 20,
+        "peak": 248
+      },
+      "flow-09-vessel-1-1": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 225,
+          "enclosed": 0
+        },
+        "sample": 33,
+        "peak": 45
+      },
+      "flow-09-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 155,
+          "detached": 899,
+          "enclosed": 0
+        },
+        "sample": 20,
+        "peak": 186
+      },
+      "flow-21-vessel--1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 1829,
+          "detached": 1891,
+          "enclosed": 155
+        },
+        "sample": 21,
+        "peak": 248
+      },
+      "flow-21-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2914,
+          "detached": 2139,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 372
+      },
+      "flow-26-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 5642,
+          "detached": 2356,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 713
+      },
+      "flow-26-vessel-1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 5394,
+          "detached": 1953,
+          "enclosed": 0
+        },
+        "sample": 26,
+        "peak": 713
+      },
+      "flow-28-vessel--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 124
+        },
+        "sample": 33,
+        "peak": 124
+      },
+      "flow-31-vessel-1-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 45,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 34,
+        "peak": 30
+      },
+      "flow-33-vessel--1-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 2418,
+          "detached": 1984,
+          "enclosed": 0
+        },
+        "sample": 35,
+        "peak": 558
+      },
+      "flow-33-vessel-1-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 2852,
+          "detached": 3131,
+          "enclosed": 0
+        },
+        "sample": 22,
+        "peak": 248
+      },
+      "flow-42-vessel-1-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 45,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 34,
+        "peak": 30
+      },
+      "pour-02-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 58,
+          "enclosed": 0
+        },
+        "sample": 24,
+        "peak": 58
+      },
+      "pour-03-ring-onto-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 212,
+          "detached": 54,
+          "enclosed": 20
+        },
+        "sample": 30,
+        "peak": 87
+      },
+      "pour-03-ring-onto-2": {
+        "cause": "detached",
+        "totals": {
+          "translucent": 0,
+          "open": 11,
+          "detached": 176,
+          "enclosed": 17
+        },
+        "sample": 26,
+        "peak": 89
+      },
+      "pour-02-blob-onto-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 2,
+          "detached": 0,
+          "enclosed": 40
+        },
+        "sample": 25,
+        "peak": 22
+      },
+      "pour-02-blob-onto-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 1,
+          "open": 13,
+          "detached": 5,
+          "enclosed": 44
+        },
+        "sample": 27,
+        "peak": 23
+      },
+      "move-02-runner-walk-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 35,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 27,
+        "peak": 8
+      },
+      "move-02-runner-run-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 25,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 24,
+        "peak": 6
+      },
+      "move-02-runner-jump-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 2,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 40,
+        "peak": 2
+      },
+      "move-02-runner-jump-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 20,
+          "open": 220,
+          "detached": 19,
+          "enclosed": 72
+        },
+        "sample": 10,
+        "peak": 80
+      },
+      "move-02-runner-land-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 24,
+        "peak": 1
+      },
+      "move-02-runner-land-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 8,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 40,
+        "peak": 4
+      },
+      "move-02-runner-exit-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 4,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 2
+        },
+        "sample": 6,
+        "peak": 3
+      },
+      "move-02-runner-exit-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 62,
+          "open": 496,
+          "detached": 45,
+          "enclosed": 178
+        },
+        "sample": 9,
+        "peak": 132
+      },
+      "move-03-blob-crawl-1": {
+        "cause": "travel",
+        "observations": [
+          [
+            "crawl",
+            0.935,
+            0.5772
+          ]
+        ]
+      },
+      "move-02-crate-drag-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 1648,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 4,
+        "peak": 176
+      },
+      "move-02-crate-drag-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 59,
+          "open": 4938,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 6,
+        "peak": 598
+      },
+      "move-02-crate-eject-1": {
+        "cause": "open",
+        "totals": {
+          "translucent": 0,
+          "open": 171,
+          "detached": 23,
+          "enclosed": 31
+        },
+        "sample": 11,
+        "peak": 79
+      },
+      "move-02-crate-eject-2": {
+        "cause": "open",
+        "totals": {
+          "translucent": 25,
+          "open": 675,
+          "detached": 62,
+          "enclosed": 163
+        },
+        "sample": 10,
+        "peak": 300
+      },
+      "through-02-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 12
+        },
+        "sample": 12,
+        "peak": 12
+      },
+      "through-02-runner-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 11,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 32,
+        "peak": 5
+      },
+      "through-05-chamber--1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 35,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 18,
+        "peak": 17
+      },
+      "through-05-chamber--1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 473,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 39
+      },
+      "through-05-chamber-1-1": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 147,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 12,
+        "peak": 20
+      },
+      "through-05-chamber-1-2": {
+        "cause": "translucent",
+        "totals": {
+          "translucent": 332,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 0
+        },
+        "sample": 13,
+        "peak": 40
+      },
+      "through-05-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 1
+        },
+        "sample": 10,
+        "peak": 1
+      },
+      "through-03-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 6
+        },
+        "sample": 26,
+        "peak": 4
+      },
+      "through-03-runner-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 4
+        },
+        "sample": 10,
+        "peak": 4
+      },
+      "through-03-runner-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 2,
+          "enclosed": 12
+        },
+        "sample": 24,
+        "peak": 4
+      },
+      "through-15-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 2,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 71
+        },
+        "sample": 32,
+        "peak": 12
+      },
+      "through-15-chamber-1-1": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 18
+        },
+        "sample": 20,
+        "peak": 7
+      },
+      "through-15-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 58
+        },
+        "sample": 27,
+        "peak": 9
+      },
+      "through-15-runner--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 2
+        },
+        "sample": 22,
+        "peak": 2
+      },
+      "through-54-chamber--1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 30
+        },
+        "sample": 45,
+        "peak": 4
+      },
+      "through-54-chamber-1-2": {
+        "cause": "enclosed",
+        "totals": {
+          "translucent": 0,
+          "open": 0,
+          "detached": 0,
+          "enclosed": 29
+        },
+        "sample": 26,
+        "peak": 7
+      }
+    },
+    "nonTiming": 92,
+    "counts": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 119898,
+      "strands": 42295,
+      "rawSeams": 138577,
+      "rawStrands": 52948
+    }
+  },
+  "changes": {
+    "cleared": [
+      "move-02-crate-fall-1",
+      "move-02-crate-fall-2",
+      "move-02-ring-sleep-1",
+      "pour-02-crate-beside-1",
+      "pour-03-blob-onto-1",
+      "pour-03-blob-onto-2",
+      "through-05-runner--1-2",
+      "through-15-runner-1-2",
+      "through-54-chamber--1-1",
+      "through-54-chamber-1-1",
+      "through-54-runner-1-2"
+    ],
+    "added": [
+      "flow-28-vessel--1-2",
+      "flow-31-vessel-1-1",
+      "flow-42-vessel-1-1",
+      "move-02-runner-land-1",
+      "through-03-runner-1-1"
+    ],
+    "cohort": {
+      "keys": [
+        "pour-03-ring-onto-1",
+        "pour-02-blob-onto-1",
+        "pour-02-blob-onto-2",
+        "pour-03-blob-onto-1",
+        "pour-03-blob-onto-2",
+        "move-02-runner-jump-1",
+        "move-02-runner-exit-1",
+        "move-03-blob-crawl-1",
+        "move-02-crate-fall-1",
+        "move-02-crate-fall-2",
+        "move-02-ring-sleep-1",
+        "through-02-runner--1-2",
+        "through-05-runner--1-2",
+        "through-05-runner-1-2",
+        "through-03-runner--1-2",
+        "through-03-runner-1-2",
+        "through-15-chamber--1-2",
+        "through-15-chamber-1-1",
+        "through-15-chamber-1-2",
+        "through-15-runner--1-2",
+        "through-54-chamber--1-1",
+        "through-54-chamber--1-2",
+        "through-54-chamber-1-1",
+        "through-54-chamber-1-2",
+        "through-54-runner-1-2"
+      ],
+      "cleared": [
+        "move-02-crate-fall-1",
+        "move-02-crate-fall-2",
+        "move-02-ring-sleep-1",
+        "pour-03-blob-onto-1",
+        "pour-03-blob-onto-2",
+        "through-05-runner--1-2",
+        "through-54-chamber--1-1",
+        "through-54-chamber-1-1",
+        "through-54-runner-1-2"
+      ],
+      "before": 1011,
+      "after": 345
+    }
+  }
+}

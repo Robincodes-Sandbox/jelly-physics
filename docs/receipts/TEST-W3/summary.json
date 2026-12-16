@@ -2343,13 +2343,31 @@
   "enclosed": {
     "ticket": 464,
     "gallery": "enclosed/",
-    "data": "enclosed/split.json",
+    "data": "enclosed/matrix.json",
     "original": 54,
     "baseline": 53,
     "exit": {
       "tick": 935,
       "pixels": 277,
       "centres": 0
-    }
+    },
+    "before": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 121801,
+      "strands": 47758,
+      "rawSeams": 139929,
+      "rawStrands": 57415
+    },
+    "after": {
+      "cases": 1248,
+      "frames": 24966,
+      "seams": 119898,
+      "strands": 42295,
+      "rawSeams": 138577,
+      "rawStrands": 52948
+    },
+    "motion": 47,
+    "nonTiming": 92
   }
 }
