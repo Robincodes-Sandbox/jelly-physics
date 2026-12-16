@@ -189,3 +189,27 @@ This checks the top five from 07684bfe. For a different baseline run
 rank() first and update the capture selection. All five pairs must have
 matching downstream and material counts on all 36 ticks. Extra renders
 invalidate timing measurements.
+
+## Reproduce the four added motion flags (#464)
+
+The original and reviewed full runs are target/w8before (22c76aa1)
+and target/w8complete (07684bfe). Both used MARKERS=1 RECORD=1. For
+fresh recordings, the exact set difference can change. The two original
+key sets and the differences are preserved in w3/motion-base/comparison.json.
+Use a fresh viewer directory served under the same local root.
+
+```sh
+mkdir -p public/b/w9base
+git archive 22c76aa1 public/index.html public/viewer/gpu | tar -x -C public/b/w9base --strip-components 1
+RECORD=1 MARKERS=1 SHOTS=18,21,24,25,26,27,28,36 node tools/front-plane/run.mjs http://127.0.0.1:8796/b/w9base/ target/w9F0 '^(move-02-runner-land|move-02-crate-fall|through-05-runner--1|through-54-runner-1)$' >target/w9F0.log 2>&1
+RECORD=1 MARKERS=0 SHOTS=18,21,24,25,26,27,28,36 node tools/front-plane/run.mjs http://127.0.0.1:8796/b/w9base/ target/w9F1 '^(move-02-runner-land|move-02-crate-fall|through-05-runner--1|through-54-runner-1)$' >target/w9F1.log 2>&1
+RECORD=1 MARKERS=1 DENSITY=2 SHOTS=18,21,24,25,26,27,28,36 node tools/front-plane/run.mjs http://127.0.0.1:8796/b/w9base/ target/w9F2 '^through-54-runner-1$' >target/w9F2.log 2>&1
+RECORD=1 MARKERS=1 DENSITY=2 SHOTS=18,21,24,25,26,27,28,36 node tools/front-plane/run.mjs http://127.0.0.1:8796/b/w9base/ target/w9F3 '^through-' >target/w9F3.log 2>&1
+python3.12 tools/front-plane/motion-base.py target/w8before target/w8complete target/w9F{0,1,2,3}
+```
+
+The comparison checks both hashes against Git and verifies the recipe,
+density, tick sequence and missing-pixel categories. It requires every
+addition to occur on the base at least once. Runs 0 and 1 are the two
+columns A and B. Runs 2 and 3 examine order sensitivity for HIGH jelly.
+A non-reproduction leaves the attribution open.

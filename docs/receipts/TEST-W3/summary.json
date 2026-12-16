@@ -2117,5 +2117,17 @@
         "longestSpriteReversals": 3
       }
     }
+  },
+  "motionAttribution": {
+    "ticket": 464,
+    "gallery": "motion-base/",
+    "data": "motion-base/comparison.json",
+    "base": "22c76aa1",
+    "reviewed": "07684bfe",
+    "before": 54,
+    "after": 56,
+    "added": 4,
+    "cleared": 2,
+    "reproducedOnBase": 4
   }
 }

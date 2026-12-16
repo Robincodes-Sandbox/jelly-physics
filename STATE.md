@@ -1,3 +1,22 @@
+# W3 vessel pulses, stride and motion attribution · 16 December 2026
+
+Controls only. No deploy. Ranked inspector replays in w3/sources/ at
+http://127.0.0.1:8796/b/controls/w3/. 2b754dd1 limited the reach of
+liquid across air alongside a vessel. 101518b6 records 24,966 sampled
+frames before and after. Seam pixels 181,566 to 124,134, strands
+135,047 to 49,581. W3 still WRONG with 99 non-timing cases of 1260
+at this snapshot. Keep the 36 cohesive and 12 viscous judgments for
+Robin. Leave timing #470 for an idle machine.
+
+550428fc covers the later stride change. See w3/bob/ for up-down pairs,
+29 to 5 at the sprite origin, 25 to zero with continuous contact.
+The remaining five include loss of footing. See ADR 0163.
+
+The 54 to 56 motion change on 07684bfe comprised four arrivals and two
+cleared cases. All four replay on 22c76aa1. The crate gap differs in
+size and timing. See w3/motion-base/ and tools/front-plane/README.md
+for reproduction. The full marker sweep above predates the stride fix.
+
 # W3 sand, walking and excavation · 16 December 2026
 
 On controls, no deploy. The matched sand inspection landed in 83684789.

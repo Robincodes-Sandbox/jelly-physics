@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion flags · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<style>td,th{white-space:nowrap}code{overflow-wrap:anywhere}p{max-width:82ch}</style>
+<h1>Four arrivals, two cleared</h1>
+<p>The motion test flagged 54 of 278 cases on 22c76aa1 and 56 on 07684bfe. Both leftward LOW pulses, sand and gravel, cleared. Water, oil and jelly accounted for four new flags. <b>All four also occurred in fresh replays on the original 22c76aa1 viewer.</b> This establishes earlier occurrence. It cannot rule out a change in frequency.</p>
+<h2>Peak missing samples</h2>
+<section><table><thead><tr><th>Case</th><th>Original sweep</th><th>Reviewed sweep</th><th>Base replay A</th><th>Base replay B</th></tr></thead>
+<tbody id="rows"></tbody></table></section>
+<p>Each cell shows the largest count at a single tick and the tick number. The test samples the region between two occupied banks. A pixel below the opacity cutoff of 240 counts as missing. Some still contain visible liquid.</p>
+<ul>
+<li>The LOW water landing flagged one translucent pixel at tick 18 on both builds.</li>
+<li>The LOW falling crate revealed an enclosed water gap. Its peak changed from five pixels at tick 35 on the base replay to nine at tick 36 on the reviewed sweep.</li>
+<li>The HIGH oil and jelly pulses each repeated at tick 24, with 16 and one enclosed pixels respectively.</li>
+</ul>
+<h2>How to check the attribution</h2>
+<p>Both repeats loaded the archived WebGPU artifact with the same recipe, quality and seed. Replay A included the extra inspector draw after sampling, as in W3. Replay B used the ordinary draw alone. The inspector is disabled for the sampled image in both runs. Every case switched between passing and flagging across these two base runs.</p>
+<p>Jelly also flagged in a third run of all HIGH passage cases with the extra draw, but passed alone. Run order and GPU execution can vary. The flags do not establish that the later commits introduced these gaps.</p>
+<p><a href="comparison.json">Full key sets, tick data, categories and build hashes</a> · <a href="../wake/flanks.json">Earlier repeat</a> · <a href="../sources/">Subsequent vessel fix</a></p>
+<script type="module">
+const d=await fetch('comparison.json').then(r=>r.json());
+for(const [key,label] of Object.entries({
+ 'move-02-runner-land-1':'Water · landing · LOW',
+ 'move-02-crate-fall-1':'Water · crate · LOW',
+ 'through-05-runner--1-2':'Oil · runner · HIGH',
+ 'through-54-runner-1-2':'Jelly · runner · HIGH'
+})){
+ const a=d.added[key],tr=document.getElementById('rows').insertRow();
+ tr.insertCell().textContent=label;
+ for(const r of [a.original,a.reviewed,...a.baseRepeats.slice(0,2)]){
+  tr.insertCell().textContent=r.peak?r.peak[2]+' at '+r.peak[0]:'0';
+ }
+}
+</script></html>
