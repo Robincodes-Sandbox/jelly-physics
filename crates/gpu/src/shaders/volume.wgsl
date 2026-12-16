@@ -83,7 +83,16 @@ fn thickness(c: u32, m: u32) {
         colour = mix(colour,vec3<f32>(0.82,0.95,1.0),0.18*thin*transmission);
         let exposed = (!l && terrain(c-d) == 0u) || (!r && terrain(c+d) == 0u);
         let beside = body_at(c-d) || body_at(c+d) || body_at(c-v) || body_at(c+v);
-        if (fall && exposed && !beside && !wide && ctl.clear != 0u) { alpha -= 0.48*thin*thin*transmission; }
+        if (fall && exposed && !beside && !wide && ctl.clear != 0u) {
+            // Splash opacity applies to free spray. In a pool a falling
+            // particle still has the bank behind it, including at a boot.
+            let margin = 16u*d;
+            let mid = c-x+ctl.runner_x-1u;
+            let submerged = ctl.runner_x > margin && ctl.runner_x+margin < ctl.vw &&
+                abs(i32(c)-i32(mid)) < i32(margin) &&
+                medium(mid-margin+2u*v) == m && medium(mid+margin+2u*v) == m;
+            if (!submerged) { alpha -= 0.48*thin*thin*transmission; }
+        }
         // A descending sheet meeting a broad, supported pool. Break
         // the bright lip into bubbles below the impact.
         if (fall && b && medium(c-4u*v-4u*d) == m && medium(c-4u*v+4u*d) == m) {
@@ -299,6 +308,27 @@ fn relief_column(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// A body rising out of a shallow pool can uncover the entire bed.
+// Without a local fluid column the ordinary relief filter has no source.
+// Require a moving solid roof and a continuous pool on both shoulders.
+fn covered_wake(a: u32, b: u32, m: u32) -> bool {
+    let mid = (a+b)/2u;
+    let pad = 3u*cfg.b;
+    if (m >= 64u || b-a > 32u*cfg.b || a%ctl.vw < pad || b%ctl.vw+pad >= ctl.vw ||
+        medium(a-pad) != m || medium(b+pad) != m || !rooted(a-pad,m) || !rooted(b+pad,m)) { return false; }
+    let level = min(rise_at(a-pad,m),rise_at(b+pad,m));
+    // Measure clearance from the shoulders, so moving the roof up
+    // cannot uncover the bottom rows before the rows above them.
+    for (var j=1u; j<=144u; j++) {
+        let q = mid+j*ctl.vw;
+        if (q >= npix() || j>48u*cfg.b) { break; }
+        let t = terrain(q)>>24u;
+        if (t != 0u) { return t == 254u && f32(j) <= level + f32(10u*cfg.b); }
+        if (medium(q) != 0u && medium(q) != m) { break; }
+    }
+    return false;
+}
+
 // One owner per empty run, with a matching bank on either side.
 fn hollow(a: u32, m: u32) {
     let x = a%ctl.vw;
@@ -320,6 +350,7 @@ fn hollow(a: u32, m: u32) {
     // The local waterline can dip at a moving foot or a departing
     // object. Seal a pinhole only with two deep, matching shoulders.
     let head = 2u*d*ctl.vw;
+    let wake = covered_wake(a,b,m);
     let backed = span <= 4u*d && !powder && b+head < npix() &&
         medium(a+head) == m && medium(b+head) == m &&
         rooted(a,m) && rooted(b,m);
@@ -327,6 +358,18 @@ fn hollow(a: u32, m: u32) {
         if (j >= span) { break; }
         let c = a+j;
         let floor_word = section(c);
+        if (wake && ((floor_word & 255u) == 0u || (floor_word & 255u) == m)) {
+            let f = f32(j)/f32(span);
+            let q = 4.0*f*(1.0-f);
+            // Leave a curved indentation at the free surface.
+            let pad = 3u*d;
+            let level = mix(rise_at(a-pad,m),rise_at(b+pad,m),f);
+            if (level > 1.5*q*f32(d)) {
+                let colour = mix(bytes_rgb(section(a-pad)),bytes_rgb(section(b+pad)),f);
+                front_layer(c,a,colour*(1.0-0.08*q),1.0);
+                continue;
+            }
+        }
         if ((floor_word & 255u) != m || (span <= 8u*d && (floor_word & ROOF) == 0u && (floor_word>>17u) == 0u)) {
             if (backed && c >= ctl.vw && (medium(c-ctl.vw) == m || terrain(c-ctl.vw) != 0u ||
                 (floor_word & 255u) == m)) {
@@ -422,7 +465,11 @@ fn wading_gaps(mid: u32) {
     let a = mid-width;
     let b = mid+width;
     let m = medium(a);
-    if (m == 0u || medium(b) != m || !rooted(a,m) || !rooted(b,m)) { return; }
+    if (m == 0u || medium(b) != m) { return; }
+    let pad = 2u*cfg.b;
+    let left = rooted(a,m) || (a%ctl.vw >= pad && rooted(a-pad,m));
+    let right = rooted(b,m) || (b%ctl.vw+pad < ctl.vw && rooted(b+pad,m));
+    if (!left || !right) { return; }
     let powder = m > 64u;
     if (powder && (rise_at(a,m) <= 2.0*f32(cfg.b) || rise_at(b,m) <= 2.0*f32(cfg.b))) { return; }
     var player = false;

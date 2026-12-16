@@ -39,3 +39,14 @@ index in the unused fourth tag of chamber pixels. That word holds a
 column record only outside bodies. Use the normal grain palette, heat
 and wetness in the curtain pass at the measured position. A full wall
 still rejects splats. Later submersion and fluid passes keep their order.
+
+At tick 5 an ejected crate left 858 unfilled HIGH samples between
+the banks. A wake without a fluid floor cannot use the column-based
+relief pass. Require a rigid roof within ten play pixels of the local
+waterline, with continuous fluid down each shoulder. Measure clearance
+from the shoulders so the roof leaves the whole pocket together. Once
+the roof clears, show the real surface depression. Preserve spray alpha
+above the waterline. A falling drop at a submerged boot has the pool
+behind it, as seen at x 132, y 36, tick 28 of HIGH wading (alpha 238).
+A trial that skipped the root test filled 97 dry pixels in the banks
+fixture. Keep the root test and allow a second sample beside a thin lip.

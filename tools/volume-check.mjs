@@ -107,7 +107,7 @@ async function replay({base,name,d}){
    trace.push([t,v.copy_tick(),v.copy().length/5,ms]);
    if(t%4!==0)continue;
    const img=capture();
-   if([4,8,24,32,40,56,60,84].includes(t)){
+   if([4,8,24,28,32,40,56,60,84].includes(t)){
      ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#181b30';ctx.fillRect(0,0,w,h);
      ctx.globalCompositeOperation='source-over';shots[t]=ctx.canvas.toDataURL();
    }
@@ -127,7 +127,7 @@ async function replay({base,name,d}){
    };
    const left=wade?bankAt(-1):0,right=wade?bankAt(1):0;
    const rim=dig?Math.min(topAt(106*d),topAt(182*d)):level;
-   const heights=[],expected=[],gaps=[];
+   const heights=[],expected=[],gaps=[],openings=[];
    for(let x=42*d;x<246*d;x++){
      let top=0,hole=0,run=0,connected=30*d;
      const cut=dig&&t>=5&&x>=118*d&&x<170*d;
@@ -145,7 +145,10 @@ async function replay({base,name,d}){
        const solid=!wade&&dry[i+3]>=240;
        const cover=!bg&&(!solid||Math.max(...[0,1,2].map(j=>Math.abs(img[i+j]-dry[i+j])))>=5);
        if(y<Math.floor(minTop)){
-         if(bg)through++;
+         if(bg){
+           through++;
+           if(openings.length<32)openings.push([x/d,y/d,img[i+3]]);
+         }
          if(solid&&!cover)exposed++;
        }
        if(cover&&y===connected)connected++;
@@ -192,7 +195,7 @@ async function replay({base,name,d}){
        for(let j=1;j<=2*d;j++)if(img[off(x,y-j)]>126)foam++;
      }
    }
-   series.push({t,entry,dip,plateau,foam,cx,left,right,immersion:wade?runner[10]:0,heights,profile,expected,lowerBound,gaps,through,exposed,floating,wet,seam,crater,band});
+   series.push({t,entry,dip,plateau,foam,cx,left,right,immersion:wade?runner[10]:0,heights,profile,expected,lowerBound,gaps,openings,through,exposed,floating,wet,seam,crater,band});
  }
  times.sort((a,b)=>a-b);
  const summary={median:times[Math.floor(times.length/2)],p95:times[Math.floor(times.length*.95)]};
