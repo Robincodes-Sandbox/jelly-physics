@@ -32,6 +32,20 @@ fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= P.ncell) { return; }
     var k = AIR;
     if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (occupancy(c) >= P.fill * capacity(c)) { k = MATTER; }
+    // With two samples per cell a submerged section often has no centre
+    // in a cell even though neighbouring splats cover all four faces.
+    // Reconstruct that isolated missing sample from the same scatter as
+    // the face velocities. Its occupancy stays zero for volume transport.
+    if (k == AIR && solid[P.ncell + c] != 0u) {
+        let i = c % P.nx; let j = c / P.nx;
+        if (i > 0u && j > 0u && i + 1u < P.nx && j + 1u < P.ny &&
+            min(min(count[c-1u],count[c+1u]),min(count[c-P.nx],count[c+P.nx])) != 0u &&
+            min(min(count[c-P.nx-1u],count[c-P.nx+1u]),min(count[c+P.nx-1u],count[c+P.nx+1u])) != 0u) {
+            let u = j * (P.nx + 1u) + i;
+            let v = 2u * nu() + c;
+            if (min(min(acc[u],acc[u+1u]),min(acc[v],acc[v+P.nx])) > 0) { k = MATTER; }
+        }
+    }
     kind[c] = k;
 }
 

@@ -13,6 +13,14 @@ terrain plane takes priority. Every pressure cell still holds a single fluid
 state. Rest volume is 4A particles. The occupancy correction uses the volume
 error in full-cell units. It moves samples without adding kinetic energy.
 
+Two particles per cell are sparse. A flooded sand and water fixture left
+6 to 13 isolated empty bins among 400 interior cells. Treating every one
+as an atmospheric surface created persistent currents. Where all eight
+neighbours contain samples and all four face weights are positive, keep
+that isolated cell in the pressure domain. Its actual particle count remains
+zero and displacement still fills the volume deficit. Neither liquid
+velocity nor pressure is clamped.
+
 The normal volume flux at a face is min(A_left, A_right) times velocity.
 The fine pressure operator uses that same coefficient on its diagonal
 and shared off-diagonal. Apply the usual pressure gradient once. A cell
@@ -35,7 +43,9 @@ Use immutable liquid splats and the box density in play units. Normalize
 by available depth, filter across the silhouette boundary and use a local
 fall velocity for fine falling strands. Read the material's extinction
 and colour ramp. The stream ends where its samples end. A fully opaque
-bath can hide the whole face. Grains retain their separate burial pass.
+bath can hide the whole face. Where no film has arrived yet, transparent
+liquid on both sides at least 16 play pixels above the sample supplies a
+deep optical path. This also covers chambers in held matter. Grains retain their separate burial pass.
 Clearing the viewer drops both the flow and placement masks immediately.
 
 Optical cheat for trapped air: interpolate the bank light only when the

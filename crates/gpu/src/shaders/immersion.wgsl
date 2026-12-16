@@ -280,6 +280,10 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     let lift = 4u * cfg.b * ctl.vw;
     let submerged = chamber && b + lift < npix() && liquid_at(a+lift) == m && liquid_at(b+lift) == m;
     if (!wake && (solids == 0u || longest > select(2u,6u,submerged) * cfg.b)) { return; }
+    // A held or newly painted pool can surround a dry silhouette before
+    // any particle has entered its section. Only borrow colour at depth.
+    let head = 16u * cfg.b * ctl.vw;
+    let deep_bath = chamber && b+head < npix() && liquid_at(a+head) == m && liquid_at(b+head) == m;
     let left = bytes_rgb(img[a]);
     let right = bytes_rgb(img[b]);
     // Beer-Lambert opacity for a foreground path of 0.65 m. Treat optically thick pools as opaque.
@@ -293,9 +297,9 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
         let c = a+j;
         let f = f32(j) / f32(span);
         if ((terrain(c) >> 24u) == 254u && (atomicLoad(&dens[edge_at()+c]) & BED_COVER) != 0u) { continue; }
-        // A fully opaque bank can hide even a dry face. Transparent
-        // chambers use only their own local front film.
-        if (chamber_pixel(c) && !opaque) { continue; }
+        // Preserve the moving contour. A deep bath can supply the missing
+        // foreground only where the local sheet has no sample.
+        if (chamber_pixel(c) && !opaque && (!deep_bath || (atomicLoad(&dens[edge_at()+c]) & 0x20000u) != 0u)) { continue; }
         let grain_here = grain_at(c);
         var alpha = select(opacity, 1.0, opaque);
         if (grain_here) {
