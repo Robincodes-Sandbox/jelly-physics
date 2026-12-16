@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moving water and solid edges · Jelly Physics</title>
+<style>
+body{background:#10151b;color:#edf3f5;font:16px/1.55 system-ui;margin:auto;max-width:1040px;padding:3vw}
+a{color:#80dbed}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.06}
+h2{border-top:1px solid #41505b;padding-top:18px;margin-top:40px}
+p{max-width:82ch;color:#bed0d9}strong{color:#83e2c1}table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px 7px 0;text-align:left;border-bottom:1px solid #32404c;font:14px/1.4 ui-monospace,monospace}
+.wrap{overflow:auto}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(402px,100%),1fr));gap:32px}
+img{width:100%;image-rendering:pixelated;background:#202e3c;display:block;margin-top:10px}code{user-select:all}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+small{color:#afc9d8}
+</style>
+<a href="../">Experiments</a> / <a href="../transport/">Transport</a> / Coverage
+<h1>Where the water meets a solid</h1>
+<div id="status"></div>
+<p>Read each pair from left to right. The same recipe runs at the same quality and tick. Numbers count native pixels unless indicated. Sand counts particle observations over the whole pulse.</p>
+<div id="plates" class="gallery"></div>
+<h2>What changed</h2>
+<p><strong>Chamber grains.</strong> Physical grains in the front section now keep their actual colour, heat and wetness. They no longer vanish when a chamber occupies the same pixel. The chamber still moves under load.</p>
+<p><strong>Walls and rims.</strong> A supported bank runs to the end of a rigid face that touches a wall. A lone grain no longer extends up a curved overhang. The roof stays dry, even with a reservoir above it.</p>
+<p><strong>Lowering honey.</strong> The old eraser followed opaque pixels, clipped the translucent skin and deleted the whole chamber at tick 3. The experiment now follows the physical bounds and checks that the chamber survives. This pair shows a fixture correction.</p>
+<p><strong>Moving water.</strong> A rising body can reveal the entire floor. Water on both sides and a nearby rigid roof now support the curved wake. The first trial filled 97 dry pixels between two suspended water sheets. The corrected version requires support under both banks and leaves all 97 dry.</p>
+<h2>Remaining moving-surface flags</h2>
+<div class="gallery">
+<div><img src="flow-21-vessel-1-2-35.png" alt="Turf moving around an empty box">Detached turf · tick 35</div>
+<div><img src="move-02-crate-drag-2-15.png" alt="Water trailing a dragged crate">Dragged crate · tick 15</div>
+<div><img src="move-02-crate-eject-2-12.png" alt="Surface depression after the crate departs">Free wake · tick 12</div>
+<div><img src="through-05-chamber-1-2-12.png" alt="Translucent oil crossing the skin">Oil · tick 12</div>
+</div>
+<p>The vessel and drag frames still show thin, disconnected rows. A single supported shoulder can qualify an otherwise detached row for drawing. In the turf frame every particle inside the gate is above the roof at tick 34. The wake and oil illustrate different signals from the same check. The wake is open to air. The thin oil sheet is translucent.</p>
+<p>The cutoff stays at 240 alpha. Each row lists sample counts across all recorded frames. A translucent pixel can be a sheet or the skin itself. An open depression has no cover above it. A detached sheet has air below it. An enclosed opening has opaque neighbours within four play pixels both above and below. That includes silhouettes and small bubbles. These flags remain visible.</p>
+<div class="wrap"><table><thead><tr><th>Recipe</th><th>Peak</th><th>Tick</th><th>Translucent</th><th>Open</th><th>Detached</th><th>Enclosed</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><a href="moving.json">Breakdown</a> · <a href="flags.json">Raw flags</a> · <a href="sweep.json">Sweep</a> · <a href="ticks-1.json.gz">LOW</a> · <a href="ticks-2.json.gz">HIGH</a></p>
+<script type="module">
+const get=id=>document.getElementById(id),load=async file=>(await fetch(file+'.json')).json();
+const [plates,rows,sweep]=await Promise.all(['gallery','moving','sweep'].map(load));
+get('status').textContent=sweep.groups.thickness.join(' / ')+' thickness flags · '+sweep.groups.surface.join(' / ')+' crest flags · '+Object.keys(rows).length+' moving cases flagged';
+for(const p of plates){
+ const panel=document.createElement('div');
+ panel.innerHTML='<b>'+p.title+'</b> <small>#'+p.ticket+' · tick '+p.t+'</small><div class="pair">'+p.pair.map((x,i)=>'<div><img src="'+x.image+'" alt="'+p.title+(i?' after':' before')+'">'+(i?'After ':'Before ')+x.value+'</div>').join('')+'</div><small>'+p.measure+'</small>';
+ get('plates').append(panel);
+}
+for(const [k,r] of Object.entries(rows).sort((a,b)=>b[1].peak-a[1].peak)){
+ const row=get('rows').insertRow();
+ row.insertCell().innerHTML='<details><summary>'+k+'</summary><code>node tools/front-plane/run.mjs --replay '+k+'</code></details>';
+ for(const v of [r.peak,r.tick,r.totals.translucent,r.totals.open,r.totals.detached,r.totals.enclosed])row.insertCell().textContent=v;
+}
+</script></html>

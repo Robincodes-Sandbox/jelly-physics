@@ -1,0 +1,138 @@
+[
+  {
+    "key": "through-03-chamber-1-1",
+    "t": 35,
+    "ticket": 467,
+    "title": "Sand crossing the skin",
+    "measure": "Samples without an opaque neighbour, all ticks",
+    "pair": [
+      {
+        "image": "before-through-03-chamber-1-1-35.png",
+        "value": 9513
+      },
+      {
+        "image": "after-through-03-chamber-1-1-35.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-03-edge-half-raise-2",
+    "t": 3,
+    "ticket": 465,
+    "title": "Sand against a wall",
+    "measure": "Exposed pixels",
+    "pair": [
+      {
+        "image": "before-geometry-03-edge-half-raise-2-3.png",
+        "value": 1008
+      },
+      {
+        "image": "after-geometry-03-edge-half-raise-2-3.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-15-edge-deep-lower-2",
+    "t": 3,
+    "ticket": 465,
+    "title": "Honey against a wall",
+    "measure": "Exposed pixels",
+    "pair": [
+      {
+        "image": "before-geometry-15-edge-deep-lower-2-3.png",
+        "value": 1584
+      },
+      {
+        "image": "after-geometry-15-edge-deep-lower-2-3.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-03-ceiling-half-raise-2",
+    "t": 3,
+    "ticket": 465,
+    "title": "Sand against a suspended platform",
+    "measure": "Exposed pixels",
+    "pair": [
+      {
+        "image": "before-geometry-03-ceiling-half-raise-2-3.png",
+        "value": 1232
+      },
+      {
+        "image": "after-geometry-03-ceiling-half-raise-2-3.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-15-chamber-deep-lower-2",
+    "t": 3,
+    "ticket": 466,
+    "title": "Lowering the honey",
+    "measure": "Clear samples after the fixture edit",
+    "pair": [
+      {
+        "image": "before-geometry-15-chamber-deep-lower-2-3.png",
+        "value": 1608
+      },
+      {
+        "image": "after-geometry-15-chamber-deep-lower-2-3.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-03-nested-touch-still-1",
+    "t": 0,
+    "ticket": 474,
+    "title": "Sand at the rim",
+    "measure": "Samples above the crest",
+    "pair": [
+      {
+        "image": "before-geometry-03-nested-touch-still-1-0.png",
+        "value": 4
+      },
+      {
+        "image": "after-geometry-03-nested-touch-still-1-0.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "geometry-08-saved-touch-still-2",
+    "t": 0,
+    "ticket": 474,
+    "title": "Gravel at the rim",
+    "measure": "Samples above the crest",
+    "pair": [
+      {
+        "image": "before-geometry-08-saved-touch-still-2-0.png",
+        "value": 2
+      },
+      {
+        "image": "after-geometry-08-saved-touch-still-2-0.png",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "key": "move-02-crate-eject-2",
+    "t": 5,
+    "ticket": 464,
+    "title": "A lifting crate",
+    "measure": "Gaps between shoulders at tick 5",
+    "pair": [
+      {
+        "image": "before-move-02-crate-eject-2-5.png",
+        "value": 858
+      },
+      {
+        "image": "after-move-02-crate-eject-2-5.png",
+        "value": 0
+      }
+    ]
+  }
+]

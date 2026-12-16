@@ -1,0 +1,704 @@
+{
+  "flow-09-vessel--1-1": {
+    "peak": 30,
+    "tick": 35,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 30,
+      "enclosed": 0
+    },
+    "main": "detached",
+    "samples": 700
+  },
+  "flow-09-vessel--1-2": {
+    "peak": 248,
+    "tick": 20,
+    "duration": 9,
+    "totals": {
+      "translucent": 0,
+      "open": 186,
+      "detached": 1023,
+      "enclosed": 0
+    },
+    "main": "detached",
+    "samples": 7960
+  },
+  "flow-09-vessel-1-1": {
+    "peak": 45,
+    "tick": 33,
+    "duration": 7,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 210,
+      "enclosed": 0
+    },
+    "main": "detached",
+    "samples": 1020
+  },
+  "flow-09-vessel-1-2": {
+    "peak": 93,
+    "tick": 19,
+    "duration": 7,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 310,
+      "enclosed": 62
+    },
+    "main": "detached",
+    "samples": 8040
+  },
+  "flow-21-vessel--1-2": {
+    "peak": 434,
+    "tick": 25,
+    "duration": 16,
+    "totals": {
+      "translucent": 0,
+      "open": 1116,
+      "detached": 1736,
+      "enclosed": 310
+    },
+    "main": "detached",
+    "samples": 9440
+  },
+  "flow-21-vessel-1-2": {
+    "peak": 558,
+    "tick": 25,
+    "duration": 19,
+    "totals": {
+      "translucent": 0,
+      "open": 2145,
+      "detached": 1953,
+      "enclosed": 552
+    },
+    "main": "open",
+    "samples": 10080
+  },
+  "flow-26-vessel--1-2": {
+    "peak": 775,
+    "tick": 25,
+    "duration": 20,
+    "totals": {
+      "translucent": 0,
+      "open": 4309,
+      "detached": 2294,
+      "enclosed": 496
+    },
+    "main": "open",
+    "samples": 13440
+  },
+  "flow-26-vessel-1-2": {
+    "peak": 837,
+    "tick": 25,
+    "duration": 10,
+    "totals": {
+      "translucent": 0,
+      "open": 1984,
+      "detached": 1922,
+      "enclosed": 0
+    },
+    "main": "open",
+    "samples": 13320
+  },
+  "flow-33-vessel--1-2": {
+    "peak": 682,
+    "tick": 32,
+    "duration": 13,
+    "totals": {
+      "translucent": 0,
+      "open": 2201,
+      "detached": 1953,
+      "enclosed": 0
+    },
+    "main": "open",
+    "samples": 8800
+  },
+  "flow-33-vessel-1-2": {
+    "peak": 434,
+    "tick": 26,
+    "duration": 13,
+    "totals": {
+      "translucent": 0,
+      "open": 558,
+      "detached": 2480,
+      "enclosed": 248
+    },
+    "main": "detached",
+    "samples": 9880
+  },
+  "flow-50-vessel--1-1": {
+    "peak": 15,
+    "tick": 31,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 15
+    },
+    "main": "enclosed",
+    "samples": 3160
+  },
+  "pour-02-ring-onto-1": {
+    "peak": 8,
+    "tick": 33,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 5,
+      "detached": 0,
+      "enclosed": 3
+    },
+    "main": "open",
+    "samples": 620
+  },
+  "pour-02-ring-onto-2": {
+    "peak": 58,
+    "tick": 24,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 58,
+      "enclosed": 0
+    },
+    "main": "detached",
+    "samples": 1680
+  },
+  "pour-03-ring-onto-1": {
+    "peak": 15,
+    "tick": 26,
+    "duration": 15,
+    "totals": {
+      "translucent": 0,
+      "open": 21,
+      "detached": 45,
+      "enclosed": 22
+    },
+    "main": "detached",
+    "samples": 820
+  },
+  "pour-03-ring-onto-2": {
+    "peak": 93,
+    "tick": 26,
+    "duration": 5,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 176,
+      "enclosed": 15
+    },
+    "main": "detached",
+    "samples": 3320
+  },
+  "pour-02-runner-onto-1": {
+    "peak": 20,
+    "tick": 23,
+    "duration": 5,
+    "totals": {
+      "translucent": 0,
+      "open": 19,
+      "detached": 13,
+      "enclosed": 19
+    },
+    "main": "open",
+    "samples": 440
+  },
+  "pour-03-runner-onto-1": {
+    "peak": 16,
+    "tick": 27,
+    "duration": 6,
+    "totals": {
+      "translucent": 0,
+      "open": 5,
+      "detached": 3,
+      "enclosed": 26
+    },
+    "main": "enclosed",
+    "samples": 2260
+  },
+  "pour-02-blob-onto-2": {
+    "peak": 27,
+    "tick": 28,
+    "duration": 5,
+    "totals": {
+      "translucent": 0,
+      "open": 15,
+      "detached": 0,
+      "enclosed": 49
+    },
+    "main": "enclosed",
+    "samples": 600
+  },
+  "pour-03-blob-onto-1": {
+    "peak": 2,
+    "tick": 27,
+    "duration": 6,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 11
+    },
+    "main": "enclosed",
+    "samples": 1300
+  },
+  "pour-03-blob-onto-2": {
+    "peak": 39,
+    "tick": 27,
+    "duration": 15,
+    "totals": {
+      "translucent": 0,
+      "open": 4,
+      "detached": 0,
+      "enclosed": 177
+    },
+    "main": "enclosed",
+    "samples": 3240
+  },
+  "move-02-runner-walk-1": {
+    "peak": 3,
+    "tick": 13,
+    "duration": 2,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 4
+    },
+    "main": "enclosed",
+    "samples": 12680
+  },
+  "move-02-runner-walk-2": {
+    "peak": 6,
+    "tick": 11,
+    "duration": 15,
+    "totals": {
+      "translucent": 49,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 44600
+  },
+  "move-02-runner-run-1": {
+    "peak": 5,
+    "tick": 21,
+    "duration": 3,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 10
+    },
+    "main": "enclosed",
+    "samples": 10820
+  },
+  "move-02-runner-run-2": {
+    "peak": 4,
+    "tick": 8,
+    "duration": 7,
+    "totals": {
+      "translucent": 16,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 30480
+  },
+  "move-02-runner-jump-2": {
+    "peak": 170,
+    "tick": 9,
+    "duration": 10,
+    "totals": {
+      "translucent": 10,
+      "open": 210,
+      "detached": 8,
+      "enclosed": 189
+    },
+    "main": "open",
+    "samples": 34720
+  },
+  "move-02-runner-land-1": {
+    "peak": 2,
+    "tick": 19,
+    "duration": 3,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 6
+    },
+    "main": "enclosed",
+    "samples": 10900
+  },
+  "move-02-runner-land-2": {
+    "peak": 4,
+    "tick": 17,
+    "duration": 6,
+    "totals": {
+      "translucent": 13,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 4
+    },
+    "main": "translucent",
+    "samples": 38160
+  },
+  "move-02-runner-exit-1": {
+    "peak": 19,
+    "tick": 5,
+    "duration": 6,
+    "totals": {
+      "translucent": 4,
+      "open": 4,
+      "detached": 4,
+      "enclosed": 30
+    },
+    "main": "enclosed",
+    "samples": 8480
+  },
+  "move-02-runner-exit-2": {
+    "peak": 223,
+    "tick": 9,
+    "duration": 6,
+    "totals": {
+      "translucent": 25,
+      "open": 424,
+      "detached": 37,
+      "enclosed": 227
+    },
+    "main": "open",
+    "samples": 29840
+  },
+  "move-02-crate-fall-2": {
+    "peak": 18,
+    "tick": 27,
+    "duration": 2,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 19
+    },
+    "main": "enclosed",
+    "samples": 54400
+  },
+  "move-02-crate-drag-1": {
+    "peak": 62,
+    "tick": 16,
+    "duration": 9,
+    "totals": {
+      "translucent": 0,
+      "open": 280,
+      "detached": 16,
+      "enclosed": 46
+    },
+    "main": "open",
+    "samples": 11980
+  },
+  "move-02-crate-drag-2": {
+    "peak": 301,
+    "tick": 14,
+    "duration": 16,
+    "totals": {
+      "translucent": 58,
+      "open": 561,
+      "detached": 103,
+      "enclosed": 488
+    },
+    "main": "open",
+    "samples": 42960
+  },
+  "move-02-crate-eject-1": {
+    "peak": 60,
+    "tick": 11,
+    "duration": 10,
+    "totals": {
+      "translucent": 0,
+      "open": 151,
+      "detached": 16,
+      "enclosed": 114
+    },
+    "main": "open",
+    "samples": 12980
+  },
+  "move-02-crate-eject-2": {
+    "peak": 310,
+    "tick": 9,
+    "duration": 10,
+    "totals": {
+      "translucent": 22,
+      "open": 785,
+      "detached": 100,
+      "enclosed": 390
+    },
+    "main": "open",
+    "samples": 51960
+  },
+  "move-02-ring-sleep-1": {
+    "peak": 4,
+    "tick": 336,
+    "duration": 34,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 82
+    },
+    "main": "enclosed",
+    "samples": 303600
+  },
+  "through-02-runner-1-2": {
+    "peak": 2,
+    "tick": 17,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 2
+    },
+    "main": "enclosed",
+    "samples": 6320
+  },
+  "through-05-chamber--1-1": {
+    "peak": 17,
+    "tick": 18,
+    "duration": 4,
+    "totals": {
+      "translucent": 35,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 1700
+  },
+  "through-05-chamber--1-2": {
+    "peak": 40,
+    "tick": 12,
+    "duration": 14,
+    "totals": {
+      "translucent": 475,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 4400
+  },
+  "through-05-chamber-1-1": {
+    "peak": 20,
+    "tick": 12,
+    "duration": 17,
+    "totals": {
+      "translucent": 147,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 1920
+  },
+  "through-05-chamber-1-2": {
+    "peak": 40,
+    "tick": 13,
+    "duration": 9,
+    "totals": {
+      "translucent": 332,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 3760
+  },
+  "through-05-runner--1-2": {
+    "peak": 6,
+    "tick": 11,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 6
+    },
+    "main": "enclosed",
+    "samples": 4560
+  },
+  "through-05-runner-1-2": {
+    "peak": 8,
+    "tick": 8,
+    "duration": 2,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 11
+    },
+    "main": "enclosed",
+    "samples": 7040
+  },
+  "through-03-chamber--1-1": {
+    "peak": 6,
+    "tick": 39,
+    "duration": 1,
+    "totals": {
+      "translucent": 6,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 0
+    },
+    "main": "translucent",
+    "samples": 740
+  },
+  "through-03-chamber--1-2": {
+    "peak": 15,
+    "tick": 34,
+    "duration": 3,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 26
+    },
+    "main": "enclosed",
+    "samples": 10760
+  },
+  "through-03-chamber-1-2": {
+    "peak": 16,
+    "tick": 49,
+    "duration": 11,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 90
+    },
+    "main": "enclosed",
+    "samples": 8840
+  },
+  "through-15-chamber--1-2": {
+    "peak": 5,
+    "tick": 23,
+    "duration": 4,
+    "totals": {
+      "translucent": 2,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 10
+    },
+    "main": "enclosed",
+    "samples": 22800
+  },
+  "through-15-chamber-1-1": {
+    "peak": 8,
+    "tick": 20,
+    "duration": 4,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 27
+    },
+    "main": "enclosed",
+    "samples": 6520
+  },
+  "through-15-chamber-1-2": {
+    "peak": 11,
+    "tick": 38,
+    "duration": 9,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 35
+    },
+    "main": "enclosed",
+    "samples": 23040
+  },
+  "through-54-chamber--1-1": {
+    "peak": 1,
+    "tick": 12,
+    "duration": 2,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 2
+    },
+    "main": "enclosed",
+    "samples": 7060
+  },
+  "through-54-chamber--1-2": {
+    "peak": 8,
+    "tick": 22,
+    "duration": 3,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 21
+    },
+    "main": "enclosed",
+    "samples": 15560
+  },
+  "through-54-chamber-1-1": {
+    "peak": 1,
+    "tick": 13,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 1
+    },
+    "main": "enclosed",
+    "samples": 7100
+  },
+  "through-54-chamber-1-2": {
+    "peak": 11,
+    "tick": 26,
+    "duration": 5,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 32
+    },
+    "main": "enclosed",
+    "samples": 15400
+  },
+  "through-54-runner--1-2": {
+    "peak": 3,
+    "tick": 10,
+    "duration": 2,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 3,
+      "enclosed": 1
+    },
+    "main": "detached",
+    "samples": 1960
+  },
+  "through-54-runner-1-2": {
+    "peak": 3,
+    "tick": 14,
+    "duration": 1,
+    "totals": {
+      "translucent": 0,
+      "open": 0,
+      "detached": 0,
+      "enclosed": 3
+    },
+    "main": "enclosed",
+    "samples": 3120
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "stage": "coverage",
+  "sha": "fba130cecd9d1987dd834cec9b14e750349f918aba4120dd53ca988a70c0af60",
+  "runs": 1260,
+  "nonTiming": 122,
+  "flags": "coverage/flags.json",
+  "groups": {
+    "identity": [
+      0,
+      138
+    ],
+    "mass": [
+      20,
+      1248
+    ],
+    "safety": [
+      0,
+      1248
+    ],
+    "thickness": [
+      0,
+      470
+    ],
+    "surface": [
+      0,
+      446
+    ],
+    "colour": [
+      1,
+      266
+    ],
+    "flux": [
+      57,
+      212
+    ],
+    "residence": [
+      20,
+      212
+    ],
+    "drain": [
+      0,
+      82
+    ],
+    "layer": [
+      0,
+      22
+    ],
+    "phase": [
+      6,
+      26
+    ],
+    "motion": [
+      54,
+      278
+    ],
+    "state": [
+      0,
+      114
+    ],
+    "mirror": [
+      0,
+      228
+    ],
+    "density": [
+      0,
+      1248
+    ],
+    "variants": [
+      0,
+      12
+    ],
+    "lake": [
+      0,
+      76
+    ],
+    "fuzz": [
+      0,
+      64
+    ]
+  }
+}
