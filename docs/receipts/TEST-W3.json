@@ -2026,5 +2026,53 @@
     "rule": "Preserve opaque buried pixels in later depth passes",
     "depthPassed": 17,
     "extraWetPassed": 12
+  },
+  "rankedSources": {
+    "gallery": "sources/",
+    "data": "sources/ranks.json",
+    "perFrame": "sources/markers.json.gz",
+    "baseline": "07684bfe",
+    "fix": "2b754dd1",
+    "ticket": 479,
+    "before": {
+      "hash": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99",
+      "nonTiming": 102,
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 181566,
+        "strands": 135047,
+        "rawSeams": 200712,
+        "rawStrands": 145276
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 124425,
+        "strands": 112784,
+        "rawSeams": 134220,
+        "rawStrands": 119810
+      }
+    },
+    "after": {
+      "hash": "a1f8a31465709f5194a8f457135fa068d2ffa5af17c9a8e250220a23e8baea1c",
+      "nonTiming": 99,
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 124134,
+        "strands": 49581,
+        "rawSeams": 142572,
+        "rawStrands": 59279
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 67794,
+        "strands": 28861,
+        "rawSeams": 76859,
+        "rawStrands": 35696
+      }
+    }
   }
 }

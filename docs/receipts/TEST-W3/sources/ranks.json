@@ -1,0 +1,8574 @@
+{
+  "before": {
+    "sha": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99",
+    "groups": {
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 181566,
+        "strands": 135047,
+        "rawSeams": 200712,
+        "rawStrands": 145276
+      },
+      "low": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 51508,
+        "strands": 24803,
+        "rawSeams": 57953,
+        "rawStrands": 26931
+      },
+      "single": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "high": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 130058,
+        "strands": 110244,
+        "rawSeams": 142759,
+        "rawStrands": 118345
+      },
+      "fixed": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0
+      },
+      "bank": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 124425,
+        "strands": 112784,
+        "rawSeams": 134220,
+        "rawStrands": 119810
+      },
+      "drain": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "layer": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "geometry": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600
+      },
+      "pour": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6773,
+        "strands": 1271,
+        "rawSeams": 10397,
+        "rawStrands": 1465
+      },
+      "edit": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 208,
+        "strands": 2,
+        "rawSeams": 208,
+        "rawStrands": 2
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 7047,
+        "strands": 3968,
+        "rawSeams": 7300,
+        "rawStrands": 4163
+      },
+      "fuzz": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 752,
+        "strands": 243,
+        "rawSeams": 760,
+        "rawStrands": 259
+      },
+      "through": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 10412,
+        "strands": 7144,
+        "rawSeams": 14942,
+        "rawStrands": 8202
+      },
+      "change": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 11080,
+        "strands": 2353,
+        "rawSeams": 11422,
+        "rawStrands": 3859
+      },
+      "contact": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 724,
+        "strands": 125,
+        "rawSeams": 734,
+        "rawStrands": 125
+      },
+      "reset": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "lake": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 16785,
+        "strands": 3557,
+        "rawSeams": 17369,
+        "rawStrands": 3791
+      }
+    },
+    "originalJudge": {
+      "identity": [
+        0,
+        138
+      ],
+      "mass": [
+        9,
+        1248
+      ],
+      "safety": [
+        0,
+        1248
+      ],
+      "thickness": [
+        0,
+        470
+      ],
+      "surface": [
+        0,
+        446
+      ],
+      "colour": [
+        1,
+        266
+      ],
+      "flux": [
+        43,
+        212
+      ],
+      "residence": [
+        16,
+        212
+      ],
+      "drain": [
+        0,
+        82
+      ],
+      "layer": [
+        0,
+        22
+      ],
+      "phase": [
+        7,
+        26
+      ],
+      "motion": [
+        56,
+        278
+      ],
+      "state": [
+        0,
+        114
+      ],
+      "mirror": [
+        0,
+        228
+      ],
+      "density": [
+        0,
+        1248
+      ],
+      "performance": [
+        227,
+        1060
+      ],
+      "variants": [
+        0,
+        12
+      ],
+      "lake": [
+        0,
+        76
+      ],
+      "fuzz": [
+        0,
+        64
+      ]
+    },
+    "nonTiming": 102
+  },
+  "after": {
+    "sha": "a1f8a31465709f5194a8f457135fa068d2ffa5af17c9a8e250220a23e8baea1c",
+    "groups": {
+      "all": {
+        "cases": 1248,
+        "frames": 24966,
+        "seams": 124134,
+        "strands": 49581,
+        "rawSeams": 142572,
+        "rawStrands": 59279
+      },
+      "low": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 40962,
+        "strands": 12905,
+        "rawSeams": 47087,
+        "rawStrands": 14833
+      },
+      "single": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "high": {
+        "cases": 624,
+        "frames": 12483,
+        "seams": 83172,
+        "strands": 36676,
+        "rawSeams": 95485,
+        "rawStrands": 44446
+      },
+      "fixed": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0
+      },
+      "bank": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "flow": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 67794,
+        "strands": 28861,
+        "rawSeams": 76859,
+        "rawStrands": 35696
+      },
+      "drain": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "layer": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "geometry": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600
+      },
+      "pour": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6755,
+        "strands": 1203,
+        "rawSeams": 10400,
+        "rawStrands": 1422
+      },
+      "edit": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 212,
+        "strands": 3,
+        "rawSeams": 212,
+        "rawStrands": 3
+      },
+      "move": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 6083,
+        "strands": 3520,
+        "rawSeams": 6314,
+        "rawStrands": 3720
+      },
+      "fuzz": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 753,
+        "strands": 242,
+        "rawSeams": 761,
+        "rawStrands": 258
+      },
+      "through": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 10260,
+        "strands": 7082,
+        "rawSeams": 14977,
+        "rawStrands": 8078
+      },
+      "change": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 12583,
+        "strands": 2489,
+        "rawSeams": 12855,
+        "rawStrands": 3721
+      },
+      "contact": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 1360,
+        "strands": 99,
+        "rawSeams": 1362,
+        "rawStrands": 99
+      },
+      "reset": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "lake": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 14974,
+        "strands": 2482,
+        "rawSeams": 15472,
+        "rawStrands": 2682
+      }
+    },
+    "originalJudge": {
+      "identity": [
+        0,
+        138
+      ],
+      "mass": [
+        9,
+        1248
+      ],
+      "safety": [
+        0,
+        1248
+      ],
+      "thickness": [
+        0,
+        470
+      ],
+      "surface": [
+        0,
+        446
+      ],
+      "colour": [
+        1,
+        266
+      ],
+      "flux": [
+        43,
+        212
+      ],
+      "residence": [
+        16,
+        212
+      ],
+      "drain": [
+        0,
+        82
+      ],
+      "layer": [
+        0,
+        22
+      ],
+      "phase": [
+        6,
+        26
+      ],
+      "motion": [
+        54,
+        278
+      ],
+      "state": [
+        0,
+        114
+      ],
+      "mirror": [
+        0,
+        228
+      ],
+      "density": [
+        0,
+        1248
+      ],
+      "performance": [
+        224,
+        1060
+      ],
+      "variants": [
+        0,
+        12
+      ],
+      "lake": [
+        0,
+        76
+      ],
+      "fuzz": [
+        0,
+        64
+      ]
+    },
+    "nonTiming": 99
+  },
+  "pair": [
+    {
+      "name": [
+        "creamed corn",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 9526,
+        "strands": 13413,
+        "rawSeams": 9589,
+        "rawStrands": 13497,
+        "total": 22939
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1668,
+        "strands": 2303,
+        "rawSeams": 1753,
+        "rawStrands": 2438,
+        "total": 3971
+      },
+      "case": "flow-41-vessel--1-2",
+      "tick": 18,
+      "beforeFrame": {
+        "seams": 384,
+        "strands": 474,
+        "rawSeams": 384,
+        "rawStrands": 474
+      },
+      "afterFrame": {
+        "seams": 0,
+        "strands": 1,
+        "rawSeams": 0,
+        "rawStrands": 1
+      },
+      "past": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        80,
+        224,
+        417,
+        611,
+        788,
+        946,
+        1093,
+        1214,
+        1307,
+        1372,
+        1415,
+        1448,
+        1462,
+        1483,
+        1498,
+        1506,
+        1520,
+        1530,
+        1537,
+        1543,
+        1544,
+        1548,
+        1549,
+        1551,
+        1551,
+        1552,
+        1552,
+        1552,
+        1552,
+        1552,
+        1552
+      ]
+    },
+    {
+      "name": [
+        "baked beans",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 9209,
+        "strands": 8778,
+        "rawSeams": 9282,
+        "rawStrands": 8843,
+        "total": 17987
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1572,
+        "strands": 1407,
+        "rawSeams": 1653,
+        "rawStrands": 1498,
+        "total": 2979
+      },
+      "case": "flow-30-vessel--1-2",
+      "tick": 22,
+      "beforeFrame": {
+        "seams": 323,
+        "strands": 428,
+        "rawSeams": 323,
+        "rawStrands": 428
+      },
+      "afterFrame": {
+        "seams": 15,
+        "strands": 6,
+        "rawSeams": 15,
+        "rawStrands": 6
+      },
+      "past": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        13,
+        184,
+        407,
+        591,
+        757,
+        907,
+        1056,
+        1182,
+        1267,
+        1339,
+        1390,
+        1422,
+        1451,
+        1468,
+        1483,
+        1495,
+        1504,
+        1516,
+        1523,
+        1528,
+        1532,
+        1538,
+        1543,
+        1544,
+        1544,
+        1545,
+        1546,
+        1546,
+        1547,
+        1548,
+        1549
+      ]
+    },
+    {
+      "name": [
+        "galinstan",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 5066,
+        "strands": 5936,
+        "rawSeams": 5547,
+        "rawStrands": 6126,
+        "total": 11002
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1065,
+        "strands": 468,
+        "rawSeams": 1501,
+        "rawStrands": 650,
+        "total": 1533
+      },
+      "case": "flow-36-vessel--1-2",
+      "tick": 32,
+      "beforeFrame": {
+        "seams": 178,
+        "strands": 328,
+        "rawSeams": 193,
+        "rawStrands": 340
+      },
+      "afterFrame": {
+        "seams": 4,
+        "strands": 9,
+        "rawSeams": 16,
+        "rawStrands": 20
+      },
+      "past": [
+        0,
+        0,
+        0,
+        0,
+        24,
+        85,
+        233,
+        433,
+        624,
+        804,
+        988,
+        1152,
+        1282,
+        1372,
+        1430,
+        1467,
+        1494,
+        1516,
+        1533,
+        1550,
+        1563,
+        1572,
+        1578,
+        1589,
+        1593,
+        1603,
+        1605,
+        1612,
+        1614,
+        1617,
+        1618,
+        1622,
+        1624,
+        1624,
+        1626,
+        1628
+      ]
+    },
+    {
+      "name": [
+        "bromine",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4577,
+        "strands": 6401,
+        "rawSeams": 4995,
+        "rawStrands": 6576,
+        "total": 10978
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1022,
+        "strands": 481,
+        "rawSeams": 1413,
+        "rawStrands": 648,
+        "total": 1503
+      },
+      "case": "flow-34-vessel--1-2",
+      "tick": 30,
+      "beforeFrame": {
+        "seams": 43,
+        "strands": 428,
+        "rawSeams": 48,
+        "rawStrands": 429
+      },
+      "afterFrame": {
+        "seams": 2,
+        "strands": 2,
+        "rawSeams": 7,
+        "rawStrands": 5
+      },
+      "past": [
+        0,
+        0,
+        0,
+        0,
+        24,
+        85,
+        233,
+        433,
+        625,
+        804,
+        988,
+        1152,
+        1283,
+        1374,
+        1430,
+        1468,
+        1495,
+        1518,
+        1536,
+        1551,
+        1564,
+        1575,
+        1581,
+        1588,
+        1593,
+        1601,
+        1605,
+        1611,
+        1614,
+        1618,
+        1620,
+        1623,
+        1624,
+        1624,
+        1627,
+        1628
+      ]
+    },
+    {
+      "name": [
+        "purple sea",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4747,
+        "strands": 6065,
+        "rawSeams": 5360,
+        "rawStrands": 6374,
+        "total": 10812
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1309,
+        "strands": 937,
+        "rawSeams": 1783,
+        "rawStrands": 1217,
+        "total": 2246
+      },
+      "case": "flow-45-vessel--1-2",
+      "tick": 31,
+      "beforeFrame": {
+        "seams": 27,
+        "strands": 653,
+        "rawSeams": 43,
+        "rawStrands": 656
+      },
+      "afterFrame": {
+        "seams": 2,
+        "strands": 18,
+        "rawSeams": 21,
+        "rawStrands": 35
+      },
+      "past": [
+        0,
+        0,
+        0,
+        0,
+        24,
+        85,
+        233,
+        432,
+        625,
+        803,
+        988,
+        1152,
+        1281,
+        1372,
+        1433,
+        1473,
+        1504,
+        1527,
+        1543,
+        1558,
+        1568,
+        1579,
+        1589,
+        1596,
+        1604,
+        1610,
+        1614,
+        1619,
+        1623,
+        1624,
+        1627,
+        1630,
+        1632,
+        1634,
+        1635,
+        1636
+      ]
+    },
+    {
+      "name": [
+        "water",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4741,
+        "strands": 6065,
+        "rawSeams": 5354,
+        "rawStrands": 6376,
+        "total": 10806
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1309,
+        "strands": 939,
+        "rawSeams": 1781,
+        "rawStrands": 1218,
+        "total": 2248
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "lake"
+      ],
+      "before": {
+        "cases": 26,
+        "frames": 1586,
+        "seams": 8685,
+        "strands": 2115,
+        "rawSeams": 8980,
+        "rawStrands": 2272,
+        "total": 10800
+      },
+      "after": {
+        "cases": 26,
+        "frames": 1586,
+        "seams": 7410,
+        "strands": 1270,
+        "rawSeams": 7595,
+        "rawStrands": 1429,
+        "total": 8680
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4434,
+        "strands": 6315,
+        "rawSeams": 4946,
+        "rawStrands": 6613,
+        "total": 10749
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1375,
+        "strands": 919,
+        "rawSeams": 1898,
+        "rawStrands": 1173,
+        "total": 2294
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 5028,
+        "strands": 5398,
+        "rawSeams": 5412,
+        "rawStrands": 5635,
+        "total": 10426
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 994,
+        "strands": 490,
+        "rawSeams": 1342,
+        "rawStrands": 711,
+        "total": 1484
+      }
+    },
+    {
+      "name": [
+        "water",
+        "move"
+      ],
+      "before": {
+        "cases": 24,
+        "frames": 2700,
+        "seams": 6517,
+        "strands": 3713,
+        "rawSeams": 6770,
+        "rawStrands": 3908,
+        "total": 10230
+      },
+      "after": {
+        "cases": 24,
+        "frames": 2700,
+        "seams": 5822,
+        "strands": 3372,
+        "rawSeams": 6048,
+        "rawStrands": 3570,
+        "total": 9194
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4486,
+        "strands": 5245,
+        "rawSeams": 5021,
+        "rawStrands": 5555,
+        "total": 9731
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1467,
+        "strands": 1081,
+        "rawSeams": 1938,
+        "rawStrands": 1338,
+        "total": 2548
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4180,
+        "strands": 5128,
+        "rawSeams": 4699,
+        "rawStrands": 5407,
+        "total": 9308
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1324,
+        "strands": 947,
+        "rawSeams": 1780,
+        "rawStrands": 1201,
+        "total": 2271
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "lake"
+      ],
+      "before": {
+        "cases": 18,
+        "frames": 1098,
+        "seams": 7839,
+        "strands": 1441,
+        "rawSeams": 8094,
+        "rawStrands": 1517,
+        "total": 9280
+      },
+      "after": {
+        "cases": 18,
+        "frames": 1098,
+        "seams": 7339,
+        "strands": 1211,
+        "rawSeams": 7608,
+        "rawStrands": 1249,
+        "total": 8550
+      }
+    },
+    {
+      "name": [
+        "coffee",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4203,
+        "strands": 4589,
+        "rawSeams": 4603,
+        "rawStrands": 4768,
+        "total": 8792
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1054,
+        "strands": 632,
+        "rawSeams": 1437,
+        "rawStrands": 810,
+        "total": 1686
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 3793,
+        "strands": 4834,
+        "rawSeams": 4390,
+        "rawStrands": 5172,
+        "total": 8627
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1359,
+        "strands": 1044,
+        "rawSeams": 1846,
+        "rawStrands": 1306,
+        "total": 2403
+      }
+    },
+    {
+      "name": [
+        "liquid nitrogen",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 4418,
+        "strands": 4093,
+        "rawSeams": 4901,
+        "rawStrands": 4392,
+        "total": 8511
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1428,
+        "strands": 893,
+        "rawSeams": 1848,
+        "rawStrands": 1200,
+        "total": 2321
+      }
+    },
+    {
+      "name": [
+        "orange juice",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 3236,
+        "strands": 4896,
+        "rawSeams": 3888,
+        "rawStrands": 5340,
+        "total": 8132
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1083,
+        "strands": 549,
+        "rawSeams": 1741,
+        "rawStrands": 989,
+        "total": 1632
+      }
+    },
+    {
+      "name": [
+        "engine oil",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2988,
+        "strands": 5104,
+        "rawSeams": 3347,
+        "rawStrands": 5289,
+        "total": 8092
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1105,
+        "strands": 649,
+        "rawSeams": 1473,
+        "rawStrands": 813,
+        "total": 1754
+      }
+    },
+    {
+      "name": [
+        "clerici solution",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 3300,
+        "strands": 4055,
+        "rawSeams": 3727,
+        "rawStrands": 4262,
+        "total": 7355
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 963,
+        "strands": 512,
+        "rawSeams": 1328,
+        "rawStrands": 745,
+        "total": 1475
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 4469,
+        "strands": 2750,
+        "rawSeams": 4644,
+        "rawStrands": 2954,
+        "total": 7219
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 4316,
+        "strands": 2668,
+        "rawSeams": 4466,
+        "rawStrands": 2854,
+        "total": 6984
+      }
+    },
+    {
+      "name": [
+        "corn kernel",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2843,
+        "strands": 3366,
+        "rawSeams": 2987,
+        "rawStrands": 3583,
+        "total": 6209
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2843,
+        "strands": 3366,
+        "rawSeams": 2987,
+        "rawStrands": 3583,
+        "total": 6209
+      }
+    },
+    {
+      "name": [
+        "bean",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2746,
+        "strands": 3049,
+        "rawSeams": 2900,
+        "rawStrands": 3314,
+        "total": 5795
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2746,
+        "strands": 3049,
+        "rawSeams": 2900,
+        "rawStrands": 3314,
+        "total": 5795
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 1996,
+        "strands": 2245,
+        "rawSeams": 3273,
+        "rawStrands": 2680,
+        "total": 4241
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 1929,
+        "strands": 2124,
+        "rawSeams": 3250,
+        "rawStrands": 2508,
+        "total": 4053
+      }
+    },
+    {
+      "name": [
+        "water",
+        "pour"
+      ],
+      "before": {
+        "cases": 20,
+        "frames": 840,
+        "seams": 3231,
+        "strands": 987,
+        "rawSeams": 5159,
+        "rawStrands": 1178,
+        "total": 4218
+      },
+      "after": {
+        "cases": 20,
+        "frames": 840,
+        "seams": 3200,
+        "strands": 919,
+        "rawSeams": 5147,
+        "rawStrands": 1135,
+        "total": 4119
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "pour"
+      ],
+      "before": {
+        "cases": 20,
+        "frames": 840,
+        "seams": 3542,
+        "strands": 284,
+        "rawSeams": 5238,
+        "rawStrands": 287,
+        "total": 3826
+      },
+      "after": {
+        "cases": 20,
+        "frames": 840,
+        "seams": 3555,
+        "strands": 284,
+        "rawSeams": 5253,
+        "rawStrands": 287,
+        "total": 3839
+      }
+    },
+    {
+      "name": [
+        "water",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 1792,
+        "strands": 1966,
+        "rawSeams": 3357,
+        "rawStrands": 2379,
+        "total": 3758
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 1988,
+        "strands": 2060,
+        "rawSeams": 3660,
+        "rawStrands": 2480,
+        "total": 4048
+      }
+    },
+    {
+      "name": [
+        "crude",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2127,
+        "strands": 1539,
+        "rawSeams": 2558,
+        "rawStrands": 1744,
+        "total": 3666
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1013,
+        "strands": 426,
+        "rawSeams": 1424,
+        "rawStrands": 604,
+        "total": 1439
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 3161,
+        "strands": 488,
+        "rawSeams": 3175,
+        "rawStrands": 489,
+        "total": 3649
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 3161,
+        "strands": 488,
+        "rawSeams": 3175,
+        "rawStrands": 489,
+        "total": 3649
+      }
+    },
+    {
+      "name": [
+        "turf",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2368,
+        "strands": 622,
+        "rawSeams": 2431,
+        "rawStrands": 635,
+        "total": 2990
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2368,
+        "strands": 622,
+        "rawSeams": 2431,
+        "rawStrands": 635,
+        "total": 2990
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2310,
+        "strands": 538,
+        "rawSeams": 2472,
+        "rawStrands": 773,
+        "total": 2848
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2310,
+        "strands": 538,
+        "rawSeams": 2472,
+        "rawStrands": 773,
+        "total": 2848
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2106,
+        "strands": 678,
+        "rawSeams": 2382,
+        "rawStrands": 719,
+        "total": 2784
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1890,
+        "strands": 201,
+        "rawSeams": 2158,
+        "rawStrands": 260,
+        "total": 2091
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2180,
+        "strands": 601,
+        "rawSeams": 2334,
+        "rawStrands": 796,
+        "total": 2781
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2180,
+        "strands": 601,
+        "rawSeams": 2334,
+        "rawStrands": 796,
+        "total": 2781
+      }
+    },
+    {
+      "name": [
+        "loose soil",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2249,
+        "strands": 473,
+        "rawSeams": 2290,
+        "rawStrands": 532,
+        "total": 2722
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2249,
+        "strands": 473,
+        "rawSeams": 2290,
+        "rawStrands": 532,
+        "total": 2722
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2102,
+        "strands": 593,
+        "rawSeams": 2154,
+        "rawStrands": 614,
+        "total": 2695
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2102,
+        "strands": 593,
+        "rawSeams": 2154,
+        "rawStrands": 614,
+        "total": 2695
+      }
+    },
+    {
+      "name": [
+        "salt",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2053,
+        "strands": 541,
+        "rawSeams": 2247,
+        "rawStrands": 780,
+        "total": 2594
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2079,
+        "strands": 548,
+        "rawSeams": 2259,
+        "rawStrands": 787,
+        "total": 2627
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2056,
+        "strands": 534,
+        "rawSeams": 2239,
+        "rawStrands": 737,
+        "total": 2590
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2056,
+        "strands": 534,
+        "rawSeams": 2239,
+        "rawStrands": 737,
+        "total": 2590
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2184,
+        "strands": 328,
+        "rawSeams": 2228,
+        "rawStrands": 346,
+        "total": 2512
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2184,
+        "strands": 328,
+        "rawSeams": 2228,
+        "rawStrands": 346,
+        "total": 2512
+      }
+    },
+    {
+      "name": [
+        "thermite",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1833,
+        "strands": 533,
+        "rawSeams": 2020,
+        "rawStrands": 766,
+        "total": 2366
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1833,
+        "strands": 533,
+        "rawSeams": 2020,
+        "rawStrands": 766,
+        "total": 2366
+      }
+    },
+    {
+      "name": [
+        "glass",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1797,
+        "strands": 490,
+        "rawSeams": 1965,
+        "rawStrands": 1104,
+        "total": 2287
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1797,
+        "strands": 490,
+        "rawSeams": 1965,
+        "rawStrands": 1104,
+        "total": 2287
+      }
+    },
+    {
+      "name": [
+        "loam",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1571,
+        "strands": 558,
+        "rawSeams": 1769,
+        "rawStrands": 797,
+        "total": 2129
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1571,
+        "strands": 558,
+        "rawSeams": 1769,
+        "rawStrands": 797,
+        "total": 2129
+      }
+    },
+    {
+      "name": [
+        "flour",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1694,
+        "strands": 312,
+        "rawSeams": 1770,
+        "rawStrands": 390,
+        "total": 2006
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1694,
+        "strands": 312,
+        "rawSeams": 1770,
+        "rawStrands": 390,
+        "total": 2006
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1764,
+        "strands": 122,
+        "rawSeams": 1775,
+        "rawStrands": 134,
+        "total": 1886
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2063,
+        "strands": 67,
+        "rawSeams": 2069,
+        "rawStrands": 84,
+        "total": 2130
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1397,
+        "strands": 352,
+        "rawSeams": 1407,
+        "rawStrands": 370,
+        "total": 1749
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1397,
+        "strands": 352,
+        "rawSeams": 1407,
+        "rawStrands": 370,
+        "total": 1749
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1446,
+        "strands": 283,
+        "rawSeams": 1512,
+        "rawStrands": 352,
+        "total": 1729
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1446,
+        "strands": 283,
+        "rawSeams": 1512,
+        "rawStrands": 352,
+        "total": 1729
+      }
+    },
+    {
+      "name": [
+        "thermite",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1555,
+        "strands": 121,
+        "rawSeams": 1568,
+        "rawStrands": 132,
+        "total": 1676
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 2110,
+        "strands": 405,
+        "rawSeams": 2118,
+        "rawStrands": 409,
+        "total": 2515
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1335,
+        "strands": 328,
+        "rawSeams": 1353,
+        "rawStrands": 430,
+        "total": 1663
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1335,
+        "strands": 328,
+        "rawSeams": 1353,
+        "rawStrands": 430,
+        "total": 1663
+      }
+    },
+    {
+      "name": [
+        "basalt",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1455,
+        "strands": 143,
+        "rawSeams": 1483,
+        "rawStrands": 180,
+        "total": 1598
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1455,
+        "strands": 143,
+        "rawSeams": 1483,
+        "rawStrands": 180,
+        "total": 1598
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1221,
+        "strands": 352,
+        "rawSeams": 1227,
+        "rawStrands": 355,
+        "total": 1573
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1853,
+        "strands": 156,
+        "rawSeams": 1879,
+        "rawStrands": 171,
+        "total": 2009
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1024,
+        "strands": 453,
+        "rawSeams": 1129,
+        "rawStrands": 714,
+        "total": 1477
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1073,
+        "strands": 504,
+        "rawSeams": 1151,
+        "rawStrands": 769,
+        "total": 1577
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1278,
+        "strands": 191,
+        "rawSeams": 1280,
+        "rawStrands": 191,
+        "total": 1469
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1173,
+        "strands": 151,
+        "rawSeams": 1175,
+        "rawStrands": 153,
+        "total": 1324
+      }
+    },
+    {
+      "name": [
+        "tar",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1458,
+        "strands": 10,
+        "rawSeams": 1458,
+        "rawStrands": 10,
+        "total": 1468
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1996,
+        "strands": 24,
+        "rawSeams": 1996,
+        "rawStrands": 24,
+        "total": 2020
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1328,
+        "strands": 99,
+        "rawSeams": 1328,
+        "rawStrands": 99,
+        "total": 1427
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 2050,
+        "strands": 77,
+        "rawSeams": 2058,
+        "rawStrands": 84,
+        "total": 2127
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 750,
+        "strands": 428,
+        "rawSeams": 821,
+        "rawStrands": 749,
+        "total": 1178
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 542,
+        "strands": 311,
+        "rawSeams": 611,
+        "rawStrands": 568,
+        "total": 853
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1016,
+        "strands": 140,
+        "rawSeams": 1026,
+        "rawStrands": 147,
+        "total": 1156
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 1322,
+        "strands": 195,
+        "rawSeams": 1334,
+        "rawStrands": 197,
+        "total": 1517
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 240,
+        "strands": 900,
+        "rawSeams": 240,
+        "rawStrands": 900,
+        "total": 1140
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 240,
+        "strands": 900,
+        "rawSeams": 240,
+        "rawStrands": 900,
+        "total": 1140
+      }
+    },
+    {
+      "name": [
+        "water",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 240,
+        "strands": 900,
+        "rawSeams": 240,
+        "rawStrands": 900,
+        "total": 1140
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 240,
+        "strands": 900,
+        "rawSeams": 240,
+        "rawStrands": 900,
+        "total": 1140
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 900,
+        "rawSeams": 216,
+        "rawStrands": 900,
+        "total": 1116
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 900,
+        "rawSeams": 216,
+        "rawStrands": 900,
+        "total": 1116
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 900,
+        "rawSeams": 216,
+        "rawStrands": 900,
+        "total": 1116
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 900,
+        "rawSeams": 216,
+        "rawStrands": 900,
+        "total": 1116
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 864,
+        "strands": 66,
+        "rawSeams": 2288,
+        "rawStrands": 69,
+        "total": 930
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 881,
+        "strands": 64,
+        "rawSeams": 2368,
+        "rawStrands": 67,
+        "total": 945
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "flow"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 870,
+        "strands": 25,
+        "rawSeams": 870,
+        "rawStrands": 25,
+        "total": 895
+      },
+      "after": {
+        "cases": 4,
+        "frames": 144,
+        "seams": 1187,
+        "strands": 8,
+        "rawSeams": 1187,
+        "rawStrands": 8,
+        "total": 1195
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "contact"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 724,
+        "strands": 125,
+        "rawSeams": 734,
+        "rawStrands": 125,
+        "total": 849
+      },
+      "after": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 1360,
+        "strands": 99,
+        "rawSeams": 1362,
+        "rawStrands": 99,
+        "total": 1459
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "move"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 120,
+        "seams": 530,
+        "strands": 255,
+        "rawSeams": 530,
+        "rawStrands": 255,
+        "total": 785
+      },
+      "after": {
+        "cases": 2,
+        "frames": 120,
+        "seams": 261,
+        "strands": 148,
+        "rawSeams": 266,
+        "rawStrands": 150,
+        "total": 409
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 366,
+        "strands": 382,
+        "rawSeams": 418,
+        "rawStrands": 1251,
+        "total": 748
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 708,
+        "strands": 298,
+        "rawSeams": 743,
+        "rawStrands": 958,
+        "total": 1006
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 671,
+        "strands": 44,
+        "rawSeams": 718,
+        "rawStrands": 44,
+        "total": 715
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 643,
+        "strands": 45,
+        "rawSeams": 690,
+        "rawStrands": 45,
+        "total": 688
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "through"
+      ],
+      "before": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 620,
+        "strands": 73,
+        "rawSeams": 662,
+        "rawStrands": 76,
+        "total": 693
+      },
+      "after": {
+        "cases": 8,
+        "frames": 480,
+        "seams": 503,
+        "strands": 121,
+        "rawSeams": 543,
+        "rawStrands": 124,
+        "total": 624
+      }
+    },
+    {
+      "name": [
+        "liquid nitrogen",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 594,
+        "strands": 0,
+        "rawSeams": 594,
+        "rawStrands": 0,
+        "total": 594
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 594,
+        "strands": 0,
+        "rawSeams": 594,
+        "rawStrands": 0,
+        "total": 594
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 588,
+        "strands": 0,
+        "rawSeams": 588,
+        "rawStrands": 0,
+        "total": 588
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 588,
+        "strands": 0,
+        "rawSeams": 588,
+        "rawStrands": 0,
+        "total": 588
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 280,
+        "strands": 27,
+        "rawSeams": 306,
+        "rawStrands": 60,
+        "total": 307
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 355,
+        "strands": 37,
+        "rawSeams": 392,
+        "rawStrands": 75,
+        "total": 392
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 229,
+        "strands": 71,
+        "rawSeams": 263,
+        "rawStrands": 71,
+        "total": 300
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 486,
+        "strands": 61,
+        "rawSeams": 490,
+        "rawStrands": 61,
+        "total": 547
+      }
+    },
+    {
+      "name": [
+        "water",
+        "change"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 239,
+        "strands": 52,
+        "rawSeams": 254,
+        "rawStrands": 55,
+        "total": 291
+      },
+      "after": {
+        "cases": 2,
+        "frames": 84,
+        "seams": 471,
+        "strands": 39,
+        "rawSeams": 484,
+        "rawStrands": 42,
+        "total": 510
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 0,
+        "rawSeams": 216,
+        "rawStrands": 0,
+        "total": 216
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 0,
+        "rawSeams": 216,
+        "rawStrands": 0,
+        "total": 216
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "geometry"
+      ],
+      "before": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 0,
+        "rawSeams": 216,
+        "rawStrands": 0,
+        "total": 216
+      },
+      "after": {
+        "cases": 34,
+        "frames": 204,
+        "seams": 216,
+        "strands": 0,
+        "rawSeams": 216,
+        "rawStrands": 0,
+        "total": 216
+      }
+    },
+    {
+      "name": [
+        "water",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 72,
+        "seams": 131,
+        "strands": 80,
+        "rawSeams": 137,
+        "rawStrands": 92,
+        "total": 211
+      },
+      "after": {
+        "cases": 6,
+        "frames": 72,
+        "seams": 130,
+        "strands": 79,
+        "rawSeams": 136,
+        "rawStrands": 91,
+        "total": 209
+      }
+    },
+    {
+      "name": [
+        "water",
+        "lake"
+      ],
+      "before": {
+        "cases": 20,
+        "frames": 1220,
+        "seams": 173,
+        "strands": 1,
+        "rawSeams": 181,
+        "rawStrands": 1,
+        "total": 174
+      },
+      "after": {
+        "cases": 20,
+        "frames": 1220,
+        "seams": 153,
+        "strands": 0,
+        "rawSeams": 161,
+        "rawStrands": 0,
+        "total": 153
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 117,
+        "strands": 54,
+        "rawSeams": 119,
+        "rawStrands": 57,
+        "total": 171
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 121,
+        "strands": 58,
+        "rawSeams": 123,
+        "rawStrands": 61,
+        "total": 179
+      }
+    },
+    {
+      "name": [
+        "barrel staves",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "brick",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "concrete",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "crate boards",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "gelatin membrane",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "packed gravel",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "packed sand",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "packed soil",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "plaster",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "rock",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "sandbox boundary",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "sod",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "steel",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "wood",
+        "fixed"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 70,
+        "strands": 49,
+        "rawSeams": 70,
+        "rawStrands": 49,
+        "total": 119
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 70,
+        "strands": 46,
+        "rawSeams": 70,
+        "rawStrands": 46,
+        "total": 116
+      }
+    },
+    {
+      "name": [
+        "clerici solution",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 95,
+        "strands": 0,
+        "rawSeams": 95,
+        "rawStrands": 0,
+        "total": 95
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 95,
+        "strands": 0,
+        "rawSeams": 95,
+        "rawStrands": 0,
+        "total": 95
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 68,
+        "strands": 25,
+        "rawSeams": 68,
+        "rawStrands": 25,
+        "total": 93
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 67,
+        "strands": 28,
+        "rawSeams": 67,
+        "rawStrands": 28,
+        "total": 95
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 70,
+        "strands": 22,
+        "rawSeams": 70,
+        "rawStrands": 23,
+        "total": 92
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 66,
+        "strands": 19,
+        "rawSeams": 66,
+        "rawStrands": 20,
+        "total": 85
+      }
+    },
+    {
+      "name": [
+        "galinstan",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 60,
+        "strands": 2,
+        "rawSeams": 60,
+        "rawStrands": 2,
+        "total": 62
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 60,
+        "strands": 2,
+        "rawSeams": 60,
+        "rawStrands": 2,
+        "total": 62
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "lake"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 366,
+        "seams": 58,
+        "strands": 0,
+        "rawSeams": 70,
+        "rawStrands": 0,
+        "total": 58
+      },
+      "after": {
+        "cases": 6,
+        "frames": 366,
+        "seams": 30,
+        "strands": 1,
+        "rawSeams": 44,
+        "rawStrands": 1,
+        "total": 31
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 52,
+        "strands": 0,
+        "rawSeams": 52,
+        "rawStrands": 0,
+        "total": 52
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 54,
+        "strands": 0,
+        "rawSeams": 54,
+        "rawStrands": 0,
+        "total": 54
+      }
+    },
+    {
+      "name": [
+        "water",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 48,
+        "strands": 0,
+        "rawSeams": 48,
+        "rawStrands": 0,
+        "total": 48
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 50,
+        "strands": 0,
+        "rawSeams": 50,
+        "rawStrands": 0,
+        "total": 50
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 47,
+        "strands": 0,
+        "rawSeams": 47,
+        "rawStrands": 0,
+        "total": 47
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 49,
+        "strands": 1,
+        "rawSeams": 49,
+        "rawStrands": 1,
+        "total": 50
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 36,
+        "strands": 0,
+        "rawSeams": 36,
+        "rawStrands": 0,
+        "total": 36
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 38,
+        "strands": 0,
+        "rawSeams": 38,
+        "rawStrands": 0,
+        "total": 38
+      }
+    },
+    {
+      "name": [
+        "corn kernel",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 34,
+        "strands": 0,
+        "rawSeams": 34,
+        "rawStrands": 0,
+        "total": 34
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 34,
+        "strands": 0,
+        "rawSeams": 34,
+        "rawStrands": 0,
+        "total": 34
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "lake"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 366,
+        "seams": 30,
+        "strands": 0,
+        "rawSeams": 44,
+        "rawStrands": 1,
+        "total": 30
+      },
+      "after": {
+        "cases": 6,
+        "frames": 366,
+        "seams": 42,
+        "strands": 0,
+        "rawSeams": 64,
+        "rawStrands": 3,
+        "total": 42
+      }
+    },
+    {
+      "name": [
+        "engine oil",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 23,
+        "strands": 0,
+        "rawSeams": 23,
+        "rawStrands": 0,
+        "total": 23
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 23,
+        "strands": 0,
+        "rawSeams": 23,
+        "rawStrands": 0,
+        "total": 23
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 11,
+        "strands": 10,
+        "rawSeams": 11,
+        "rawStrands": 10,
+        "total": 21
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 14,
+        "strands": 10,
+        "rawSeams": 14,
+        "rawStrands": 10,
+        "total": 24
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 18,
+        "strands": 0,
+        "rawSeams": 18,
+        "rawStrands": 0,
+        "total": 18
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 18,
+        "strands": 0,
+        "rawSeams": 18,
+        "rawStrands": 0,
+        "total": 18
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 15,
+        "strands": 0,
+        "rawSeams": 15,
+        "rawStrands": 0,
+        "total": 15
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 15,
+        "strands": 0,
+        "rawSeams": 15,
+        "rawStrands": 0,
+        "total": 15
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 14,
+        "strands": 0,
+        "rawSeams": 14,
+        "rawStrands": 0,
+        "total": 14
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 14,
+        "strands": 0,
+        "rawSeams": 14,
+        "rawStrands": 0,
+        "total": 14
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 14,
+        "strands": 0,
+        "rawSeams": 14,
+        "rawStrands": 0,
+        "total": 14
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 14,
+        "strands": 0,
+        "rawSeams": 14,
+        "rawStrands": 0,
+        "total": 14
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 12,
+        "strands": 1,
+        "rawSeams": 12,
+        "rawStrands": 1,
+        "total": 13
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 12,
+        "strands": 0,
+        "rawSeams": 12,
+        "rawStrands": 0,
+        "total": 12
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 7,
+        "strands": 2,
+        "rawSeams": 7,
+        "rawStrands": 2,
+        "total": 9
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 5,
+        "strands": 1,
+        "rawSeams": 5,
+        "rawStrands": 1,
+        "total": 6
+      }
+    },
+    {
+      "name": [
+        "glass",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 8,
+        "strands": 0,
+        "rawSeams": 8,
+        "rawStrands": 0,
+        "total": 8
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 8,
+        "strands": 0,
+        "rawSeams": 8,
+        "rawStrands": 0,
+        "total": 8
+      }
+    },
+    {
+      "name": [
+        "crude",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 6,
+        "strands": 0,
+        "rawSeams": 6,
+        "rawStrands": 0,
+        "total": 6
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 6,
+        "strands": 0,
+        "rawSeams": 6,
+        "rawStrands": 0,
+        "total": 6
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 4,
+        "strands": 0,
+        "rawSeams": 4,
+        "rawStrands": 0,
+        "total": 4
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 2,
+        "strands": 1,
+        "rawSeams": 2,
+        "rawStrands": 1,
+        "total": 3
+      }
+    },
+    {
+      "name": [
+        "baked beans",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "baked beans",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "baked beans",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "barrel staves",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "basalt",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "basalt",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "basalt",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bean",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bean",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bean",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "brick",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "brine",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bromine",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bromine",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "bromine",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "c4",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "clerici solution",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "clerici solution",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "clerici solution",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "coffee",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "coffee",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "coffee",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "concrete",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "corn kernel",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "corn kernel",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "corn kernel",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "crate boards",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "creamed corn",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "creamed corn",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "creamed corn",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "crude",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "crude",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "crude",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "engine oil",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "engine oil",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "engine oil",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "flour",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "flour",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "flour",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "flour",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "foam",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "galinstan",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "galinstan",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "galinstan",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gelatin membrane",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "glass",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "glass",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "glass",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gravel",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "gunpowder",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "honey",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 4,
+        "frames": 48,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "ice",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "jelly",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "lava",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "liquid nitrogen",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "liquid nitrogen",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "liquid nitrogen",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loam",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loam",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loam",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loose soil",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loose soil",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "loose soil",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "mercury",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "molten glass",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "nitroglycerin",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oil",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "edit"
+      ],
+      "before": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 14,
+        "frames": 126,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "oobleck",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "orange juice",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "orange juice",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "orange juice",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "packed gravel",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "packed sand",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "packed soil",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "plaster",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "purple sea",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "purple sea",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "purple sea",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "rock",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "salt",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "salt",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "salt",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sand",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sandbox boundary",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "snow",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "sod",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "fuzz"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 24,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "layer"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 12,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "soil",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "steam",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "steel",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "tar",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "tar",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "tar",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "thermite",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "thermite",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "thermite",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "turf",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "turf",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "turf",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "water",
+        "bank"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "water",
+        "drain"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 18,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "water",
+        "layer"
+      ],
+      "before": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 6,
+        "frames": 36,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "water",
+        "reset"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "water",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": [
+        "wood",
+        "single"
+      ],
+      "before": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 8,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    }
+  ],
+  "material": [
+    {
+      "name": "water",
+      "before": {
+        "cases": 150,
+        "frames": 5974,
+        "seams": 17112,
+        "strands": 13764,
+        "rawSeams": 21500,
+        "rawStrands": 14889,
+        "total": 30876
+      },
+      "after": {
+        "cases": 150,
+        "frames": 5974,
+        "seams": 13363,
+        "strands": 8308,
+        "rawSeams": 17707,
+        "rawStrands": 9436,
+        "total": 21671
+      }
+    },
+    {
+      "name": "creamed corn",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 9526,
+        "strands": 13413,
+        "rawSeams": 9589,
+        "rawStrands": 13497,
+        "total": 22939
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1668,
+        "strands": 2303,
+        "rawSeams": 1753,
+        "rawStrands": 2438,
+        "total": 3971
+      }
+    },
+    {
+      "name": "baked beans",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 9209,
+        "strands": 8778,
+        "rawSeams": 9282,
+        "rawStrands": 8843,
+        "total": 17987
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1572,
+        "strands": 1407,
+        "rawSeams": 1653,
+        "rawStrands": 1498,
+        "total": 2979
+      }
+    },
+    {
+      "name": "oil",
+      "before": {
+        "cases": 80,
+        "frames": 1430,
+        "seams": 6539,
+        "strands": 8295,
+        "rawSeams": 8349,
+        "rawStrands": 9011,
+        "total": 14834
+      },
+      "after": {
+        "cases": 80,
+        "frames": 1430,
+        "seams": 3626,
+        "strands": 3991,
+        "rawSeams": 5425,
+        "rawStrands": 4633,
+        "total": 7617
+      }
+    },
+    {
+      "name": "sand",
+      "before": {
+        "cases": 98,
+        "frames": 2036,
+        "seams": 10829,
+        "strands": 3824,
+        "rawSeams": 12883,
+        "rawStrands": 4234,
+        "total": 14653
+      },
+      "after": {
+        "cases": 98,
+        "frames": 2036,
+        "seams": 10418,
+        "strands": 3635,
+        "rawSeams": 12454,
+        "rawStrands": 4029,
+        "total": 14053
+      }
+    },
+    {
+      "name": "honey",
+      "before": {
+        "cases": 96,
+        "frames": 2602,
+        "seams": 10845,
+        "strands": 2511,
+        "rawSeams": 11193,
+        "rawStrands": 2671,
+        "total": 13356
+      },
+      "after": {
+        "cases": 96,
+        "frames": 2602,
+        "seams": 10176,
+        "strands": 1471,
+        "rawSeams": 10434,
+        "rawStrands": 1645,
+        "total": 11647
+      }
+    },
+    {
+      "name": "lava",
+      "before": {
+        "cases": 38,
+        "frames": 1490,
+        "seams": 10907,
+        "strands": 1805,
+        "rawSeams": 11182,
+        "rawStrands": 1888,
+        "total": 12712
+      },
+      "after": {
+        "cases": 38,
+        "frames": 1490,
+        "seams": 12071,
+        "strands": 1582,
+        "rawSeams": 12362,
+        "rawStrands": 1629,
+        "total": 13653
+      }
+    },
+    {
+      "name": "steam",
+      "before": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 5139,
+        "strands": 6369,
+        "rawSeams": 5653,
+        "rawStrands": 6670,
+        "total": 11508
+      },
+      "after": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 2084,
+        "strands": 977,
+        "rawSeams": 2609,
+        "rawStrands": 1234,
+        "total": 3061
+      }
+    },
+    {
+      "name": "galinstan",
+      "before": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 5126,
+        "strands": 5938,
+        "rawSeams": 5607,
+        "rawStrands": 6128,
+        "total": 11064
+      },
+      "after": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 1125,
+        "strands": 470,
+        "rawSeams": 1561,
+        "rawStrands": 652,
+        "total": 1595
+      }
+    },
+    {
+      "name": "bromine",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 4577,
+        "strands": 6401,
+        "rawSeams": 4995,
+        "rawStrands": 6576,
+        "total": 10978
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1022,
+        "strands": 481,
+        "rawSeams": 1413,
+        "rawStrands": 648,
+        "total": 1503
+      }
+    },
+    {
+      "name": "purple sea",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 4747,
+        "strands": 6065,
+        "rawSeams": 5360,
+        "rawStrands": 6374,
+        "total": 10812
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1309,
+        "strands": 937,
+        "rawSeams": 1783,
+        "rawStrands": 1217,
+        "total": 2246
+      }
+    },
+    {
+      "name": "mercury",
+      "before": {
+        "cases": 36,
+        "frames": 710,
+        "seams": 5122,
+        "strands": 5398,
+        "rawSeams": 5518,
+        "rawStrands": 5635,
+        "total": 10520
+      },
+      "after": {
+        "cases": 36,
+        "frames": 710,
+        "seams": 1062,
+        "strands": 491,
+        "rawSeams": 1424,
+        "rawStrands": 712,
+        "total": 1553
+      }
+    },
+    {
+      "name": "brine",
+      "before": {
+        "cases": 18,
+        "frames": 242,
+        "seams": 4556,
+        "strands": 5294,
+        "rawSeams": 5091,
+        "rawStrands": 5604,
+        "total": 9850
+      },
+      "after": {
+        "cases": 18,
+        "frames": 242,
+        "seams": 1537,
+        "strands": 1127,
+        "rawSeams": 2008,
+        "rawStrands": 1384,
+        "total": 2664
+      }
+    },
+    {
+      "name": "nitroglycerin",
+      "before": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 4227,
+        "strands": 5241,
+        "rawSeams": 4876,
+        "rawStrands": 6448,
+        "total": 9468
+      },
+      "after": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 2134,
+        "strands": 1370,
+        "rawSeams": 2656,
+        "rawStrands": 2292,
+        "total": 3504
+      }
+    },
+    {
+      "name": "liquid nitrogen",
+      "before": {
+        "cases": 16,
+        "frames": 290,
+        "seams": 5012,
+        "strands": 4093,
+        "rawSeams": 5495,
+        "rawStrands": 4392,
+        "total": 9105
+      },
+      "after": {
+        "cases": 16,
+        "frames": 290,
+        "seams": 2022,
+        "strands": 893,
+        "rawSeams": 2442,
+        "rawStrands": 1200,
+        "total": 2915
+      }
+    },
+    {
+      "name": "coffee",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 4203,
+        "strands": 4589,
+        "rawSeams": 4603,
+        "rawStrands": 4768,
+        "total": 8792
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1054,
+        "strands": 632,
+        "rawSeams": 1437,
+        "rawStrands": 810,
+        "total": 1686
+      }
+    },
+    {
+      "name": "orange juice",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 3236,
+        "strands": 4896,
+        "rawSeams": 3888,
+        "rawStrands": 5340,
+        "total": 8132
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1083,
+        "strands": 549,
+        "rawSeams": 1741,
+        "rawStrands": 989,
+        "total": 1632
+      }
+    },
+    {
+      "name": "engine oil",
+      "before": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 3011,
+        "strands": 5104,
+        "rawSeams": 3370,
+        "rawStrands": 5289,
+        "total": 8115
+      },
+      "after": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 1128,
+        "strands": 649,
+        "rawSeams": 1496,
+        "rawStrands": 813,
+        "total": 1777
+      }
+    },
+    {
+      "name": "clerici solution",
+      "before": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 3395,
+        "strands": 4055,
+        "rawSeams": 3822,
+        "rawStrands": 4262,
+        "total": 7450
+      },
+      "after": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 1058,
+        "strands": 512,
+        "rawSeams": 1423,
+        "rawStrands": 745,
+        "total": 1570
+      }
+    },
+    {
+      "name": "foam",
+      "before": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 5277,
+        "strands": 1081,
+        "rawSeams": 5343,
+        "rawStrands": 1103,
+        "total": 6358
+      },
+      "after": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 5277,
+        "strands": 1081,
+        "rawSeams": 5343,
+        "rawStrands": 1103,
+        "total": 6358
+      }
+    },
+    {
+      "name": "corn kernel",
+      "before": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 2877,
+        "strands": 3366,
+        "rawSeams": 3021,
+        "rawStrands": 3583,
+        "total": 6243
+      },
+      "after": {
+        "cases": 18,
+        "frames": 254,
+        "seams": 2877,
+        "strands": 3366,
+        "rawSeams": 3021,
+        "rawStrands": 3583,
+        "total": 6243
+      }
+    },
+    {
+      "name": "bean",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2746,
+        "strands": 3049,
+        "rawSeams": 2900,
+        "rawStrands": 3314,
+        "total": 5795
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2746,
+        "strands": 3049,
+        "rawSeams": 2900,
+        "rawStrands": 3314,
+        "total": 5795
+      }
+    },
+    {
+      "name": "jelly",
+      "before": {
+        "cases": 72,
+        "frames": 1028,
+        "seams": 2980,
+        "strands": 1651,
+        "rawSeams": 3298,
+        "rawStrands": 1695,
+        "total": 4631
+      },
+      "after": {
+        "cases": 72,
+        "frames": 1028,
+        "seams": 2647,
+        "strands": 1222,
+        "rawSeams": 2955,
+        "rawStrands": 1284,
+        "total": 3869
+      }
+    },
+    {
+      "name": "gunpowder",
+      "before": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 3345,
+        "strands": 1001,
+        "rawSeams": 3612,
+        "rawStrands": 1497,
+        "total": 4346
+      },
+      "after": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 3397,
+        "strands": 1052,
+        "rawSeams": 3637,
+        "rawStrands": 1552,
+        "total": 4449
+      }
+    },
+    {
+      "name": "thermite",
+      "before": {
+        "cases": 16,
+        "frames": 290,
+        "seams": 3388,
+        "strands": 654,
+        "rawSeams": 3588,
+        "rawStrands": 898,
+        "total": 4042
+      },
+      "after": {
+        "cases": 16,
+        "frames": 290,
+        "seams": 3943,
+        "strands": 938,
+        "rawSeams": 4138,
+        "rawStrands": 1175,
+        "total": 4881
+      }
+    },
+    {
+      "name": "gravel",
+      "before": {
+        "cases": 52,
+        "frames": 458,
+        "seams": 2411,
+        "strands": 1501,
+        "rawSeams": 2565,
+        "rawStrands": 1696,
+        "total": 3912
+      },
+      "after": {
+        "cases": 52,
+        "frames": 458,
+        "seams": 2411,
+        "strands": 1501,
+        "rawSeams": 2565,
+        "rawStrands": 1696,
+        "total": 3912
+      }
+    },
+    {
+      "name": "crude",
+      "before": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 2133,
+        "strands": 1539,
+        "rawSeams": 2564,
+        "rawStrands": 1744,
+        "total": 3672
+      },
+      "after": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 1019,
+        "strands": 426,
+        "rawSeams": 1430,
+        "rawStrands": 604,
+        "total": 1445
+      }
+    },
+    {
+      "name": "molten glass",
+      "before": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 3042,
+        "strands": 313,
+        "rawSeams": 3055,
+        "rawStrands": 325,
+        "total": 3355
+      },
+      "after": {
+        "cases": 18,
+        "frames": 314,
+        "seams": 3236,
+        "strands": 218,
+        "rawSeams": 3244,
+        "rawStrands": 237,
+        "total": 3454
+      }
+    },
+    {
+      "name": "turf",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2368,
+        "strands": 622,
+        "rawSeams": 2431,
+        "rawStrands": 635,
+        "total": 2990
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2368,
+        "strands": 622,
+        "rawSeams": 2431,
+        "rawStrands": 635,
+        "total": 2990
+      }
+    },
+    {
+      "name": "c4",
+      "before": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 2147,
+        "strands": 780,
+        "rawSeams": 2228,
+        "rawStrands": 1119,
+        "total": 2927
+      },
+      "after": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 1939,
+        "strands": 663,
+        "rawSeams": 2018,
+        "rawStrands": 938,
+        "total": 2602
+      }
+    },
+    {
+      "name": "loose soil",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2249,
+        "strands": 473,
+        "rawSeams": 2290,
+        "rawStrands": 532,
+        "total": 2722
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2249,
+        "strands": 473,
+        "rawSeams": 2290,
+        "rawStrands": 532,
+        "total": 2722
+      }
+    },
+    {
+      "name": "salt",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2053,
+        "strands": 541,
+        "rawSeams": 2247,
+        "rawStrands": 780,
+        "total": 2594
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 2079,
+        "strands": 548,
+        "rawSeams": 2259,
+        "rawStrands": 787,
+        "total": 2627
+      }
+    },
+    {
+      "name": "soil",
+      "before": {
+        "cases": 18,
+        "frames": 242,
+        "seams": 2184,
+        "strands": 328,
+        "rawSeams": 2228,
+        "rawStrands": 346,
+        "total": 2512
+      },
+      "after": {
+        "cases": 18,
+        "frames": 242,
+        "seams": 2184,
+        "strands": 328,
+        "rawSeams": 2228,
+        "rawStrands": 346,
+        "total": 2512
+      }
+    },
+    {
+      "name": "glass",
+      "before": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 1805,
+        "strands": 490,
+        "rawSeams": 1973,
+        "rawStrands": 1104,
+        "total": 2295
+      },
+      "after": {
+        "cases": 16,
+        "frames": 230,
+        "seams": 1805,
+        "strands": 490,
+        "rawSeams": 1973,
+        "rawStrands": 1104,
+        "total": 2295
+      }
+    },
+    {
+      "name": "loam",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1571,
+        "strands": 558,
+        "rawSeams": 1769,
+        "rawStrands": 797,
+        "total": 2129
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1571,
+        "strands": 558,
+        "rawSeams": 1769,
+        "rawStrands": 797,
+        "total": 2129
+      }
+    },
+    {
+      "name": "snow",
+      "before": {
+        "cases": 32,
+        "frames": 440,
+        "seams": 1733,
+        "strands": 312,
+        "rawSeams": 1825,
+        "rawStrands": 414,
+        "total": 2045
+      },
+      "after": {
+        "cases": 32,
+        "frames": 440,
+        "seams": 1806,
+        "strands": 321,
+        "rawSeams": 1909,
+        "rawStrands": 428,
+        "total": 2127
+      }
+    },
+    {
+      "name": "flour",
+      "before": {
+        "cases": 16,
+        "frames": 218,
+        "seams": 1694,
+        "strands": 312,
+        "rawSeams": 1770,
+        "rawStrands": 390,
+        "total": 2006
+      },
+      "after": {
+        "cases": 16,
+        "frames": 218,
+        "seams": 1694,
+        "strands": 312,
+        "rawSeams": 1770,
+        "rawStrands": 390,
+        "total": 2006
+      }
+    },
+    {
+      "name": "ice",
+      "before": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 1564,
+        "strands": 399,
+        "rawSeams": 1616,
+        "rawStrands": 501,
+        "total": 1963
+      },
+      "after": {
+        "cases": 20,
+        "frames": 338,
+        "seams": 1821,
+        "strands": 389,
+        "rawSeams": 1843,
+        "rawStrands": 491,
+        "total": 2210
+      }
+    },
+    {
+      "name": "oobleck",
+      "before": {
+        "cases": 38,
+        "frames": 836,
+        "seams": 1752,
+        "strands": 91,
+        "rawSeams": 3176,
+        "rawStrands": 94,
+        "total": 1843
+      },
+      "after": {
+        "cases": 38,
+        "frames": 836,
+        "seams": 2086,
+        "strands": 72,
+        "rawSeams": 3573,
+        "rawStrands": 75,
+        "total": 2158
+      }
+    },
+    {
+      "name": "basalt",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1455,
+        "strands": 143,
+        "rawSeams": 1483,
+        "rawStrands": 180,
+        "total": 1598
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1455,
+        "strands": 143,
+        "rawSeams": 1483,
+        "rawStrands": 180,
+        "total": 1598
+      }
+    },
+    {
+      "name": "tar",
+      "before": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1458,
+        "strands": 10,
+        "rawSeams": 1458,
+        "rawStrands": 10,
+        "total": 1468
+      },
+      "after": {
+        "cases": 14,
+        "frames": 206,
+        "seams": 1996,
+        "strands": 24,
+        "rawSeams": 1996,
+        "rawStrands": 24,
+        "total": 2020
+      }
+    },
+    {
+      "name": "barrel staves",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "brick",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "concrete",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "crate boards",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "gelatin membrane",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "packed gravel",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "packed sand",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "packed soil",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "plaster",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "rock",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "sandbox boundary",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "sod",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "steel",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    },
+    {
+      "name": "wood",
+      "before": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      },
+      "after": {
+        "cases": 4,
+        "frames": 20,
+        "seams": 144,
+        "strands": 0,
+        "rawSeams": 144,
+        "rawStrands": 0,
+        "total": 144
+      }
+    }
+  ],
+  "scenario": [
+    {
+      "name": "flow",
+      "before": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 124425,
+        "strands": 112784,
+        "rawSeams": 134220,
+        "rawStrands": 119810,
+        "total": 237209
+      },
+      "after": {
+        "cases": 164,
+        "frames": 5904,
+        "seams": 67794,
+        "strands": 28861,
+        "rawSeams": 76859,
+        "rawStrands": 35696,
+        "total": 96655
+      }
+    },
+    {
+      "name": "lake",
+      "before": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 16785,
+        "strands": 3557,
+        "rawSeams": 17369,
+        "rawStrands": 3791,
+        "total": 20342
+      },
+      "after": {
+        "cases": 76,
+        "frames": 4636,
+        "seams": 14974,
+        "strands": 2482,
+        "rawSeams": 15472,
+        "rawStrands": 2682,
+        "total": 17456
+      }
+    },
+    {
+      "name": "through",
+      "before": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 10412,
+        "strands": 7144,
+        "rawSeams": 14942,
+        "rawStrands": 8202,
+        "total": 17556
+      },
+      "after": {
+        "cases": 48,
+        "frames": 2880,
+        "seams": 10260,
+        "strands": 7082,
+        "rawSeams": 14977,
+        "rawStrands": 8078,
+        "total": 17342
+      }
+    },
+    {
+      "name": "change",
+      "before": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 11080,
+        "strands": 2353,
+        "rawSeams": 11422,
+        "rawStrands": 3859,
+        "total": 13433
+      },
+      "after": {
+        "cases": 24,
+        "frames": 1008,
+        "seams": 12583,
+        "strands": 2489,
+        "rawSeams": 12855,
+        "rawStrands": 3721,
+        "total": 15072
+      }
+    },
+    {
+      "name": "move",
+      "before": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 7047,
+        "strands": 3968,
+        "rawSeams": 7300,
+        "rawStrands": 4163,
+        "total": 11015
+      },
+      "after": {
+        "cases": 26,
+        "frames": 2820,
+        "seams": 6083,
+        "strands": 3520,
+        "rawSeams": 6314,
+        "rawStrands": 3720,
+        "total": 9603
+      }
+    },
+    {
+      "name": "pour",
+      "before": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6773,
+        "strands": 1271,
+        "rawSeams": 10397,
+        "rawStrands": 1465,
+        "total": 8044
+      },
+      "after": {
+        "cases": 40,
+        "frames": 1680,
+        "seams": 6755,
+        "strands": 1203,
+        "rawSeams": 10400,
+        "rawStrands": 1422,
+        "total": 7958
+      }
+    },
+    {
+      "name": "geometry",
+      "before": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600,
+        "total": 4944
+      },
+      "after": {
+        "cases": 204,
+        "frames": 1224,
+        "seams": 1344,
+        "strands": 3600,
+        "rawSeams": 1344,
+        "rawStrands": 3600,
+        "total": 4944
+      }
+    },
+    {
+      "name": "fixed",
+      "before": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0,
+        "total": 2016
+      },
+      "after": {
+        "cases": 28,
+        "frames": 168,
+        "seams": 2016,
+        "strands": 0,
+        "rawSeams": 2016,
+        "rawStrands": 0,
+        "total": 2016
+      }
+    },
+    {
+      "name": "fuzz",
+      "before": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 752,
+        "strands": 243,
+        "rawSeams": 760,
+        "rawStrands": 259,
+        "total": 995
+      },
+      "after": {
+        "cases": 64,
+        "frames": 768,
+        "seams": 753,
+        "strands": 242,
+        "rawSeams": 761,
+        "rawStrands": 258,
+        "total": 995
+      }
+    },
+    {
+      "name": "contact",
+      "before": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 724,
+        "strands": 125,
+        "rawSeams": 734,
+        "rawStrands": 125,
+        "total": 849
+      },
+      "after": {
+        "cases": 2,
+        "frames": 90,
+        "seams": 1360,
+        "strands": 99,
+        "rawSeams": 1362,
+        "rawStrands": 99,
+        "total": 1459
+      }
+    },
+    {
+      "name": "edit",
+      "before": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 208,
+        "strands": 2,
+        "rawSeams": 208,
+        "rawStrands": 2,
+        "total": 210
+      },
+      "after": {
+        "cases": 112,
+        "frames": 1008,
+        "seams": 212,
+        "strands": 3,
+        "rawSeams": 212,
+        "rawStrands": 3,
+        "total": 215
+      }
+    },
+    {
+      "name": "bank",
+      "before": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 246,
+        "frames": 1476,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "drain",
+      "before": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 82,
+        "frames": 738,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "layer",
+      "before": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 20,
+        "frames": 120,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "reset",
+      "before": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 2,
+        "frames": 6,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    },
+    {
+      "name": "single",
+      "before": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      },
+      "after": {
+        "cases": 110,
+        "frames": 440,
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0,
+        "total": 0
+      }
+    }
+  ],
+  "columns": [
+    "tick",
+    "seams",
+    "strands",
+    "rawSeams",
+    "rawStrands"
+  ]
+}
