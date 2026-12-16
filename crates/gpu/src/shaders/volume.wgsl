@@ -14,34 +14,47 @@ fn section(c: u32) -> u32 { return atomicLoad(&tag[3u*npix()+c]); }
 // During curtain save the source colour before any foreground. Each
 // exposed floor owns the air cells above it up to the next material.
 fn volume_column(c: u32) {
-    let m = medium(c);
-    if (m == 0u) { return; }
-    atomicOr(&tag[3u*npix()+c], img[c] & 0xffffffu);
-    if (c+ctl.vw < npix() && medium(c+ctl.vw) == m) { return; }
-    // Signed relief at a fixed height. Only the top of a contiguous run
-    // writes its depth byte, so a hollow can sample shoulders in O(1).
-    for (var j = 0u; j < 192u; j++) {
-        if (j >= 64u*cfg.b || j*ctl.vw > c || medium(c-j*ctl.vw) != m) { break; }
-        atomicOr(&tag[3u*npix()+c-j*ctl.vw], (j+1u)<<24u);
+    var m = medium(c);
+    let rock = m == 0u;
+    if (rock) {
+        if ((terrain(c) >> 24u) != 255u) { return; }
+    } else {
+        atomicOr(&tag[3u*npix()+c], img[c] & 0xffffffu);
+        if (c+ctl.vw < npix() && medium(c+ctl.vw) == m) { return; }
+        // Signed relief at a fixed height. Only the top of a contiguous run
+        // writes its depth byte, so a hollow can sample shoulders in O(1).
+        for (var j = 0u; j < 192u; j++) {
+            if (j >= 64u*cfg.b || j*ctl.vw > c || medium(c-j*ctl.vw) != m) { break; }
+            atomicOr(&tag[3u*npix()+c-j*ctl.vw], (j+1u)<<24u);
+        }
     }
-    if (c+ctl.vw >= npix() || medium(c+ctl.vw) != 0u) { return; }
+    if (c+ctl.vw >= npix() || terrain(c+ctl.vw) != 0u || medium(c+ctl.vw) != 0u) { return; }
     let limit = 64u*cfg.b;
     var stop = 1u;
     var roof = false;
     for (var j = 1u; j <= 384u; j++) {
         let q = c+j*ctl.vw;
-        if (j > 2u*limit || q >= npix() || terrain(q) != 0u) { break; }
+        if (j > select(2u*limit,limit,rock) || q >= npix() || terrain(q) != 0u) { break; }
         let other = medium(q);
         if (other != 0u) {
+            // A cut to rock borrows the id of a packed grain roof.
+            // Look past sparse grains of that material only, stopping
+            // the writable span at the first occupied cell.
+            if (rock) {
+                if (other <= 64u || (m != 0u && m != other)) { return; }
+                m = other;
+            }
             // An isolated grain or spray above the bed is not a roof.
             let top = q + 2u*cfg.b*ctl.vw;
             roof = other == m && top < npix() && medium(top) == m &&
                 q%ctl.vw >= cfg.b && q%ctl.vw+cfg.b < ctl.vw &&
                 medium(q-cfg.b) == m && medium(q+cfg.b) == m;
-            break;
+            if (!rock || roof) { break; }
+        } else if (!rock || m == 0u) {
+            stop = j+1u;
         }
-        stop = j+1u;
     }
+    if (rock && !roof) { return; }
     for (var j = 1u; j <= 192u; j++) {
         if (j >= stop || j > limit) { break; }
         let enclosed = roof && stop-j <= limit;
@@ -314,9 +327,11 @@ fn relief_column(@builtin(global_invocation_id) id: vec3<u32>) {
     // Project a cut only where both grain banks reach this floor.
     // One high bank across a flat bed would stencil its full height
     // into the Cartesian product of occupied rows and columns.
-    let grain_lift = select(0.0, min(larger,cap), all(sides > vec2<f32>(0.0)));
+    // Avoid switching a tall projection on for a single column as
+    // the weaker side reaches the floor. Both support 2/3 of the lift.
+    let grain_lift = min(min(larger,cap),1.5*min(sides.x,sides.y));
     let depth = select(liquid_lift,grain_lift,powder);
-    let fill = u32(depth*f32(d));
+    let fill = u32(depth*f32(d) + select(0.0,0.5,powder));
     if (!powder && fill >= 2u*d && (atomicLoad(&dens[edge_at()+bottom]) & (BED_COVER | BURIED_FRONT)) == 0u) {
         // Below the new crest the physical floor is an internal surface.
         // Remove its bright air interface, keeping the depth ramp.

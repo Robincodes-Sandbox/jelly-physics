@@ -1,3 +1,15 @@
+# W3 sand, walking and excavation · 16 December 2026
+
+On controls, no deploy. The matched sand inspection landed in 83684789.
+b8c30b4e protects buried rows from pore water. b7fb27cf fixed the
+loose-ground stride. Six 600-tick walks at the Workshop scale crossed
+the one-pixel vertical limit 168 times before and zero times after.
+A second undercut to rock now preserves the roofed foreground and the
+settling surface. The third cut opens a genuine shaft. See ADRs 0158
+through 0161 and http://127.0.0.1:8796/b/controls/w3/ for the replays.
+Keep the 36 cohesive and 12 viscous cases for Robin. Leave #470 until
+idle. The marker pass draws extra frames and cannot be used for timing.
+
 # TEST-W3 follow-up · 16 December 2026
 
 Controls only, no deploy. Transport comparison d659e814. Coverage

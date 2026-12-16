@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#480. Erase the sand beneath an intact roof down to rock. Then remove the roof. See both cuts and the open shaft in w3/dig/.
+
 #478. Walk across poured sand onto a rigid floor. Compare six ten-second recordings and boot movement in w3/stride/.
 
 #481. Bury the runner in sand over shallow water. Later depth passes preserve the opaque foreground around trapped water.

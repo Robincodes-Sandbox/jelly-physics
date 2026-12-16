@@ -159,3 +159,14 @@ Then compare with
 The marker pass doubles the number of presentations. Ignore timing in
 these runs. Count pink seam and strand pixels separately, using the
 unmarked frame to exclude small drops. See ADR 0158.
+
+## Dig to bedrock (#480)
+
+Run the current test script on a fixed build from before and after the change.
+
+    RECORD=1 node tools/volume-check.mjs "$BEFORE_URL" target/old-cut undercut
+    node tools/volume-check.mjs "$AFTER_URL" target/new-cut dig undercut
+    python3.12 tools/front-plane/dig.py target/old-cut target/new-cut
+
+The first two cuts under a roof must keep the background out. The third
+cut opens the shaft to the sky. Inspect 23, 40 and 49 in w3/dig/.

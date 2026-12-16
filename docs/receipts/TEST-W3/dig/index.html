@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Excavation · Jelly Physics</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#10151b;color:#edf3f5;max-width:1110px;padding:2vw 4vw 6em;font:16px/1.5 system-ui}
+nav,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{padding:16px 0;border-bottom:1px solid #405061}
+a{color:#80dbed;text-underline-offset:.22em}h1{font-size:clamp(32px,5vw,60px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+p{max-width:77ch;color:#c0cfd7}b{color:#f9f9f9}select,button{padding:9px;color:inherit;background:#202a37;font:inherit;border:1px solid #536171;border-radius:6px;cursor:pointer}
+button{background:#fa158f;color:#100a12;font-weight:700;min-width:115px}figure{margin:0}img{display:block;background:#202934;width:100%;image-rendering:pixelated}
+.crop{overflow:hidden;aspect-ratio:4.5;background:#202934;border:1px solid #354557;margin-top:20px}
+.crop img{transform:translateY(-56%)}figcaption,small,nav{font:14px/1.5 ui-monospace,monospace;color:#bdcad4}figcaption{margin:10px 0}
+#caption{min-height:3.1em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair img{image-rendering:auto}
+@media(max-width:680px){.pair{grid-template-columns:1fr}.controls{gap:8px}}
+table{width:100%;font-variant-numeric:tabular-nums;text-align:right;border-collapse:collapse}th,td{padding:7px;border-bottom:1px solid #405061}th:first-child,td:first-child{text-align:left}h2{margin-top:2em}section{overflow:auto}.pair .crop img{image-rendering:pixelated}strong{color:#ff68bc}</style>
+<nav>JELLY PHYSICS / W3 <a href="../">Experiments</a><a href="../wake/">Sand</a><a href="../stride/">Walking</a><a href="../dig/">Excavation</a><a href="../../?setup=@workshop&amp;glitches=all">Open inspector</a></nav>
+<h1>Dig down to rock</h1>
+<p>Frame 18 cuts beneath a sand roof. Frame 23 removes the last sand at the base. The old drawing pass needed a grain below each column, so the background showed through until the roof fell. A static floor can now take its cover from the packed roof between matching banks.</p>
+<div class="controls"><label>Frame <select id="tick">
+<option value="18">18 · First cut</option><option value="22">22 · Before second cut</option>
+<option value="23" selected>23 · Down to rock</option><option value="28">28 · Collapse</option>
+<option value="40">40 · Surface settling</option><option value="49">49 · Roof removed</option>
+</select></label><label>Quality <select id="quality"><option value="high">HIGH</option><option value="low">LOW</option></select></label></div>
+<div class="pair" style="margin-top:16px"></div>
+<p id="detail"></p>
+<section><table><thead><tr><th>Setting</th><th>Peak holes in px</th><th>Frames with holes</th><th>Spikes or slits</th><th>False fill in open shaft</th></tr></thead>
+<tbody><tr><td>LOW</td><td>1,226 → 0</td><td>17 → 0</td><td>70 → 0</td><td>0 → 0</td></tr>
+<tr><td>HIGH</td><td>4,899 → 0</td><td>17 → 0</td><td>120 → 0</td><td>0 → 0</td></tr></tbody></table></section>
+<h2>What changed at the surface</h2>
+<p>As the bed settled, one column could receive the full raised surface when the weaker bank barely reached it. Both banks now have to support at least two thirds of the projected height. The check counts a spike or slit when a column differs from both neighbours in the same direction by more than 3 play pixels. A single step at a bank edge stays valid.</p>
+<p>Both versions removed 529 sand particles on LOW and 2,132 on HIGH in the second cut. Counts agree on all 46 matched readbacks. The GPU copy trails the displayed frame by two ticks, so the last two counts in the <a href="series.json">48-frame series</a> are blank. Frame 49 opens a shaft to check that the renderer still shows genuine empty space.</p>
+<script>
+const el=id=>document.getElementById(id);
+fetch('series.json').then(r=>r.json()).then(series=>{
+ function show(){
+  const t=Number(el('tick').value),d=el('quality').value;
+  document.querySelector('.pair').innerHTML=['Before','After'].map(label=>{
+   const src=label.toLowerCase()+'-'+d+'-'+t+'.png';
+   return '<figure><a href="'+src+'"><img style="image-rendering:pixelated" alt="'+label+' cut at frame '+t+'" src="'+src+'"></a><figcaption>'+label+'</figcaption></figure>';
+  }).join('');
+  const q=series[d];
+  el('detail').textContent=t===49?'The open shaft remains visible in both images.':'Background pixels below the moving surface · '+q.before.ticks[t-1][2].toLocaleString('en-GB')+' → '+q.after.ticks[t-1][2];
+ }
+ document.onchange=show;show();
+});
+</script></html>

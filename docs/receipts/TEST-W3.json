@@ -1738,7 +1738,8 @@
         1445
       ]
     },
-    "open": "#479. Vertical air slits and stepped horizontal bands. LOW also has 45 missing under flanks out of 100 at the W3 motion check. This is a diagnostic, with no normal rendering correction."
+    "baselineFinding": "#479. Vertical air slits and stepped horizontal bands. LOW also has 45 missing under flanks out of 100 at the W3 motion check. This is a diagnostic, with no normal rendering correction.",
+    "followUp": "See sandWake for #479 before and after. Flank coverage remains a separate W3 measure."
   },
   "sandWake": {
     "tickets": [
@@ -1970,5 +1971,48 @@
         "ground": 600
       }
     }
+  },
+  "excavation": {
+    "ticket": 480,
+    "gallery": "dig/index.html",
+    "series": "dig/series.json",
+    "frames": 48,
+    "openShaftTick": 49,
+    "low": {
+      "before": {
+        "peakHoles": 1226,
+        "framesWithHoles": 17,
+        "spikes": 70,
+        "falseFill": 0
+      },
+      "after": {
+        "peakHoles": 0,
+        "framesWithHoles": 0,
+        "spikes": 0,
+        "falseFill": 0
+      }
+    },
+    "high": {
+      "before": {
+        "peakHoles": 4899,
+        "framesWithHoles": 17,
+        "spikes": 120,
+        "falseFill": 0
+      },
+      "after": {
+        "peakHoles": 0,
+        "framesWithHoles": 0,
+        "spikes": 0,
+        "falseFill": 0
+      }
+    },
+    "viewerSha256": "84bb5d1f7d3f2d6be5ddf2c86ee934630336eaf8261582dab0bf5111b2482c99"
+  },
+  "wetBurial": {
+    "ticket": 481,
+    "commit": "b8c30b4e",
+    "rule": "Preserve opaque buried pixels in later depth passes",
+    "depthPassed": 17,
+    "extraWetPassed": 12
   }
 }

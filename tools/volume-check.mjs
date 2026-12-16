@@ -3,7 +3,7 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const [base,out,...only]=process.argv.slice(2);
-const cases=['pour','dig','sand','water','wade','ring','gravel','snow','soil','salt','oil','jelly','honey','lava','box'];
+const cases=['pour','dig','undercut','sand','water','wade','ring','gravel','snow','soil','salt','oil','jelly','honey','lava','box'];
 await mkdir(out,{recursive:true});
 const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 const failures=[];
@@ -25,7 +25,7 @@ try{
    const dryWalk=name==='wade'&&(q.travel<20||q.immersion<0.15);
    // A moving wave can rise 6 px on the leading flank. Held crests
    // are compared to the interpolated bank within 2 px.
-   if(process.env.RECORD!=='1'&&(q.through||q.exposed||q.floating||
+   if(process.env.RECORD!=='1'&&(q.spikes||q.falseFill||q.through||q.exposed||q.floating||
       q.seam>(name==='wade'?6:2)||q.crater>12||q.band>12||flatLid||dryWalk))failures.push(key);
  }
  assert.deepEqual(failures,[]);
@@ -63,7 +63,7 @@ async function replay({base,name,d}){
    v.present();ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
    return ctx.getImageData(0,0,w,h).data;
  }
- const player=name==='sand'||name==='water',pour=name==='pour',dig=name==='dig',box=name==='box';
+ const player=name==='sand'||name==='water',pour=name==='pour',undercut=name==='undercut',dig=name==='dig'||undercut,box=name==='box';
  const wade=name==='wade';
  const ring=!wade&&!player&&!pour&&!dig&&!box;
  const m=wade||pour||name==='ring'?'water':dig?'sand':box?'gravel':name;
@@ -94,6 +94,7 @@ async function replay({base,name,d}){
    if(dig&&t===5)v.set_hold_matter(false);
    if(dig&&t===5)v.erase(118*d,46*d,170*d,104*d);
    if(dig&&t===18)v.erase(60*d,42*d,96*d,64*d);
+   if(undercut&&t===23)v.erase(60*d,30*d,96*d,64*d);
    if(pour&&t===5)paint(m,134,100,154,148);
    if((player||ring||box)&&t===16)paint(m,4,level,player?131:box?128:118,level+6);
    if((player||ring||box)&&t===32){
@@ -105,9 +106,9 @@ async function replay({base,name,d}){
    const ms=await step();
    if(t>4)times.push(ms);
    trace.push([t,v.copy_tick(),v.copy().length/5,ms]);
-   if(t%4!==0)continue;
+   if(!undercut&&t%4!==0)continue;
    const img=capture();
-   if([4,8,24,28,32,40,56,60,84].includes(t)){
+   if([4,8,24,28,32,40,56,60,84].includes(t)||(undercut&&[18,22,23].includes(t))){
      ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#181b30';ctx.fillRect(0,0,w,h);
      ctx.globalCompositeOperation='source-over';shots[t]=ctx.canvas.toDataURL();
    }
@@ -200,6 +201,27 @@ async function replay({base,name,d}){
  times.sort((a,b)=>a-b);
  const summary={median:times[Math.floor(times.length/2)],p95:times[Math.floor(times.length*.95)]};
  for(const k of ['through','exposed','floating','seam','crater','band','entry'])summary[k]=Math.max(...series.map(s=>s[k]));
+ if(undercut){
+   summary.spikes=0;
+   for(const s of series){
+     const p=s.profile;
+     s.spikes=0;
+     for(let i=1;i+1<p.length;i++){
+       const a=p[i]-p[i-1],b=p[i]-p[i+1];
+       if(a*b>0&&Math.min(Math.abs(a),Math.abs(b))>3)s.spikes++;
+     }
+     summary.spikes+=s.spikes;
+   }
+   // Removing the entire roof makes the centre a real open shaft.
+   v.erase(60*d,30*d,96*d,104*d);
+   await step();
+   const img=capture();
+   summary.falseFill=0;
+   for(let x=66*d;x<90*d;x++)for(let y=31*d;y<70*d;y++)
+     if(img[off(x,y)+3]>=240)summary.falseFill++;
+   ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#181b30';ctx.fillRect(0,0,w,h);
+   shots[49]=ctx.canvas.toDataURL();
+ }
  if(pour)for(const k of ['dip','plateau','foam'])summary[k]=series.find(s=>s.t===60)[k];
  if(wade){
    summary.travel=+(series.at(-1).cx-series[0].cx).toFixed(2);
