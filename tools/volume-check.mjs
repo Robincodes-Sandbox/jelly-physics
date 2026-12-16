@@ -25,7 +25,7 @@ try{
    const dryWalk=name==='wade'&&(q.travel<20||q.immersion<0.15);
    // A moving wave can rise 6 px on the leading flank. Held crests
    // are compared to the interpolated bank within 2 px.
-   if(process.env.RECORD!=='1'&&(q.spikes||q.falseFill||q.through||q.exposed||q.floating||
+   if(process.env.RECORD!=='1'&&(q.streaks||q.spikes||q.falseFill||q.through||q.exposed||q.floating||
       q.seam>(name==='wade'?6:2)||q.crater>12||q.band>12||flatLid||dryWalk))failures.push(key);
  }
  assert.deepEqual(failures,[]);
@@ -62,6 +62,41 @@ async function replay({base,name,d}){
  function capture(){
    v.present();ctx.clearRect(0,0,w,h);ctx.drawImage(c,0,0);
    return ctx.getImageData(0,0,w,h).data;
+ }
+ if(name==='arc'||name==='pockets'){
+   // Held geometry separates extra optical coverage from motion of particles.
+   v.set_hold_matter(true);
+   paint('rock',4,4,284,30);
+   if(name==='arc'){
+     paint('water',4,30,284,56);
+     for(let x=72;x<192;x++){
+       const y=80+Math.round(17*(1-((x-132)/60)**2));
+       paint('water',x,y,x+1,y+(x%11<6?5:2));
+     }
+   }else{
+     paint('sand',4,30,284,50);
+     paint('sand',4,54,284,90);
+     for(const [l,r] of [[4,84],[94,120],[130,284]])paint('sand',l,50,r,54);
+     for(const x of [84,120])paint('water',x,50,x+10,54);
+     paint('water',4,90,284,132);
+   }
+   await step();
+   const img=capture();
+   shots[0]=ctx.canvas.toDataURL();
+   const bad=(x,y)=>{
+     const j=off(x,y);
+     if(name==='arc')return img[j+3]>0;
+     return img[j]<img[j+2]+32;
+   };
+   let streaks=0;
+   const [l,b,r,t]=name==='arc'?[90,61,174,84]:[97,50,117,54];
+   for(let y=b*d;y<t*d;y++)for(let x=l*d;x<r*d;x++)streaks+=Number(bad(x,y));
+   // Every interior column beneath the stream has the same water depth.
+   let band=0;
+   if(name==='arc')for(let y=33*d;y<53*d;y++)for(let x=40*d;x<246*d;x++){
+     for(let k=0;k<3;k++)band=Math.max(band,Math.abs(img[off(x,y)+k]-img[off(45*d,y)+k]));
+   }
+   return {shots,summary:{streaks,band}};
  }
  const player=name==='sand'||name==='water',pour=name==='pour',undercut=name==='undercut',dig=name==='dig'||undercut,box=name==='box';
  const wade=name==='wade';

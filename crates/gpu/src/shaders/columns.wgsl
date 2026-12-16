@@ -103,6 +103,25 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
                 depth += 1u;
             }
         } else {
+            // A detached stream must not cast its own depth into the
+            // pool below. Keep the optical path through a submerged void.
+            if (cfg.c != 0u && mat != 0u && c+6u*cfg.b*ctl.vw < npix() &&
+                (atomicLoad(&flags[c+ctl.vw]) & LIQUID) == 0u) {
+                var open = true;
+                for (var j=1u; j<=18u; j++) {
+                    if (j > 6u*cfg.b) { break; }
+                    let q = c+j*ctl.vw;
+                    if (terrain(q) != 0u || (atomicLoad(&flags[q]) & LIQUID) != 0u ||
+                        atomicLoad(&tag[2u*npix()+q]) != 0u) { open = false; break; }
+                }
+                let mid = c+3u*cfg.b*ctl.vw;
+                let r = 12u*cfg.b;
+                if (open && (x < r || x+r >= ctl.vw ||
+                    (atomicLoad(&flags[mid-r]) & atomicLoad(&flags[mid+r]) & LIQUID) == 0u)) {
+                    depth = 0u;
+                    restart = RESTART;
+                }
+            }
             if (k != 0u) { mat = k & 63u; }
             // The top of a body no particle splatted on (a pixel `seal` closed, or the box sum's rim): the material of
             // the nearest splat, rather than the background (pixel-game-4#49).

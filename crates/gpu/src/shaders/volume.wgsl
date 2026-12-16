@@ -55,6 +55,15 @@ fn volume_column(c: u32) {
         }
     }
     if (rock && !roof) { return; }
+    // A jet passing above the lake is not the roof of a bubble.
+    // For a tall pocket require water on both sides of the air.
+    if (roof && m < 64u && stop > 7u*cfg.b) {
+        let mid = c+(stop/2u)*ctl.vw;
+        let reach = 12u*cfg.b;
+        let x = mid%ctl.vw;
+        roof = x >= reach && x+reach < ctl.vw &&
+            medium(mid-reach) == m && medium(mid+reach) == m;
+    }
     for (var j = 1u; j <= 192u; j++) {
         if (j >= stop || j > limit) { break; }
         let enclosed = roof && stop-j <= limit;

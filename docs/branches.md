@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#483. Throw an arc of water over a pool and watch the clear space below it. Trapped water no longer colours a whole row through packed sand.
+
 #464. Pour sand onto a blob against the floor. Compare the same frame with and without foreground contact coverage in w3/enclosed/. The pool exit remains open.
 
 #479. Run through water and look behind the boots. Compare the runner and exit in w3/water-wake/ and the hollow beneath the falling sheet in w3/bank/.

@@ -333,7 +333,11 @@ fn immerse(@builtin(global_invocation_id) id: vec3<u32>) {
     let opacity = 1.0 - exp(-0.65 * extinction(m));
     let opaque = opacity > 0.94;
     let margin = 2u * cfg.b;
-    let flanked = a % ctl.vw >= margin && b % ctl.vw + margin < ctl.vw &&
+    // Two water pockets surrounded by packed grains are not a pool.
+    let bed = 4u*cfg.b*ctl.vw;
+    let trapped = a >= bed && b+bed < npix() &&
+        grain_at(a-bed) && grain_at(a+bed) && grain_at(b-bed) && grain_at(b+bed);
+    let flanked = !trapped && a % ctl.vw >= margin && b % ctl.vw + margin < ctl.vw &&
         liquid_at(a-margin) == m && liquid_at(b+margin) == m;
     for (var j = 1u; j <= 768u; j++) {
         if (j >= span) { break; }

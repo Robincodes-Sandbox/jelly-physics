@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water in the Workshop · Jelly Physics</title>
+<style>
+body{max-width:980px;margin:auto;background:#101722;color:#edf3fc;font:16px/1.55 system-ui;padding:4vw}
+a{color:#7cdde9}p{max-width:78ch;color:#c6d6e2}section{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}
+img{display:block;background:#202d3d;width:100%;image-rendering:pixelated}figcaption{padding:.5em 0;font:14px/1.5 monospace}
+h1,h2{line-height:1.15;letter-spacing:-.035em;margin-top:1.25em}code{overflow-wrap:anywhere}@media(max-width:600px){section{grid-template-columns:1fr}}
+</style>
+<a href="../?setup=@workshop">Workshop</a> · <a href="../w3/enclosed/">Contact scan</a>
+<h1>Water in the Workshop</h1>
+<p>Controlled reproductions at LOW and HIGH. The pictures show the native canvas before lighting. The original recording stays local.</p>
+<h2 id="arc">#483 · Air beneath the stream</h2>
+<section><figure><img src="before-arc-low-0.png" alt="Vertical bars beneath water"><figcaption>Before · 153 false pixels</figcaption></figure>
+<figure><img src="after-arc-low-0.png" alt="Clear gap between arc and pool"><figcaption>After · 0 false pixels</figcaption></figure></section>
+<p>Thick parts of the arc triggered the underwater bubble fill. The same stream also darkened the pool. With the new separation test the maximum RGB channel difference along the flat pool falls from 18 to 0 at LOW and 10 to 0 at HIGH. HIGH false pixels fell from <a href="before-arc-high-0.png">456</a> to <a href="after-arc-high-0.png">zero</a>.</p>
+<h2>Horizontal lines in wet sand</h2>
+<section><figure><img src="before-pockets-low-0.png" alt="Dark stripe joining two pockets"><figcaption>Before · 67 tinted sand pixels</figcaption></figure>
+<figure><img src="after-pockets-low-0.png" alt="Two distinct water pockets"><figcaption>After · 0 tinted sand pixels</figcaption></figure></section>
+<p>Two pockets drew one continuous band through opaque grains. No alpha gap existed for the inspector to mark. The same check at HIGH was zero on both builds. This reproduces the sand symptom. A fleeting line beside a moving character may have another cause.</p>
+<p>Run <code>node tools/volume-check.mjs URL target/stripe arc pockets</code> to repeat.</p>
+</html>

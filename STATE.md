@@ -1,3 +1,14 @@
+# Water stripes · 16 December 2026
+
+#483. ADR 0166. Arc false fill LOW 153 to 0, HIGH 456 to 0. Flat pool
+channel error 18 and 10 to 0. Wet sand line 67 to 0. Native 495 green,
+viewer, volume and depth green. b8b8a8b8 holds the prior W3 receipt.
+Next #484. target/w12bridge.mjs reproduces 1,866 particles in row 10
+at tick 290 above the fallen Workshop platform in cold water. Treating
+the resting deck as constrained in the pressure solve removes the
+pile-up in the experimental replay. Implement floor contact, verify
+and push. Check #485, then plan #487. No new W rounds, no deploy.
+
 # Foreground contacts · 16 December 2026
 
 Controls only. No deploy. 22911fe9 measured the 54 original motion
