@@ -1,3 +1,20 @@
+# Foreground contacts · 16 December 2026
+
+Controls only. No deploy. 22911fe9 measured the 54 original motion
+flags and the empty HIGH exit trough. ADR 0165 closes short bounded
+gaps after volume. LOW sand on the blob at tick 147, 14 enclosed misses
+to zero, 6 seams to zero. The viewer, 32 volume and 17 depth checks
+pass. HIGH still shows a longer slit at sample 26. The W3 counts come
+from target/w11matrixFinal, paired frames from target/w11contact.
+Finish the comparison with tools/front-plane/enclosed.py and archive
+the results under docs/receipts/TEST-W3/enclosed/.
+
+Next from the overseer, in order. #483 water stripes and horizontal
+flashes, then #484 material hidden in grounded objects. Inspect #485,
+note #486. Pause W-series debugging after #483 and #484. Plan #487 in
+docs with #221 as context. No implementation of game mode yet.
+Keep controls separate from Robin’s master and push each step.
+
 # W3 real hollows and moving water · 16 December 2026
 
 Controls only, no deployment. 822cd4fa compares 07684bfe and 2b754dd1

@@ -47,6 +47,8 @@ for(const f of ['scenes','lake','raster','probe','world','ledger','paths','marke
 const paths=process.env.PATH_GRID==='1';
 const countMarkers=process.env.MARKERS==='1';
 const inspect=process.env.INSPECT==='1';
+const contacts=process.env.CONTACT_PAIR==='1';
+if(contacts&&(!inspect||!countMarkers||!process.env.SHOTS))throw Error('CONTACT_PAIR requires INSPECT, MARKERS and SHOTS');
 if(inspect&&(focus||selected.some(c=>c.kind==='lake')))throw Error('Use INSPECT with selected non-lake runs only');
 fingerprint.update(JSON.stringify([plan.items,paths,inspect,countMarkers]));
 const recipe=fingerprint.digest('hex');
@@ -78,7 +80,7 @@ try{
   });
   await page.goto(url);
   const wasm=page.waitForResponse(r=>r.url().endsWith('jp_webgpu_bg.wasm'));
-  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,inspect,countMarkers,meter:!focus,play:contrast==='workshop'?.0375:.015});
+  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,inspect,countMarkers,contacts,meter:!focus,play:contrast==='workshop'?.0375:.015});
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';

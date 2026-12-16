@@ -6,6 +6,8 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## controls
 
+#464. Pour sand onto a blob against the floor. Compare the same frame with and without foreground contact coverage in w3/enclosed/. The pool exit remains open.
+
 #479. Run through water and look behind the boots. Compare the runner and exit in w3/water-wake/ and the hollow beneath the falling sheet in w3/bank/.
 
 #478. Walk over a fresh pour. The planted boot now checks two loose surface samples on a crest and steps straight onto a backed ramp. Inspect up-down pairs in w3/bob/.

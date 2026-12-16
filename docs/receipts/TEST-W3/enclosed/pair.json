@@ -1,0 +1,385 @@
+{
+  "sand": {
+    "key": "pour-03-blob-onto-1",
+    "t": 26,
+    "tick": 147,
+    "sha": "559ce816eb4cc73dfc4b0c21bdf8894b552771980c79e2f128a2059d8dda2fc0",
+    "count": {
+      "3": 336
+    },
+    "blob": [
+      96.00035095214844,
+      20.198225021362305
+    ],
+    "prior": {
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 14
+      },
+      "missing": 14,
+      "supported": 20,
+      "markers": {
+        "seams": 6,
+        "strands": 0,
+        "rawSeams": 6,
+        "rawStrands": 0
+      }
+    },
+    "after": {
+      "markers": {
+        "seams": 0,
+        "strands": 0,
+        "rawSeams": 0,
+        "rawStrands": 0
+      },
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 0
+      },
+      "missing": 0,
+      "supported": 20
+    },
+    "added": 36
+  },
+  "sand-high": {
+    "key": "pour-03-blob-onto-2",
+    "t": 26,
+    "tick": 147,
+    "sha": "559ce816eb4cc73dfc4b0c21bdf8894b552771980c79e2f128a2059d8dda2fc0",
+    "count": {
+      "3": 1344
+    },
+    "blob": [
+      96.00404357910156,
+      20.25324058532715
+    ],
+    "prior": {
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 0
+      },
+      "missing": 0,
+      "supported": 0,
+      "markers": {
+        "seams": 29,
+        "strands": 3,
+        "rawSeams": 29,
+        "rawStrands": 3
+      }
+    },
+    "after": {
+      "markers": {
+        "seams": 53,
+        "strands": 0,
+        "rawSeams": 53,
+        "rawStrands": 0
+      },
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 0
+      },
+      "missing": 0,
+      "supported": 0
+    },
+    "added": 123
+  },
+  "bank": {
+    "key": "flow-30-vessel--1-2",
+    "t": 22,
+    "tick": 63,
+    "sha": "559ce816eb4cc73dfc4b0c21bdf8894b552771980c79e2f128a2059d8dda2fc0",
+    "count": {
+      "30": 1672,
+      "31": 968
+    },
+    "prior": {
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 0
+      },
+      "missing": 0,
+      "supported": 0,
+      "markers": {
+        "seams": 28,
+        "strands": 6,
+        "rawSeams": 28,
+        "rawStrands": 6
+      }
+    },
+    "after": {
+      "markers": {
+        "seams": 26,
+        "strands": 4,
+        "rawSeams": 26,
+        "rawStrands": 4
+      },
+      "gaps": {
+        "translucent": 0,
+        "open": 0,
+        "detached": 0,
+        "enclosed": 0
+      },
+      "missing": 0,
+      "supported": 0
+    },
+    "added": 7,
+    "box": [
+      125,
+      206,
+      169,
+      223
+    ]
+  },
+  "trough": {
+    "key": "move-02-runner-exit-2",
+    "t": 8,
+    "tick": 255,
+    "sha": "559ce816eb4cc73dfc4b0c21bdf8894b552771980c79e2f128a2059d8dda2fc0",
+    "count": {
+      "2": 5368
+    },
+    "player": [
+      106.58425903320312,
+      19.485525131225586,
+      0,
+      0.14473684132099152,
+      4,
+      1844
+    ],
+    "prior": {
+      "gaps": {
+        "translucent": 13,
+        "open": 167,
+        "detached": 38,
+        "enclosed": 15
+      },
+      "missing": 233,
+      "supported": 440,
+      "markers": {
+        "seams": 5,
+        "strands": 2,
+        "rawSeams": 5,
+        "rawStrands": 2
+      }
+    },
+    "after": {
+      "markers": {
+        "seams": 7,
+        "strands": 5,
+        "rawSeams": 9,
+        "rawStrands": 5
+      },
+      "gaps": {
+        "translucent": 13,
+        "open": 150,
+        "detached": 38,
+        "enclosed": 14
+      },
+      "missing": 215,
+      "supported": 440
+    },
+    "added": 51,
+    "opening": [
+      {
+        "area": 281,
+        "rows": [
+          {
+            "y": 209,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 210,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 211,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 212,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 213,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 214,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 215,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 216,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 217,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 218,
+            "l": 201,
+            "r": 219,
+            "width": 19
+          },
+          {
+            "y": 219,
+            "l": 200,
+            "r": 219,
+            "width": 20
+          },
+          {
+            "y": 220,
+            "l": 200,
+            "r": 218,
+            "width": 19
+          },
+          {
+            "y": 221,
+            "l": 200,
+            "r": 219,
+            "width": 20
+          },
+          {
+            "y": 222,
+            "l": 202,
+            "r": 218,
+            "width": 17
+          },
+          {
+            "y": 223,
+            "l": 203,
+            "r": 218,
+            "width": 16
+          }
+        ]
+      },
+      {
+        "area": 264,
+        "rows": [
+          {
+            "y": 209,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 210,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 211,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 212,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 213,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 214,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 215,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 216,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 217,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 218,
+            "l": 201,
+            "r": 217,
+            "width": 17
+          },
+          {
+            "y": 219,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 220,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 221,
+            "l": 200,
+            "r": 217,
+            "width": 18
+          },
+          {
+            "y": 222,
+            "l": 202,
+            "r": 217,
+            "width": 16
+          },
+          {
+            "y": 223,
+            "l": 203,
+            "r": 217,
+            "width": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -4,7 +4,29 @@ import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
 import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items,play=.015,meter=true,paths=false,inspect=false,countMarkers=false}){
+// Test-only comparison. Draw the very same particles with the two
+// contact dispatches disabled. No solver step between the two pictures.
+function pairedDraw(){
+  const proto=GPUComputePassEncoder.prototype;
+  const {setPipeline,dispatchWorkgroups}=proto;
+  let omit=false,which,skipped=[];
+  proto.setPipeline=function(p){which=p.label;return setPipeline.call(this,p)};
+  proto.dispatchWorkgroups=function(...a){
+    if(omit&&(which==='contact_fill'||which==='contact_snapshot')){skipped.push(which);return}
+    return dispatchWorkgroups.apply(this,a);
+  };
+  return draw=>{
+    skipped=[];omit=true;
+    try{return draw()}
+    finally{
+      omit=false;
+      if(skipped.join()!=='contact_snapshot,contact_fill')throw Error('unexpected passes '+skipped);
+    }
+  };
+}
+
+export async function init({base,d,items,play=.015,meter=true,paths=false,inspect=false,countMarkers=false,contacts=false}){
+  const previous=contacts?pairedDraw():null;
   const masks=paths?(await import('./paths.mjs')).watchMasks(d):null;
   const read=meter?(await import('./ledger.mjs')).watchTransfers():null;
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
@@ -97,6 +119,16 @@ export async function init({base,d,items,play=.015,meter=true,paths=false,inspec
             return [Math.floor(b.getFloat32(i,true)/pixel),h-1-Math.floor(b.getFloat32(i+4,true)/pixel),b.getUint16(i+32,true)];
           });
           const tick=v.ticks();
+          if(previous){
+            const old=previous(image);
+            shots[t+'-prior']=ctx.canvas.toDataURL();
+            const {gaps,missing,supported}=sample(s,old,t);
+            frame.prior={gaps,missing,supported,markers:markers(v,()=>previous(image),old,w,h,d)};
+            v.set_inspection(31);
+            previous(image);
+            shots[t+'-prior-all']=ctx.canvas.toDataURL();
+            v.set_inspection(0);
+          }
           for(const [name,mask] of Object.entries({all:31,holes:1,seams:2,strands:4,specks:8,gaps:16,depth:32})){
             v.set_inspection(mask);
             image();
