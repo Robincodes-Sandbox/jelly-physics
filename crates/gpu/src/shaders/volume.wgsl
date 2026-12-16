@@ -62,6 +62,8 @@ fn thickness(c: u32, m: u32) {
     let x = c%ctl.vw;
     if (x < 4u*d || x+4u*d >= ctl.vw || c < 4u*d*ctl.vw || c+4u*d*ctl.vw >= npix()) { return; }
     let v = d*ctl.vw;
+    // A sealed ceiling has no exposed meniscus. Keep the borrowed ramp.
+    if (m < 64u && terrain(c+ctl.vw) != 0u) { return; }
     let l = medium(c-d) == m;
     let r = medium(c+d) == m;
     let b = medium(c-v) == m;
