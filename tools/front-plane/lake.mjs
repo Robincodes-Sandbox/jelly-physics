@@ -1,8 +1,9 @@
 // A fixed play scale and a free, initially level surface. Distances in
 // play pixels, time in ticks, velocities in m/s and energies in joules.
+import {markers} from './markers.mjs';
 import {setup,unpack} from './world.mjs';
 
-export async function lake({base,d,items}){
+export async function lake({base,d,items,countMarkers=false}){
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
   await mod.default();
   let queue;
@@ -17,6 +18,10 @@ export async function lake({base,d,items}){
   const blank=await setup(v,queue);
   const ctx=document.createElement('canvas').getContext('2d');
   ctx.canvas.width=w;ctx.canvas.height=h;
+  function image(){
+    v.present();ctx.clearRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+    return ctx.getImageData(0,0,w,h).data;
+  }
   window.runCase=async(c,pictures)=>{
     const {size,m,layers,length,side}=c;
     const span=[48,72,96][size],level=side?76:span+26;
@@ -94,6 +99,7 @@ export async function lake({base,d,items}){
       frames.push({t,ms:round(ms),cube,profile,tilt:round(r-l),count:row.count,held:row.held,
         speed:row.speed,bursts:a[0],released:a[1],near,centre,vx:round(flux/Math.max(1,centre)),
         poolMass:round(poolMass),K:round(K),U:round(U),energy:round(K+U+(cube?cube.K+cube.U:0))});
+      if(countMarkers)frames.at(-1).markers=markers(v,image,image(),w,h,d);
       peak=0;
     }
     return {c,d,frames,shots,rho,kg,scale};

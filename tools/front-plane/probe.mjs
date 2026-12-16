@@ -1,9 +1,10 @@
+import {markers} from './markers.mjs';
 import Verifiable from './verify.mjs';
 import {setup,unpack,loadPulse,moveBody,legacy} from './world.mjs';
 import {sample,transport} from './raster.mjs';
 import {scene,advance} from './scenes.mjs';
 
-export async function init({base,d,items,play=.015,meter=true,paths=false,inspect=false}){
+export async function init({base,d,items,play=.015,meter=true,paths=false,inspect=false,countMarkers=false}){
   const masks=paths?(await import('./paths.mjs')).watchMasks(d):null;
   const read=meter?(await import('./ledger.mjs')).watchTransfers():null;
   const mod=await import(new URL('viewer/gpu/jp_webgpu.js',base));
@@ -99,6 +100,7 @@ export async function init({base,d,items,play=.015,meter=true,paths=false,inspec
           if(v.ticks()!==tick||ctx.canvas.toDataURL()!==shots[t])throw Error('inspection changed the frame');
         }
       }
+      if(countMarkers&&!open)frame.markers=markers(v,image,img,w,h,d);
       s.last=bytes;
     }
     return {frames,shots};

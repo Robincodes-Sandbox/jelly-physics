@@ -43,11 +43,12 @@ const focus=process.env.TIMING_KEYS?new Set(Object.keys(JSON.parse(readFileSync(
 if(focus&&(replay||contrast||match!=='.*'||densities.length!==2))throw Error('TIMING_KEYS needs both densities and no additional selection');
 const routes=!focus&&!replay&&match==='.*'&&densities.length===2;
 const fingerprint=createHash('sha256');
-for(const f of ['scenes','lake','raster','probe','world','ledger','paths'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
+for(const f of ['scenes','lake','raster','probe','world','ledger','paths','markers'])fingerprint.update(readFileSync('tools/front-plane/'+f+'.mjs'));
 const paths=process.env.PATH_GRID==='1';
+const countMarkers=process.env.MARKERS==='1';
 const inspect=process.env.INSPECT==='1';
 if(inspect&&(focus||selected.some(c=>c.kind==='lake')))throw Error('Use INSPECT with selected non-lake runs only');
-fingerprint.update(JSON.stringify([plan.items,paths,inspect]));
+fingerprint.update(JSON.stringify([plan.items,paths,inspect,countMarkers]));
 const recipe=fingerprint.digest('hex');
 if(!selected.length)throw Error('No matching cases');
 if(process.env.LAKE_TICKS){
@@ -70,14 +71,14 @@ try{
   await page.route(url+'**',r=>{
     const f=r.request().url().slice(url.length);
     if(!f)return r.fulfill({contentType:'text/html',body:'<style>body{margin:0}canvas{width:192px}</style><canvas></canvas>'});
-    if(!['lake.mjs','probe.mjs','ledger.mjs','paths.mjs','verify.mjs','world.mjs','scenes.mjs','raster.mjs'].includes(f))return r.abort();
+    if(!['lake.mjs','probe.mjs','ledger.mjs','paths.mjs','verify.mjs','world.mjs','scenes.mjs','raster.mjs','markers.mjs'].includes(f))return r.abort();
     const path=f==='verify.mjs'?homedir()+'/Projects/.container/lib/components/Verifiable.js':'tools/front-plane/'+f;
     if(f==='verify.mjs'&&!existsSync(path))return r.fulfill({contentType:'text/javascript',body:'export default null'});
     return r.fulfill({contentType:'text/javascript',body:readFileSync(path)});
   });
   await page.goto(url);
   const wasm=page.waitForResponse(r=>r.url().endsWith('jp_webgpu_bg.wasm'));
-  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,inspect,meter:!focus,play:contrast==='workshop'?.0375:.015});
+  await page.evaluate(async o=>{const lib=await import('./'+o.group+'.mjs');await (lib.init??lib.lake)(o)},{base,d,items:plan.items,group,paths,inspect,countMarkers,meter:!focus,play:contrast==='workshop'?.0375:.015});
   const sha=createHash('sha256').update(await (await wasm).body()).digest('hex');
   for(const c of batch){
     const key=c.key+'-'+d,path=out+'/'+key+'.json';
