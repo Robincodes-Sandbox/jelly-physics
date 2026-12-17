@@ -35,3 +35,7 @@ Commit this contract first. Record a failing cross-preset check on the old viewe
 ## CPU backport
 
 No new material law or CPU solver fork. Both callers keep the fixed tick. GPU completion is a submission boundary specific to the asynchronous backend.
+
+## Follow-up from the burial replay
+
+At df28e1b9 the sand-pile test exposed a crossing even with the same render cadence. crates/gpu/src/shaders/pour.wgsl:77 assigns append slots by atomic arrival. bodies.wgsl:186–231 and 239–245 use the resulting index to choose a subpixel destination on a mask hit or an edit. A presentation workload may change scheduling. Preserve the nearest free destination, the sweep and the velocity law. Derive the rotation within that pixel from incoming coordinates and the particle material/seed word. Compare sorted or order-independent hashes of all particle records plus the exact actor state on every tick. Keep the original mismatched recordings.

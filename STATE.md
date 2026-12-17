@@ -1,3 +1,8 @@
+# #495 · Document a storage-order dependency in collision placement · 17 December
+
+Independent burial captures diverge at tick 58 across all three comparisons including 60 Hz against itself. ADR 0170 adds the source and fix. Next remove slot dependence, retest exact actor and particle checksums, finish the shot and abuse work.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #494 · Expose live movement assists and verify sprite contact windows · 17 December
 
 40 motion traces repeated byte for byte, 69 shelf runs clear and all nine rooms reached at 100 HP. Native gate 495 passed, seven ignored. Open Feel to change each assist. Next weapon input, impacts and abuse cases, then terrain and water scale review.
