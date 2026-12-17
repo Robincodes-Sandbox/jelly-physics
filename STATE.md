@@ -1,3 +1,11 @@
+# Game layer · 17 December 2026 · #487
+
+Robin approved the first playable slice. ADR 0168 is the boundary.
+Work on feat/game-engine only. The local server at 127.0.0.1:8796
+serves the controls public directory via local.jellyphysics.controls8796.
+Next implement the seeded static route and shared runner, then camera,
+impact checks, timing and the catalogue link. No deploy or W rounds.
+
 # Game engine plan · #487 · 16 December 2026
 
 Plan only on feat/game-engine, based on controls ef2e1eae.
