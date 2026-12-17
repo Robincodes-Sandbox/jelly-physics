@@ -62,8 +62,18 @@ function error(e){
 async function start(){
   const field=byId('field'),fx=byId('fx');
   for(const c of [field,fx])Object.assign(c,{width,height});
-  const world=new URLSearchParams(location.search).has('classic')?generate(seed):caverns(seed),engine=await connect(field,fx,seed);
+  const params=new URLSearchParams(location.search);
+  const pool=params.has('pool');
+  const world=pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
+    params.has('classic')?generate(seed):caverns(seed);
+  const engine=await connect(field,fx,seed);
   const survey=anchor(world,engine);
+  if(pool){
+    engine.spring(88,4);
+    const drop=byId('drop');
+    drop.hidden=false;
+    drop.onclick=()=>{if(engine.block(122,55))drop.disabled=true};
+  }
   engine.spawn(world.spawn);
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
   let previous,owed=0,player=engine.read().player;
@@ -93,6 +103,8 @@ async function start(){
       byId('health').textContent=Math.ceil(player[5])+' HP';
     }
     cam.follow(player,ms);
+    engine.policy.focus(cam.left,0,cam.span,height);
+    byId('limit').hidden=!engine.policy.limited;
     backdrop(cam.left,cam.span);
     requestAnimationFrame(run);
   }

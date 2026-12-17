@@ -1,8 +1,9 @@
+import {lavaSpring} from './spring.js';
 import {ledgeSteering} from './ledge.js';
-import init,{GpuView} from '../viewer/gpu/jp_webgpu.js';
+import init,{GpuView} from './gpu/jp_webgpu.js';
 import {drawHeld,drawFlight} from '../viewer/carried.js';
 import {width,height,wall} from './world.js';
-import {capacity,canPour} from './budget.js';
+import {capacity,budget} from './budget.js';
 
 export async function connect(field,overlay,key){
   await init();
@@ -13,7 +14,21 @@ export async function connect(field,overlay,key){
   v.set_lighting(true);
   const ids=Object.fromEntries(JSON.parse(v.materials()).map(m=>[m.name,m.id]));
   const ctx=overlay.getContext('2d');
-  let steer;
+  const policy=budget({
+    init:(...args)=>v.control_regions(...args),activity:(...args)=>v.control_activity(...args),
+    read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
+  });
+  let steer,spring,lastStock=-1;
+  const jet=(a,aim)=>{
+    if(!a[20]||a[8]||a[5]<=0)return;
+    const angle=Math.atan2(aim[1]-a[15],aim[0]-a[14]);
+    const u=Math.cos(angle),w=Math.sin(angle);
+    const speed=12;
+    for(let row=0;row<5;row++)for(let j=-1;j<=1;j++){
+      const d=row+2;
+      policy.pour(ids.water,a[16]+u*d-w*j,a[17]+w*d+u*j,u*speed,w*speed);
+    }
+  };
   const isBed=(x,y)=>{
     const id=v.material_at(x,y);
     return id===ids.sod||id===ids['packed soil'];
@@ -31,16 +46,31 @@ export async function connect(field,overlay,key){
       v.runner_hose(ids.water);
       v.runner_hose_pressure(120000);
     },
+    spring(x,y){
+      v.paint(ids.rock,x-8,y,x,y+61);
+      v.paint(ids.rock,x+80,y,x+84,y+24);
+      v.paint(ids.rock,x+153,y,x+160,y+48);
+      v.paint(ids.lava,x,y,x+80,y+20);
+      spring=lavaSpring((...args)=>v.control_port(...args),ids.lava,{x,y,crust:ids.basalt});
+    },
+    block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
+    policy,ids,copy:()=>v.copy(),
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,slot}){
       v.sense();
-      const allow=slot!==5||canPour(v.particles());
+      if(spring&&v.copy_tick()>lastStock){
+        lastStock=v.copy_tick();
+        spring(v.copy());
+      }
       v.runner_swim(swim);
       for(let i=0;i<ticks;i++){
         const press=jump&&i===0;
-        const move=steer(v.runner_state(),axis,press);
-        v.runner_input(move,press,duck,...aim,fire&&allow,slot);
+        policy.begin();
+        const a=v.runner_state(),move=steer(a,axis,press);
+        const shot=fire&&slot!==5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
+        v.runner_input(move,press,duck,...aim,shot,slot);
+        if(fire&&slot===5)jet(a,aim);
         v.step(0,0,false,false,0,0,0,0);
       }
       v.present();

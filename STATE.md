@@ -1,3 +1,8 @@
+# #491 · Budget regional emissions and reserve debris with a metered lava spring · 17 December
+
+Abuse p95 17.14 ms, 10899 peak and 144 fragments conserved. Spring 23.98 to 25.94 px for 120 seconds with no spill until steel impact. Play game/?pool. Workshop checks passed. Recheck the regional run at 3 by 3. Next jumps.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Add regional sleep, metered ports and admission controls to WebGPU · 17 December
 
 The unchanged sandbox and opt-in build with defaults matched all six particle hashes. P95 intervals 9.355 and 9.190 ms. Viewer smoke passed. Full gate in target/gate491.log. Next connect game budgets, lava and destruction.
