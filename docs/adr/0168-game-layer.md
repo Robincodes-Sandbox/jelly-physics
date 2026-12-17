@@ -25,8 +25,10 @@ a general public engine interface with no sandbox opt-in by default.
 
 ## First slice and limits
 
-Three 384 by 216 design screens at 37.5 mm per pixel fit a single
-fixed solver allocation. Stream visible scenery in chunks. Keep the
+Three 256 by 144 design screens at 37.5 mm per pixel fit a single
+fixed solver allocation. The first probe found the 800 px interior
+limit in sandbox_sized. At 384 px per screen the right wall crossed
+the route at x=804. Use 768 px total and keep the Workshop scale. Stream visible scenery in chunks. Keep the
 collision field resident for this small demo so a projectile or a
 returning player cannot encounter an artificial edge. Do not rebuild
 the world on scroll. The camera translates all gameplay layers together

@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/game-engine
+
+#487. Seed 487, three screens of packed soil and sod. Check the route with node tools/game-route.mjs.
+
 ## controls
 
 #484. Break the Workshop bridge and let the sections land. Compare water against the supported deck and the two stripe fixes in contacts/.

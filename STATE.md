@@ -1,3 +1,11 @@
+# #487 · Route verified
+
+Seed 487 uses 768 by 144 px at Workshop scale. node tools/game-route.mjs
+measured zero active particles through 600 ticks, 35,290 intact cells
+and 120 matching runner ticks. ADR 0168 records the 800 px limit.
+Next add the entry, camera and scenery, then measure travel and a timed
+grenade (wait for the fuse and async readback). No sandbox edits.
+
 # Game layer · 17 December 2026 · #487
 
 Robin approved the first playable slice. ADR 0168 is the boundary.
