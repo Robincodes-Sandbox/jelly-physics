@@ -1,3 +1,8 @@
+# #491 · Specify opt-in regional physics controls before implementation · 17 December
+
+ADR 0169 defines region activity, caps, ports, wake behaviour, destructive reserves and parity tests. Next implement controls and prove the default sandbox path.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Carve seeded chambers and recoverable pits into High Meadow · 17 December
 
 All six pit exits crossed on foot in 754 ticks with full health. GAME-3/caves.json. Next budget ADR for #491 before its implementation, then movement and firing.
