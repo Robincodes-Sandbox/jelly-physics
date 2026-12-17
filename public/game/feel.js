@@ -13,17 +13,17 @@ export const controls={
   fire:['Queue shot',4,1,8,1,' ticks'],
   level:['Level pistol',1.5,.5,3,.25,'°'],
   stop:['Blast pause',2,1,4,1,' ticks'],
-  windowPx:['Camera window',6,2,20,1,' px'],
-  look:['Travel lead',27,6,48,1,' px'],
-  aimLead:['Aim lead',16,4,30,1,' px'],
+  windowPx:['Camera window',1,1,20,1,' px'],
+  look:['Travel lead',9,6,48,1,' px'],
+  aimLead:['Aim lead',10,4,30,1,' px'],
   platform:['Landing lock',9,3,18,1,' px'],
-  springX:['Horizontal damping',90,65,260,5,' ms'],
+  springX:['Horizontal damping',65,65,260,5,' ms'],
   springY:['Vertical damping',85,50,190,5,' ms'],
-  lookDown:['Fall preview',38,4,44,1,' px'],
-  speedZoom:['Speed zoom',.17,.05,.25,.01,''],
+  lookDown:['Fall preview',36,4,44,1,' px'],
+  speedZoom:['Speed zoom',.18,.05,.25,.01,''],
   openZoom:['Open space zoom',.05,.01,.12,.01,''],
-  blastZoom:['Blast zoom',.13,.04,.2,.01,''],
-  zoomTime:['Zoom damping',190,80,400,10,' ms'],
+  blastZoom:['Blast zoom',.12,.04,.2,.01,''],
+  zoomTime:['Zoom damping',260,80,400,10,' ms'],
   edge:['Ease at bounds',16,4,32,1,' px'],
   attract:['Landmark pull',8,2,20,1,' px'],
   shake:['Blast shake',1.5,.25,3,.25,' px']
@@ -37,6 +37,10 @@ export function feelPanel(apply){
   const key='high-meadow-feel-v1';
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+  const reduced=document.createElement('input'),label=document.createElement('label');
+  reduced.type='checkbox';reduced.name='reduced';reduced.checked=!!saved.reduced;
+  label.append(reduced,' Reduced motion');
+  form.append(label);
   const fields=[];
   for(const [name,[text,value,min,max,step,unit,off=0]] of Object.entries(controls)){
     const row=document.createElement('div'),label=document.createElement('label');
@@ -56,6 +60,8 @@ export function feelPanel(apply){
   }
   function sync(reset){
     const values=Object.fromEntries(fields.map(read=>read(reset)));
+    if(reset)reduced.checked=false;
+    values.reduced=reduced.checked;
     apply(values);
     try{localStorage.setItem(key,JSON.stringify(values))}catch{}
   }

@@ -59,7 +59,7 @@ export function ordnance(v,policy,ids,solid){
     if(slot<6||a[11]!==5||!a[20])return;
     const colour=slot===6?'#ff672f':slot===7?'#f4d5a3':'#6be6ff';
     g.save();
-    g.translate(Math.round(a[16]),Math.round(h-a[17]));
+    g.translate(a[16],h-a[17]);
     g.rotate(-a[18]);
     const r=slot===7?4:slot===6?3:2;
     const length=Math.min(11,Math.round(Math.hypot(a[16]-a[14],a[17]-a[15])));

@@ -40,6 +40,7 @@ if (checks / "index.html").exists():
     out = destination / "checks"
     copytree(checks, out, dirs_exist_ok=True)
     sources = list((root / 'docs/game').glob('*.md'))
+    sources.append(root / "docs/sandbox/ANALYSIS.md")
     for n in range(168, 178):
         sources.extend((root / 'docs/adr').glob(f'{n:04d}-*.md'))
     for path in sources:

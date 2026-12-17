@@ -1,8 +1,8 @@
 import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
-import {analyse} from './metrics.mjs';
+import {analyse,comfort} from './metrics.mjs';
 
-const [base,out,version='before',selection='60,144,uneven,30',length='490',quality='high']=process.argv.slice(2);
+const [base,out,version='before',selection='60,144,uneven,30',length='640',quality='high']=process.argv.slice(2);
 const timings=selection.split(','),count=Number(length);
 const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
 await mkdir(out,{recursive:true});
@@ -55,6 +55,18 @@ function install({mode,shots}){
           flow.push([ox+parts[i]*sx,oy-parts[i+1]*sy,v*sx/.0375,-w*sy/.0375,parts[i+4]]);
         }
       }
+      let alphaBounds;
+      if(actors){
+        const [cx,cy]=entities[0].screen;
+        const left=Math.floor(cx-13*sx-3),top=Math.floor(cy-36*sy-3);
+        const w=Math.ceil(26*sx+6),h=Math.ceil(36*sy+6);
+        const rgba=actors.getContext('2d').getImageData(left,top,w,h).data;
+        let u=w,v=h,r=0,b=0,n=0;
+        for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(rgba[(j*w+i)*4+3]>128){
+          u=Math.min(u,i);v=Math.min(v,j);r=Math.max(r,i);b=Math.max(b,j);n++;
+        }
+        alphaBounds=[left+u,top+v,left+r,top+b,n];
+      }
       const status=by('health').getBoundingClientRect();
       const entry={time:now,dt,steps,ticks,alpha,step:motionLab.step,tick:engine.read().tick,
         phase:phase(Math.max(0,motionLab.step-1)),drawTick:drawTick??engine.read().tick,raw:cam.raw,
@@ -63,9 +75,9 @@ function install({mode,shots}){
         layers:{...pos,ground:[ox,oy],hud:[status.left,status.top]},entities,flow,
         particles:parts.length/5,speed:peak,meanV2:parts.length?energy*5/parts.length:0,still:parts.length?rest*5/parts.length:0,
         pose:a[4],cooldown:parseFloat(document.querySelector('nav button[aria-pressed=true]')?.style.getPropertyValue('--wait'))||0,
-        elapsed:start-prior,shake,renderTime};
+        elapsed:start-prior,shake,renderTime,alphaBounds};
       prior=start;
-      if(shots&&motionLab.step>=5){
+      if(shots&&motionLab.step>=0){
         if(ticks||!last||overlay?.fresh){store.clearRect(0,0,768,432);store.drawImage(field,0,0);last=true}
         g.resetTransform();g.clearRect(0,0,atlas.width,atlas.height);
         for(const [j,source] of [sky,img,fx,actors,overlay?.canvas].entries()){
@@ -116,10 +128,10 @@ try{
       delete f.image;
     }
     const data={version,mode,quality,width:1024,height:576,frames};
-    data.metrics=analyse(data);
+    data.metrics=[...analyse(data),...comfort(data)];
     await writeFile(out+'/'+key+'.json',JSON.stringify(data,(_,v)=>typeof v==='number'?Math.round(v*1e6)/1e6:v)+'\n');
     if(shots)await writeFile(out+'/'+key+'-images.json',JSON.stringify(images.map(a=>a[1]))+'\n');
-    console.log(key,frames.length,images.length,frames.at(-1).entities[0].sim,JSON.stringify(data.metrics));
+    console.log(key,frames.length,images.length,data.metrics.filter(m=>!m.pass));
     await page.close();
   }
 }finally{await b.close()}

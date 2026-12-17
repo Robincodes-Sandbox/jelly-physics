@@ -65,6 +65,8 @@ The validation system for anything that moves, in the game and the sandbox.
 See [ADR 0173](../adr/0173-motion-lab.md) and the [local lab](http://127.0.0.1:8796/b/feat-game-engine/lab/).
 Run `node tools/motion/capture.mjs URL docs/receipts/GAME-5/runs after 144,60,uneven,30 640 high` against the
 game entry with its trailing slash. Repeat with low and use `node tools/motion/check.mjs after`.
+Run `bash tools/motion/run.sh` for a fresh browser pass. Include the portrait pointing test in
+`node tools/motion/comfort.mjs`. Sweep all 100 clock offsets for the comfort limits.
 The original walk fails on painted frames even though the fixed-tick suite passes. Keep both checks.
 
 - **Capture**: deterministic replays of scripted input. Per rendered frame: frame time, sim steps, the camera (raw,

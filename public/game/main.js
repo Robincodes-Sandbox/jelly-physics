@@ -76,7 +76,8 @@ async function start(){
   const lab=params.has('record')?window.motionLab:null;
   const world=lab?.world??(pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
     params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(key));
-  const engine=await connect(field,fx,world.key);
+  const actors=byId('actors');
+  const engine=await connect(field,fx,world.key,{actors});
   const survey=anchor(world,engine);
   if(pool){
     engine.spring(88,4);
@@ -97,8 +98,10 @@ async function start(){
   const guide=world.climb?trail(byId('route'),byId('fx'),world.branches):null;
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),world.key,world.arches,engine.solid);
   let previous,owed=0,elapsed=0,simulated=0,player=engine.read().player;
+  cam.follow(player,engine.tickMs,engine.framing(player,null,points));
+  engine.scene.pose(player);
   if(new URLSearchParams(location.search).has('record')){
-    window.measure={overview:()=>engine.draw(player,slot,true),survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
+    window.measure={overview:()=>{engine.draw(player,slot,true);actors.hidden=true},survey,read:()=>({...engine.read(),...cam.view}),aim:cam.aim};
   }
   message.hidden=true;
   async function frame(now){
@@ -112,7 +115,7 @@ async function start(){
     for(let i=0;i<ticks;i++){
       const held=new Set([...keys,...touches.values()]);
       const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
-      const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
+      const aim=pointer?cam.aim(pointer,true):[player[0]+(player[4]>=6?-80:80),player[1]+17];
       const prior=engine.read().tick;
       const cmd={axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
         duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed};
@@ -134,6 +137,8 @@ async function start(){
       }
       byId('health').textContent=Math.ceil(player[5])+' HP';
       if(tick!==prior)cam.follow(player,engine.tickMs,engine.framing(player,pointer?aim:null,points));
+      else cam.hold();
+      engine.scene.pose(player);
       cam.shake([dx,dy]);
       simulated+=engine.tickMs;
       await engine.completed();
@@ -142,13 +147,17 @@ async function start(){
       byId('slow').hidden=simulated/elapsed>=.9;
       elapsed=simulated=0;
     }
-    if(ticks){
-      engine.draw(player,slot);
-      guide?.(player,engine.read().tick);
-    }
+    const start=lab&&performance.now();
+    const alpha=owed/engine.tickMs,paint=engine.scene.blend(alpha);
+    const view=cam.present(alpha,paint.drawn);
+    if(!view){requestAnimationFrame(run);return}
+    const fresh=!!ticks||!simulated||engine.read().particles>0;
+    engine.draw(player,slot,false,alpha,fresh);
+    engine.scene.paint(paint,view,engine.feedback()[1]??slot);
+    guide?.(player,paint.drawTick);
     byId('limit').hidden=!engine.policy.limited;
-    backdrop(cam.left,cam.span,cam.bottom,cam.rise,high,engine.read().tick);
-    if(lab)lab.frame({now,dt,steps:engine.read().tick-initial,ticks,alpha:owed/engine.tickMs,player,cam,stage,engine,field,fx,slot});
+    const layers=backdrop(view.left,view.span,view.bottom,view.rise,high,paint.drawTick);
+    if(lab)lab.frame({now,dt,steps:engine.read().tick-initial,ticks,alpha,player,cam,stage,engine,field,fx,slot,...paint,layers,actors,overlay:{fresh},shake:cam.shift,renderTime:performance.now()-start});
     requestAnimationFrame(run);
   }
   function run(now){frame(now).catch(error)}

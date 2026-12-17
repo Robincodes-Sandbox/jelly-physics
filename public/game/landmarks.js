@@ -3,7 +3,7 @@ export function landmarks(c,w,left,bottom,rise,tick,solid){
   c.save();
   c.translate(0,144+bottom*144/rise);
   c.scale(1,-144/rise);
-  const box=(x,y,a,b,colour)=>{c.fillStyle=colour;c.fillRect(Math.floor(x-left),Math.floor(y),a,b)};
+  const box=(x,y,a,b,colour)=>{c.fillStyle=colour;c.fillRect(Math.floor(x)-left,Math.floor(y),a,b)};
   function beam(x,y,u,v,colour,size=2){
     const n=Math.max(Math.abs(x-u),Math.abs(y-v),1);
     for(let i=0;i<=n;i++)box(x+(u-x)*i/n,y+(v-y)*i/n,size,size,colour);

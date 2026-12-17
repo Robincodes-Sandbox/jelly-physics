@@ -64,21 +64,21 @@ export function feedback(){
     draw(g,now,h){
       dust=dust.filter(d=>now-d.tick<24);
       for(const d of dust){
-        const t=now-d.tick;
+        const t=Math.max(0,now-d.tick);
         g.fillStyle=t<4?'#fff4b7':t<8?'#ff9b3d':'#c59a7a';
         g.globalAlpha=(1-t/24)**2;
-        g.fillRect(Math.round(d.x+d.u*t),Math.round(h-d.y-d.v*t+.03*t*t),t<6?3:2,2);
+        g.fillRect(d.x+d.u*t,h-d.y-d.v*t+.03*t*t,t<6?3:2,2);
       }
       g.globalAlpha=1;
       sparks=sparks.filter(s=>now-s.tick<(s.flash?3:7));
       for(const s of sparks){
-        const age=now-s.tick;
+        const age=Math.max(0,now-s.tick);
         for(let i=-2;i<=2;i++){
           const r=s.flash?9-age*2-Math.abs(i)*2:1+age;
           const a=s.angle+i*(s.flash?.32:1.26);
           g.fillStyle=s.flash&&i===0?'#fff7ce':s.flash?'#ffae42':'#ffe692';
           for(let j=s.flash?0:r;j<=r;j++){
-            g.fillRect(Math.round(s.x+j*Math.cos(a)),Math.round(h-s.y-j*Math.sin(a)),2,1);
+            g.fillRect(s.x+j*Math.cos(a),h-s.y-j*Math.sin(a),2,1);
           }
         }
       }

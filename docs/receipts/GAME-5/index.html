@@ -5,11 +5,11 @@
 <title>Motion lab · Jelly Physics</title>
 <link rel="stylesheet" href="style.css">
 <header><div><small>JELLY PHYSICS &nbsp; / &nbsp; 05</small><h1>Motion lab</h1></div>
-<nav><a href="sandbox/">Material pairs</a><a href="stress/">Sandbox stress</a><a href="../game/">High Meadow</a><a href="../">Sandbox</a><a href="../checks/">Field tests</a></nav></header>
+<nav><a href="../checks/ANALYSIS.html">Analysis</a><a href="settling/thermal.html">Lava</a><a href="settling/repose.html">Sand profiles</a><a href="sandbox/">Material pairs</a><a href="stress/">Sandbox stress</a><a href="../game/">High Meadow</a><a href="../">Sandbox</a><a href="../checks/">Field tests</a></nav></header>
 <section>
 <label>Run <select id="run"></select></label>
-<label id="comparison">Capture <select id="version"><option>before</option></select></label>
-<label>Layer <select id="layer"><option>Composite</option><option>Sky</option><option>Field</option><option>Effects</option><option>Actor</option><option>Overlay</option></select></label>
+<label id="comparison">Capture <select id="version"><option>after</option><option>before</option></select></label>
+<label>Layer <select id="layer"><option>Composite</option><option>Sky</option><option>Field</option><option>Effects</option><option>Actor</option></select></label>
 <label>Onion <input id="count" type="number" min="1" max="24" value="4"></label>
 <label><input id="vectors" type="checkbox" checked> Vectors</label>
 </section>
@@ -20,6 +20,12 @@
 <p>Step with ← and → or drag the time ruler. Arrows show direction and speed, from <b>cyan</b> to <em>orange</em>. Onion shows up to 24 exposures.</p>
 <pre id="readout"></pre>
 </div><div id="charts"></div></main>
+<article id="pair"><h2>Before and after</h2>
+<p>The 144 Hz walk had 41 held frames followed by jumps. The same section now has zero. <a href="runs/aim-before.json">Original pointer test</a> · <a href="runs/aim-after.json">Current pointer test</a></p>
+<p>Original in <em>orange</em>, current in <b>cyan</b>. Both traces share time and scale. The camera limits use 100 ms windows. The plots above show each painted frame.</p>
+<div id="compare"></div>
+<p><a href="../checks/0173-motion-lab.html">Measurement method and comfort limits</a> · <a href="../checks/motion-review.html">Review rounds</a></p>
+</article>
 <h2 id="title">Recorded checks</h2>
 <p id="scope"></p>
 <table><thead><tr><th>Metric</th><th>Value</th><th>Limit</th><th>Hold / jump</th><th>Reversals</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>

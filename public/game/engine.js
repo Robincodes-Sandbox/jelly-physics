@@ -1,3 +1,4 @@
+import {painter} from './paint.js';
 import {defaults as initialFeel,motion} from './feel.js';
 import {fault} from './mine.js';
 import {camera} from './camera.js';
@@ -13,9 +14,10 @@ import {drawHeld,drawFlight} from '../viewer/carried.js';
 import {width,height,wall} from './world.js';
 import {capacity,budget} from './budget.js';
 
-export async function connect(field,overlay,key,{manualFocus=false}={}){
+export async function connect(field,overlay,key,{manualFocus=false,actors}={}){
   await init();
   const v=await GpuView.create_sandbox(field,width-2*wall,height-wall,.0375,.0375,capacity);
+  if(actors)v.view_history(18000,true);
   v.game_world(width,height);
   v.game_seed(key);
   v.clear_air(true);
@@ -31,7 +33,9 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     if(!v.runner_motion_v1(motion(settings)))throw Error('Invalid runner profile');
     feel=settings;
   }
-  const regionView=camera();
+  // Region admission keeps the original fixed window regardless of visual tuning.
+  const regionView=camera(null,null,true),regionSettings={...initialFeel,windowPx:6,look:27,aimLead:16,springX:90,
+    lookDown:38,speedZoom:.17,blastZoom:.13,zoomTime:190};
   function quality(on){
     high=on;
     v.set_lighting(on);
@@ -48,6 +52,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
   });
   const effects=feedback(),kit=ordnance(v,policy,ids,solid);
+  const scene=actors&&painter(actors,v,kit,effects);
   let flashes=[],pull,relief=[];
   let mineStep,steer,controlJump,spring,lastStock=-1;
   const spray=nozzle();
@@ -67,7 +72,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     return solid.has(id);
   };
   return {
-    solid:isBed,quality,tune,framing,completed:()=>v.completed(),
+    scene,solid:isBed,quality,tune,framing,completed:()=>v.completed(),
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
       if(!ids[name])throw Error('Missing terrain material '+name);
@@ -147,14 +152,15 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
         }
       }
       const a=v.runner_state();
-      regionView.follow(a,1000/60);
+      regionView.follow(a,1000/60,{settings:regionSettings});
       if(!manualFocus)policy.focus(regionView.left,regionView.bottom,regionView.span,regionView.rise);
       if(present)this.draw(a,slot);
       if(v.failed())throw Error('Physics stopped');
       return a;
     },
-    draw(a,slot,overview=false){
-      v.present();
+    draw(a,slot,overview=false,phase=1,refresh=true){
+      if(scene)v.view_phase(phase);
+      if(refresh)v.present();
       ctx.clearRect(0,0,width,height);
       for(const [x,y,m,tint,important] of relief){
         if(!high&&!important)continue;
@@ -162,6 +168,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
         ctx.fillStyle=tint;
         ctx.fillRect(x,height-y-1,1,1);
       }
+      if(scene)return;
       drawFlight(ctx,v.runner_paths_v1(),v.runner_objects_v1(),v.runner_wakes_v1(),1,[0,height]);
       if(a[5]>0){
         drawHeld(ctx,a,1,[0,height]);

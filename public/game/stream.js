@@ -39,37 +39,54 @@ function ridge(key,index){
 // Only keep the visible ridges and a guard chunk at each edge.
 export function stream(sky,key,arches=[],solid=()=>true){
   const cache=new Map(),c=sky.getContext('2d');
-  let last=-1;
+  const range=document.createElement('canvas');
+  range.height=height;
+  let prev;
   return (left,span,bottom,rise,detail=true,tick=0)=>{
-    const start=Math.round(left*.38),w=Math.ceil(span);
-    if(!arches.length&&start===last&&w===sky.width)return;
-    last=start;
-    if(w!==sky.width)sky.width=w;
+    const W=sky.clientWidth||256,H=sky.clientHeight||144;
+    if(sky.width!==W||sky.height!==H){sky.width=W;sky.height=H}
+    const k=H/144,w=W/k,origin=left+span/2-w/2,start=origin*.38;
+    c.setTransform(k,0,0,k,0,0);
+    const layers={sun:[(.68*w-origin*.07)*k,33*k],clouds:[-origin*.14*k,0],
+      ridge:[-start*k,0],far:[-origin*.2*k,0],near:[-origin*.42*k,0],
+      glow:[-origin*.57*k,0],arches:[-left*W/span,H+bottom*H/rise],beams:[-left*W/span,H+bottom*H/rise]};
     const skyTone=c.createLinearGradient(0,0,0,95);
     skyTone.addColorStop(0,'#475887');
     skyTone.addColorStop(.38,'#df8f90');
     skyTone.addColorStop(.8,'#ffc582');
     c.fillStyle=skyTone;
     c.fillRect(0,0,w,height);
-    const sun=Math.round(w*.68-left*.07);
+    const sun=w*.68-origin*.07;
+    // Rasterise the silhouette as one shape. Separate neighbouring rectangles
+    // leave translucent scanlines whenever the logical scale is fractional.
+    const disk=c.createLinearGradient(0,37,0,39);
+    disk.addColorStop(0,'#fff1b3');disk.addColorStop(1,'#ffdb98');
+    c.fillStyle=disk;c.beginPath();
     for(let y=-13;y<=13;y++){
       const r=Math.round(Math.sqrt(174-y*y));
-      c.fillStyle=y<5?'#fff1b3':'#ffdb98';
-      c.fillRect(sun-r,33+y,r*2,1);
+      c.rect(sun-r,33+y,r*2,1);
     }
+    c.fill();
     const random=randomStream(key);
     for(let i=0;i<45;i++){
-      const x=Math.floor(random()*350-left*.14),y=Math.floor(9+random()*47);
+      const x=Math.floor(random()*350)-origin*.14,y=Math.floor(9+random()*47);
       c.fillStyle=y<27?'#efacaa77':'#ffd19588';
       c.fillRect(x,y,Math.floor(2+random()*29),i%3===0?2:1);
     }
     const first=Math.floor(start/size)-1,end=Math.floor((start+w)/size)+1;
-    for(const i of cache.keys())if(i<first||i>end)cache.delete(i);
-    for(let i=first;i<=end;i++){
-      if(!cache.has(i))cache.set(i,ridge(key,i));
-      c.drawImage(cache.get(i),i*size-start,0);
+    if(prev!==first||range.width!==(end-first+1)*size){
+      prev=first;
+      range.width=(end-first+1)*size;
+      const g=range.getContext('2d');
+      for(const i of cache.keys())if(i<first||i>end)cache.delete(i);
+      for(let i=first;i<=end;i++){
+        if(!cache.has(i))cache.set(i,ridge(key,i));
+        g.drawImage(cache.get(i),(i-first)*size,0);
+      }
     }
-    if(arches.length)grotto(c,w,left,bottom,rise,detail);
+    c.drawImage(range,first*size-start,0);
+    if(arches.length)grotto(c,w,origin,bottom,rise,detail);
+    c.setTransform(W/span,0,0,k,0,0);
     c.save();
     c.translate(0,144-(144-bottom)*144/rise);
     c.scale(1,144/rise);
@@ -77,8 +94,8 @@ export function stream(sky,key,arches=[],solid=()=>true){
       if(arch.level===288)continue;
       c.save();
       c.translate(0,-(arch.level||0));
-      const x=Math.round(arch.x-left);
-      if(x<-arch.half||x>w+arch.half){c.restore();continue}
+      const x=arch.x-left;
+      if(x<-arch.half||x>span+arch.half){c.restore();continue}
       const shade=c.createLinearGradient(x-arch.half,0,x+arch.half,0);
       for(const [stop,colour] of [[0,'#15193100'],[.25,'#26243ace'],[.55,'#171730fc'],[.8,'#28243ec9'],[1,'#15193100']])shade.addColorStop(stop,colour);
       c.fillStyle=shade;
@@ -101,6 +118,7 @@ export function stream(sky,key,arches=[],solid=()=>true){
       c.restore();
     }
     c.restore();
-    if(arches.length)landmarks(c,w,left,bottom,rise,tick,solid);
+    if(arches.length)landmarks(c,span,left,bottom,rise,tick,solid);
+    return layers;
   };
 }
