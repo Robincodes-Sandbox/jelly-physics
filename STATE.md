@@ -1,3 +1,8 @@
+# #500 · Rank sandbox defects from 1540 isolated material trials and GPU profiles · 17 December
+
+Lab matrix at http://127.0.0.1:8796/b/feat-game-engine/lab/sandbox/ . Findings and scope in docs/sandbox/ANALYSIS.md. Short quality runs agree but long freezing runs diverge. Next isolate #502 and #503 and finish the motion replay.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #499 · Measure settling, material loss and residual motion in five sandbox scenes · 17 December
 
 795 images and matching draw-free replay hashes verified. Water and blast pass. Repose, missing grains and lava creep remain on #501, #503 and #504. Reproduce in tools/settling-lab/check.mjs --strict. Next interpolated camera and sandbox matrix.

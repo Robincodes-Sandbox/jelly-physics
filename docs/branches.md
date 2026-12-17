@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#499. Measure settling, material loss and residual motion in five sandbox scenes. Open game/ for High Meadow.
+#500. Rank sandbox defects from 1540 isolated material trials and GPU profiles. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

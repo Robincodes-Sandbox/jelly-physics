@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox · Material pairs</title><link rel="stylesheet" href="../style.css">
+<style>
+h1{font-size:clamp(28px,5vw,48px)}h2{margin:18px 0 6px}p{max-width:85ch}canvas{margin-bottom:9px}
+#matrix{cursor:crosshair;image-rendering:pixelated;width:min(100%,54vh);aspect-ratio:1}
+main{grid-template-columns:1fr 1.25fr}section{gap:10px}select{max-width:100%}
+#summary{font-size:16px}td:last-child{text-align:right}details{margin:22px 0}summary{cursor:pointer}
+</style>
+<header><div><small>JELLY PHYSICS &nbsp; / &nbsp; 05</small><h1>Material pairs</h1></div>
+<nav><a href="../">Motion lab</a><a href="../stress/">Stress runs</a><a href="matrix.json">Raw metrics</a></nav></header>
+<p id="summary">Reading GPU captures…</p>
+<main><div>
+<section><label>View <select id="metric"><option value="replay">Replay divergence</option><option value="jitter">Final movement</option>
+<option value="creep">Surface drift</option><option value="mirrorDx">Mirror error</option><option value="translated">Tile shift</option>
+<option value="deltaMass">Mass change</option><option value="sleepDrift">Movement during sleep</option></select></label></section>
+<canvas id="matrix" width="550" height="550" aria-label="Pair matrix, selectable below"></canvas>
+<p id="legend"></p>
+<p id="hint">Select any square to inspect the pair. Rows and columns follow the material table. The diagonal shows each material on its own.</p>
+<h2>Repeat with a different draw rate</h2><div id="runs"></div>
+</div><div>
+<section><select id="a" aria-label="First material"></select> + <select id="b" aria-label="Second material"></select></section>
+<div id="charts"></div><table id="stats"></table>
+<p id="note"></p>
+</div></main>
+<details><summary>GPU timings by material and contact</summary><p>220 chambers at once. Median and p95 from 28 warm ticks in ms. The final column shows the slowest separately timed kernel. Isolated kernel timings include barriers and cannot be added to the phase times.</p>
+<table id="profile"></table></details>
+<details><summary>Mass and thermal balance</summary><p>Particle inventory from tick 1 to 360. Residuals include vapour, heat to air, phase retirement and temperature clamps, pooled per batch. Static masks and steam injections are excluded from particle inventory.</p><table id="balance"></table></details>
+<p>Captured at 60 fixed steps per second and 37.5 mm per pixel. Each 16 × 16 chamber has a four-pixel wall. Neighbours share a solver and atmosphere. A flag identifies a case to isolate. Changes in gravity-relative order and phase can cause real differences.</p>
+<script type="module" src="matrix.js"></script></html>
