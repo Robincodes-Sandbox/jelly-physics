@@ -1,3 +1,31 @@
+# Paused at Robin’s request · 17 December 2026
+
+Stop here until Robin asks to resume. All eight tickets remain in review. The verified build is `019a30d4` on `feat/game-engine`. Both worktrees were clean before this hand-over. No uncommitted code, pending test jobs, merge or deployment. Keep W-series debugging paused.
+
+Resume only in `~/Projects/pixel-game-4-controls/target/game-engine-plan`. Read `docs/game/DEVELOPMENT.md` and the ticket comments first. The native gate passed 500 tests with nine ignored before the last presentation-only change. The final phone, tablet, camera and toggle checks passed.
+
+[Play High Meadow](http://127.0.0.1:8796/b/feat-game-engine/game/) · [Motion lab](http://127.0.0.1:8796/b/feat-game-engine/lab/) · [Field tests](http://127.0.0.1:8796/b/feat-game-engine/checks/) · [Sandbox analysis](http://127.0.0.1:8796/b/feat-game-engine/checks/ANALYSIS.html)
+
+## Review queue on restart
+
+- [#495](http://127.0.0.1:8796/b/feat-game-engine/checks/) Quality and clocks · Seven quality and throttling replays matched. The game and sandbox each advanced 60 ticks at 30, 60 and 144 Hz. Next, run `node tools/meadow-run.mjs clocks` on the review build and compare the sandbox hash and player state across all three rates.
+
+- [#496](http://127.0.0.1:8796/b/feat-game-engine/game/) Camera · 504 normal and reduced-motion profiles passed. Portrait shows a 64 px player by default and 49 px with reduced motion. Next, play the seed 487 long drop with Feel → Reduced motion off and on, checking landing visibility and comfort on a phone and tablet.
+
+- [#497](http://127.0.0.1:8796/b/feat-game-engine/checks/) Level design · 512 unarmed round trips passed across 256 seeds, including damaged routes. Next, replay the seed 487 climb with the final camera and check the bridge approach and summit framing against the nine-room gallery.
+
+- [#498](http://127.0.0.1:8796/b/feat-game-engine/lab/#walk) Frame motion · The steady 144 Hz walk went from 41 holds followed by jumps to zero. Eight schedules passed. Next, compare the before and after walk, turn and grenade traces in the lab, including the first two frames after launch.
+
+- [#499](http://127.0.0.1:8796/b/feat-game-engine/lab/) Motion lab · All five current settling cases passed and all 1,095 archived and current frame pairs matched their replay hashes. Next, run `bash tools/motion/run.sh` from the branch root against the local preview and compare the new traces with the committed baseline. Keep the archived failures for comparison.
+
+- [#500](http://127.0.0.1:8796/b/feat-game-engine/lab/sandbox/) Sandbox · The matrix covers 55 materials and 1,485 pairs. All 26,180 sampled replay states matched after the fixes. Shared air limits per-pair heat accounting. Next, isolate wet snow and lava under #288 and record pore water separately from vapour and phase retirement. Sleep drift #505, mirror bias #506 and the slow sand spout #507 remain open.
+
+- [#491](http://127.0.0.1:8796/b/feat-game-engine/checks/) Regional budget · The scripted mix reached the 8,200 cap. The 6,300-particle cutter run measured 60.13 ticks/s and 25.02 ms p95 between changed physics states. Next, rerun `node tools/meadow-run.mjs cadence` on an idle machine and compare the loaded interval with #493.
+
+- [#494](http://127.0.0.1:8796/b/feat-game-engine/game/) Game feel · The input windows, ledge, recoil and abuse tests passed. The pistol queue accepts four ticks and rejects five. Next, replay the seed 487 ledge with the Feel assists on and off, then check jump buffering and weapon swaps against the recorded controls.
+
+Earlier checkpoints follow. Their next steps are superseded by this pause.
+
 # #496 · Reserve a stable view for reduced motion and verify 504 camera profiles · 17 December
 
 Review build on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ and review http://127.0.0.1:8796/b/feat-game-engine/lab/ . From this worktree read docs/game/DEVELOPMENT.md, docs/game/motion-review.md and docs/sandbox/ANALYSIS.md. All eight display schedules, 504 camera profiles, the five active settling scenarios, all 26180 replay samples and the seven quality controls pass. Latest native gate 500 passed and nine ignored. No engine changes since gate. Remaining leads #288 wet snow, #505 sleep motion, #506 reflection and #507 slow spout. The matrix is a screening test, with shared air and short contact windows. Keep W debugging paused. No merge or deploy.
