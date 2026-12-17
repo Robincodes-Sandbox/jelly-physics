@@ -1,5 +1,6 @@
 // node tools/settling-lab/run.mjs [sand water lava collapse explosion]
 import {chromium} from 'playwright';
+import {existsSync} from 'node:fs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -8,10 +9,11 @@ import {judge} from './judge.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const dest=process.env.SETTLING_OUT||root+'docs/receipts/GAME-5/settling';
+const archive='collapse-before.json';
 const all=['sand','water','lava','collapse','explosion'];
 const cases=process.argv.length>2?process.argv.slice(2):all;
 assert(cases.every(c=>all.includes(c)));
-const gpu=root+'public/viewer/gpu/';
+const gpu=process.env.SETTLING_GPU?process.env.SETTLING_GPU+'/':root+'public/viewer/gpu/';
 const wasm='jp_webgpu_bg.wasm';
 const assets=new Map();
 for(const [file,name] of [[gpu+wasm,wasm],[gpu+'jp_webgpu.js','jp_webgpu.js'],
@@ -58,6 +60,10 @@ try{
     await writeFile(dest+'/'+key+'.json',JSON.stringify(data)+'\n');
     for(const m of data.metrics)if(!m.pass)failed.push({key,...m});
   }
-  if(cases===all)await writeFile(dest+'/index.json',JSON.stringify(all.map(key=>key+'.json'))+'\n');
+  if(cases===all){
+    const index=all.map(key=>key+'.json');
+    if(existsSync(dest+'/'+archive))index.push(archive);
+    await writeFile(dest+'/index.json',JSON.stringify(index)+'\n');
+  }
   if(failed.length){console.error('WRONG',failed);process.exitCode=1}
 }finally{await browser.close()}

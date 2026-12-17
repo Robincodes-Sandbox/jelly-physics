@@ -43,7 +43,7 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer, play_pi
         &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats, &matter.src],
     );
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
-    let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
+    let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1), op(g, "brush_count", cap)];
     let leave = [op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
     (tally, cand, pour, leave)
 }

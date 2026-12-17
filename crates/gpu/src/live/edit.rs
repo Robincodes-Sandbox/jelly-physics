@@ -284,28 +284,32 @@ impl Live {
     }
 
     /// The live prefix of pour.wgsl's eraser: bounds, count, then alternating rectangle and edit words.
-    pub(super) fn upload_erases(&mut self) {
+    /// Returns whether the batch needs a pre-step brush removal.
+    pub(super) fn upload_erases(&mut self) -> bool {
         let rects = if self.paused { &[][..] } else { self.erase.as_slice() };
         if rects.is_empty() {
             if self.erase_words.is_empty() {
-                return;
+                return false;
             }
             self.erase_words.clear();
             // Clear once so the previous tick's kicks and erases cannot run again.
             self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::bytes_of(&[0.0f32; 8]));
-            return;
+            return false;
         }
 
         self.erase_words.clear();
         self.erase_words.extend([[0.0; 4], [rects.len() as f32, 0.0, 0.0, 0.0]]);
         let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        let mut brush = false;
         for &(r, edit) in rects {
+            brush |= edit[2] == 0.0 && edit[3] == 0.0;
             bounds = [bounds[0].min(r[0]), bounds[1].min(r[1]), bounds[2].max(r[2]), bounds[3].max(r[3])];
             self.erase_words.extend([r, edit]);
         }
         self.erase_words[0] = bounds;
         self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::cast_slice(&self.erase_words));
         self.erase.clear();
+        brush
     }
 
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's

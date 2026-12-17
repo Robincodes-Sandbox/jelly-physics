@@ -54,7 +54,7 @@ impl Live {
                 self.offer(placed)
             }
         };
-        self.upload_erases();
+        let brush = self.upload_erases() && !self.hold_matter;
         // The crossing can add particles too: the bound on the count allows its most.
         let most = offered.saturating_add(self.cross.most());
         self.rb.offered += u64::from(most);
@@ -119,8 +119,19 @@ impl Live {
         // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
         if offered > 0 {
             enc.clear_buffer(&m.src, 0, None);
+        }
+        if offered > 0 || brush {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("pour"), timestamp_writes: None });
-            g.encode(&mut pass, &self.pour_ops);
+            let [pour, commit, erase] = self.pour_ops.as_slice() else { unreachable!("pour pipeline order") };
+            if offered > 0 {
+                g.encode(&mut pass, &[*pour, *commit]);
+            }
+            // ADR 0175. Compact the edit-time selection before the opening can admit particles.
+            if brush {
+                let mut cut = leave;
+                cut[0] = Op { groups: particle_groups, ..*erase };
+                g.encode(&mut pass, &cut);
+            }
         }
         enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
         let measured = n > 0 && ledger.is_some();
@@ -211,7 +222,7 @@ fn after_substeps(m: &mut GpuMatter, cross: &super::cross::Cross, leave: &[Op], 
     }
     m.heat.encode(&m.gpu, pass, dt_s);
     m.pore.encode(&m.gpu, pass, dt_s);
-    // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased is missing from
+    // Before the crossing and the leavers, so it sees the particles of P.np only: a departure is missing from
     // its region's count next tick, which wakes it.
     m.sleep.encode(&m.gpu, pass);
     cross.encode(&m.gpu, pass);

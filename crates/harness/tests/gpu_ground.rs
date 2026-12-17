@@ -63,13 +63,19 @@ fn gpu_ground_edits_match_cpu() {
 
     // Erased: a square across the rock's edge loses its ground and its water.
     let hole = PixelRect { x0: block.x0 - 10, y0: block.y0 + 5, x1: block.x0 + 10, y1: block.y0 + 25 };
+    let selected = inside(&p, s, hole);
+    assert!(selected > 0);
+    let survivors = p.len() - selected;
     sim.edit(&Command::Erase { rect: hole });
     let c = ground_colours(&sim, hole.x0, hole.y0, hole.x1, hole.y1);
     live.set_ground(hole.x0, hole.y0, 20, 20, &c);
     live.erase(hole.x0, hole.y0, hole.x1, hole.y1);
     tick(&mut live);
     let p = read(&mut live);
-    assert_eq!(inside(&p, s, hole), 0, "matter left in the erased square");
+    // ADR 0175 selects before motion. Adjacent water can enter the rim this tick.
+    assert_eq!(p.len(), survivors, "erase removed a different count from its selection");
+    let core = PixelRect { x0: hole.x0 + 2, y0: hole.y0 + 2, x1: hole.x1 - 2, y1: hole.y1 - 2 };
+    assert_eq!(inside(&p, s, core), 0, "matter left in the erased square's interior");
 
     // A round brush erased as its rows takes out a disc, not the disc's bounding square: the corners keep their water.
     let (cx, cy, r) = (v.x0 + 65, v.y0 + 35, 15);

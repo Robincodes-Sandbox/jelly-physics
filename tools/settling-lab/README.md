@@ -2,21 +2,46 @@
 
 Run from the branch root. The capture uses this worktree's public/viewer/gpu binaries in local Playwright Chromium, with Metal on macOS. No viewer server or gameplay modules are needed.
 
-- `node tools/settling-lab/check.mjs` validates the stored data, paired hashes, metric calculations and 795 referenced PNGs. Add `--strict` to fail on any physical miss.
+- `node tools/settling-lab/check.mjs` validates the stored data, paired hashes, metric calculations and 930 referenced PNGs, including 135 archived frames. Add `--strict` to fail on any physical miss.
 - `SETTLING_OUT=target/replay node tools/settling-lab/run.mjs` records a new matrix. Omit the variable to replace the lab data. Append one or more case names to capture only those cases. This exits nonzero on any physical miss, after writing the evidence.
 - `SETTLING_OUT=target/replay node tools/settling-lab/check.mjs --strict` checks that fresh full matrix.
 
 ## Measured on 17 December
 
-**WRONG** on three of five scenarios. All 795 sampled particle hashes agree between recording and an independent fresh sandbox with no presentation. This checks one device, at matched ticks, with the public hash of position, velocity, material and seed. No equivalence claim for heat, across adapters, or across intervening ticks.
+**WRONG** on three of five scenarios. All 795 current and 135 archived sampled particle hashes agree between recording and an independent fresh sandbox with no presentation. This checks one device, at matched ticks, with the public hash of position, velocity, material and seed. No equivalence claim for heat, across adapters, or across intervening ticks.
 
 | Scenario | Disturbance | End count | Peak KE (J) | Last second peak KE (J) | Settle (s) | End asleep | Findings |
 |---|---|---:|---:|---:|---:|---:|---|
 | sand | Tap 8 px × 3 s | 679 | 216.596 | 0 | 1.00 | 100% | 225 left via depth. 22.37° #501 |
 | water | Tap 16 px × 3 s | 913 | 670.506 | .0006425 | 6.00 | 100% | 895 left via depth. Spread 1.94 px |
 | lava | 1,152 in pool, 90 admissions and 90 intake requests over 3 s | 1,166 | 9.056 | .069390 | No sustained hold | 30.53% | 3.09 px spread and 1.41 px local drift #504 |
-| collapse | Remove the rock shelf at tick 60 | 701 | 833.586 | 0 | .80 | 100% | Tick 59 had 704, zero inside erase, three gone at 60 #503. 23.68° #501 |
+| collapse | Remove the rock shelf at tick 60 | 704 | 830.459 | 0 | .73 | 100% | All 704 retained at the cut #503. 23.53° #501 |
 | explosion | Fire launcher into sand at 60, burst at 204 | 2,432 | .451 | 0 | .13 | 100% | 38 grains thrown. Only the sandbox field is captured |
+
+## Shelf cut · ADR 0175 · #503
+
+The [original](http://127.0.0.1:8796/b/feat-game-engine/lab/#collapse-before.json) and [corrected cut](http://127.0.0.1:8796/b/feat-game-engine/lab/#collapse.json) use the same 32 × 22 sand block. At tick 59 the selection contains zero particles, at tick 60 the old solver loses three as they enter, and the new one keeps all 704 through tick 540. Each recording includes its own WASM SHA-256. Rebuild the viewer in a private directory and use `SETTLING_GPU=target/erase-bindings node tools/settling-lab/run.mjs collapse`. The angle still fails independently. The archived series is excluded from the current verdict.
+
+Run `cargo test --release -p jp-harness --test gpu_erase --test gpu_ground --test gpu_impulses --test gpu_sleep -- --test-threads=1 --nocapture` with an actual GPU. The Metal precursor lost four entering grains on the cut. It also retained 56 out of 56 moving grains after selecting exactly 28, twice in overlapping rectangles. The new solver retains 704 including four entering grains, and leaves 28 in the moving-row test. The ground test checks the **pre-step selection count** exactly. Water can enter the rim during the step, so it checks the empty interior 2 px in from the edges. The round brush left zero in the disc core and the final comparison with the CPU picture found zero mismatched pixels.
+
+### Erase cost
+
+The ignored native `brush_cost` test uses 9,728 grains, 90 warm-up ticks then 240 waited simulation ticks. Alternate 16-tick blocks of ordinary steps and steps continuously erasing a clear 80 × 7 px strip above the load. This isolates the cost of operating the brush without changing the load. It does not time compaction of a large selection. Run the two binaries sequentially with `--ignored --test-threads=1 --nocapture`. Heat is off. The fixed binary also includes the concurrent heat changes. There is no presentation.
+
+All four alternating blocks are below in microseconds, median/p95 per 128 unedited and 112 brush frames. A is the original, B is the fix. Each pair of columns is one process, in the indicated order.
+
+| Order | A plain | A brush | B plain | B brush |
+|---|---:|---:|---:|---:|
+| AB | 4470/5989 | 4642/6429 | 4005/5057 | 3951/5095 |
+| BA | 6135/15902 | 5922/11785 | 6970/31166 | 7191/22073 |
+| AB | 17071/30948 | 17195/26113 | 15377/50746 | 16380/38177 |
+| BA | 17457/55309 | 16987/38264 | 15959/41511 | 15993/39850 |
+| AB | 8122/17501 | 8264/13499 | 9290/105790 | 10529/27859 |
+| BA | 5805/9989 | 5878/8960 | 6980/11812 | 6945/13609 |
+| BA | 4440/8250 | 4507/9029 | 6102/18668 | 6117/13833 |
+| AB | 3839/8809 | 3735/8886 | 3564/5019 | 3641/5236 |
+
+Within each process take the median brush time minus the plain median. The median across eight processes per build is +70 µs before, +55.5 µs after. The relative cost is +0.99% and +1.20% respectively. Concurrent builds and another GPU benchmark moved unedited p95 between 5 and 106 ms, so the absolute frame-time change is inconclusive. No claim of a speedup.
 
 ## Method
 

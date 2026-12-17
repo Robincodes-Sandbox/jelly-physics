@@ -160,15 +160,28 @@ fn kick(i: u32) -> vec4<f32> {
 }
 
 // In any erase rect (pixel-game-4#315: every rect holding a particle applies, not the first alone).
-fn erased(p: Part) -> bool {
+fn erased(p: Part, brush: bool) -> bool {
     if (!in_edits(p.x)) { return false; }
     let n = u32(erase[1].x);
     for (var i = 0u; i < ERASE_RECTS; i++) {
         if (i >= n) { break; }
         let e = kick(i);
-        if (e.z == 0.0 && (e.w == 0.0 || u32(e.w) == (p.m & 0xffffu)) && edit_holds(i, p.x)) { return true; }
+        if (e.z != 0.0 || (e.w == 0.0) != brush) { continue; }
+        if ((brush || u32(e.w) == (p.m & 0xffffu)) && edit_holds(i, p.x)) { return true; }
     }
     return false;
+}
+
+// ADR 0175. Pre-step selection uses the same packed removal as final departures.
+// Erase overlapping strokes once. Filtered drains keep their end-of-step timing.
+@compute @workgroup_size(256)
+fn brush_count(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.np)) { return; }
+    if (erased(parts[k], true)) {
+        live.route[k] = DEPARTED;
+        atomicAdd(&live.gone, 1u);
+    }
 }
 
 // Below y = 0, above the band's ceiling, or where grid_xy would clamp at the sides and foot; a position that is not a
@@ -176,7 +189,7 @@ fn erased(p: Part) -> bool {
 fn out(p: Part) -> bool {
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     let inside = g.x >= 1.5 && g.x <= f32(P.nx) - 2.5 && g.y >= 1.5;
-    return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p);
+    return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p, false);
 }
 
 // One-way flux out of the plane (ADR 0140). A fresh pour first delivers its
@@ -205,7 +218,6 @@ fn spread(k: u32) -> bool {
         }
     }
     if (contact >= cfg.b + ((p.m >> 16u) & 255u) % cfg.b) {
-        live.route[k] = DEPARTED;
         atomicAdd(&live.depth[m], 1u);
         return true;
     }
@@ -271,7 +283,10 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
             parts[k].m = (parts[k].m & ~0x0f000000u) | (max(cur, min(lv, 15u)) << 24u);
         }
     }
-    if (out(parts[k]) || spread(k)) { atomicAdd(&live.gone, 1u); }
+    if (out(parts[k]) || spread(k)) {
+        live.route[k] = DEPARTED;
+        atomicAdd(&live.gone, 1u);
+    }
 }
 
 // The particles stay packed below the new count: each leaver under it is a hole, and as many stayers sit at or
@@ -281,10 +296,14 @@ fn leave_pair(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     let np = atomicLoad(&live.np);
     if (k >= np) { return; }
-    let m = np - atomicLoad(&live.gone);
-    let o = out(parts[k]) || live.route[k] == DEPARTED;
+    let gone = atomicLoad(&live.gone);
+    if (gone == 0u) { return; }
+    let m = np - gone;
+    let o = live.route[k] == DEPARTED;
     if (k < m && o) { moves[atomicAdd(&live.holes, 1u)] = k; }
     if (k >= m && !o) { moves[live.cap + atomicAdd(&live.movers, 1u)] = k; }
+    // A crossing can reuse the tail without going through pour.
+    if (k >= m && o) { live.route[k] = 0u; }
 }
 
 @compute @workgroup_size(256)
