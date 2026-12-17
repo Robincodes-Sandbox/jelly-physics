@@ -1,3 +1,8 @@
+# #495 · Preserve grain spacing with a stable pixel and particle key · 17 December
+
+The fast sinking-disc regression is fixed at 1.570 m/s within 1.595 plus or minus 0.0715. All four 160-step burial traces agree with final hash 788443338. Full gate running in target/gate495c.log. Next finish controls, water and terrain.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Keep mask displacements independent of particle append order · 17 December
 
 All 160 steps now match in four 5568-grain burial runs, including 30 and 144 Hz. Final particle hash 3680239668. The first difference had been step 58. Quick gate green. Full native gate running in target/gate495b.log. Next finish action controls and recheck both clients.

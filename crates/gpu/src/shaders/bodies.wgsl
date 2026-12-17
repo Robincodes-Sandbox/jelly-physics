@@ -225,8 +225,9 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
 fn relocate(material: u32, p: vec2<f32>, dest: vec2<i32>) -> vec2<f32> {
     let o = vec2<f32>(P.ox, P.oy);
     // Append slots depend on GPU scheduling. Use only incoming particle state.
-    let bits = bitcast<vec2<u32>>(p);
-    let k = bits.x ^ (bits.y * 2246822519u) ^ (material & 0xffffffu);
+    // Use the spatial lattice so motion within a pixel preserves separation.
+    let cell = vec2<u32>(max(floor((p - o) / P.s), vec2<f32>(0.0)));
+    let k = ((cell.x + 2u * P.nx * cell.y) << 8u) | ((material >> 16u) & 255u);
     let h = k * 747796405u + 2891336453u;
     let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;
     return o + (vec2<f32>(dest) + fract((p - o) / P.s + turn)) * P.s;
