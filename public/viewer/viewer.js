@@ -1341,9 +1341,8 @@ async function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Up to two ticks a frame, each submitted on its own, then one picture. The GPU's time is not visible from here:
-// when it falls behind, frames come further apart and sim/real drops. Behind for BEHIND_S, the frame takes one tick,
-// so the pointer stays live while simulated time slows, and the status line says so. A failure goes to the CPU path.
+// At most three fixed ticks per presentation, each waiting for feedback from the prior tick.
+// Report a sustained slowdown without adjusting solver parameters.
 const BEHIND_RATE = 0.8, BEHIND_S = 3;
 let behindFor = 0;
 // The guard (docs/learnings/gpu-hangs.md): a GPU stuck on one frame can freeze the whole machine, so the run pauses
@@ -1482,7 +1481,7 @@ const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
 for (const n of START_NAMES) $('start').add(new Option(n, n));
 const keptStart = simple.ON ? 'empty' : (new URLSearchParams(location.search).get('start') ?? sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty');
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
-// The same choice in the top bar, asked first as a new quality is.
+// Changing the start requires confirmation because it replaces the world.
 for (const n of START_NAMES) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
 const scn = dropdown($('scn'), pickStart);
 scn.show($('start').value);

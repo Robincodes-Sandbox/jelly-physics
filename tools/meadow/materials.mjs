@@ -1,11 +1,10 @@
 export async function record(){
   const cases=[];
   for(const slot of [6,7,8]){
-    const {e,tick,pause,survey}=await lab({key:487,beds:[
+    const {e,tick,survey}=await lab({key:487,beds:[
       {x:4,end:764,base:4,top:24},{x:151,end:184,base:24,top:112}],spawn:[64,24]});
     const rows=[];
     for(let t=0;t<210;t++){
-      while(!e.ready())await pause();
       const fire=t>=6&&t<106;
       const a=tick({slot,fire,pressed:t===6,aim:[160,47]});
       const copy=e.copy();
@@ -18,7 +17,7 @@ export async function record(){
       }
       const {emitted,bursts,chips}=e.kit.totals;
       rows.push([t,+fire,bursts,emitted,chips,copy.length/5,loose,+far.toFixed(2),+high.toFixed(2),+low.toFixed(2),a[5],e.policy.snapshot().rejected]);
-      if(t%3===0)await pause();
+      await e.completed();
     }
     cases.push({slot,rows,changed:survey().changed});
   }

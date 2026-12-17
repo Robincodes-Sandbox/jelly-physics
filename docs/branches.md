@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#495. Keep visual presets out of fixed physics ticks and wait for GPU feedback. Open game/ for High Meadow.
+#492. Replay the cutter with the production feedback fence. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

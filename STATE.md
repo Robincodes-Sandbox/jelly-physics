@@ -1,3 +1,8 @@
+# #492 · Replay the cutter with the production feedback fence · 17 December
+
+Two independent 210-step runs per weapon have byte-identical series. Both cutter runs give 700 water particles and 14 chips, first cut at 17. Also corrected the old water lab caption. Next check the actual client clocks and implement #494.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Keep visual presets out of fixed physics ticks and wait for GPU feedback · 17 December
 
 Baseline mismatch 2582 vs 2062 vs 1542 particles at tick 90. All seven sandbox runs now 2582 and 8e4f9c013bc57695. Seven game runs match at each of 125 steps including a live switch, renders at 30/60/144 and 4x CPU with extra GPU passes and delayed readback. Viewer, 22 Workshop cases and camera checks passed. Next game-feel assists and design reviews for #494.
