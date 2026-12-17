@@ -307,13 +307,19 @@ impl Heat {
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 4 * u64::from(CELL_WORDS * nc));
         let dtemp = gpu.storage("heat change", 4 * DTEMP_WORDS * u64::from(nc));
-        // Words 16 on are each row's running balance of retired particles (heat.wgsl), starting at a half so it rounds.
-        let mut out_init = vec![0u32; 16 + table.len() + 1];
+        // ADR 0174. One 16-bit fractional retirement balance per material, initially half for rounding.
+        // Then the source ids for the compact dispatch, 256 list heads per material, and one link per particle.
+        let mut out_init = vec![0u32; 16 + crate::taken::MATERIALS];
         out_init[16..].fill(0x8000);
-        let out = gpu.storage_init("heat to air", bytemuck::cast_slice(&out_init));
+        let sources = rows.iter().enumerate().filter(|(_, m)| m.phase.ratio < 1.0).map(|(i, _)| i as u32 + 1);
+        let retiring = sources.clone().count() as u32;
+        out_init.extend(sources);
+        let scratch = (16 + 258 * crate::taken::MATERIALS) as u64 + u64::from(capacity);
+        let out = gpu.storage("heat to air", 4 * scratch);
+        gpu.queue.write_buffer(&out, 0, bytemuck::cast_slice(&out_init));
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
-        let m =
-            gpu.module("heat", &format!("{}{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
+        let heat = concat!(include_str!("shaders/heat.wgsl"), include_str!("shaders/phase.wgsl"));
+        let m = gpu.module("heat", &format!("{heat}{}{}", include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
         let bufs = [b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas];
         let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
@@ -328,7 +334,12 @@ impl Heat {
         let light = Op { pipe: gpu.pipe(&m, "gas_light"), bind, groups: groups(LIGHT_MAX as u32) };
         let beam = Op { pipe: gpu.pipe(&m, "beam"), bind, groups: groups(BEAM_MAX as u32) };
         // The fire brush goes after the gather, which it reads, and the fire before conduct, which reads its marks.
-        for (name, n) in [("gather", capacity), ("gas_move", GAS_SLOTS), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
+        for (name, n) in
+            [("gather", capacity), ("gas_move", GAS_SLOTS), ("conduct", nc), ("hand_back", capacity), ("retire", retiring * 256), ("dissolve", capacity)]
+        {
+            if name == "retire" && retiring == 0 {
+                continue;
+            }
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);

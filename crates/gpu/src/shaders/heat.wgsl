@@ -521,31 +521,12 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         d_to = m.d_hi;
     }
     if (to != 0u) {
-        // Mass is kept (pixel-game-4#149): a pixel of the other form weighs `ratio` its old mass over, so into a denser
-        // form only that share of the particles stay. Each row keeps a running balance of the share owed (out[16 + id],
-        // in 1/65536ths of a particle), and the particle that carries it over a whole one is retired, so the mass is
-        // kept to a particle however few change; which particle of one tick's is the order of the atomics. The
-        // enthalpy is the same J/kg either side. The bookkeeping moves energy m h only by the unevenness of the picks;
-        // that is tallied, in heat units, in out[14] (energy before less after), so the matter's heat plus the
-        // tallies is exact.
-        let mass = m.cap / m.c;
         if (m.ratio < 1.0) {
-            let owed = u32(round((1.0 - m.ratio) * 65536.0));
-            let was = bitcast<u32>(atomicAdd(&out[16u + material(k)], bitcast<i32>(owed)));
-            if (((was + owed) >> 16u) != (was >> 16u)) {
-                atomicAdd(&out[14], i32(round(mass * h / heat_unit())));
-                state[k].h = 0.0;
-                parts[k].x.y = -1.0;
-                return;
-            }
+            // Rank simultaneous changes before retiring any parcel (ADR 0174).
+            queue_phase(k, material(k));
+        } else {
+            change_phase(k, m, h, to, d_to);
         }
-        atomicAdd(&out[14], i32(round(mass * (1.0 - 1.0 / m.ratio) * h / heat_unit())));
-        parts[k].m = (parts[k].m & 0x00ff0000u) | to;
-        parts[k].d = d_to;
-        // A pore grain becoming a liquid that boils (snow melting into water, pixel-game-4#193 M2) clears the pore word,
-        // which the liquid reads as its boiling state: the liquid it held is gone with it, as a grain changing into
-        // anything else loses its (pore.wgsl, LOST), until M4 releases it.
-        if (m._p0 > 0.0 && mats[min(to, arrayLength(&mats) - 1u)].lv > 0.0) { state[k].w = 0u; }
     }
     state[k].h = h;
 }

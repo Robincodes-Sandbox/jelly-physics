@@ -83,10 +83,10 @@ mod lab {
         if label != u64::from(t) || n >= CAP || parts.len() != 48 * n || state.len() != 16 * n {
             return Err("sample bounds or snapshot format".into());
         }
-        for (i, (part, heat)) in parts.chunks_exact(48).zip(state.chunks_exact(16)).enumerate() {
+        for (i, (part, heat)) in parts.as_chunks::<48>().0.iter().zip(state.as_chunks::<16>().0).enumerate() {
             let mut q = [0.0; 4];
-            for (value, b) in q.iter_mut().zip(part.chunks_exact(4)) {
-                *value = f32::from_le_bytes(b.try_into()?);
+            for (value, b) in q.iter_mut().zip(part.as_chunks::<4>().0) {
+                *value = f32::from_le_bytes(*b);
             }
             let h = f32::from_le_bytes(heat[..4].try_into()?);
             if !q.iter().all(|v| v.is_finite()) || !h.is_finite() || q[2].hypot(q[3]) > STOP_M_S {
@@ -167,15 +167,14 @@ mod lab {
             cases.push((sim.table.id(a).ok_or(a)?.0, sim.table.id(b).ok_or(b)?.0));
         }
         writeln!(timing, "metadata\tunits\t{}\t{:?}\t{dt}", live.matter.mass_unit_kg(), live.pore_fluids())?;
-        let groups = if profile { cases.len() } else { pairs.len().div_ceil(NX * NY) };
-        for group in 0..groups {
-            let k = group * NX * NY;
-
-            let batch = if profile { vec![cases[group]; NX * NY] } else { pairs[k..(k + NX * NY).min(pairs.len())].to_vec() };
+        let batches: Vec<Vec<Pair>> =
+            if profile { cases.into_iter().map(|pair| vec![pair; NX * NY]).collect() } else { pairs.chunks(NX * NY).map(|batch| batch.to_vec()).collect() };
+        let groups = batches.len();
+        for (group, batch) in batches.iter().enumerate() {
             if profile {
                 writeln!(timing, "{group}\tcase\t{}\t{}", batch[0].0, batch[0].1)?;
             }
-            let pours = fill(&mut live, &sim.table, &batch, &mode)?;
+            let pours = fill(&mut live, &sim.table, batch, &mode)?;
             let mut out = BufWriter::new(File::create(format!("{output}/{mode}-{group}.bin"))?);
             let mut elapsed = vec![];
             let mut ledger = [0.0f64; 4];

@@ -64,3 +64,19 @@ $('a').value=2;$('b').value=3;inspect()
 $('runs').textContent=Object.values(cadence).every(r=>!r.length)?'All nine combinations matched at 6 samples through tick 20. Low, high and ultra each ran at 30, 60 and 144 Hz.':'Some checksums differ. See raw metrics.'
 table('profile',[['Material','Median','p95','Kernel · ms'],...profiles.sort((a,b)=>b.median-a.median).map(r=>[names([...new Set(r.pair)]),r.median,r.p95,r.kernels[0]?.slice(0,2).join(' · ')||'–'])])
 table('balance',[['Group','Initial kg','Residual g','Initial MJ','Residual J'],...ledger.map(r=>[r.batch,fmt(r.kg),fmt(r.massError*1000),fmt(r.J/1e6),fmt(r.heatError)])])
+
+const {before,after}=await fetch('phase.json').then(r=>r.json())
+$('replay').textContent=before.mismatches.toLocaleString()+' mismatched chamber snapshots before the fix, '+after.mismatches+' after, out of '+after.samples.toLocaleString()+'. Reversing the order of 4,096 freezing glass pixels changed 223 survivors before the fix and zero afterwards.'
+const p=$('phase').getContext('2d')
+p.font='16px monospace'
+for(const [i,[batch,tick,bad]] of before.series.entries()){
+  const x=60+i*10
+  p.fillStyle='#ff976c'
+  if(tick===1)p.fillText('Group '+batch,x,19)
+  p.fillRect(x,110-bad*.37,8,bad*.37)
+  p.fillStyle='#7ce2cf'
+  p.fillRect(x,112-after.series[i][2]*.37,8,2+after.series[i][2]*.37)
+}
+p.fillText('0',30,114)
+p.fillStyle='#ff976c'
+p.fillText('220',10,37)

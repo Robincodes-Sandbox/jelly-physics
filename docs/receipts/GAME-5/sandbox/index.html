@@ -10,6 +10,10 @@ main{grid-template-columns:1fr 1.25fr}section{gap:10px}select{max-width:100%}
 <header><div><small>JELLY PHYSICS &nbsp; / &nbsp; 05</small><h1>Material pairs</h1></div>
 <nav><a href="../">Motion lab</a><a href="../stress/">Stress runs</a><a href="matrix.json">Raw metrics</a></nav></header>
 <p id="summary">Reading GPU captures…</p>
+<h2>Stable phase changes · #502</h2>
+<p id="replay">Checking 360-tick repeats…</p>
+<canvas id="phase" width="1280" height="136" aria-label="Chambers with divergent particle states over seven consecutive batches"></canvas>
+<p>The bars count divergent chambers at 17 snapshots per batch. The matrix below preserves the original measurements. <a href="phase.json">Before and after counts</a></p>
 <main><div>
 <section><label>View <select id="metric"><option value="replay">Replay divergence</option><option value="jitter">Final movement</option>
 <option value="creep">Surface drift</option><option value="mirrorDx">Mirror error</option><option value="translated">Tile shift</option>

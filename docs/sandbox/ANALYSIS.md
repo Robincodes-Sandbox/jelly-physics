@@ -2,11 +2,19 @@
 
 [Interactive chamber matrix](../receipts/GAME-5/sandbox/index.html) · [Raw measurements](../receipts/GAME-5/sandbox/matrix.json) · [Browser stress traces](../receipts/GAME-5/stress/index.html)
 
+**After #502** — Replaying the 360-tick mixed run now matches at every sampled chamber. The [phase comparison](../receipts/GAME-5/sandbox/phase.json) records 10,301 → 0 mismatches across 26,180 chamber snapshots, or 627 → 0 affected chambers. The matrix deliberately retains the original measurements. The outstanding investigations are listed below.
+
+The regression test freezes a 64 × 64 patch of cold molten glass in one tick. Reversing the column order changed 223 surviving cells on the original solver and zero after the fix. Both retained the expected 3,850 glass pixels. [ADR 0174](../adr/0174-phase-replay.md) explains how the 1/65,536-particle balance now picks survivors in physical order. This keeps the existing quantity calculation. The shader caps each bucket walk at 8,192 candidates, deferring an overflowing bucket intact. No bucket approaches that bound in these trials.
+
+Two 90-tick runs per version in old/new/new/old order, discarding ten warm ticks per batch, gave 1,120 timed ticks per version. Median tick cost changed from 8.715 to 8.688 ms and p95 from 11.694 to 11.086 ms. A prior sequence overlapped a camera replay and was excluded from this comparison. These measurements show no regression on the mixed load. They do not establish a speedup. The comparison preceded the explicit shader loop ceiling. The final shader passed the same reversed-glass test.
+
+Run `cargo test --release -p jp-harness --test gpu_phase_replay -- --nocapture` on Metal. For the full comparison, run `python3 tools/sandbox-lab/phase_check.py --capture --control /path/to/pre-fix-sandbox_lab`. The control is the release example built before the solver edit. Without the optional control executable the script verifies determinism and skips the performance comparison.
+
 **Verdict before repair** — Short cross-preset replays matched. Long mixed replays diverged when two chambers froze molten glass together. There was no measured wall penetration in the final samples. The material system still has independent settling, displacement and phase accounting issues.
 
 ## Fix order
 
-1. **#502, determinism.** 19 chambers first differed at batch 3 tick 358, then 21 by tick 360. Only the steel and sod chambers with molten glass showed a heat mismatch at first. The pressure solver spread small motion differences beyond these chambers. After Live.reset, 606 later comparisons already differed on tick 1. The 627 replay flags include these consequences. The initial suspect is the atomic retirement lottery in heat.wgsl, which picks which parcel leaves by thread arrival.
+1. **#502, determinism. Fixed.** 19 chambers first differed at batch 3 tick 358, then 21 by tick 360. Only the steel and sod chambers with molten glass showed a heat mismatch at first. The pressure solver spread small motion differences beyond these chambers. After Live.reset, 606 later comparisons already differed on tick 1. The 627 replay flags include these consequences. The atomic retirement in heat.wgsl picked which parcel left by thread arrival.
 2. **#503, shelf deletion.** The browser collapse test showed sand disappearing on the edit tick. Isolate the mask edit and deletion order before changing the sleeping solver.
 3. **#288, wet snow.** Lava + snow ended at 32 lava, 10 snow and 2 water with 63.62 g held in pores. The net loss was 74.55 g. The phase-change code clears held liquid and uses a batch-wide fractional retirement balance. Attribute each separately before treating the net loss as a pore leak.
 4. **#504, persistent lava motion.** Pure lava remained awake after 6 s. Peak stored velocity was 0.683 px/s and the final surface range was 1.26 px. Confirmed independently in the source and sink test.

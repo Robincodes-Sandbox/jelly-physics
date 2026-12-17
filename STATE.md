@@ -1,3 +1,8 @@
+# #502 · Retire freezing particles in stable physical order · 17 December
+
+The 360-tick sandbox replay now agrees across all 26180 measured chamber states. Reversed glass changes zero survivor pixels. Matched median 8.715 to 8.688 ms and p95 11.694 to 11.086 ms before adding the loop ceiling. Next gate the combined build and rebuild both viewers.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #498 · Expose optional particle history and a separate controlled sprite for presentation · 17 December
 
 Opt-in presentation API for ADR 0173. Browser build compiled and a 640-step scripted WebGPU replay matched every sampled simulation value against the original 60 Hz run. Next enable interpolation in High Meadow, verify painted frames and gate the solver fixes.
