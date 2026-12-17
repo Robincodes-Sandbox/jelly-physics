@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#502. Specify stable phase retirement after the reversed glass trial. Open game/ for High Meadow.
+#503. Specify eraser selection at the instant of a cut. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

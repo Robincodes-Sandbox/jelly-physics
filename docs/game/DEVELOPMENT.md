@@ -97,6 +97,7 @@ The [material matrix](http://127.0.0.1:8796/b/feat-game-engine/lab/sandbox/) cov
 See [the analysis and limitations](../sandbox/ANALYSIS.md). Run `node tools/stress-lab/check.mjs` for the recorded
 idle, load and cadence cases and `node tools/settling-lab/check.mjs --strict` for physical thresholds.
 [ADR 0174](../adr/0174-phase-replay.md) records why equal counts can hide different freezing locations.
+[ADR 0175](../adr/0175-erase-before-motion.md) distinguishes an edit at the start of a tick from a drain at its end.
 The settling check currently exposes #501, #503 and #504.
 
 ## 9. Showing Robin

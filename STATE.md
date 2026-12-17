@@ -1,3 +1,8 @@
+# #503 · Specify eraser selection at the instant of a cut · 17 December
+
+A shelf cut lost three of 704 grains despite zero initial overlap. ADR 0175 fixes the order of ordinary edits while retaining filtered drain timing. Next native regression and WebGPU recapture.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #502 · Specify stable phase retirement after the reversed glass trial · 17 December
 
 Reversing cold glass placement changed 223 surviving positions at the same retained count. See ADR 0174. Next prove phase replay and performance against the original matrix.
