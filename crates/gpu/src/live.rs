@@ -18,7 +18,7 @@ mod overlap;
 mod picture;
 mod pour;
 mod provenance;
-mod readback;
+pub(crate) mod readback;
 mod settle;
 mod shape;
 mod tick;

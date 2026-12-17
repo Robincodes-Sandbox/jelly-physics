@@ -1,5 +1,5 @@
 export async function record(){
-  const {e,tick,pause}=await lab({key:487,beds:[{x:4,end:764,base:4,top:24},{x:300,end:345,base:24,top:140}],spawn:[80,24]});
+  const {e,tick}=await lab({key:487,beds:[{x:4,end:764,base:4,top:24},{x:300,end:345,base:24,top:140}],spawn:[80,24]});
   const cases=[];
   for(const slot of [1,2,3,4,0,-1]){
     e.spawn([80,24]);
@@ -13,7 +13,8 @@ export async function record(){
       const flash=e.flashes?.()??[];
       rows.push([t,chosen,+fire,+a[12].toFixed(3),+a[2].toFixed(2),+a[19].toFixed(3),...flash]);
       last=a[12];
-      if(t%10===0)await pause();
+      // Match the client feedback boundary before the next input.
+      await e.completed();
     }
     cases.push({slot,rows,shots});
   }

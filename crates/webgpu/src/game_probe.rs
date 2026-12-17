@@ -10,7 +10,7 @@ impl GpuView {
     pub fn completed(&self) -> web_sys::js_sys::Promise {
         let done = self.live.completion();
         wasm_bindgen_futures::future_to_promise(async move {
-            done.await;
+            done.await.map_err(JsValue::from_str)?;
             Ok(JsValue::UNDEFINED)
         })
     }

@@ -1,3 +1,8 @@
+# #495 · Wait for force, heat and particle readbacks at the fixed step · 17 December
+
+Delivery lag changed 55 of 64 states before, zero now. Delayed all four map types, checked each tick, repeated inputs and abuse byte for byte. Destruction, gallery and 2271-tick climb identical. Gate 495 passed, 7 ignored. Next final sandbox recheck and local review links.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Document late force notifications in the jet replay · 17 December
 
 Delaying only the force buffer callback on 664577b0 gives a tick 9 mismatch, final x 87.44 vs 88.095. ADR 0170 extends the completion contract. Next join outstanding maps and rerun tools/meadow/feedback.mjs, quality and gameplay checks. Local levels page still being prepared.

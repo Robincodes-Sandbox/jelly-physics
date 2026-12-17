@@ -4,11 +4,10 @@
 
 use super::Live;
 use super::look::{body_word, terrain_at};
+use super::readback::MapCompletion;
 use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
 use jp_materials::BodyDepth;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One body as the caller's rigid step leaves it: its pixels in its own frame, `w` by `h` rows from the bottom with
 /// a colour where there is matter, and where that frame is.
@@ -70,7 +69,7 @@ const BODY_WAKE_S: f32 = 2.0 / 60.0;
 /// substeps and the frame of the tick it was made after.
 struct Copy {
     buf: wgpu::Buffer,
-    ready: Arc<AtomicBool>,
+    ready: MapCompletion,
     busy: bool,
     ids: Vec<(u32, [f32; 2])>,
     substeps: u32,
@@ -459,6 +458,10 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.matter.bodies.state, 0, bytemuck::cast_slice(&words));
     }
 
+    pub(super) fn pending_forces(&self, pending: &mut Vec<MapCompletion>) {
+        pending.extend(self.stamps.ring.iter().filter(|c| c.busy).map(|c| c.ready.clone()));
+    }
+
     /// The matter's push on each body for every tick whose copy has landed since the last call, oldest first; each
     /// tick is given once. Natively after `wait`, the tick just run; in the browser up to three ticks late, and a
     /// tick whose copy found the ring full is lost.
@@ -466,7 +469,12 @@ impl Live {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
         let mut out = Vec::new();
         for c in &mut self.stamps.ring {
-            if !c.busy || !c.ready.swap(false, Ordering::Acquire) {
+            if !c.busy {
+                continue;
+            }
+            let Some(ok) = c.ready.take() else { continue };
+            if !ok {
+                c.busy = false;
                 continue;
             }
             if let Ok(range) = c.buf.slice(..).get_mapped_range() {
@@ -507,7 +515,7 @@ impl Live {
                 usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            st.ring.push(Copy { buf, ready: Arc::new(AtomicBool::new(false)), busy: false, ids: Vec::new(), substeps: 0, frame: 0 });
+            st.ring.push(Copy { buf, ready: MapCompletion::default(), busy: false, ids: Vec::new(), substeps: 0, frame: 0 });
         }
         let Some(c) = st.ring.iter_mut().find(|c| !c.busy) else { return };
         let bytes = (4 * FORCE_WORDS * st.slots.len()) as u64;
@@ -515,7 +523,7 @@ impl Live {
         enc.copy_buffer_to_buffer(&self.matter.bodies.forces, 0, &c.buf, 0, bytes);
         g.queue.submit([enc.finish()]);
         let ready = c.ready.clone();
-        c.buf.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        c.buf.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.finish(r.is_ok()));
         (c.ids, c.substeps, c.frame, c.busy) = (st.slots.iter().map(|s| (s.id, s.arm)).collect(), substeps, self.frame, true);
     }
 }

@@ -24,10 +24,20 @@ server.listen(0,'127.0.0.1');
 await once(server,'listening');
 try{
   const url='http://127.0.0.1:'+server.address().port+'/game/';
-  const cases=process.argv.slice(2);
-  for(const name of cases.length?cases:['feel','action','fire','abuse','climb']){
-    const child=spawn(process.execPath,['tools/meadow-run.mjs',name,url,'target/feel-check'],{cwd,stdio:'inherit'});
-    const [code]=await once(child,'exit');
-    if(code!==0)throw Error('Failed '+name);
+  const repeat=process.argv.includes('--repeat');
+  const cases=process.argv.slice(2).filter(s=>s!=='--repeat');
+  for(const name of cases.length?cases:['feel','action','fire','abuse','feedback','climb']){
+    const out='target/feel-check';
+    for(const path of repeat?[out,out+'-repeat']:[out]){
+      const child=spawn(process.execPath,['tools/meadow-run.mjs',name,url,path],{cwd,stdio:'inherit'});
+      const [code]=await once(child,'exit');
+      if(code!==0)throw Error('Failed '+name);
+    }
+    if(repeat){
+      const trace=suffix=>readFile(resolve(cwd,out+suffix,name+'.json'));
+      const [a,b]=await Promise.all([trace(''),trace('-repeat')]);
+      if(!a.equals(b))throw Error('Repeat mismatch in '+name);
+      console.log(name,'identical over two runs');
+    }
   }
 }finally{server.close()}

@@ -35,3 +35,11 @@ Recheck with action.json and abuse.json. A pistol press four ticks early fires o
 The 222 px wall defeated repeated jump presses. Peak feet reached y84.2 from y24. Turning away escaped. Straight down against the boots the launcher was obstructed and emitted nothing. The angled blast case covers a valid ground shot. A 475-particle stream pushed the runner from x82 to x89.4 and left room to escape. A 5,568-grain pile trapped the runner, reducing HP to 99.3 by tick 160, without teleporting. Lava caused ignition and death. Restart remains available even when buried. The initial storage-order correction gave byte-identical repeats. The refined placement rule in 13ef2ea5 kept all four burial comparisons identical.
 
 Run node tools/feel-check.mjs from the branch to start an ephemeral loopback server and replay headlessly. Supply individual names to select a subset. The browser requires WebGPU and the workspace Playwright installation. Exact traces go in target/feel-check.
+
+## Repeatability after the terrain pass
+
+Run node tools/feel-check.mjs --repeat for two independent launches of each deterministic case. Timing and screenshot probes belong in a separate single run. The command checks the entire JSON file, including per-tick positions and recoil.
+
+The original fire probe ran ten ticks between paints and skipped the client completion step. Matching the client fixed its recoil discrepancy. The jet probe already waited, but a repeat missed a push at tick 17 and received two at tick 18. With notifications held for 12 ms in feedback.mjs, the first mismatch moved to tick 9 and 55 of 64 states differed. The queue had completed while a body force buffer was still pending. The new completion promise also joins the actual buffer maps, with each notification tied to one submission.
+
+The delayed and undelayed runs now both end at x88.0954 with no differing state. A hot jet run separately held back 64 force, 64 particle, 64 tally and 16 heat notifications, with the same state in both runs. This tests delivery latency on a real Metal device. It does not emulate a different GPU architecture.

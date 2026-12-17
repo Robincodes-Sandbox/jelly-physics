@@ -1,9 +1,6 @@
 //! Bounded object/environment exchange, acknowledged through one asynchronous batch (ADR 0096).
 use super::*;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use crate::live::readback::MapCompletion;
 
 pub const ENV_MAX: usize = 64;
 const RECORD_BYTES: u64 = 64;
@@ -34,7 +31,7 @@ pub struct Environment {
     count: usize,
     encoded: bool,
     in_flight: bool,
-    ready: Arc<AtomicBool>,
+    ready: MapCompletion,
 }
 
 impl Environment {
@@ -43,7 +40,7 @@ impl Environment {
         let module = g.module("object environment", include_str!("shaders/object_env.wgsl"), 6);
         let bind = g.bind(&module, c, params, &[&records, cells, mats, &air.q, &air.vel, dtemp]);
         let op = Op { pipe: g.pipe(&module, "exchange"), bind, groups: groups(1) };
-        Self { op, records, read: None, pending: Vec::new(), count: 0, encoded: false, in_flight: false, ready: Arc::new(AtomicBool::new(false)) }
+        Self { op, records, read: None, pending: Vec::new(), count: 0, encoded: false, in_flight: false, ready: MapCompletion::default() }
     }
     pub fn busy(&self) -> bool {
         self.count != 0
@@ -95,10 +92,16 @@ impl Environment {
             enc.copy_buffer_to_buffer(&self.records, 0, buf, 0, bytes);
             g.queue.submit([enc.finish()]);
             let ready = self.ready.clone();
-            buf.slice(..bytes).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+            buf.slice(..bytes).map_async(wgpu::MapMode::Read, move |r| ready.finish(r.is_ok()));
             self.in_flight = true;
         }
-        if !self.in_flight || !self.ready.swap(false, Ordering::Acquire) {
+        if !self.in_flight {
+            return None;
+        }
+        if !self.ready.take()? {
+            self.in_flight = false;
+            self.encoded = false;
+            self.count = 0;
             return None;
         }
         let buf = self.read.as_ref().expect("in-flight environment buffer");
@@ -112,6 +115,12 @@ impl Environment {
 }
 
 impl crate::Live {
+    pub(crate) fn pending_environment(&self, pending: &mut Vec<MapCompletion>) {
+        let env = &self.matter.heat.environment;
+        if env.in_flight {
+            pending.push(env.ready.clone());
+        }
+    }
     pub fn heat_active(&self) -> bool {
         self.matter.heat.on
     }

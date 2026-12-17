@@ -3,28 +3,53 @@
 
 use super::{Live, TALLY_BYTES};
 use crate::{PART_BYTES, Part};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
 
-const MAP_PENDING: u8 = 0;
-const MAP_READY: u8 = 1;
-const MAP_FAILED: u8 = 2;
+#[derive(Default)]
+struct Notification {
+    result: Option<bool>,
+    waiting: Vec<Waker>,
+}
 
-/// One asynchronous mapping; both success and failure release its slot.
+/// One notification per submitted map. A waiter keeps its own reference
+/// even if the client has since consumed the buffer for a later frame.
 #[derive(Clone, Default)]
-pub(super) struct MapCompletion(Arc<AtomicU8>);
+pub(crate) struct MapCompletion(Arc<Mutex<Notification>>);
 
 impl MapCompletion {
-    pub(super) fn finish(&self, ok: bool) {
-        self.0.store(if ok { MAP_READY } else { MAP_FAILED }, Ordering::Release);
+    pub(crate) fn finish(&self, ok: bool) {
+        let waiting = {
+            let mut n = self.0.lock().expect("mapping notification");
+            n.result = Some(ok);
+            std::mem::take(&mut n.waiting)
+        };
+        for w in waiting {
+            w.wake();
+        }
     }
 
-    pub(super) fn take(&self) -> Option<bool> {
-        match self.0.swap(MAP_PENDING, Ordering::Acquire) {
-            MAP_READY => Some(true),
-            MAP_FAILED => Some(false),
-            _ => None,
-        }
+    pub(crate) fn take(&mut self) -> Option<bool> {
+        let result = self.0.lock().expect("mapping result").result?;
+        *self = Self::default();
+        Some(result)
+    }
+
+    async fn wait(self) -> Result<(), &'static str> {
+        std::future::poll_fn(|cx| {
+            let mut n = self.0.lock().expect("mapping notification");
+            match n.result {
+                Some(true) => Poll::Ready(Ok(())),
+                Some(false) => Poll::Ready(Err("GPU feedback map failed")),
+                None => {
+                    if !n.waiting.iter().any(|w| w.will_wake(cx.waker())) {
+                        n.waiting.push(cx.waker().clone());
+                    }
+                    Poll::Pending
+                }
+            }
+        })
+        .await
     }
 }
 
@@ -99,21 +124,27 @@ impl Readback {
 impl Live {
     /// A completion point after all preceding submissions and mapping callbacks.
     /// The caller can yield between ticks without holding a borrow on the view.
-    pub fn completion(&self) -> impl std::future::Future<Output = ()> + use<> {
-        use std::sync::{OnceLock, atomic::AtomicBool};
-        use std::task::{Poll, Waker};
-        let pair = Arc::new((AtomicBool::new(false), OnceLock::<Waker>::new()));
-        let signal = pair.clone();
-        self.matter.gpu.queue.on_submitted_work_done(move || {
-            signal.0.store(true, Ordering::Release);
-            if let Some(w) = signal.1.get() {
-                w.wake_by_ref();
+    pub fn completion(&self) -> impl std::future::Future<Output = Result<(), &'static str>> + use<> {
+        // Queue progress does not guarantee delivery of map notifications.
+        // Include only outstanding inputs to the next fixed step (ADR 0170).
+        let queue = MapCompletion::default();
+        let signal = queue.clone();
+        self.matter.gpu.queue.on_submitted_work_done(move || signal.finish(true));
+        let mut pending = vec![queue];
+        if self.in_flight {
+            pending.push(self.ready.clone());
+        }
+        if self.rb.in_flight {
+            pending.push(self.rb.ready.clone());
+        }
+        self.pending_forces(&mut pending);
+        self.pending_environment(&mut pending);
+        async move {
+            for notification in pending {
+                notification.wait().await?;
             }
-        });
-        std::future::poll_fn(move |cx| {
-            pair.1.get_or_init(|| cx.waker().clone());
-            if pair.0.load(Ordering::Acquire) { Poll::Ready(()) } else { Poll::Pending }
-        })
+            Ok(())
+        }
     }
 
     pub(super) fn reset_count_readbacks(&mut self, np: u32) {
