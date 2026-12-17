@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>High Meadow · Jelly Physics</title>
+<link rel="stylesheet" href="game.css">
+<main>
+  <header><strong>High Meadow</strong><small>Seed 487</small>
+    <span id="health">100 HP</span><button id="restart" title="Restart (R)">Restart</button>
+  </header>
+  <section id="stage" aria-label="High Meadow">
+    <canvas id="sky" width="256" height="144"></canvas>
+    <div id="layer"><canvas id="field"></canvas><canvas id="fx"></canvas></div>
+    <output id="message">Starting Jelly Physics…</output>
+  </section>
+  <nav aria-label="Weapons">
+    <button>1 Pistol</button><button>2 Shotgun</button><button>3 Grenade</button><button>4 Rifle</button><button>5 Hose</button>
+  </nav>
+  <footer>A / D move &nbsp; W / Space jump &nbsp; S duck &nbsp; Click to fire &nbsp; 3 to blast the soil</footer>
+  <aside><button data-key="KeyA">Left</button><button data-key="KeyD">Right</button><button data-key="Space">Jump</button></aside>
+</main>
+<script type="module" src="main.js"></script>
+</html>

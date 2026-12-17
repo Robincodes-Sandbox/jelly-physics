@@ -1,3 +1,11 @@
+# #487 · High Meadow playable
+
+http://127.0.0.1:8796/b/feat-game-engine/game/ on controls port 8796.
+Playwright walk x=56 to 755.25, camera 0 to 512.11 and zero loose at
+both seams. Use ?record for read-only engine samples. Next collect
+the trip back, resize and grenade evidence, add the catalogue and
+controls links and run viewer-check. Only scenery chunks stream.
+
 # #487 · Route verified
 
 Seed 487 uses 768 by 144 px at Workshop scale. node tools/game-route.mjs

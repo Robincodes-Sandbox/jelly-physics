@@ -1,0 +1,101 @@
+import {generate,width,height,seed} from './world.js';
+import {connect} from './engine.js';
+import {anchor} from './terrain.js';
+import {camera} from './camera.js';
+import {stream} from './stream.js';
+
+const byId=id=>document.getElementById(id);
+const stage=byId('stage'),message=byId('message');
+const keys=new Set(),touches=new Map();
+let pointer,trigger=null,pressed=false,jump=false,slot=3;
+const weapons=[...document.querySelectorAll('nav button')];
+function choose(n){
+  slot=n;
+  weapons.forEach((b,i)=>b.setAttribute('aria-pressed',i+1===slot));
+}
+choose(slot);
+weapons.forEach((b,i)=>b.onclick=()=>choose(i+1));
+byId('restart').onclick=()=>location.reload();
+const jumping=k=>['KeyW','ArrowUp','Space'].includes(k);
+window.onkeydown=e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
+  if(e.repeat)return;
+  if(e.code==='KeyR')location.reload();
+  if(/^Digit[1-5]$/.test(e.code))choose(Number(e.code.at(-1)));
+  keys.add(e.code);
+  if(jumping(e.code))jump=true;
+};
+window.onkeyup=e=>keys.delete(e.code);
+for(const b of document.querySelectorAll('[data-key]')){
+  b.onpointerdown=e=>{
+    b.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId,b.dataset.key);
+    if(jumping(b.dataset.key))jump=true;
+  };
+  b.onlostpointercapture=e=>touches.delete(e.pointerId);
+}
+function point(e){pointer=[e.clientX,e.clientY]}
+stage.onpointerdown=e=>{
+  if(e.button!==0||trigger!==null)return;
+  stage.setPointerCapture(e.pointerId);
+  trigger=e.pointerId;
+  point(e);
+  pressed=true;
+};
+stage.onpointermove=e=>{if(trigger===null||trigger===e.pointerId)point(e)};
+stage.onlostpointercapture=e=>{if(trigger===e.pointerId)trigger=null};
+window.onblur=()=>{
+  keys.clear();
+  touches.clear();
+  trigger=pointer=null;
+  pressed=jump=false;
+};
+
+function error(e){
+  console.error(e);
+  message.hidden=false;
+  message.textContent='Use a WebGPU browser. '+e.message;
+}
+
+async function start(){
+  const field=byId('field'),fx=byId('fx');
+  for(const c of [field,fx])Object.assign(c,{width,height});
+  const world=generate(seed),engine=await connect(field,fx,seed);
+  const survey=anchor(world,engine);
+  engine.spawn(world.spawn);
+  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed);
+  let previous,owed=0,player=engine.read().player;
+  if(new URLSearchParams(location.search).has('record')){
+    window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span}),aim:cam.aim};
+  }
+  message.hidden=true;
+  function frame(now){
+    const ms=Math.min(80,now-(previous??now));
+    previous=now;
+    owed+=ms;
+    const ticks=Math.floor(owed/engine.tickMs);
+    owed-=ticks*engine.tickMs;
+    const held=new Set([...keys,...touches.values()]);
+    const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
+    const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
+    if(ticks){
+      player=engine.advance(ticks,{axis,aim,jump,slot,swim:[...held].some(jumping),
+        duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed});
+      pressed=jump=false;
+      if(!(player[5]>0)){
+        message.hidden=false;
+        message.textContent='Down! Press R or tap here to restart';
+        message.onclick=()=>location.reload();
+        return;
+      }
+      byId('health').textContent=Math.ceil(player[5])+' HP';
+    }
+    cam.follow(player,ms);
+    backdrop(cam.left,cam.span);
+    requestAnimationFrame(run);
+  }
+  function run(now){try{frame(now)}catch(e){error(e)}}
+  requestAnimationFrame(run);
+}
+start().catch(error);

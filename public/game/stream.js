@@ -1,0 +1,71 @@
+import {height,randomStream} from './world.js';
+
+const size=128;
+function ridge(key,index){
+  const canvas=document.createElement('canvas');
+  canvas.width=size;
+  canvas.height=height;
+  const c=canvas.getContext('2d'),rand=randomStream(key+index*193);
+  function box(x,y,w,h,colour){
+    c.fillStyle=colour;
+    c.fillRect(x,Math.floor(y),w,h);
+  }
+  for(const [base,amplitude,period,light,shade] of [
+    [72,28,26,'#bf8990','#a07388'],[85,17,17,'#876985','#705e7e'],[97,10,22,'#475374','#3f4869']
+  ]){
+    for(let x=0;x<size;x++){
+      const u=x+index*size;
+      const a=u/period+base;
+      const y=base-amplitude*(Math.abs(Math.sin(a))+.15*Math.sin(4*a))-.9*Math.sin(u)-2*rand();
+      box(x,y,1,height,Math.sin(a*2)<-.3?light:shade);
+      if(y<50)box(x,y,1,2+rand()*4,'#f8c2aa');
+    }
+  }
+  for(let i=0;i<45;i++){
+    const x=Math.floor(rand()*size),top=81+rand()*25+6*Math.sin((index*size+x)/25);
+    for(let k=0;k<4;k++){
+      for(let j=0;j<7;j++){
+        const r=(j*(k+2)/8)|0;
+        box(x-r,top+k*4+j,1+r*2,1,'#303e57');
+      }
+    }
+    box(x,top+17,1,17,'#303e57');
+  }
+  return canvas;
+}
+
+// Only keep the visible ridges and a guard chunk at each edge.
+export function stream(sky,key){
+  const cache=new Map(),c=sky.getContext('2d');
+  let last=-1;
+  return (left,span)=>{
+    const start=Math.round(left*.38),w=Math.ceil(span);
+    if(start===last&&w===sky.width)return;
+    last=start;
+    if(w!==sky.width)sky.width=w;
+    const skyTone=c.createLinearGradient(0,0,0,95);
+    skyTone.addColorStop(0,'#475887');
+    skyTone.addColorStop(.38,'#df8f90');
+    skyTone.addColorStop(.8,'#ffc582');
+    c.fillStyle=skyTone;
+    c.fillRect(0,0,w,height);
+    const sun=Math.round(w*.68-left*.07);
+    for(let y=-13;y<=13;y++){
+      const r=Math.round(Math.sqrt(174-y*y));
+      c.fillStyle=y<5?'#fff1b3':'#ffdb98';
+      c.fillRect(sun-r,33+y,r*2,1);
+    }
+    const random=randomStream(key);
+    for(let i=0;i<45;i++){
+      const x=Math.floor(random()*350-left*.14),y=Math.floor(9+random()*47);
+      c.fillStyle=y<27?'#efacaa77':'#ffd19588';
+      c.fillRect(x,y,Math.floor(2+random()*29),i%3===0?2:1);
+    }
+    const first=Math.floor(start/size)-1,end=Math.floor((start+w)/size)+1;
+    for(const i of cache.keys())if(i<first||i>end)cache.delete(i);
+    for(let i=first;i<=end;i++){
+      if(!cache.has(i))cache.set(i,ridge(key,i));
+      c.drawImage(cache.get(i),i*size-start,0);
+    }
+  };
+}
