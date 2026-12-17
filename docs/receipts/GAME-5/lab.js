@@ -114,7 +114,9 @@ async function seek(index){
       }
       Object.entries(f.layers).forEach(([key,a],j)=>arrow(140,j*32+32,...a.map((v,k)=>(v-p.layers[key][k])*rate),key));
     }
-    for(const [x,y,u,v] of f.flow??[])arrow(x,y,u,v);
+    for(const [x,y,u,v] of f.flow??[]){
+      g.save();g.translate(x,y);g.scale(1/scale,1/scale);arrow(0,0,u,v);g.restore();
+    }
   }
   screen.dataset.frame=i;
 }
@@ -128,7 +130,7 @@ async function openRun(){
   rows=sample.frames.filter(f=>!game||f.phase===key&&f.img!=null);
   el('data').href=url;el('comparison').hidden=layer.parentNode.hidden=!game;
   const metrics=sample.metrics;
-  el('scope').textContent=game?'High · 144 Hz · jitter measured during steady travel on ticks 65–106. Select a layer under the zoom chart to inspect its velocity.':'The image stack uses the most recent available exposures.';
+  el('scope').textContent=game?'High · 144 Hz · jitter measured during steady travel on ticks 65–106. Select a layer under the zoom chart to inspect its velocity.':sample.scope;
   el('rows').replaceChildren();
   for(const m of metrics){
     const tr=el('rows').insertRow();
@@ -136,7 +138,7 @@ async function openRun(){
     tr.lastChild.className=m.pass?'pass':'fail';
   }
   bar.max=rows.length-1;bar.value=0;
-  series();await seek(Math.floor(rows.length*.72));
+  series();await seek(sample.start??Math.floor(rows.length*.72));
 }
 bar.oninput=()=>seek(+bar.value);
 for(const name of ['vectors','layer','count'])el(name).onchange=bar.oninput;
@@ -149,4 +151,7 @@ document.onkeydown=e=>{
 run.onchange=version.onchange=openRun;
 const initial=await load('runs/'+version.value+'-high-144.json');
 for(const k of new Set(initial.frames.map(f=>f.phase)))run.add(new Option(k,k));
+for(const k of await load('settling/index.json'))run.add(new Option('Sandbox · '+k.slice(0,-5),k));
+if([...run.options].some(o=>o.value===location.hash.slice(1)))run.value=location.hash.slice(1);
+run.onchange=()=>{history.replaceState(null,'','#'+run.value);openRun()};
 await openRun();

@@ -6,7 +6,7 @@ a{text-underline-offset:4px}section{margin:16px 0}label{white-space:nowrap}
 select,input,button{font:inherit;accent-color:#81e7d4}select,button,input[type=number]{background:#223043;border:1px solid #405069;color:inherit;padding:6px;border-radius:4px}
 button{width:36px;cursor:pointer}input[type=number]{width:55px}input[type=range]{flex:1;min-width:75px}
 main{display:grid;grid-template-columns:1.22fr 1fr;gap:3vw}main>div{min-width:0}
-canvas{width:100%;display:block;background:#192332}#screen{image-rendering:pixelated}#charts canvas{margin:0 0 5px;cursor:crosshair}
+canvas{width:100%;display:block;background:#192332}#screen{image-rendering:pixelated}#charts{max-height:760px;overflow:auto}#charts canvas{margin:0 0 5px;cursor:crosshair}
 p{color:#a1b4c6}pre,output,table{font:13px/1.6 ui-monospace,monospace}pre{white-space:pre-wrap;color:#b3c7d9}
 table{width:100%;border-collapse:collapse;text-align:left}th,td{border-bottom:1px solid #2e3b50;padding:8px 5px}th{color:#a1b4c6}
 em,.fail{font-style:normal;color:#ffad75}

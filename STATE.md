@@ -1,3 +1,8 @@
+# #499 · Measure settling, material loss and residual motion in five sandbox scenes · 17 December
+
+795 images and matching draw-free replay hashes verified. Water and blast pass. Repose, missing grains and lava creep remain on #501, #503 and #504. Reproduce in tools/settling-lab/check.mjs --strict. Next interpolated camera and sandbox matrix.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #500 · Record the ten-minute idle, full tank, mixed load and sandbox cadence controls · 17 December
 
 Stress checks pass at http://127.0.0.1:8796/b/feat-game-engine/lab/stress/ . 36,000 ticks and no hash change after second nine. Matched particle replays across all presets and schedules. Next settling evidence, camera and material sweep.

@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#500. Record the ten-minute idle, full tank, mixed load and sandbox cadence controls. Open game/ for High Meadow.
+#499. Measure settling, material loss and residual motion in five sandbox scenes. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 
