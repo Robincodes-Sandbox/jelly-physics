@@ -1,3 +1,8 @@
+# #500 · Record the ten-minute idle, full tank, mixed load and sandbox cadence controls · 17 December
+
+Stress checks pass at http://127.0.0.1:8796/b/feat-game-engine/lab/stress/ . 36,000 ticks and no hash change after second nine. Matched particle replays across all presets and schedules. Next settling evidence, camera and material sweep.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #499 · Capture painted frames and expose the original judder in the motion lab · 17 December
 
 ADR 0173 and lab at http://127.0.0.1:8796/b/feat-game-engine/lab/ . All eight original schedules reproduce presentation errors. Matched simulation samples agree. Next interpolate the renderer and repeat, with sandbox testing in parallel.

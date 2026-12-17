@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jelly Physics • Sandbox stress</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;padding:24px 4%;font:16px/1.5 system-ui;color:#e5edf3;background:#0d131d}
+p{max-width:86ch;color:#a7b9c8}h1,h2{line-height:1.16;letter-spacing:-.03em;margin:.5em 0}
+h1{font-size:clamp(30px,5vw,52px)}h2{font-size:26px;margin-top:8px}h3{font-size:15px;margin:4px 0}
+nav{display:flex;gap:18px;align-items:center;font-size:14px;flex-wrap:wrap}a{color:#75e2c3;text-underline-offset:4px}
+section{border-top:1px solid #314056;margin:26px auto;padding:22px 0 0}
+.label,small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#97abbf}
+#verdict{font-weight:750}b,.ok{color:#79eac0}.bad{color:#ff9476}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px}
+article{border:1px solid #27374c;padding:14px;background:#121d2b;border-radius:10px;min-width:0}
+svg{display:block;width:100%;overflow:visible}text{font:12px ui-monospace,monospace;fill:#a7b9c8}
+canvas{display:block;width:100%;height:auto;background:#0a1017;border:1px solid #334458;border-radius:6px}
+input[type=range]{width:100%;accent-color:#76eac8}fieldset{padding:0;border:none;margin:12px 0}
+.output{display:block;font:13px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#e1ecf5}
+.clip{overflow:auto}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;width:100%;white-space:nowrap}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid #27374c}th:first-child,td:first-child{text-align:left}
+th{color:#a7b9c8}code,pre{font:13px/1.55 ui-monospace,monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap}
+#legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}#legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px}
+</style>
+<nav><strong>Jelly Physics</strong><a href="#load">Load</a><a href="#idle">Drift</a><a href="#replay">Replay</a><a href="#method">Method</a></nav>
+<main>
+<h1>Sandbox stress</h1>
+<div id="verdict" role="status">Opening the GPU recordings…</div>
+<p id="lead"></p>
+<section id="load"><div class="label">01 / 60 ticks per second · 320 × 180 · 37.5 mm cells</div>
+<h2>Flood and collapse</h2>
+<p>The first tank receives a full-width sheet of water for 165 ticks. The second starts with five materials. At tick 60 the shelf is erased. A 70 kPa water jet sweeps through ticks 96–215. Lava cools to basalt.</p>
+<div id="legend"></div>
+<fieldset><label for="scrub">Recorded tick <b id="tick"></b></label><input type="range" id="scrub" min="0" value="10" step="1">
+<label><input type="checkbox" id="vectors" checked> Show mean flow direction</label></fieldset>
+<div class="grid" id="tanks"></div>
+<p>Each tint is the most common material in a 4 × 4 cell bin. White arrows show net velocity above 0.05 m/s averaged across at least eight particles per 20 × 20 bin. The arrow length saturates at 5 m/s. Charts show every sixth tick and selected events. The map scrubber skips to 30-tick intervals after tick 240.</p>
+<div class="clip" id="loadtable"></div>
+<p id="book"></p>
+<a href="load.json">Load samples and frame times</a>
+</section>
+<section id="idle"><div class="label">02 / pacer · 36,000 ticks</div>
+<h2>Ten minutes at rest</h2><p id="idletext"></p>
+<div id="idleplots" class="grid"></div>
+<p id="idlecost"></p>
+<a href="idle.json">Second-by-second signatures and all 36,000 costs</a>
+</section>
+<section id="replay"><div class="label">03 / fixed tick · 192 × 124</div>
+<h2>Does drawing change the outcome?</h2>
+<p id="replaytext"></p>
+<label for="probe">Compare tick <b id="probeTick"></b></label><input id="probe" type="range" min="0" value="19" step="1">
+<div class="clip" id="matrix"></div>
+<p>Each fresh tank starts with water, suspended sand and a rock sill. The tap sweeps right for 132 ticks. A push follows at ticks 167–174. The paused control waits 80 real milliseconds four times. Synthetic display schedules request zero, one or two fixed steps between draws. This tests draw order at matched simulation ticks. It does not measure achieved monitor refresh or the viewer's real-time input scheduler.</p>
+<a href="replay.json">Draw schedule and particle checksums</a>
+</section>
+<section id="method"><h2>How to read this</h2>
+<p>All three use the shipped sandbox WebGPU module. Quality follows the viewer with smoothing enabled and HDR override off. Low disables lighting and smoothing. High adds tone mapping. Each particle signature sums FNV-1a over exact position, velocity, material and seed bits independently of GPU storage order. Heat, solver internals and the rendered pixels are outside that signature.</p>
+<p>Costs are elapsed milliseconds from submission through GPU completion, including presentation work, measured in headless Chromium. Frame samples exclude tool readbacks, deliberate pauses and pacing. The loading tests discard the first 30 ticks for percentiles. Other lab work ran alongside the idle test. Treat these as observations on one machine. Replay p95 is per synthetic draw, including all steps it owes.</p>
+<p>The idle recording uses a 192 × 108 canvas. The solver minimum interior height of 120 gives a 192 × 124 world including walls. Every scene has capacity for at least 65,536 particles. The full-width pour bypasses the pointer's depth routing. The mixed test uses the actual hose and leaves that routing on.</p>
+<p id="build"></p>
+<details><summary>Repeat from the branch root</summary><pre>node tools/stress-lab/run.mjs idle docs/receipts/GAME-5/stress
+node tools/stress-lab/run.mjs replay docs/receipts/GAME-5/stress
+node tools/stress-lab/run.mjs load docs/receipts/GAME-5/stress
+node tools/stress-lab/check.mjs</pre></details>
+</section></main>
+<script type="module">
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-GB'),max=a=>Math.max(...a);
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+function plot(title,series,xEnd,yMax,colour,mark,limit){
+  const x=t=>42+390*t/xEnd,y=v=>96-84*Math.min(1,v/yMax);
+  const points=series.map(([t,v])=>x(t).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  return '<h3>'+title+'</h3><svg viewBox="0 0 440 119" role="img" aria-label="'+title+'">'+
+    '<path d="M42 12H432 M42 54H432 M42 96H432" stroke="#2e3e52"/>'+
+    '<text x="37" y="16" text-anchor="end">'+yMax+'</text><text x="37" y="99" text-anchor="end">0</text>'+
+    '<text x="42" y="113">0 s</text><text x="432" y="113" text-anchor="end">'+xEnd+' s</text>'+
+    (limit?'<path d="M42 '+y(limit)+'H432" stroke="#ff9476" stroke-dasharray="4 4"/>':'')+
+    '<polyline points="'+points+'" fill="none" stroke="'+colour+'" stroke-width="1.6"/>'+
+    (mark?'<path class="cursor" d="M0 12V96" stroke="white" opacity=".65"/>':'')+'</svg>';
+}
+try{
+  const [idle,load,replay]=await Promise.all(['idle','load','replay'].map(async key=>{
+    const r=await fetch(key+'.json');
+    if(!r.ok)throw Error('Missing '+key+' recording');
+    return r.json();
+  }));
+  const {scenes,hz,width,height}=load;
+  const [water,mixed]=scenes,cut=load.curtain,admitted=(width-8)*cut;
+  const quiet=idle.rows.slice(59),current=idle.rows.at(-1),hash=r=>r[9].split(' ')[2];
+  const changed=quiet.filter(r=>hash(r)!==hash(quiet[0])).length;
+  const misses=replay.runs.flatMap(r=>r.samples.map((h,i)=>h!==replay.runs[0].samples[i])).filter(Boolean).length;
+  const matched=(replay.runs.length-1)*replay.runs[0].samples.length;
+  const consistent=[idle,load,replay].every(s=>!s.errors.length&&s.sha256===idle.sha256);
+  const held=water.samples.every(s=>s.n===Math.min(s.tick,cut)*(width-8)&&!s.depth);
+  const ok=consistent&&held&&scenes.every(scene=>scene.samples.every(s=>!s.contacts.length))&&!misses&&!changed&&idle.rows.every(r=>+r[9].split(' ')[1]===1400)&&
+    current[0]===36000&&current[1]>=600000&&quiet.every(r=>r[7]<.001);
+  $('verdict').textContent=ok?'PASS · Particle repeatability, idle drift and full-width retention':'WRONG · A recording or measured invariant failed';
+  $('verdict').className=ok?'ok':'bad';
+  $('lead').textContent=(matched-misses)+' / '+matched+' matched signatures. '+fmt(water.samples.at(-1).n)+' / '+fmt(admitted)+' water particles at the end of the sheet test. '+changed+' changed signatures after the first minute at rest.';
+  $('legend').innerHTML=Object.entries(load.palette).map(([name,c])=>'<span><i style="background:'+c+'"></i>'+name+'</span>').join('');
+  const maps=scenes.map(s=>s.samples.filter(a=>a.image));
+  $('scrub').max=maps[0].length-1;
+  $('tanks').innerHTML=scenes.map(({samples,frames},i)=>
+    '<article><h3>'+['Full-width pour','Mixed collapse'][i]+'</h3><canvas id="map'+i+'" width="640" height="360"></canvas><p id="read'+i+'" class="output"></p>'+
+    plot('Live particles · thousands',samples.map(s=>[s.tick/hz,s.n/1000]),12,55,'#61c1fb',true)+
+    plot('Mean speed · m/s',samples.map(s=>[s.tick/hz,s.mean]),12,8,'#79eac0',true)+
+    plot('Step + draw · ms, dashed 60 Hz budget',frames.map(f=>[f[0]/hz,f[1]]),12,Math.max(20,Math.ceil(max(frames.map(f=>f[1])))),'#e7c383',true,1000/60)+'</article>').join('');
+  function draw(){
+    const index=+$('scrub').value,t=maps[0][index].tick;
+    $('tick').textContent=t+' / '+(t/hz).toFixed(2)+' s';
+    document.querySelectorAll('.cursor').forEach(c=>c.setAttribute('transform','translate('+(42+390*t/load.end)+' 0)'));
+    maps.forEach((a,i)=>{
+      const s=a[index],g=$('map'+i).getContext('2d'),image=new Image();
+      $('read'+i).textContent=fmt(s.n)+' live · '+s.mean.toFixed(2)+' m/s mean · '+(s.sleep/s.n*100).toFixed(1)+'% asleep';
+      image.onload=()=>{
+        if(index!==+$('scrub').value)return;
+        g.imageSmoothingEnabled=false;g.clearRect(0,0,640,360);g.drawImage(image,0,0,640,360);
+        if(i&&t<60){g.fillStyle='#818f99';g.fillRect(180,166,286,12)}
+        if(!$('vectors').checked)return;
+        for(const [k,x,y] of s.arrows){
+          const len=Math.min(18,4+Math.hypot(x,y)*2.8);
+          g.save();g.translate((k%16)*40+20,Math.floor(k/16)*40+20);g.rotate(Math.atan2(y,x));
+          g.beginPath();g.moveTo(-len/2,0);g.lineTo(len/2,0);g.lineTo(len/2-3,-3);g.moveTo(len/2,0);g.lineTo(len/2-3,3);
+          g.strokeStyle='#223345';g.lineWidth=3;g.stroke();g.strokeStyle='white';g.lineWidth=1.5;g.stroke();g.restore();
+        }
+      };
+      image.src=s.image;
+    });
+  }
+  $('scrub').oninput=draw;$('vectors').onchange=draw;draw();
+  $('loadtable').innerHTML=table(['Scene','Peak count','p50 ms','p95 ms','p99 ms','Max ms','Peak m/s','Final mean m/s','Asleep at end'],
+    scenes.map(({samples,frames,cost},i)=>[['Water','Mixed'][i],fmt(max(samples.map(s=>s.n))),...cost,
+      max(frames.map(f=>f[3])).toFixed(2),samples.at(-1).mean.toFixed(4),(samples.at(-1).sleep/samples.at(-1).n*100).toFixed(1)+'%']));
+  const final=mixed.samples.at(-1);
+  $('book').textContent='No sampled particle centres were inside the rock floor or walls. The mixed tank had up to '+max(mixed.samples.map(s=>s.above))+' particles above the rim and '+max(mixed.samples.map(s=>s.outside))+' beyond the outer bounds below rim height. The hose exported '+fmt(final.depth)+' water particles into depth. '+fmt(final.counts.basalt||0)+' basalt particles were present at the end. This scene is open at the top. Material can fly out, react or be erased, so counting its particles alone cannot prove conservation.';
+  $('idletext').textContent='A layer of 1,288 water particles receives 112 gravel grains. Every second we wait for the GPU and take a signature. After a one-minute settling allowance, '+changed+' / '+quiet.length+' samples differ from the first quiet signature. The highest reported speed in that period was '+max(quiet.map(r=>r[7])).toExponential(2)+' m/s.';
+  $('idleplots').innerHTML='<article>'+plot('Peak at each second · log₁₀(m/s) + 8',
+    idle.rows.map(r=>[r[0]/60,Math.max(0,8+Math.log10(r[7]))]),600,10,'#79eac0')+'<small>8 = 1 m/s · 5 = 1 mm/s · 0 ≤ 10⁻⁸ m/s</small></article>'+
+    '<article>'+plot('p95 step + draw per second · ms',idle.rows.map(r=>[r[0]/60,r[4]]),600,
+    Math.max(20,Math.ceil(max(idle.rows.map(r=>r[4])))),'#61c1fb',false,1000/60)+'<small>Dashed guide · 16.67 ms</small></article>';
+  $('idlecost').textContent='Elapsed '+(current[1]/1000).toFixed(1)+' s. Minute p95 costs in milliseconds — '+idle.windows.map(r=>r[1].toFixed(1)).join(' · ')+'. Final particle signature '+hash(current)+'.';
+  $('replaytext').textContent='Twenty checks per run, one every 12 simulation ticks. '+misses+' differences from the first medium 60 Hz run. Compare the hashes at each checkpoint below.';
+  function matrix(){
+    const index=+$('probe').value;
+    $('probeTick').textContent=(index+1)*12;
+    $('matrix').innerHTML=table(['Draw schedule','Quality','Steps 0 / 1 / 2','p95 ms','Particles','Signature','Changed / 20'],replay.runs.map((r,i)=>{
+      const [,n,h]=r.samples[index].split(' ');
+      return [r.fps+' Hz'+(i===1?' · repeat':r.stall?' · pauses':''),['','Low','Medium','High'][r.preset],
+        r.stepCounts.join(' / '),r.cost[1],fmt(+n),'<code>'+h+'</code>',
+        '<span class="'+(replay.mismatches[i]?'bad':'ok')+'">'+(i?replay.mismatches[i]:'Reference')+'</span>'];
+    }));
+  }
+  $('probe').oninput=matrix;matrix();
+  $('build').textContent='Chromium '+idle.browser+' · '+idle.adapter;
+  $('build').append(document.createElement('br'),Object.assign(document.createElement('code'),{textContent:'WASM SHA-256 '+idle.sha256}));
+}catch(e){
+  $('verdict').className='bad';$('verdict').textContent='Recording unavailable. '+e.message;
+  throw e;
+}
+</script></html>
