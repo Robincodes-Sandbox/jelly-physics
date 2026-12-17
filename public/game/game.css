@@ -25,3 +25,9 @@ aside{display:none}
   header,footer{display:none}
 }
 nav button[aria-pressed=true]{background:linear-gradient(to left,#d49556 var(--wait,0%),#ffd491 var(--wait,0%))}
+main{position:relative}
+#tuning{position:absolute;right:0;top:50px;background:#192233f7;border:1px solid #47566b;box-shadow:0 8px 24px #0005;z-index:3;padding:16px;width:min(100%,320px);font-size:13px;max-height:75dvh;overflow:auto}
+#tuning output{position:static;transform:none;background:none;padding:0;float:right;color:#ffd491}
+#tuning input{display:block;width:100%;accent-color:#ffd491;margin:8px 0 12px}
+#tuning div{color:#b9cde2;margin:8px 0}
+@media(max-width:480px){strong{font-size:15px}#health{font-size:12px}header button{padding:8px 5px}}

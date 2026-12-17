@@ -1,3 +1,4 @@
+import {nozzle,defaults} from './water.js';
 import {trigger,feedback} from './fire.js';
 import {jumpInput} from './jump.js';
 import {lavaSpring} from './spring.js';
@@ -23,15 +24,17 @@ export async function connect(field,overlay,key){
   const effects=feedback();
   let flashes=[],pull;
   let steer,controlJump,spring,lastStock=-1;
+  const spray=nozzle();
+  let water=defaults;
+  function configure(settings){
+    water=settings;
+    v.control_motion(ids.water,settings.drag,settings.full);
+  }
+  configure(defaults);
   const jet=(a,aim)=>{
     if(!a[20]||a[8]||a[5]<=0)return;
     const angle=Math.atan2(aim[1]-a[15],aim[0]-a[14]);
-    const u=Math.cos(angle),w=Math.sin(angle);
-    const speed=12;
-    for(let row=0;row<5;row++)for(let j=-1;j<=1;j++){
-      const d=row+2;
-      policy.pour(ids.water,a[16]+u*d-w*j,a[17]+w*d+u*j,u*speed,w*speed);
-    }
+    return spray((...args)=>policy.pour(ids.water,...args),water,a[16],a[17],angle);
   };
   const isBed=(x,y)=>{
     const id=v.material_at(x,y);
@@ -61,7 +64,7 @@ export async function connect(field,overlay,key){
     },
     block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
     flashes:()=>flashes,
-    policy,ids,copy:()=>v.copy(),
+    configure,policy,ids,copy:()=>v.copy(),
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot}){

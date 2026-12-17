@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#489. Ease the camera out on runs and drops and return to resting zoom. Open game/ for High Meadow.
+#490. Tune water scale and settling live in High Meadow. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

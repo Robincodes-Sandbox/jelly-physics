@@ -1,3 +1,4 @@
+import {panel} from './water.js';
 import {reportSound} from './fire.js';
 import {caverns} from './caverns.js';
 import {generate,width,height,seed} from './world.js';
@@ -22,7 +23,7 @@ weapons.forEach((b,i)=>b.onclick=()=>choose(i+1));
 byId('restart').onclick=()=>location.reload();
 const jumping=k=>['KeyW','ArrowUp','Space'].includes(k);
 window.onkeydown=e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest?.('#tuning')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(e.code==='KeyR')location.reload();
@@ -79,6 +80,7 @@ async function start(){
     drop.onclick=()=>{if(engine.block(122,55))drop.disabled=true};
   }
   engine.spawn(world.spawn);
+  panel(engine.configure);
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
   let previous,owed=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){

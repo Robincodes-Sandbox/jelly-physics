@@ -1,3 +1,8 @@
+# #490 · Tune water scale and settling live in High Meadow · 17 December
+
+One-pixel nozzle at 7.5 m/s. Near wall peak rebound 3.33 to 1.24 m/s and 4.52 to 2.52 at double density. Both water and grain totals preserved. Live edit, reload and reset verified. Next connect nine rooms.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Ease the camera out on runs and drops and return to resting zoom · 17 December
 
 Desktop and phone zoom 1 to 0.797 and 0.796 back to 1. Worst aim error 0.296 px. Check climbs after world expansion. Next water settings.
