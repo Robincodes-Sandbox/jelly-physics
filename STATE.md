@@ -1,3 +1,8 @@
+# #494 · Reduce airborne drag and measure the full gravel drop · 17 December
+
+Water now falls in 89 vs 126 ticks against an 86 tick reference. Both authored density checks and a real 60-grain drop pass the two pixel limit. Final shader gate 495 passed and seven ignored. Next camera and level review.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #494 · Buffer weapon actions and drive hit feedback from blasts · 17 December
 
 Thirteen controls tested live. The four-tick pistol queue accepts four and rejects five. Recoil lock, slot mash, aim, two-tick stop, nine-tick shake, wall spam, blocked muzzle, burial, jet and fire all passed. Next finish pool checks and improve the central gallery.

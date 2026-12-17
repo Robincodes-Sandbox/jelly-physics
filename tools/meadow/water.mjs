@@ -44,6 +44,7 @@ export async function record(){
       if(t===120)v.paint(ids.gravel,151*d,76*d,161*d,82*d);
       v.step(0,0,false,false,0,0,0,0);
       if(t%2)v.present();
+      await v.completed();
       if(v.failed()||v.substeps()>=v.substep_cap()||!(v.vmax()<40))throw Error('unstable '+t);
     }
     runs.push({d,settings,n,end,rows});

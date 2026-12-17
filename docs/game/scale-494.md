@@ -17,3 +17,9 @@ A 1.8 m person at 37.5 mm/px would stand 48 px tall. The Workshop atlas and cont
 On the recorded 202 px drop (7.575 m), ordinary gravity predicts 1.243 s. The game takes 45 steps, 0.750 s. The two apex ticks use 9.56 m/s², dry descent 47.8125 m/s², limited to 12.375 m/s versus the 13.5 m/s safety ceiling. This is assisted traversal. Loose material must never use that acceleration.
 
 The old gravel release at x151–161 was separated from the pool by the wall at x128–140. The new drop at x50–60 crosses y20 at tick 162. The original settings finish with a spread of 2.0002 px after that disturbance, outside the two-pixel criterion. Measure both peak height and residual speed.
+
+## Second scale review and recheck
+
+The speed/drag sweep showed why a quiet-looking pool alone is a poor target. At 1.1/s the remote drop took 126 ticks. At 0.1/s the same column reaches y30 at tick 89, three ticks from the ideal 86. Separate the hot and cold columns with rock to keep a later collision from boiling any of the water. All 96 of each remain. Retain a one-pixel jet and reduce its launch to 6.5 m/s (173.3 px/s). Give the liquid 0.9 s to redistribute before settling. At 0.3 s the wall-only fixture arrested a 3.16 px uneven surface.
+
+The final 1× and 2× wall tests have peak return speeds 0.207 and 2.387 m/s, down from 3.575 and 4.877 with the original three-pixel jet. Height above the nozzle 0 and 9.52 px. The final continuous two-pixel spread starts 341 and 227 ticks after shutoff. Both keep every particle. In the actual gravel-drop run the same criterion begins 209 ticks after shutoff, ending at 1.949 px. The dry control still takes 5.68 seconds for the last isolated drops to settle. The result is resolution-dependent across explicitly authored densities. All new games use 1× independent of quality. The cutter now frees 19 chips with 700 water particles. These are game settings, with no new wall or solver compensation.

@@ -1,6 +1,6 @@
 // One runner is 36 design pixels high. Change the actual nozzle and the
 // initial speed, keeping the solver's metre and player clock fixed.
-export const defaults={width:1,speed:7.5,drag:1.1,full:.55};
+export const defaults={width:1,speed:6.5,drag:.1,full:.9};
 export const original={width:3,speed:12,drag:0,full:3};
 export const controls=[
   ['width','Jet width',1,3,1,' px'],
@@ -33,6 +33,8 @@ export function panel(apply){
   const key='high-meadow-water-v1';
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+  // The previous panel saved even an untouched default on page load.
+  if(saved.width===1&&saved.speed===7.5&&saved.drag===1.1&&saved.full===.55)saved={};
   for(const [name,label,min,max,step,unit] of controls){
     const row=document.createElement('label');
     const input=document.createElement('input'),value=document.createElement('output');
