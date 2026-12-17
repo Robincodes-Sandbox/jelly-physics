@@ -48,6 +48,9 @@ export function camera(stage,layer){
     },
     aim([x,y]){
       const box=layer.getBoundingClientRect();
+      const displacement=getComputedStyle(stage).translate.split(' ').map(parseFloat);
+      x+=displacement[0]||0;
+      y+=displacement[1]||0;
       return [(x-box.left)*width/box.width,(box.bottom-y)*height/box.height];
     }
   };

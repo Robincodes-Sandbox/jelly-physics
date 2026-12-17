@@ -83,6 +83,8 @@ async function start(){
     drop.onclick=()=>{if(engine.block(122,55))drop.disabled=true};
   }
   engine.spawn(world.spawn);
+  window.addEventListener('blur',engine.cancel);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   panel(engine.configure);
   feelPanel(engine.tune);
   const quality=byId('quality');
@@ -105,14 +107,19 @@ async function start(){
     const ticks=Math.floor(owed/engine.tickMs);
     owed-=ticks*engine.tickMs;
     for(let i=0;i<ticks;i++){
-    const held=new Set([...keys,...touches.values()]);
-    const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
-    const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
+      const held=new Set([...keys,...touches.values()]);
+      const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
+      const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
+      const prior=engine.read().tick;
       player=engine.advance(1,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
         duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed},false);
       const flashes=engine.flashes();
       for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
-      weapons[slot-1].style.setProperty('--wait',Math.round((slot>=6?engine.kit.wait(engine.read().tick,slot):player[21])*100)+'%');
+      const [tick,active,,dx,dy]=engine.feedback();
+      if(engine.requested()===active&&tick!==prior)slot=active;
+      if(active!==slot)weapons.forEach((b,i)=>b.setAttribute('aria-pressed',i+1===active));
+      else if(!weapons[slot-1].matches('[aria-pressed=true]'))choose(slot);
+      weapons[active-1].style.setProperty('--wait',Math.round((active>=6?engine.kit.wait(tick,active):player[21])*100)+'%');
       pressed=jump=false;
       if(!(player[5]>0)){
         message.hidden=false;
@@ -121,7 +128,8 @@ async function start(){
         return;
       }
       byId('health').textContent=Math.ceil(player[5])+' HP';
-      cam.follow(player,engine.tickMs);
+      if(tick!==prior)cam.follow(player,engine.tickMs);
+      byId('stage').style.translate=reduce.matches?'none':dx*stage.clientHeight/144+'px '+dy*stage.clientHeight/144+'px';
       simulated+=engine.tickMs;
       await engine.completed();
     }

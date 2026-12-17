@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#495. Preserve grain spacing with a stable pixel and particle key. Open game/ for High Meadow.
+#494. Buffer weapon actions and drive hit feedback from blasts. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

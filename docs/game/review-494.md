@@ -25,3 +25,13 @@ The game and runner had separate early-jump queues. A UI toggle could never turn
 The 40 traces in feel.json contain tick, axis, press, hold, then the full runner binding state. A press five ticks off a ledge launches, six fails. Eight ticks early launches on landing, nine expires. Disabled, even one tick misses each window. The held jump lasts 40 ticks with two ticks of low acceleration at the apex. A 202 px fall deals 47.6 HP whether the voluntary cap is on or off. All 69 shelf approaches escaped, worst blocked run three ticks.
 
 Second route review against the same nine images leaves the art scores unchanged. All nine rooms in 2,297 ticks versus 2,321, full health on both legs, aim error at most 0.213 px. The six 48 px steps remained reachable. All existing pits are on the walking route, so keep hazards off the mandatory floor. Next test structure loss, bypasses and combat under pressure.
+
+## Combat and abuse review
+
+An expired swap could be treated as a new request every tick. Keep the last input distinct from the equipped slot until the next real change. A press against a blocked muzzle could also fire later when the player cleared it. Cancel a queued shot on obstruction, blur or death. Hits use actual blast events. Shake never changes aiming or the budget camera.
+
+Recheck with action.json and abuse.json. A pistol press four ticks early fires on readiness at tick 23, five early expires. Swapping three ticks before the end of recoil works with a three-tick window and fails with two. Alternating slots and pressing every tick yielded shots at 0, 20, 40, 60, 80. The rifle interval was seven. One degree of pitch was assisted, two left alone. The nearby blast at tick 31 held two ticks, retained a jump, then decayed from 1.5 px over nine running ticks. Both effects disappear when disabled.
+
+The 222 px wall defeated repeated jump presses. Peak feet reached y84.2 from y24. Turning away escaped. Straight down against the boots the launcher was obstructed and emitted nothing. The angled blast case covers a valid ground shot. A 475-particle stream pushed the runner from x82 to x89.4 and left room to escape. A 5,568-grain pile trapped the runner, reducing HP to 99.3 by tick 160, without teleporting. Lava caused ignition and death. Restart remains available even when buried. The initial storage-order correction gave byte-identical repeats. The refined placement rule in 13ef2ea5 kept all four burial comparisons identical.
+
+Run node tools/feel-check.mjs from the branch to start an ephemeral loopback server and replay headlessly. Supply individual names to select a subset. The browser requires WebGPU and the workspace Playwright installation. Exact traces go in target/feel-check.

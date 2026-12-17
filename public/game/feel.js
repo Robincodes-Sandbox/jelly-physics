@@ -9,6 +9,11 @@ export const controls={
   apex:['Apex hang',2,1,4,1,' ticks'],
   fall:['Fall limit',330,240,360,5,' px/s'],
   reach:['Catch a landing',3,1,4,1,' px'],
+  swap:['Queue weapon',4,1,8,1,' ticks'],
+  fire:['Queue shot',4,1,8,1,' ticks'],
+  level:['Level pistol',1.5,.5,3,.25,'°'],
+  stop:['Blast pause',2,1,4,1,' ticks'],
+  shake:['Blast shake',1.5,.25,3,.25,' px']
 };
 export const defaults=Object.fromEntries(Object.entries(controls).map(([k,d])=>[k,d[1]]));
 export const motion=s=>Float32Array.of(s.grace,s.buffer,s.tap,s.corner,s.descent,s.apex,s.fall,s.reach);

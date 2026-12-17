@@ -25,7 +25,7 @@ await once(server,'listening');
 try{
   const url='http://127.0.0.1:'+server.address().port+'/game/';
   const cases=process.argv.slice(2);
-  for(const name of cases.length?cases:['feel','jump','climb']){
+  for(const name of cases.length?cases:['feel','action','fire','abuse','climb']){
     const child=spawn(process.execPath,['tools/meadow-run.mjs',name,url,'target/feel-check'],{cwd,stdio:'inherit'});
     const [code]=await once(child,'exit');
     if(code!==0)throw Error('Failed '+name);

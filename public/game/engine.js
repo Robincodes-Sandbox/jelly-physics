@@ -2,7 +2,8 @@ import {defaults as initialFeel,motion} from './feel.js';
 import {camera} from './camera.js';
 import {ordnance} from './ordnance.js';
 import {nozzle,defaults} from './water.js';
-import {trigger,feedback} from './fire.js';
+import {actions} from './actions.js';
+import {feedback} from './fire.js';
 import {jumpInput} from './jump.js';
 import {lavaSpring} from './spring.js';
 import {ledgeSteering} from './ledge.js';
@@ -69,7 +70,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
       tune(feel);
-      pull=trigger();
+      pull=actions();
       steer=ledgeSteering(isBed);
       controlJump=jumpInput();
       v.runner_hose(ids.water);
@@ -84,6 +85,9 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     },
     block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
     flashes:()=>flashes,
+    cancel:()=>pull.cancel(),
+    requested:()=>pull.requested,
+    feedback:()=>[v.ticks(),pull.slot,pull.frozen,...pull.offset(feel)],
     kit,configure,policy,ids,copy:()=>v.copy(),
     // Do not keep feeding the GPU stale contacts on a slow frame.
     ready(){
@@ -95,7 +99,11 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot},present=true){
+      if(ticks!==1)throw Error("Submit one fixed tick at a time");
       flashes=[];
+      const command=pull.begin(v.ticks(),v.runner_state(),{jump,aim,fire,pressed,slot},feel);
+      if(!command)return v.runner_state();
+      ({jump,aim,slot}=command);
       v.sense();
       if(spring&&v.copy_tick()>lastStock){
         lastStock=v.copy_tick();
@@ -107,15 +115,24 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
         const [press,sustain]=controlJump(a,jump&&i===0,swim);
         v.runner_swim(sustain);
         const move=steer(a,axis,press);
-        const use=pull(slot,fire,pressed&&i===0);
+        const use=command.use;
         const shot=use&&slot<5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
         v.runner_input(move,press,duck,...aim,shot,Math.min(5,slot));
         v.step(0,0,false,false,0,0,0,0);
         const grip=v.runner_state();
+        if(!grip[20])pull.blocked();
         if(use&&slot===5)jet(grip,aim);
         const n=kit.shoot(v.ticks(),grip,slot,use);
         if(n&&(slot!==8||v.ticks()%6===0))flashes.push(slot,n);
         if(v.runner_events_ready())flashes.push(...effects.add(v.ticks(),v.take_runner_events_v1()));
+        if(flashes.length)pull.fired(v.ticks()-1);
+        if(v.has_explosive_fx()){
+          const fx=v.take_explosive_fx();
+          for(let j=0;j<fx.length;j+=6)if(fx[j]===1){
+            pull.blast(grip,fx[j+1],fx[j+2],feel);
+            effects.burst(v.ticks(),fx[j+1],fx[j+2]);
+          }
+        }
       }
       const a=v.runner_state();
       regionView.follow(a,1000/60);
@@ -135,7 +152,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
       drawFlight(ctx,v.runner_paths_v1(),v.runner_objects_v1(),v.runner_wakes_v1(),1,[0,height]);
       if(a[5]>0){
         drawHeld(ctx,a,1,[0,height]);
-        kit.draw(ctx,height,a,slot,v.ticks());
+        kit.draw(ctx,height,a,pull.slot??slot,v.ticks());
       }
       effects.draw(ctx,v.ticks(),height);
     }

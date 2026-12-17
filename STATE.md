@@ -1,3 +1,8 @@
+# #494 · Buffer weapon actions and drive hit feedback from blasts · 17 December
+
+Thirteen controls tested live. The four-tick pistol queue accepts four and rejects five. Recoil lock, slot mash, aim, two-tick stop, nine-tick shake, wall spam, blocked muzzle, burial, jet and fire all passed. Next finish pool checks and improve the central gallery.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Preserve grain spacing with a stable pixel and particle key · 17 December
 
 The fast sinking-disc regression is fixed at 1.570 m/s within 1.595 plus or minus 0.0715. All four 160-step burial traces agree with final hash 788443338. Full gate running in target/gate495c.log. Next finish controls, water and terrain.

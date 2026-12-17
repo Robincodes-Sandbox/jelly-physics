@@ -39,8 +39,15 @@ export function reportSound(){
 
 // Events are emitted by the shared projectile simulation, including ricochets.
 export function feedback(){
-  let sparks=[];
+  let sparks=[],dust=[];
   return {
+    burst(tick,x,y){
+      for(let i=0;i<36;i++){
+        const a=i*2.4,speed=.3+(i%5)*.34;
+        dust.push({tick,x,y,u:Math.cos(a)*speed,v:Math.sin(a)*speed+.5});
+      }
+      if(dust.length>216)dust.splice(0,dust.length-216);
+    },
     add(tick,events){
       const flashes=[];
       for(let i=0;i<events.length;i+=6){
@@ -55,6 +62,14 @@ export function feedback(){
       return flashes;
     },
     draw(g,now,h){
+      dust=dust.filter(d=>now-d.tick<24);
+      for(const d of dust){
+        const t=now-d.tick;
+        g.fillStyle=t<4?'#fff4b7':t<8?'#ff9b3d':'#c59a7a';
+        g.globalAlpha=(1-t/24)**2;
+        g.fillRect(Math.round(d.x+d.u*t),Math.round(h-d.y-d.v*t+.03*t*t),t<6?3:2,2);
+      }
+      g.globalAlpha=1;
       sparks=sparks.filter(s=>now-s.tick<(s.flash?3:7));
       for(const s of sparks){
         const age=now-s.tick;
