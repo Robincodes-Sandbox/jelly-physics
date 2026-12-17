@@ -76,6 +76,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | file | read when |
 |---|---|
 | `STATE.md` | start of every session |
+| `docs/game/DEVELOPMENT.md` | how game and sandbox work is developed and validated: measure first, established techniques, adversarial rounds, one simulation for every quality, the engine control API, camera comfort, the motion lab; before any game, camera, level or motion work |
 | `docs/BUDGET.md` | the frame budget: allocations, the latest reading, the changes; before adding any per-substep cost |
 | `docs/BRIEF.md` | the whole brief: vision, scope, why three attempts stalled, structure, physics by family with algorithms and pseudocode, couplings, rendering, interaction, verification, budgets, plan, questions |
 | `docs/reference/jelly-toy.png` | the creature look |
@@ -175,3 +176,6 @@ Go in `docs/learnings/<topic>.md`; add a one-line pointer here only for ones tha
   `docs/learnings/close-plane.md`). Hinterland is unrelated. Never propose it for the game. See `scratchpad.md`, "the game".
 - Cheats are welcome where they get away with it (Robin, 2026-11-05): cheat the mechanism when the outcome reads
   right and it is cheaper, labelled a game choice, mass exact and deterministic. engine-design 9.4.
+- Game development method (Robin, 17 Dec 2026, #489 to #500): measure every fault frame by frame before fixing,
+  established game techniques over invention, adversarial review rounds, quality changes the look only, and the camera
+  must stay within motion-comfort limits (it made him feel ill). `docs/game/DEVELOPMENT.md`.
