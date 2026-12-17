@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#489. Publish gameplay replays and regional budget evidence for review. Open game/ for High Meadow.
+#495. Separate simulation and presentation settings across both clients. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

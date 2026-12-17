@@ -1,3 +1,8 @@
+# #495 · Separate simulation and presentation settings across both clients · 17 December
+
+ADR 0170 traces density, thermal scaling, viewport sizing, asynchronous feedback, simulation clocks and camera policy at bc210587. Next capture failing preset checks before changing code, then verify matched steps and resume #494.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Publish gameplay replays and regional budget evidence for review · 17 December
 
 Ready for review on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ and inspect http://127.0.0.1:8796/b/feat-game-engine/review/ . No deployment or merge. All 37 links checked. Viewer, 22 Workshop cases, gameplay and parity checks passed. Gate 495 passed, 7 ignored. Follow-ups #492 cutter sample variation and #493 overload tail timing. No W-series work resumed.
