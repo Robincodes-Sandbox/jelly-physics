@@ -42,6 +42,7 @@ struct Count {
 const NO_TEMP: u32 = 0x7fc00000u;
 // A drawn shape's grain (shape.rs, ADR 0106) carries this in cu.y and its temperature in cu.x, NaN for the set one.
 const DEPTH_MARK: f32 = 2.0e38;
+const TRANSFER_MARK: f32 = 1.0e38;
 const DEPARTED: u32 = 0xffffffffu;
 const SHAPE_MARK: f32 = 3.0e38;
 const AMBIENT_C: f32 = 20.0;
@@ -73,7 +74,10 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
     // One placed in the ground or inside a rigid body would sit there at rest or be expelled across thin walls
     // (bug 25; moving vessels).
-    if (in_solid(p.x)) { return; }
+    // A reserved fragment already belonged to this pixel. If a moving body
+    // overtakes it, resolve the overlap in the same pass as existing grains.
+    let transfer = p.cu.y == TRANSFER_MARK;
+    if (in_solid(p.x) && (!transfer || in_ground(p.x))) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         let mat = mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
@@ -83,6 +87,7 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
         let u = u32(min(floor(clamp(bitcast<f32>(live._w), 0.0, 1.0) * mat._f.y * 8388608.0), room));
         let wet = select(0u, 0x01000000u | u, u > 0u);
         var q = p;
+        if (transfer) { q.cu.y = 0.0; }
         live.route[i] = 0u;
         if (p.cu.y == DEPTH_MARK) {
             q.cu.y = 0.0;

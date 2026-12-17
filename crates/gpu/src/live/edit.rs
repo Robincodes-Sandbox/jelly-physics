@@ -5,6 +5,9 @@ use super::Live;
 use super::look::terrain_at;
 use crate::Part;
 
+/// Only a reserved ground transfer can overlap a newly stamped body at admission (ADR 0169).
+const TRANSFER_MARK: f32 = 1.0e38;
+
 /// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.
 pub(crate) const ERASE_RECTS: usize = 1024;
 
@@ -383,7 +386,8 @@ impl Live {
         self.matter.freezable |= self.matter.taken.freezes(m);
         self.matter.viscous |= self.matter.taken.is_viscous(m);
         self.matter.heat.on |= self.matter.heat.spawns_hot(m);
-        self.placed.push(Part { x: [x * s, y * s], v: [vx, vy], m, d, ..Part::default() });
+        let cu = [0., if replacing { TRANSFER_MARK } else { 0. }];
+        self.placed.push(Part { x: [x * s, y * s], v: [vx, vy], cu, m, d, ..Part::default() });
         true
     }
 

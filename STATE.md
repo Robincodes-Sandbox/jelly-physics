@@ -1,3 +1,8 @@
+# #497 · Preserve ground fragments when a moving mask covers a cut · 17 December
+
+All 698 underfoot intervals reconcile. Shaft 1626 of 1626, widened cache exit 183 of 183. Both routes and 512 native round trips pass. Full native gate 495 passed, seven ignored. Seven game quality profiles match. Next recheck the committed viewer, publish the local HTML evidence and hand over.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #497 · Vary pit pacing and prove traversal after tread destruction · 17 December
 
 All 512 round trips held 100 HP, 10 to 19 jumps. Added a second secret, discovery cues and switchback landmarks. Timed 16 WebGPU starts and 1400 budget ticks. Five abuse escapes passed. Two cuts lose ten grains underfoot. Next verify the ADR 0169 transfer change against destruction-before.json and repeat the checks.

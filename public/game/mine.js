@@ -32,8 +32,10 @@ export function mine(cells,at,world){
   // The smooth ramp back to the hatch keeps the exit jump below 50 px.
   const [cx,cy]=world.branches[1].entrance;
   for(let x=cx-18;x<468;x++){
-    const roof=cy-6+Math.round(2*Math.sin(x/8));
-    const floor=cy-43-Math.min(10,Math.max(0,Math.floor((x-cx-19)/4)));
+    // Include headroom for spoil at the foot of the shaft. The terrace
+    // below still needs a full standing corridor under this floor.
+    const roof=cy-5+Math.round(Math.sin(x/8));
+    const floor=Math.max(250,cy-49-Math.min(6,Math.max(0,Math.floor((x-cx-19)/4))));
     for(let y=floor-9;y<cy;y++){
       if(y<floor)put(x,y,y===floor-3&&x>cx+32&&x%6?5:y<floor-2?3:4);
       else if(y<roof)put(x,y,0);

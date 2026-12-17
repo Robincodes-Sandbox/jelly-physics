@@ -58,6 +58,11 @@ export function check(result,assert){
   }
   for(const {rows:r} of Object.values(result))assert(r.every(a=>a[3]>0&&a[6]<=18000));
   const {slice,cache,bore,flood,blast}=result;
+  for(const r of [slice,cache,bore,blast])assert.equal(r.rows.at(-1)[6],r.loss);
+  // At this fence the public counter reflects the previous completed tick.
+  for(const {rows} of [cache,bore]){
+    for(let i=1;i<rows.length;i++)assert.equal(rows[i][6],rows[i-1][8],'underfoot transfer at '+i);
+  }
   assert.equal(slice.loss,150);
   assert(cache.rows.some(a=>a[1]>430&&a[2]<275)&&cache.rows.at(-1)[2]>316&&cache.rows.at(-1)[1]>354);
   assert(bore.cut>1200&&bore.rows.at(-1)[1]>100);
