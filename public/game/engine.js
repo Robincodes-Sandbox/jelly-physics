@@ -1,3 +1,4 @@
+import {jumpInput} from './jump.js';
 import {lavaSpring} from './spring.js';
 import {ledgeSteering} from './ledge.js';
 import init,{GpuView} from './gpu/jp_webgpu.js';
@@ -18,7 +19,7 @@ export async function connect(field,overlay,key){
     init:(...args)=>v.control_regions(...args),activity:(...args)=>v.control_activity(...args),
     read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
   });
-  let steer,spring,lastStock=-1;
+  let steer,controlJump,spring,lastStock=-1;
   const jet=(a,aim)=>{
     if(!a[20]||a[8]||a[5]<=0)return;
     const angle=Math.atan2(aim[1]-a[15],aim[0]-a[14]);
@@ -43,6 +44,7 @@ export async function connect(field,overlay,key){
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
       steer=ledgeSteering(isBed);
+      controlJump=jumpInput();
       v.runner_hose(ids.water);
       v.runner_hose_pressure(120000);
     },
@@ -63,11 +65,12 @@ export async function connect(field,overlay,key){
         lastStock=v.copy_tick();
         spring(v.copy());
       }
-      v.runner_swim(swim);
       for(let i=0;i<ticks;i++){
-        const press=jump&&i===0;
         policy.begin();
-        const a=v.runner_state(),move=steer(a,axis,press);
+        const a=v.runner_state();
+        const [press,sustain]=controlJump(a,jump&&i===0,swim);
+        v.runner_swim(sustain);
+        const move=steer(a,axis,press);
         const shot=fire&&slot!==5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
         v.runner_input(move,press,duck,...aim,shot,slot);
         if(fire&&slot===5)jet(a,aim);

@@ -1,3 +1,8 @@
+# #489 · Buffer landing presses and smooth intermediate jump releases · 17 December
+
+Tap 28 px, hold 60.2 px, landing press accepted 8 ticks early and expires by 10. All 69 shelf approaches passed. Gate 495 passed, 7 ignored. Next firing.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Budget regional emissions and reserve debris with a metered lava spring · 17 December
 
 Abuse p95 17.14 ms, 10899 peak and 144 fragments conserved. Spring 23.98 to 25.94 px for 120 seconds with no spill until steel impact. Play game/?pool. Workshop checks passed. Recheck the regional run at 3 by 3. Next jumps.

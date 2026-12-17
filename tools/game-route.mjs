@@ -25,19 +25,23 @@ try{
     const rest=survey(),atRest=e.read().tick;
 
     // Match the public Workshop runner directly on the same beds, tick for tick.
-    const {GpuView}=await import('../viewer/gpu/jp_webgpu.js');
+    const {GpuView,default:init}=await import('../viewer/gpu/jp_webgpu.js');
+    await init();
     const ref=await GpuView.create_sandbox(canvas(),width-2*wall,height-wall,.0375,.0375,65536);
     ref.game_world(width,height);
     ref.game_seed(seed);
     const id=Object.fromEntries(JSON.parse(ref.materials()).map(m=>[m.name,m.id]));
     anchor(w,{fill:(name,...r)=>ref.paint(id[name],...r)});
     ref.spawn_runner(w.spawn[0],w.spawn[1]+18);
+    // Compare identical inputs at the boundary with the shared runner.
+    const {jumpInput}=await import('./jump.js'),controls=jumpInput();
     const compare=120;
     for(let i=0;i<compare;i++){
       const axis=i<50?1:i<100?-1:0,jump=i===20,swim=i>=20&&i<33;
       ref.sense();
-      ref.runner_swim(swim);
-      ref.runner_input(axis,jump,false,...idle.aim,false,3);
+      const [edge,sustain]=controls(ref.runner_state(),jump,swim);
+      ref.runner_swim(sustain);
+      ref.runner_input(axis,edge,false,...idle.aim,false,3);
       ref.frame(1,0,0,false,false,0,0,0,0);
       const a=e.advance(1,{...idle,axis,jump,swim}),r=ref.runner_state();
       if([0,1,2,3,5,8,9,10].some(k=>a[k]!==r[k]))throw Error('Runner mismatch at '+i);
