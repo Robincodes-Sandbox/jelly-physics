@@ -100,6 +100,18 @@ fn pixel(x: vec2<f32>) -> vec2<i32> {
     return clamp(p, vec2<i32>(0), vec2<i32>(2 * i32(P.nx) - 1, 2 * i32(P.ny) - 1));
 }
 
+// Optional control grid in world pixels. Retain the normal stillness, neighbour
+// and wake tests at all strides. Never freeze an active flow at a region edge.
+fn activity(px: vec2<f32>) -> u32 {
+    let n = atomicLoad(&mode[19]);
+    if (n == 0u) { return 1u; }
+    let size = vec2<u32>(atomicLoad(&mode[16]), atomicLoad(&mode[17]));
+    let rc = vec2<u32>(max(px, vec2<f32>(0.0))) / max(size, vec2<u32>(1u));
+    let i = rc.y * atomicLoad(&mode[18]) + rc.x;
+    if (i >= n) { return 1u; }
+    return clamp(atomicLoad(&mode[24u+i]),1u,4u);
+}
+
 @compute @workgroup_size(256)
 fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -159,14 +171,27 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     var word = select(p.m & ~SETTLING, p.m & 0x0fffffffu, asleep);
     // Settle mode (ADR 0116): past the full window since its region was disturbed, its velocity and affine parts are
     // damped by a factor that ramps to the full rate's, which takes nothing from the mass or the positions.
-    let full = atomicLoad(&mode[M_FULL]);
+    var full = atomicLoad(&mode[M_FULL]);
+    var decay = 1.0;
+    if (atomicLoad(&mode[19]) != 0u) {
+        let stride = activity(p.x / P.s);
+        if ((p.m & 65535u) == atomicLoad(&mode[20])) {
+            decay = bitcast<f32>(atomicLoad(&mode[21]));
+            let custom = atomicLoad(&mode[22]);
+            if (custom > 0u) { full = custom; }
+        }
+        if (full != NONE) { full = max(1u,full / stride); }
+    }
     if (age >= full) {
         let ramp = clamp(f32(age - full + 1u) / f32(max(atomicLoad(&mode[M_RAMP]), 1u)), 0.0, 1.0);
         let f = pow(clamp(bitcast<f32>(atomicLoad(&mode[M_DAMP])), 1e-3, 1.0), ramp);
-        parts[k].v = p.v * f;
-        parts[k].cu = p.cu * f;
-        parts[k].cv = p.cv * f;
+        decay *= f;
         word = word | SETTLING;
+    }
+    if (decay != 1.0) {
+        parts[k].v = p.v * decay;
+        parts[k].cu = p.cu * decay;
+        parts[k].cv = p.cv * decay;
     }
     if (word != p.m) { parts[k].m = word; }
     let v = clamp(select(vec2<f32>(0.0), p.v / P.s, v2 <= bitcast<f32>(cfg.b)), vec2<f32>(-VCAP), vec2<f32>(VCAP));
@@ -246,6 +271,8 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
     let struck = hit(rx, ry);
     if (struck) { nage = 0u; }
     atomicStore(&reg[r + NAGE], nage);
+    let world_px = vec2<f32>(P.ox,P.oy)/P.s + vec2<f32>(f32(rx*RP),f32(ry*RP));
+    let wait_ticks = max(1u,cfg.c / activity(world_px));
     let still_now = still_at(r);
     var next = asleep_at(r);
     if (next) {
@@ -259,13 +286,13 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (!asleep_at(o) && atomicLoad(&reg[o + POP]) > 0u && !still_at(o)) { next = false; }
             }
         }
-    } else if (still_now && atomicLoad(&reg[r + RUN]) + 1u >= cfg.c && !struck && !unsupported(rx, ry)) {
+    } else if (still_now && atomicLoad(&reg[r + RUN]) + 1u >= wait_ticks && !struck && !unsupported(rx, ry)) {
         next = true;
         for (var dy = -1; dy <= 1; dy++) {
             for (var dx = -1; dx <= 1; dx++) {
                 if ((dx == 0 && dy == 0) || !inside(rx + dx, ry + dy)) { continue; }
                 let o = at(rx + dx, ry + dy);
-                let ok = asleep_at(o) || atomicLoad(&reg[o + POP]) == 0u || atomicLoad(&reg[o + RUN]) + 1u >= cfg.c;
+                let ok = asleep_at(o) || atomicLoad(&reg[o + POP]) == 0u || atomicLoad(&reg[o + RUN]) + 1u >= wait_ticks;
                 next = next && ok;
             }
         }

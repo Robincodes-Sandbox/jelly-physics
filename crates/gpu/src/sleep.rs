@@ -12,7 +12,8 @@ const RW: u32 = 12;
 const REGION_CELLS: u32 = 4;
 pub(crate) const WAKE_RECTS: usize = 64;
 /// The settle mode buffer's words (sleep.wgsl `mode`): eight of parameters, then the summary, padded.
-const MODE_WORDS: usize = 16;
+// The summary stays at 8..16. Optional regional controls occupy 16..88.
+pub(crate) const MODE_WORDS: usize = 24 + 64;
 const PARAM_WORDS: usize = 8;
 /// The summary's offset in the buffer and its bytes: what the live view's readback copies.
 pub(crate) const SUMMARY_AT: u64 = 4 * PARAM_WORDS as u64;

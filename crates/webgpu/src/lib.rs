@@ -15,6 +15,7 @@ mod artillery;
 mod boundary;
 mod carried;
 mod character;
+mod controls;
 mod entities;
 mod explosives;
 mod figure_world;
@@ -93,6 +94,7 @@ pub struct GpuView {
     /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
     vessels: vessels::Vessels,
     growth: growth::Growth,
+    controls: Option<controls::Controls>,
     /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
     snapshot_prefix: Option<Vec<u8>>,
     snapshot_extensions: Vec<u8>,
@@ -432,6 +434,7 @@ impl GpuView {
             explosives,
             vessels,
             growth: Default::default(),
+            controls: None,
             snapshot_prefix: None,
             snapshot_extensions: Vec::new(),
         })
@@ -683,6 +686,9 @@ impl GpuView {
             self.live.light(x, y, w);
         }
         self.emit_held();
+        if self.controls.is_some() && !self.live.hold_matter {
+            self.step_ports();
+        }
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;
         self.place_held();
@@ -694,6 +700,9 @@ impl GpuView {
     }
 
     pub fn reset(&mut self) {
+        if self.controls.is_some() {
+            self.control_regions(0, 0, 0);
+        }
         self.clear_growth();
         self.clear_gelatin();
         self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);

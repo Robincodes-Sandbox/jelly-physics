@@ -1,3 +1,8 @@
+# #491 · Add regional sleep, metered ports and admission controls to WebGPU · 17 December
+
+The unchanged sandbox and opt-in build with defaults matched all six particle hashes. P95 intervals 9.355 and 9.190 ms. Viewer smoke passed. Full gate in target/gate491.log. Next connect game budgets, lava and destruction.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Specify opt-in regional physics controls before implementation · 17 December
 
 ADR 0169 defines region activity, caps, ports, wake behaviour, destructive reserves and parity tests. Next implement controls and prove the default sandbox path.

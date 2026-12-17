@@ -191,7 +191,17 @@ impl Live {
     /// As `take_particles`, plus each particle's `(enthalpy_h, wet_w)` when the copy was requested via `request_pore`.
     #[allow(clippy::type_complexity, reason = "label, positions/velocities, material tags, and optional heat states")]
     pub fn take_particles_with_state(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>, Option<Vec<(f32, u32)>>)> {
+        self.take_particles_observed(None)
+    }
+
+    /// As take_particles_with_state, optionally exposing the matching sleep bits.
+    #[allow(clippy::type_complexity, reason = "same columns as take_particles_with_state")]
+    pub fn take_particles_observed(&mut self, asleep: Option<&mut Vec<bool>>) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>, Option<Vec<(f32, u32)>>)> {
         let (label, parts, states) = self.take_parts()?;
+        if let Some(bits) = asleep {
+            bits.clear();
+            bits.extend(parts.iter().map(|p| p.m & 0x8000_0000 != 0));
+        }
         let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
         let materials = parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>();
         let st = states.map(|v| v.into_iter().map(|s| (s.h, s.w)).collect());

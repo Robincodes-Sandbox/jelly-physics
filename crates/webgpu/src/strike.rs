@@ -316,7 +316,7 @@ impl GpuView {
         if self.snapshot_prefix.is_some() {
             return;
         }
-        if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {
+        if let Some((tick, parts, materials, states)) = self.live.take_particles_observed(self.controls.as_mut().map(|c| &mut c.asleep)) {
             let s = self.sim.settings.pixel_size_m;
             if self.reset_at > 0 && tick <= self.reset_at {
                 return;
@@ -334,6 +334,9 @@ impl GpuView {
                 if x >= 0 && y >= 0 && x < g.w && y < g.h {
                     g.loose[(y * g.w + x) as usize] = m;
                 }
+            }
+            if let Some(c) = &mut self.controls {
+                c.observe(tick, &g.copy);
             }
             self.finish_plant_request(tick);
         }

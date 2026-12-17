@@ -12,6 +12,29 @@ use std::collections::BTreeMap;
 const REGION_PX: f32 = 8.0;
 
 impl Live {
+    /// World-pixel region dimensions, columns, and activity strides. Empty restores the reference.
+    pub fn activity_grid(&self, width: u32, height: u32, cols: u32, strides: &[u32]) {
+        let mut w = [0u32; crate::sleep::MODE_WORDS - 16];
+        if !strides.is_empty() && strides.len() <= 64 && width > 0 && height > 0 && cols > 0 {
+            w[..4].copy_from_slice(&[width, height, cols, strides.len() as u32]);
+            w[8..8 + strides.len()].copy_from_slice(strides);
+        }
+        let q = &self.matter.gpu.queue;
+        let mode = &self.matter.sleep.mode;
+        q.write_buffer(mode, 64, bytemuck::cast_slice(&w[..4]));
+        if strides.is_empty() {
+            q.write_buffer(mode, 80, bytemuck::cast_slice(&w[4..8]));
+        }
+        q.write_buffer(mode, 96, bytemuck::cast_slice(&w[8..]));
+    }
+
+    /// Extra drag on one material per second. Zero full-window ticks uses the normal settle window.
+    pub fn motion_response(&self, material: u16, drag: f32, full_ticks: u32) {
+        let factor = (-drag.clamp(0., 30.) / self.matter.sleep.tick_hz as f32).exp();
+        let w = [u32::from(material), factor.to_bits(), full_ticks];
+        self.matter.gpu.queue.write_buffer(&self.matter.sleep.mode, 80, bytemuck::cast_slice(&w));
+    }
+
     /// Settle mode's summary as the last readback left it: regions on the full sim, settling, asleep, and ages.
     pub fn settle_reading(&self) -> SettleReading {
         self.matter.sleep.last
