@@ -100,7 +100,7 @@ idle, load and cadence cases and `node tools/settling-lab/check.mjs --strict` fo
 [ADR 0175](../adr/0175-erase-before-motion.md) distinguishes an edit at the start of a tick from a drain at its end.
 [ADR 0176](../adr/0176-heap-flanks.md) separates exterior flanks from interior hollows. Preserve the original fit and the 28–38° band.
 [ADR 0177](../adr/0177-viscous-wake.md) proposes testing thermal wake thresholds against both liquid levelling and creep.
-The settling check currently exposes #501 and #504. Keep the archived #503 shelf test beside its corrected run.
+The settling check still exposes #504. Keep the direct spout (#507) in `node tools/settling-lab/repose-check.mjs --strict`. Keep the archived #503 shelf test beside its corrected run.
 For the game, check vertical motion and projectile interpolation as well as horizontal walking. Check the actual
 sprite alpha against the projected feet, including startup. `node tools/meadow-run.mjs composition` exercises
 fractional viewport sizes, reduced motion from the OS and the in-game switch. The fixed and rendered camera

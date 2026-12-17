@@ -3,7 +3,7 @@ const series={
   kinetic:['Kinetic energy','J'],rms:['RMS speed','m/s'],asleep:['Sleeping','%'],
   settled:['Viewer settled','0/1'],residual:['Residual energy','% peak'],
   spread:['Max surface spread','px'],levelCreep:['Strip drift in 1 s','px'],
-  angle:['Formed flanks','°'],drift:['Centroid drift in 1 s','px'],
+  angle:['Formed flanks','°'],anglePeakSplit:['Original peak split','°'],drift:['Centroid drift in 1 s','px'],
   churn:['Changed occupancy','fraction'],shimmer:['Changed RGBA','px'],
   mass:['Particle mass','kg'],n:['Stock','particles'],depth:['Left in depth','particles'],
   balance:['Missing in closed system','particles'],requests:['Drain requests',''],

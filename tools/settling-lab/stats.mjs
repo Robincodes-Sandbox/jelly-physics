@@ -1,18 +1,28 @@
-// Same fit as crates/harness/src/measures.rs flank_angles. Unformed slopes
-// are omitted so the falling stream does not masquerade as a steep heap.
-function repose(h){
-  const peak=Math.max(...h),centre=h.indexOf(peak);
-  if(peak<4)return;
-  function angle(a){
+// ADR 0176. A single pile may have a pitted crown. The exterior faces
+// stop on opposite sides of it. Keep the original peak split for comparison.
+export function repose(h){
+  const peak=Math.max(...h);
+  if(peak<4)return {};
+  function angle(lo,hi){
     let n=0,x=0,y=0,xx=0,xy=0;
-    a.forEach((p,i)=>{
-      if(p<.15*peak||p>.85*peak)return;
+    for(let i=lo;i<hi;i++){
+      const p=h[i];
+      if(p<.15*peak||p>.85*peak)continue;
       n++; x+=i; y+=p; xx+=i*i; xy+=p*i;
-    });
+    }
     return n<3?NaN:Math.atan(Math.abs((n*xy-x*y)/(n*xx-x*x)))*180/Math.PI;
   }
-  const a=(angle(h.slice(0,centre))+angle(h.slice(centre)))/2;
-  if(Number.isFinite(a))return a;
+  const centre=h.indexOf(peak),crown=v=>v>.85*peak;
+  const left=angle(0,h.findIndex(crown)),right=angle(h.findLastIndex(crown)+1,h.length);
+  const before=(angle(0,centre)+angle(centre,h.length))/2;
+  const reading={};
+  if(Number.isFinite(before))reading.anglePeakSplit=round(before);
+  if(Number.isFinite(left+right)){
+    reading.left=round(left);
+    reading.right=round(right);
+    reading.angle=round((left+right)/2);
+  }
+  return reading;
 }
 const round=x=>+x.toFixed(7);
 export function measure(p,kg,{s,width,height,wall,key},prior){
@@ -51,8 +61,7 @@ export function measure(p,kg,{s,width,height,wall,key},prior){
     x:total?round(xSum/total):0,y:total?round(ySum/total):0,
     churn:n?round(changed/(2*n)):0};
   if(key==='sand'||key==='collapse'){
-    const angle=repose(resting);
-    if(angle!==undefined)result.angle=round(angle);
+    Object.assign(result,repose(resting));
   }
   if(key==='water'||key==='lava'){
     // Four-pixel strips. Include vacant strips in the spread.

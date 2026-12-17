@@ -19,6 +19,10 @@ for(const file of list){
   assert.deepEqual(data,rebuilt,'Chart or check does not match samples');
   assert(frames.length>=fps*8);
   for(const [i,a] of frames.entries()){
+    if(!archived&&(key==='sand'||key==='collapse')&&a.angle!=null){
+      assert(Math.abs(a.angle-(a.left+a.right)/2)<1e-6);
+      assert(Number.isFinite(a.anglePeakSplit));
+    }
     assert.equal(a.steps,hz/fps);
     assert.equal(a.tick,(i+1)*a.steps);
     assert.equal(a.time,+(1000*a.tick/hz).toFixed(4));

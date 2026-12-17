@@ -1,3 +1,8 @@
+# #501 · Fit sand slopes from the toes and keep the original peak split for comparison · 17 December
+
+All 300 matched sand and shelf frames unchanged. Outer faces give 32.83 and 28.52 degrees within the original limits. Slow direct spout remains a separate 24.67 degree miss under #507. Next lava, camera and combined gate.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #504 · Define a thermal wake experiment for resting viscous liquids · 17 December
 
 The no-draw native control confirms the lava defect. Disabling expansion only for diagnosis reduced drift from 1.016 to 0.194 px. ADR 0177 proposes a general wake estimate. Next test the actual pool with the original physical thresholds.

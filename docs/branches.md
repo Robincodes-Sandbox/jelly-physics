@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#504. Define a thermal wake experiment for resting viscous liquids. Open game/ for High Meadow.
+#501. Fit sand slopes from the toes and keep the original peak split for comparison. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 
