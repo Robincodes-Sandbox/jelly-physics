@@ -1,3 +1,8 @@
+# #491 · Replay two minutes of metered lava in the full game world · 17 December
+
+Full-size replay after warmup held the surface between 23.94 and 25.89 px, with no spill until steel displacement pushed 159 particles across. First and last p95 intervals 16.65 and 16.725 ms. Readback age at most three ticks. Next finish input checks and review page.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Form outcrops, pebbles and rooted grass from destructible ground · 17 December
 
 Seed 487 has 115285 anchored cells and zero loose particles for 600 ticks. A grenade freed 152 cells and produced 152 particles. Real keyboard replay reached the summit and the round trip crossed all nine rooms in 2321 ticks. Peak aim error 0.211 px. Final abuse p95 25.03 ms at peak stock 8200. Next finish the full-size spring replay and browser receipt.
