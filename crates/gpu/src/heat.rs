@@ -256,8 +256,11 @@ impl Heat {
             mats[k + 1][..16].copy_from_slice(&row);
             mats[k + 1][16..24].copy_from_slice(&salt);
             mats[k + 1][24] = eff(m);
-            // Compaction dense limit ln(j_min) (< 0 for compactable grains, 0 otherwise), read by pour.wgsl shock compaction.
-            mats[k + 1][27] = m.compaction().map_or(0.0, |c| c.j_min.ln());
+            // Negative for compactable grains (pour.wgsl), positive for a liquid's relative thermal wake step.
+            // ADR 0177. Balance buoyancy with viscous stress over one sleep region.
+            let span = settings.settle.tile_px as f32 * s;
+            let wake = m.viscosity_pa_s * settings.settle.still_px_s * s / (taken.rho_ref * settings.gravity_m_s2 * span * span).max(1e-12);
+            mats[k + 1][27] = m.compaction().map_or(wake, |c| c.j_min.ln());
             h0[k + 1] = h;
         }
         // A pore grain's porosity and its water's density over the reference (pore.rs `rows`), for pour.wgsl to spawn it

@@ -502,7 +502,10 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // then the particle wakes, so a sleeping pool warmed from below turns over.
     if (m.beta > 0.0) {
         d = (1.0 + d) * (1.0 - m.beta * (temp(m, h) - temp(m, m.h0))) - 1.0;
-        if (abs(d - parts[k].d) > D_STEP) {
+        // ADR 0177. Measure against the last density actually used. Tiny thermal
+        // changes accumulate at rest, and active flow always uses the ordinary step.
+        let threshold = select(D_STEP, max(D_STEP, m._p2), (parts[k].m & 0x80000000u) != 0u);
+        if (abs(d - parts[k].d) > threshold) {
             parts[k].d = d;
             parts[k].m = parts[k].m & 0x0fffffffu;
         }

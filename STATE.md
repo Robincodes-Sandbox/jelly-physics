@@ -1,3 +1,8 @@
+# #504 · Accumulate tiny thermal changes before waking resting viscous liquid · 17 December
+
+Lava strip drift 1.414 to 0.191 px, settles at three seconds, reopens on source restart. Combined #502 and #504 replays match all 26180 samples. Five current sandbox settling tests pass. Separate slow spout #507 remains below range. Next complete motion replay and native gate.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #501 · Fit sand slopes from the toes and keep the original peak split for comparison · 17 December
 
 All 300 matched sand and shelf frames unchanged. Outer faces give 32.83 and 28.52 degrees within the original limits. Slow direct spout remains a separate 24.67 degree miss under #507. Next lava, camera and combined gate.

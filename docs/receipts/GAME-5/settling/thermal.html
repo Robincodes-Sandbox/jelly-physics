@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jelly Physics · Thermal wake</title><link rel="stylesheet" href="../style.css">
+<style>canvas{margin:16px 0}#numbers{overflow:auto}p{max-width:80ch}th,td{text-align:right}td:first-child,th:first-child{text-align:left}</style>
+<header><div><small>JELLY PHYSICS / 05</small><h1>Cooling lava</h1></div><nav>
+<a href="../#lava-before.json">Before</a><a href="../#lava.json">After</a><a href="thermal.json">Native readings</a>
+</nav></header>
+<p>The same 64 px basin receives a stream while a drain removes lava for three seconds. After closure, the pool keeps cooling. The original solver kept waking the thick liquid with tiny changes in density.</p>
+<h2>Browser replay</h2>
+<p><em>Before</em> and <b>after</b> the thermal wake change. The charts begin when both ports close. Surface heights come from particle positions. Glow and lapping stay out of the measurement.</p>
+<div id="plots"></div>
+<h2>Which part matters?</h2>
+<p>Each Metal run changes one condition. Choose the comparison to see it beside the original. Readings are at one-second intervals, so short spikes between samples appear only in the browser traces above.</p>
+<label>Compare <select id="control"></select></label><div id="comparison"></div>
+<div id="numbers"></div>
+<p>The thermal multiplier is 25× in the browser. The 1× control tests the underlying heat rate. Basalt forms as the pool cools. Count can differ while a port is open, since a drain removes only what occupies that position. Each native run retained all particles after closure. The controls use native placement, so compare each run with the native original.</p>
+<script type="module">
+const load=async file=>(await fetch(file)).json()
+const [a,b,d]=await Promise.all(['lava-before.json','lava.json','thermal.json'].map(load))
+const $=id=>document.getElementById(id)
+function plot(root,label,series){
+ const canvas=document.createElement('canvas');canvas.width=1100;canvas.height=175;$(root).append(canvas)
+ const g=canvas.getContext('2d'), hi=Math.max(...series.flat().map(([t,y])=>y))||1
+ g.fillStyle='#ccd6ea';g.font='18px monospace';g.fillText(label,85,20)
+ for(let t=3;t<=11;t++){const x=85+(t-3)*121;g.fillStyle='#39475e';g.fillRect(x,29,1,116);g.fillStyle='#a2b5d0';g.fillText(t+'s',x-10,167)}
+ g.fillText(hi.toFixed(2),4,43);g.fillText('0',45,143)
+ series.forEach((row,i)=>{g.strokeStyle=i?'#7ce2cf':'#ffad75';g.lineWidth=2.4;g.beginPath();for(const [t,y] of row)g.lineTo(85+(t-3)*121,144-113*y/hi);g.stroke()})
+}
+for(const [key,title] of [['spread','Strip range · px'],['rms','RMS speed · m/s'],['asleep','Asleep · %']])
+ plot('plots',title,[a,b].map(v=>v.frames.filter(f=>f.tick>=180).map(f=>[f.tick/60,f[key]])))
+const labels={ports:'Original',updated:'Thermal wake',still:'No ports',native:'1× thermal rate','no-expansion':'No expansion','fixed-viscosity':'Fixed viscosity',thin:'Thin liquid'}
+const table=document.createElement('table')
+table.innerHTML='<tr><th>Metal at 11 s</th><th>Count</th><th>Spread px</th><th>Asleep</th><th>Basalt</th></tr>'
+for(const [id,name] of Object.entries(labels)){
+ if(id!=='ports')$('control').add(new Option(name,id))
+ const last=d.runs[id].at(-1)
+ const row=table.insertRow()
+ for(const v of [name,last[1],last[2].toFixed(3),(100*last[4]).toFixed(1)+'%',last[9]])row.insertCell().textContent=v
+}
+$('numbers').append(table)
+function update(){
+ $('comparison').replaceChildren()
+ for(const [key,title] of [[2,'Spread · px'],[9,'Basalt particles']])
+  plot('comparison',title,['ports',$('control').value].map(id=>d.runs[id].filter(r=>r[0]>=180).map(r=>[r[0]/60,r[key]])))
+}
+$('control').onchange=update;update()
+</script></html>

@@ -9,7 +9,7 @@ import {judge} from './judge.mjs';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const dest=process.env.SETTLING_OUT||root+'docs/receipts/GAME-5/settling';
-const archive='collapse-before.json';
+const archives=['collapse-before.json','lava-before.json'];
 const all=['sand','water','lava','collapse','explosion'];
 const cases=process.argv.length>2?process.argv.slice(2):all;
 assert(cases.every(c=>all.includes(c)));
@@ -62,7 +62,7 @@ try{
   }
   if(cases===all){
     const index=all.map(key=>key+'.json');
-    if(existsSync(dest+'/'+archive))index.push(archive);
+    for(const archive of archives)if(existsSync(dest+'/'+archive))index.push(archive);
     await writeFile(dest+'/index.json',JSON.stringify(index)+'\n');
   }
   if(failed.length){console.error('WRONG',failed);process.exitCode=1}

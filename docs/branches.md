@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#501. Fit sand slopes from the toes and keep the original peak split for comparison. Open game/ for High Meadow.
+#504. Accumulate tiny thermal changes before waking resting viscous liquid. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

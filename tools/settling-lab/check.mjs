@@ -6,12 +6,13 @@ import {judge} from './judge.mjs';
 const dest=process.env.SETTLING_OUT||fileURLToPath(new URL('../../docs/receipts/GAME-5/settling',import.meta.url));
 const json=async path=>JSON.parse(await readFile(dest+'/'+path));
 const list=await json('index.json');
-assert.deepEqual(list.filter(k=>k!=='collapse-before.json'),['sand.json','water.json','lava.json','collapse.json','explosion.json']);
+const archives=['collapse-before.json','lava-before.json'];
+assert.deepEqual(list.filter(k=>!archives.includes(k)),['sand.json','water.json','lava.json','collapse.json','explosion.json']);
 let total=0,failed=0;
 for(const file of list){
   const data=await json(file);
   const {frames,width,height,hz,fps,key}=data;
-  const archived=file==='collapse-before.json';
+  const archived=archives.includes(file);
   assert.equal(file,key+(archived?'-before':'')+'.json');
   assert.equal(data.version,1);
   assert.equal(data.sha256.length,64);
@@ -43,6 +44,13 @@ for(const file of list){
   const wrong=data.metrics.filter(m=>!m.pass);
   total+=frames.length;
   if(!archived)failed+=wrong.length;
+  if(key==='lava'){
+    const shut=frames.find(a=>a.tick===data.end);
+    assert.equal(shut.emitted,90);
+    assert.equal(shut.requests,90);
+    assert(frames.filter(a=>a.tick>=data.end).every(a=>a.n===shut.n));
+    if(archived)assert(wrong.some(m=>m.name==='Last second strip drift (px)'));
+  }
   if(key==='collapse'){
     const [{previous,tick,count,overlap}]=data.events;
     assert.deepEqual([previous,tick,count,overlap],[59,60,704,0]);
