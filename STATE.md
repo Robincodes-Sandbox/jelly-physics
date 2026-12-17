@@ -1,3 +1,10 @@
+# #489 · Gameplay review plan · 17 December
+
+See docs/game/gameplay-review-1.md. #488 covers the same note.
+Only fix seed 487's floating shelf snag now. Record on 5a12f575
+before changing the game. Defer all other work until 21 December.
+ADR 0168 applies. No sandbox changes, deployment or W rounds.
+
 # #487 · First playable slice verified · 17 December 2026
 
 Stop here for Robin. feat/game-engine, game code b6a0492a, links
