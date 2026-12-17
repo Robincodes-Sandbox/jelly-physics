@@ -24,3 +24,4 @@ aside{display:none}
   main{width:min(100vw,calc((100dvh - 100px)*16/9));min-width:0}
   header,footer{display:none}
 }
+nav button[aria-pressed=true]{background:linear-gradient(to left,#d49556 var(--wait,0%),#ffd491 var(--wait,0%))}

@@ -1,3 +1,4 @@
+import {trigger,feedback} from './fire.js';
 import {jumpInput} from './jump.js';
 import {lavaSpring} from './spring.js';
 import {ledgeSteering} from './ledge.js';
@@ -19,6 +20,8 @@ export async function connect(field,overlay,key){
     init:(...args)=>v.control_regions(...args),activity:(...args)=>v.control_activity(...args),
     read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
   });
+  const effects=feedback();
+  let flashes=[],pull;
   let steer,controlJump,spring,lastStock=-1;
   const jet=(a,aim)=>{
     if(!a[20]||a[8]||a[5]<=0)return;
@@ -43,6 +46,7 @@ export async function connect(field,overlay,key){
     matches:(name,x,y)=>v.material_at(x,y)===ids[name],
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
+      pull=trigger();
       steer=ledgeSteering(isBed);
       controlJump=jumpInput();
       v.runner_hose(ids.water);
@@ -56,10 +60,12 @@ export async function connect(field,overlay,key){
       spring=lavaSpring((...args)=>v.control_port(...args),ids.lava,{x,y,crust:ids.basalt});
     },
     block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
+    flashes:()=>flashes,
     policy,ids,copy:()=>v.copy(),
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
-    advance(ticks,{axis,jump,swim,duck,aim,fire,slot}){
+    advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot}){
+      flashes=[];
       v.sense();
       if(spring&&v.copy_tick()>lastStock){
         lastStock=v.copy_tick();
@@ -71,10 +77,12 @@ export async function connect(field,overlay,key){
         const [press,sustain]=controlJump(a,jump&&i===0,swim);
         v.runner_swim(sustain);
         const move=steer(a,axis,press);
-        const shot=fire&&slot!==5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
+        const use=pull(slot,fire,pressed&&i===0);
+        const shot=use&&slot!==5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
         v.runner_input(move,press,duck,...aim,shot,slot);
-        if(fire&&slot===5)jet(a,aim);
+        if(use&&slot===5)jet(a,aim);
         v.step(0,0,false,false,0,0,0,0);
+        if(v.runner_events_ready())flashes.push(...effects.add(v.ticks(),v.take_runner_events_v1()));
       }
       v.present();
       if(v.failed())throw Error('Physics stopped');
@@ -82,6 +90,7 @@ export async function connect(field,overlay,key){
       ctx.clearRect(0,0,width,height);
       drawFlight(ctx,v.runner_paths_v1(),v.runner_objects_v1(),v.runner_wakes_v1(),1,[0,height]);
       if(a[5]>0)drawHeld(ctx,a,1,[0,height]);
+      effects.draw(ctx,v.ticks(),height);
       return a;
     }
   };

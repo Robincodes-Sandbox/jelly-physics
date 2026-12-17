@@ -1,3 +1,8 @@
+# #489 · Make sidearms fire once per press and cue actual muzzle events · 17 December
+
+Single holds now produce 1, 1 and 1 shots instead of 5, 2 and 2. Rifle fires 15. Mid-press swaps stay quiet and original grenade cut still releases 168 cells. Next camera.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Buffer landing presses and smooth intermediate jump releases · 17 December
 
 Tap 28 px, hold 60.2 px, landing press accepted 8 ticks early and expires by 10. All 69 shelf approaches passed. Gate 495 passed, 7 ignored. Next firing.

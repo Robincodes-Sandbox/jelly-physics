@@ -1,3 +1,4 @@
+import {reportSound} from './fire.js';
 import {caverns} from './caverns.js';
 import {generate,width,height,seed} from './world.js';
 import {connect} from './engine.js';
@@ -7,10 +8,12 @@ import {stream} from './stream.js';
 
 const byId=id=>document.getElementById(id);
 const stage=byId('stage'),message=byId('message');
+const sound=reportSound();
 const keys=new Set(),touches=new Map();
 let pointer,trigger=null,pressed=false,jump=false,slot=3;
 const weapons=[...document.querySelectorAll('nav button')];
 function choose(n){
+  if(n!==slot)pressed=false;
   slot=n;
   weapons.forEach((b,i)=>b.setAttribute('aria-pressed',i+1===slot));
 }
@@ -39,6 +42,7 @@ for(const b of document.querySelectorAll('[data-key]')){
 function point(e){pointer=[e.clientX,e.clientY]}
 stage.onpointerdown=e=>{
   if(e.button!==0||trigger!==null)return;
+  sound.unlock();
   stage.setPointerCapture(e.pointerId);
   trigger=e.pointerId;
   point(e);
@@ -91,8 +95,11 @@ async function start(){
     const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
     const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
     if(ticks){
-      player=engine.advance(ticks,{axis,aim,jump,slot,swim:[...held].some(jumping),
+      player=engine.advance(ticks,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
         duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed});
+      const flashes=engine.flashes();
+      for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
+      weapons[slot-1].style.setProperty('--wait',Math.round(player[21]*100)+'%');
       pressed=jump=false;
       if(!(player[5]>0)){
         message.hidden=false;
