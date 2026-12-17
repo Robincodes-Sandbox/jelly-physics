@@ -1,3 +1,8 @@
+# #495 · Check actual browser clocks and specify opt-in movement controls · 17 December
+
+Six real client loops at 30, 60 and 144 Hz each advanced exactly 60 ticks. Sandbox hash 68463f7d4a0bb04f, player and camera equal. ADR 0171 defines optional runner profile and input boundaries. Next implement and retest.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #492 · Replay the cutter with the production feedback fence · 17 December
 
 Two independent 210-step runs per weapon have byte-identical series. Both cutter runs give 700 water particles and 14 chips, first cut at 17. Also corrected the old water lab caption. Next check the actual client clocks and implement #494.
