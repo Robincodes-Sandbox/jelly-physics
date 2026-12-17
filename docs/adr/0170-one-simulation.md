@@ -41,3 +41,19 @@ No new material law or CPU solver fork. Both callers keep the fixed tick. GPU co
 At df28e1b9 the sand-pile test exposed a crossing even with the same render cadence. crates/gpu/src/shaders/pour.wgsl:77 assigns append slots by atomic arrival. bodies.wgsl:186–231 and 239–245 use the resulting index to choose a subpixel destination on a mask hit or an edit. A presentation workload may change scheduling. Preserve the nearest free destination, the sweep and the velocity law. Derive the rotation within that pixel from incoming coordinates and the particle material/seed word. Compare sorted or order-independent hashes of all particle records plus the exact actor state on every tick. Keep the original mismatched recordings.
 
 Regression check. Hashing the raw floating-point position broke the native sinking-disc band (1.710 m/s). A rotation shared by all particles in a pixel also missed it (1.500 m/s). The final key packs the incoming integer pixel and the existing eight-bit particle colour seed. This avoids subpixel jitter and gives co-located particles their own offset. The native disc now peaks at 1.570 m/s within the existing 1.595 ± 0.0715 band. No tolerance changes.
+
+## Feedback delivery order · #495
+
+The 664577b0 jet playback applied zero horizontal push on tick 17 in one
+run and accumulated it on tick 18. Delaying only the delivery of actual
+body force maps by 12 ms reproduced the first divergence at tick 9
+and a final x of 87.440 instead of 88.095. Queue completion alone leaves
+the client's mapping callbacks outstanding.
+
+Extend the existing completion promise to join exactly the in-flight
+maps that feed back into the next tick. Include the particle copy,
+tally and speed, rigid force ring and environmental heat exchange.
+Keep the asynchronous callback lifetime independent of the mutable
+view, propagate mapping errors, and avoid polling or a wall-clock sleep.
+Hold the input stream fixed and compare all 64 states with and without
+delayed force notifications. Repeat ordinary jet, burial and firing runs.

@@ -1,3 +1,8 @@
+# #495 · Document late force notifications in the jet replay · 17 December
+
+Delaying only the force buffer callback on 664577b0 gives a tick 9 mismatch, final x 87.44 vs 88.095. ADR 0170 extends the completion contract. Next join outstanding maps and rerun tools/meadow/feedback.mjs, quality and gameplay checks. Local levels page still being prepared.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #497 · Preserve ground fragments when a moving mask covers a cut · 17 December
 
 All 698 underfoot intervals reconcile. Shaft 1626 of 1626, widened cache exit 183 of 183. Both routes and 512 native round trips pass. Full native gate 495 passed, seven ignored. Seven game quality profiles match. Next recheck the committed viewer, publish the local HTML evidence and hand over.
