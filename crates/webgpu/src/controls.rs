@@ -1,6 +1,8 @@
 //! Optional spatial admission and activity controls, ADR 0169. The host
 //! chooses priorities. No camera, actor or material-specific policy here.
 use crate::GpuView;
+use jp_materials::{Family, MaterialId};
+use jp_play::Matter;
 use std::collections::VecDeque;
 use wasm_bindgen::prelude::*;
 
@@ -140,18 +142,41 @@ impl GpuView {
 
     /// A controlled source transfers ownership only on success.
     pub fn control_emit(&mut self, material: u16, x: f32, y: f32, vx: f32, vy: f32) -> bool {
+        self.offer(material, [x, y], [vx, vy], false)
+    }
+
+    fn offer(&mut self, material: u16, [x, y]: [f32; 2], [vx, vy]: [f32; 2], replacing: bool) -> bool {
         let Some(c) = &mut self.controls else { return false };
+        if !matches!(self.sim.table.family(MaterialId(material)), Some(Family::Liquid | Family::Granular)) {
+            return false;
+        }
         if !(0.0..self.sensed.w as f32).contains(&x) || !(0.0..self.sensed.h as f32).contains(&y) || !(0.0..=30.).contains(&vx.hypot(vy)) {
             return false;
         }
         let i = c.index(x, y);
-        if !c.room(i) || !self.live.can_place_particles(1) || !self.live.place_moving(x, y, vx, vy, material) {
+        if !c.room(i) || !self.live.can_place_particles(1) || !self.live.queue_fragment([x, y], [vx, vy], material, replacing) {
             c.regions[i].refused += 1;
             return false;
         }
         c.regions[i].pending += 1;
         c.regions[i].admitted += 1;
         c.offers.push_back((self.ticks, i));
+        true
+    }
+
+    /// Transfer one anchored pixel without clearing any neighbouring or overlapping matter.
+    pub fn control_release(&mut self, x: i32, y: i32, expected: u16, loose: u16, vx: f32, vy: f32) -> bool {
+        if self.controls.is_none() || expected == 0 || self.sensed.pixel(x, y).is_none() {
+            return false;
+        }
+        let (world, _) = self.world();
+        if world.ground_material(x, y) != expected || world.protected_ground(x, y) {
+            return false;
+        }
+        if !self.offer(loose, [x as f32 + 0.5, y as f32 + 0.5], [vx, vy], true) {
+            return false;
+        }
+        self.world().0.break_cell((x & !1, y & !1), &[(x, y)]);
         true
     }
 
@@ -162,6 +187,7 @@ impl GpuView {
             || rate.abs() > f64::from(self.sim.settings.tick_hz)
             || !(0..self.sensed.w).contains(&x)
             || !(0..self.sensed.h).contains(&y)
+            || !matches!(self.sim.table.family(MaterialId(material)), Some(Family::Liquid | Family::Granular))
             || self.live.particle_kg(material).is_none()
         {
             return false;

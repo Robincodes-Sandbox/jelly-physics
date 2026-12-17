@@ -16,7 +16,7 @@ export function budget(api){
     regions.forEach((r,i)=>{
       const u=i%cols*screenWidth,v=Math.floor(i/cols)*cellH;
       const dx=Math.max(0,u-x-w,x-u-screenWidth),dy=Math.max(0,v-y-h,y-v-cellH);
-      const stride=dx<=guard&&dy<=guard?1:dx<=screenWidth&&dy<=cellH?2:4;
+      const stride=dx<=guard&&dy<=guard?1:dx<=screenWidth*.6&&dy<=cellH*.6?2:4;
       if(r.stride&&stride>r.stride&&tick<r.until)return;
       if(stride<=r.stride)r.until=tick+delayTicks;
       if(stride===r.stride)return;
@@ -55,6 +55,13 @@ export function budget(api){
     if(!r||r.count>=local[r.stride]||used>=streamLimit||used+reserved>=stock)return deny();
     return transfer([m,x,y,vx,vy]);
   }
+  function release(x,y,...args){
+    if(used+reserved>=stock)return deny();
+    if(!api.release(x,y,...args))return false;
+    used++;
+    regions[region(x,y)].count++;
+    return true;
+  }
   function event(count,duration){
     if(used+reserved+count>stock)return deny();
     reserved+=count;
@@ -77,6 +84,6 @@ export function budget(api){
       }
     };
   }
-  return {begin,focus,pour,event,body,get limited(){return tick<limited},
+  return {begin,focus,pour,release,event,body,get limited(){return tick<limited},
     snapshot:()=>({tick,used,reserved,pending:pending.length,rejected,changes,regions:Array.from(api.read())})};
 }

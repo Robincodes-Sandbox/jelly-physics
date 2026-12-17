@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#491. Specify a conservative single-cell ground release. Open game/ for High Meadow.
+#491. Reserve loose fragments before releasing ground and exercise all three regional tiers. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

@@ -362,13 +362,19 @@ impl Live {
     /// One particle of `material` at world pixel (x, y), y up, moving at (vx, vy) m/s, as `place` spawns them: the
     /// impact's thrown matter (ADR 0064). False inside ground, outside the grid, or for a material not taken.
     pub fn place_moving(&mut self, x: f32, y: f32, vx: f32, vy: f32, material: u16) -> bool {
+        self.queue_fragment([x, y], [vx, vy], material, false)
+    }
+
+    /// A host replacing an anchored pixel can reserve its fragment before
+    /// clearing the ground. It must remove the pixel before the next step.
+    pub fn queue_fragment(&mut self, [x, y]: [f32; 2], [vx, vy]: [f32; 2], material: u16, replacing: bool) -> bool {
         let s = self.matter.p.s;
         let Some((m, d)) = self.matter.taken.of(material) else { return false };
         let (ox, oy) = self.matter.origin_px;
         let g = &self.matter.ground;
         let ph = (g.px.len() / g.w.max(1)) as i32;
         let (bx, by) = (x.floor() as i32 - ox, y.floor() as i32 - oy);
-        if !(vx.is_finite() && vy.is_finite()) || bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
+        if !(vx.is_finite() && vy.is_finite()) || bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || (g.px[(by * g.w as i32 + bx) as usize] != 0) != replacing {
             return false;
         }
         let m = crate::taken::word(m, crate::taken::seed(self.spawned));

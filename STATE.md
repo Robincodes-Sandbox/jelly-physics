@@ -1,3 +1,8 @@
+# #491 · Reserve loose fragments before releasing ground and exercise all three regional tiers · 17 December
+
+All 495 native tests passed, 7 ignored. Six sandbox hashes matched. Median 8.33 ms both and p95 8.975 vs 9.155 ms. Ground release refuses stale, invalid and over-limit edits. Distant fall kept all 96 water and 96 hot particles. All three tiers exercised, peak 8200 and copy age 5. Rerun after ground detailing. Next publish material weapons.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Specify a conservative single-cell ground release · 17 December
 
 Cutter prototype lost 17 particles using erase. ADR 0169 adds control_release with admission before fracture. Next implement it and replay refusal, conservation and sandbox checks. Material weapons in progress.

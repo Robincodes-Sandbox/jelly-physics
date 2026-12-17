@@ -48,5 +48,6 @@ export function check({frames,debris,peak},assert){
   console.log('copy age',lag);
   assert(lag<=5);
   assert(peak<=18000&&frames.at(-1)[4]>0&&warm.length>=2);
+  for(const stride of [1,2,4])assert(frames.some(r=>r[7].some(([n,,s])=>n>0&&s===stride)));
   assert(frames.every(r=>r[7].every(([n,active,stride])=>active<=n&&[1,2,4].includes(stride))));
 }
