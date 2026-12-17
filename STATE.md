@@ -1,3 +1,8 @@
+# #501 · Specify a slope fit that excludes interior hollows in sand piles · 17 December
+
+The left flank is 31.93 degrees but the old right fit crosses an interior hollow. Keep both estimates and the original acceptance band. Next replay the eight pile geometries and finish verifying game motion.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #503 · Erase only particles present at the cut before the material moves · 17 December
 
 WebGPU collapse retains all 704 grains from step 59 through 540. Old count 701. Native moving selection and brush regressions pass. Scope and noisy timing limits in tools/settling-lab/README.md. Rebuilt bindings include #502. Next game interpolation evidence and remaining physical flags.

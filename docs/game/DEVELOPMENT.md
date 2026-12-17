@@ -98,7 +98,12 @@ See [the analysis and limitations](../sandbox/ANALYSIS.md). Run `node tools/stre
 idle, load and cadence cases and `node tools/settling-lab/check.mjs --strict` for physical thresholds.
 [ADR 0174](../adr/0174-phase-replay.md) records why equal counts can hide different freezing locations.
 [ADR 0175](../adr/0175-erase-before-motion.md) distinguishes an edit at the start of a tick from a drain at its end.
-The settling check currently exposes #501, #503 and #504.
+[ADR 0176](../adr/0176-heap-flanks.md) separates exterior flanks from interior hollows. Preserve the original fit and the 28–38° band.
+The settling check currently exposes #501 and #504. Keep the archived #503 shelf test beside its corrected run.
+For the game, check vertical motion and projectile interpolation as well as horizontal walking. Check the actual
+sprite alpha against the projected feet, including startup. `node tools/meadow-run.mjs composition` exercises
+fractional viewport sizes, reduced motion from the OS and the in-game switch. The fixed and rendered camera
+readouts serve different purposes. Pointing input always uses the fixed projection so display rate cannot change a shot.
 
 ## 9. Showing Robin
 

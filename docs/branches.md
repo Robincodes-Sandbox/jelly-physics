@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#503. Erase only particles present at the cut before the material moves. Open game/ for High Meadow.
+#501. Specify a slope fit that excludes interior hollows in sand piles. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 
