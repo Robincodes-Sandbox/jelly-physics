@@ -27,7 +27,7 @@ export function trail(label,canvas){
     }
     for(const [i,[u,v]] of path.entries()){
       const end=i===path.length-1;
-      if(won&&end)continue;
+      if((won&&end)||(Math.abs(u-x)<32&&v>=y-4&&v<y+40))continue;
       const sy=height-v+Math.round(2*Math.sin(tick/26+i));
       const glow=g.createRadialGradient(u,sy,0,u,sy,10);
       glow.addColorStop(0,end?'#ffd181af':'#80ffe68a');glow.addColorStop(1,'#6cfce200');

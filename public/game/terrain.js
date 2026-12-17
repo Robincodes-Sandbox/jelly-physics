@@ -1,9 +1,13 @@
+import {geology} from './geology.js';
+
 export function anchor(world,engine) {
-  const spans=[];
-  for(const {x,end,base,top} of world.beds){
+  const {spans,counts,marks}=world.climb?geology(world):{spans:[]};
+  if(!world.climb)for(const {x,end,base,top} of world.beds){
     spans.push(['packed soil',x,base,end,top-4],['sod',x,top-4,end,top]);
   }
   for(const span of spans)engine.fill(...span);
+
+  if(marks)engine.relief(marks);
 
   // On-demand validation against the actual collision field. Never run on a frame.
   return function survey(){
@@ -16,6 +20,6 @@ export function anchor(world,engine) {
         else changed.push([x,y]);
       }
     }
-    return {intact,total,changed};
+    return {intact,total,changed,counts,rectangles:spans.length};
   };
 }

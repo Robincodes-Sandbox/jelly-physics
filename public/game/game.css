@@ -4,6 +4,7 @@ main{width:min(100vw,calc((100dvh - 146px)*16/9));min-width:min(480px,100vw)}
 header,nav,aside{display:flex;align-items:center;gap:8px;padding:10px 0}
 strong{font:bold 20px system-ui;letter-spacing:-.6px}
 small,footer{color:#adb6c6}
+#field{filter:brightness(1.2) saturate(1.1)}
 #health{margin-left:auto;color:#bcea96;font-weight:bold}
 button{color:inherit;background:#222c3b;border:1px solid #364453;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer;touch-action:none}
 button:hover{border-color:#ffe6ac}

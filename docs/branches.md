@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#489. Equip a lava thrower, gravel scattergun and water cutter. Open game/ for High Meadow.
+#489. Form outcrops, pebbles and rooted grass from destructible ground. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

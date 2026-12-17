@@ -1,3 +1,8 @@
+# #489 · Form outcrops, pebbles and rooted grass from destructible ground · 17 December
+
+Seed 487 has 115285 anchored cells and zero loose particles for 600 ticks. A grenade freed 152 cells and produced 152 particles. Real keyboard replay reached the summit and the round trip crossed all nine rooms in 2321 ticks. Peak aim error 0.211 px. Final abuse p95 25.03 ms at peak stock 8200. Next finish the full-size spring replay and browser receipt.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Equip a lava thrower, gravel scattergun and water cutter · 17 December
 
 Slots 6 to 8 use the shared grip. Against one soil bank the same 100-tick hold gave 300 lava particles, one 28-grain volley, or 700 water particles plus 14 loose chips. All 714 accounted for. Next detail the ground and repeat the climb, cut and stress runs.

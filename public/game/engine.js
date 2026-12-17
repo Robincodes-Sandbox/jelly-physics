@@ -26,7 +26,7 @@ export async function connect(field,overlay,key){
     read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
   });
   const effects=feedback(),kit=ordnance(v,policy,ids,solid);
-  let flashes=[],pull;
+  let flashes=[],pull,relief=[];
   let steer,controlJump,spring,lastStock=-1;
   const spray=nozzle();
   let water=defaults;
@@ -42,7 +42,7 @@ export async function connect(field,overlay,key){
   };
   const isBed=(x,y)=>{
     const id=v.material_at(x,y);
-    return id===ids.sod||id===ids['packed soil'];
+    return solid.has(id);
   };
   return {
     tickMs:v.tick_s()*1000,
@@ -50,6 +50,7 @@ export async function connect(field,overlay,key){
       if(!ids[name])throw Error('Missing terrain material '+name);
       v.paint(ids[name],...bounds);
     },
+    relief(marks){relief=marks.map(([x,y,name,tint])=>[x,y,ids[name],tint])},
     matches:(name,x,y)=>v.material_at(x,y)===ids[name],
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
@@ -105,6 +106,11 @@ export async function connect(field,overlay,key){
       if(v.failed())throw Error('Physics stopped');
       const a=v.runner_state();
       ctx.clearRect(0,0,width,height);
+      for(const [x,y,m,tint] of relief){
+        if(Math.abs(a[0]-x)>240||Math.abs(a[1]-y)>185||v.material_at(x,y)!==m)continue;
+        ctx.fillStyle=tint;
+        ctx.fillRect(x,height-y-1,1,1);
+      }
       drawFlight(ctx,v.runner_paths_v1(),v.runner_objects_v1(),v.runner_wakes_v1(),1,[0,height]);
       if(a[5]>0){
         drawHeld(ctx,a,1,[0,height]);

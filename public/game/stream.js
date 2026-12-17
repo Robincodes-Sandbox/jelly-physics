@@ -78,12 +78,19 @@ export function stream(sky,key,arches=[]){
       const shade=c.createLinearGradient(x-arch.half,0,x+arch.half,0);
       for(const [stop,colour] of [[0,'#15193100'],[.25,'#26243ace'],[.55,'#171730fc'],[.8,'#28243ec9'],[1,'#15193100']])shade.addColorStop(stop,colour);
       c.fillStyle=shade;
-      c.fillRect(x-arch.half,18,2*arch.half,126);
+      // Fade the recess into open sky above the cavern mouth.
+      for(let j=0;j<30;j++){
+        c.globalAlpha=j/30;
+        c.fillRect(x-arch.half,18+j,2*arch.half,1);
+      }
+      c.globalAlpha=1;
+      c.fillRect(x-arch.half,48,2*arch.half,96);
       for(let i=-arch.half+5;i<arch.half-5;i+=3){
         const f=Math.cos(i/arch.half*1.56);
         c.fillStyle='rgba(38,40,62,'+f+')';
         const h=22+f*(16+10*Math.sin(i/6)+12*Math.cos(i/3));
-        c.fillRect(x+i,18,3,Math.round(h));
+        const lip=22+Math.round(12*(1-f)+6*Math.sin(i/11)+2*Math.sin(i/4));
+        c.fillRect(x+i,lip,3,Math.round(h)+18-lip);
         c.fillStyle='rgba(19,20,38,'+f+')';
         c.fillRect(x+i,Math.round(144-h*1.4),3,88);
       }
