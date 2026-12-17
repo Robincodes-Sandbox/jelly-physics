@@ -108,6 +108,14 @@ impl Live {
         g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
         g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
+        if self.ctl.history[0] > 0 {
+            let count = self.rb.bound.min(self.ctl.history[0]);
+            self.ctl.history[1] = count;
+            if count > 0 {
+                let at = 16 * u64::from(self.ctl.vw) * u64::from(self.ctl.vh);
+                enc.copy_buffer_to_buffer(&m.parts, 0, &self.pixels[1], at, crate::PART_BYTES * u64::from(count));
+            }
+        }
         // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
         if offered > 0 {
             enc.clear_buffer(&m.src, 0, None);

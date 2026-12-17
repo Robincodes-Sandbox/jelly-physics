@@ -83,6 +83,7 @@ pub type BodyForces = (u64, Vec<(u32, [f32; 4])>);
 pub(super) struct Stamps {
     slots: Vec<Stamped>,
     locator: Option<u32>,
+    separate: bool,
     /// Over the look, rows from the bottom: a body's colour where one stands.
     colours: Vec<u32>,
     ring: Vec<Copy>,
@@ -98,7 +99,7 @@ pub(super) struct Stamps {
 
 impl Stamps {
     pub(super) fn new() -> Stamps {
-        Stamps { slots: Vec::new(), locator: None, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
+        Stamps { slots: Vec::new(), locator: None, separate: false, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
     }
 
     pub(super) fn ground_changed(&mut self, [x0, y0, x1, y1]: [i32; 4]) {
@@ -126,6 +127,14 @@ impl Stamps {
 impl Live {
     pub(super) fn standing_section(&self, owner: u32) -> bool {
         owner >= 2 && self.stamps.slots.get((owner - 2) as usize).is_some_and(|b| matches!(b.depth, BodyDepth::Standing { .. }))
+    }
+
+    /// Composite the controlled silhouette separately, keeping the body grid intact.
+    pub fn separate_locator(&mut self, on: bool) {
+        if self.stamps.separate != on {
+            self.stamps.separate = on;
+            self.stamps.forget();
+        }
     }
 
     /// Mark just the controlled silhouette for a locator under opaque liquid (terrain tag 253).
@@ -352,7 +361,13 @@ impl Live {
                     }
                     if let Some(c) = look_index(lk, x, y) {
                         let pixel = body_word(colour, b.gelatin_slot);
-                        st.colours[c] = if st.locator == Some(b.id) { (pixel & 0xffffff) | 0xfd00_0000 } else { pixel };
+                        st.colours[c] = if st.locator != Some(b.id) {
+                            pixel
+                        } else if st.separate {
+                            0
+                        } else {
+                            (pixel & 0xffffff) | 0xfd00_0000
+                        };
                         slot.looked.push(c);
                     }
                 }

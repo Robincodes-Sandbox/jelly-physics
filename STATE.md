@@ -1,3 +1,8 @@
+# #498 · Expose optional particle history and a separate controlled sprite for presentation · 17 December
+
+Opt-in presentation API for ADR 0173. Browser build compiled and a 640-step scripted WebGPU replay matched every sampled simulation value against the original 60 Hz run. Next enable interpolation in High Meadow, verify painted frames and gate the solver fixes.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #503 · Specify eraser selection at the instant of a cut · 17 December
 
 A shelf cut lost three of 704 grains despite zero initial overlap. ADR 0175 fixes the order of ordinary edits while retaining filtered drain timing. Next native regression and WebGPU recapture.

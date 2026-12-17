@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#503. Specify eraser selection at the instant of a cut. Open game/ for High Meadow.
+#498. Expose optional particle history and a separate controlled sprite for presentation. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

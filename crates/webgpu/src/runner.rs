@@ -365,6 +365,19 @@ impl GpuView {
         cover
     }
 
+    /// Straight RGBA, top row first, sampled from the collision pose.
+    pub fn runner_art(&self) -> Vec<u8> {
+        let Some(p) = &self.player else { return Vec::new() };
+        let shape = p.state.shape();
+        let mut rgba = Vec::with_capacity(shape.colours.len() * 4);
+        for row in shape.colours.chunks_exact(shape.w as usize).rev() {
+            for colour in row {
+                rgba.extend(colour.map_or([0; 4], |[r, g, b]| [r, g, b, 255]));
+            }
+        }
+        rgba
+    }
+
     pub fn runner_state(&self) -> Vec<f32> {
         let Some(p) = &self.player else { return vec![] };
         let r = &p.state;

@@ -228,7 +228,7 @@ pub(super) fn build(
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
-    let tag = g.storage("view tags", 16 * u64::from(np));
+    let tag = g.storage("view tags", 16 * u64::from(np) + crate::PART_BYTES * u64::from(ctl.history[0]));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
     let src =

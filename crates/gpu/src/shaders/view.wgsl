@@ -140,8 +140,18 @@ fn hidden(c: u32) -> bool {
 }
 
 // A particle in view pixels, as the CPU computes it from its snapshot; water asleep raised by its lap (settle.wgsl).
-fn at(p: Part) -> vec2<f32> {
-    return vec2<f32>(p.x.x / P.s - f32(ctl.vx0), p.x.y / P.s - f32(ctl.vy0) + lap(p));
+fn at(p: Part, k: u32) -> vec2<f32> {
+    var x = p.x;
+    if (k < ctl.history.y) {
+        let i = 4u * npix() + 12u * k;
+        if (atomicLoad(&tag[i + 8u]) == p.m) {
+            let old = bitcast<vec2<f32>>(vec2<u32>(atomicLoad(&tag[i]), atomicLoad(&tag[i + 1u])));
+            if (distance(old, x) < 12.0 * P.s) {
+                x = mix(old, x, bitcast<f32>(ctl.history.z));
+            }
+        }
+    }
+    return vec2<f32>(x.x / P.s - f32(ctl.vx0), x.y / P.s - f32(ctl.vy0) + lap(p));
 }
 
 @compute @workgroup_size(256)
@@ -166,7 +176,7 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
     if (grain(mat(p))) {
         // A grain is a pixel wherever terrain does not cover it, the last in the pixel drawn; tagged here so `seal`
         // sees the beds beside the liquid.
-        let f = floor(at(p));
+        let f = floor(at(p, k));
         if (f.x < 0.0 || f.y < 0.0 || f.x >= f32(ctl.vw) || f.y >= f32(ctl.vh)) { return; }
         let c = u32(f.y) * ctl.vw + u32(f.x);
         if (terrain(c) == 0u) { atomicMax(&tag[2u * npix() + c], k + 1u); }
@@ -177,7 +187,7 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         return;
     }
-    let g = at(p) - 0.5;
+    let g = at(p, k) - 0.5;
     let b = floor(g);
     let f = g - b;
     for (var dy = 0; dy < 2; dy++) {
@@ -352,7 +362,7 @@ fn spray(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    let f = floor(at(p));
+    let f = floor(at(p, k));
     if (f.x < 0.0 || f.y < 0.0 || f.x >= f32(ctl.vw) || f.y >= f32(ctl.vh)) { return; }
     let c = u32(f.y) * ctl.vw + u32(f.x);
     if (terrain(c) != 0u || grain(mat(p))) { return; }

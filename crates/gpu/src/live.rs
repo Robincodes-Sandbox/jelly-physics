@@ -121,6 +121,8 @@ struct Ctl {
     lap: [f32; 4],
     gelatin: [GelatinLook; GELATIN_SLOTS],
     inspection: [u32; 4],
+    /// Interpolation history capacity, previous count bound, phase bits and reserved.
+    history: [u32; 4],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -646,6 +648,20 @@ impl Live {
             self.ctl.gelatin = look;
             self.matter.gpu.queue.write_buffer(&self.ctl_buf, std::mem::offset_of!(Ctl, gelatin) as u64, bytemuck::cast_slice(&look));
         }
+    }
+
+    /// Reserve presentation history before populating the scene. No history by default.
+    pub fn retain_positions(&mut self, limit: u32) {
+        let n = limit.min(self.matter.capacity);
+        if self.ctl.history[0] != n {
+            self.ctl.history = [n, 0, 1f32.to_bits(), 0];
+            self.show(&self.look.clone());
+        }
+    }
+
+    pub fn view_phase(&mut self, alpha: f32) {
+        self.ctl.history[2] = alpha.clamp(0., 1.).to_bits();
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, std::mem::offset_of!(Ctl, history) as u64, bytemuck::cast_slice(&self.ctl.history));
     }
 
     /// The particles as they stand, splatted and drawn to the surface.

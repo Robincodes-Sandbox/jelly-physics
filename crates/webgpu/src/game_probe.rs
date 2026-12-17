@@ -6,6 +6,16 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 impl GpuView {
+    /// Presentation only. Set at scene creation before populating the world.
+    pub fn view_history(&mut self, limit: u32, separate_sprite: bool) {
+        self.live.retain_positions(limit);
+        self.live.separate_locator(separate_sprite);
+    }
+
+    pub fn view_phase(&mut self, alpha: f32) {
+        self.live.view_phase(alpha);
+    }
+
     /// Resolve after feedback submitted by the preceding fixed step.
     pub fn completed(&self) -> web_sys::js_sys::Promise {
         let done = self.live.completion();
