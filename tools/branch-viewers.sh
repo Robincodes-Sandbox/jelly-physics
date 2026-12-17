@@ -57,6 +57,9 @@ for b in "${branches[@]}"; do
     git archive "$b" public/index.html public/viewer $demo | tar -x -C "$dir" --strip-components 1 || exit 1
     stamp="$(git rev-parse --short "$b") committed"
   fi
+  if git cat-file -e "$b:public/game/index.html" 2>/dev/null; then
+    git archive "$b" public/game | tar -x -C "$dir" --strip-components 1 || exit 1
+  fi
   ln -s ../../notes "$dir/notes"
   echo "$stamp $(date +%s)" > "$dir/viewer/build.txt"
   python3 tools/branch-notes.py "$b" "$dir" || exit 1
@@ -77,9 +80,12 @@ done
     [ -z "$ref" ] && { rm -rf "$d"; continue; }
     # The commit the viewer was made from, and a warning when the branch has since changed what it would show.
     built=$(cut -d' ' -f1 "$d/viewer/build.txt")
-    stale=$(git diff --name-only "$built" "$ref" -- public/index.html public/viewer public/demo crates 2>/dev/null | wc -l | tr -d ' ')
+    stale=$(git diff --name-only "$built" "$ref" -- public/index.html public/viewer public/demo public/game crates 2>/dev/null | wc -l | tr -d ' ')
     [ "$stale" -gt 0 ] && stale=" <span class=\"hot\">$(git rev-list --count "$built..$ref") commits behind, rebuild</span>" || stale=
     echo "<tr><td><a href=\"$slug/\">$ref</a></td><td class=\"dim\">$(cut -d' ' -f2 "$d/viewer/build.txt") $built $(git log -1 --format='%cd' --date=format:'%Y-%m-%d %H:%M' "$built")$stale</td><td>$(python3 tools/branch-notes.py "$ref" --line)</td></tr>"
+    if [ -f "$d/game/index.html" ]; then
+      echo "<tr><td><a href=\"$slug/game/\">High Meadow</a></td><td colspan=\"2\">Standalone game on $ref</td></tr>"
+    fi
   done
   echo '</table>'
 } > public/b/index.html

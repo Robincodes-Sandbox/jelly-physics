@@ -1,3 +1,12 @@
+# #487 · Local links verified
+
+The controls ? panel and http://127.0.0.1:8796/b/ link to High Meadow.
+From this worktree run tools/branch-viewers.sh feat/game-engine then
+python3 tools/meadow-preview.py ../../public/b to refresh only this
+preview and the generated links. Both default viewer checks passed.
+The recorded out-and-back and blast run is in target/high-meadow.
+Next commit the recording, runner and HTML receipt. No deploy.
+
 # #487 · High Meadow playable
 
 http://127.0.0.1:8796/b/feat-game-engine/game/ on controls port 8796.
