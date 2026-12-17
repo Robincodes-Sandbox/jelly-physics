@@ -1,3 +1,8 @@
+# #497 · Keep the summit clear through zoom and publish the gameplay checks · 17 December
+
+Ready for review on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ or see http://127.0.0.1:8796/b/feat-game-engine/checks/ . All 51 links, 512 round trips, gallery, destruction, feedback, camera, viewer and quality checks passed. Latest native gate 495 passed and seven ignored. Summit overlay alpha 135 to zero. Actual loaded pace 59.87 ticks/s, p95 25.05 ms. Longer frame intervals tracked by #493. No merge or deploy. Resume from this worktree only, with W-series paused.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Wait for force, heat and particle readbacks at the fixed step · 17 December
 
 Delivery lag changed 55 of 64 states before, zero now. Delayed all four map types, checked each tick, repeated inputs and abuse byte for byte. Destruction, gallery and 2271-tick climb identical. Gate 495 passed, 7 ignored. Next final sandbox recheck and local review links.

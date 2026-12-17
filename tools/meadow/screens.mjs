@@ -25,6 +25,24 @@ export async function browser(p,base,out){
     },i));
     await p.locator('#stage').screenshot({path:out+'/room-'+i+'.png'});
   }
-  return rows;
+  const ceiling=await p.evaluate(async()=>{
+    const {grotto}=await import('./grotto.js');
+    const canvas=Object.assign(document.createElement('canvas'),{width:256,height:144});
+    const c=canvas.getContext('2d');
+    return [1,.9,.78].map(zoom=>{
+      const rise=144/zoom;
+      function opacity(bottom){
+        c.clearRect(0,0,256,144);
+        grotto(c,256,400,bottom,rise,true);
+        return c.getImageData(112,8,1,1).data[3];
+      }
+      return [zoom,opacity(0),opacity(432-rise)];
+    });
+  });
+  return {rows,ceiling};
 }
-export function check(rows,assert){assert(rows.length===9&&new Set(rows.map(r=>r[3])).size===1)}
+export function check({rows,ceiling},assert){
+  assert(rows.length===9&&new Set(rows.map(r=>r[3])).size===1);
+  console.log('Cave and summit alpha by zoom',ceiling);
+  assert(ceiling.every(([,cave,peak])=>cave>200&&peak===0));
+}

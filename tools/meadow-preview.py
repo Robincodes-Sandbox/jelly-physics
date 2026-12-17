@@ -34,6 +34,23 @@ gameplay = root / "docs/receipts/GAME-3"
 if (gameplay / "index.html").exists():
     copytree(gameplay, destination / "review", dirs_exist_ok=True)
 
+checks = root / "docs/receipts/GAME-4"
+if (checks / "index.html").exists():
+    from html import escape
+    out = destination / "checks"
+    copytree(checks, out, dirs_exist_ok=True)
+    sources = list((root / 'docs/game').glob('*.md'))
+    for n in range(168, 173):
+        sources.extend((root / 'docs/adr').glob(f'{n:04d}-*.md'))
+    for path in sources:
+        (out / (path.stem + '.html')).write_text(
+            '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>' + escape(path.stem) + '</title>'
+            '<style>body{background:#10151e;color:#dddfe6;margin:4vw auto;width:min(92vw,94ch);font:16px/1.6 system-ui}'
+            'a{color:#8fd6c6}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>'
+            '<a href="./">High Meadow · Checks</a><pre>' + escape(path.read_text()) + '</pre>'
+        )
+
 # Only the ignored branch previews get navigation. No changes to public/index.html.
 link = '<a href="../feat-game-engine/game/" style="color:#aedcf8">Play High Meadow</a>'
 html = controls.read_text()

@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#495. Wait for force, heat and particle readbacks at the fixed step. Open game/ for High Meadow.
+#497. Keep the summit clear through zoom and publish the gameplay checks. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

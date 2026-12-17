@@ -1,7 +1,9 @@
 // Two rock silhouettes in the distance. Foreground silhouettes are
 // reserved for real terrain and remain readable on low quality.
 export function grotto(c,w,left,bottom,rise,detail){
-  const depth=Math.min(1,Math.max(0,(280-bottom)/100));
+  // Zooming out lowers the bottom of the view even on the summit.
+  // Use its centre so the cavern ceiling cannot fade back over the sky.
+  const depth=Math.min(1,Math.max(0,(300-bottom-rise*.5)/75));
   if(!depth)return;
   const middle=Math.min(1,Math.max(0,bottom/124));
   const mix=(a,b)=>'rgb('+a.map((v,i)=>Math.round(v+middle*(b[i]-v))).join(',')+')';

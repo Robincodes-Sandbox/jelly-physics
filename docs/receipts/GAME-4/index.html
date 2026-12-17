@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High Meadow · Field tests</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1110px;background:#10151e;color:#e4ebed;font:16px/1.55 system-ui;padding:4vw 3vw}
+a{color:#88d9c6;text-underline-offset:4px}h1{font-size:clamp(40px,7vw,80px);line-height:1.03;letter-spacing:-.05em;margin:.15em 0}
+h2{margin:1.6em 0 .4em;color:#ffdfad}p{max-width:82ch}small,output{font:14px/1.6 ui-monospace,monospace;color:#ffd491}
+nav{display:flex;gap:1em;flex-wrap:wrap;align-items:center;margin:20px 0}nav a:first-child{padding:8px 15px;color:#111923;background:#ffd491;font-weight:650;text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px}img{image-rendering:pixelated;display:block;width:100%}
+select{color:inherit;background:#243248;border:1px solid #435567;padding:.35em;font:inherit}
+table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #364153;padding:12px 8px;vertical-align:top}th{color:#9fb7c8}td:first-child{color:#ffd491}
+figure{margin:14px 0;background:#192333;padding:12px}canvas{width:100%;height:160px;display:block}input{accent-color:#ffbe70;width:100%}
+@media(max-width:580px){body{font-size:15px}table{font-size:13px}td,th{padding:8px 3px}}
+</style>
+<small>JELLY PHYSICS / GAME 04 / SEED 487</small>
+<h1>High Meadow</h1>
+<p>Walk the valley, climb through the mine and follow the green lights to the flag. A and D move, Space jumps, 1–8 select a weapon and R restarts. Try breaking the bridge from one side, then both.</p>
+<nav><a href="../game/">Play the game</a><a href="../game/?seed=2654436248">Try a different seed</a><a href="../game/?pool">Lava basin</a><a href="../">Sandbox</a></nav>
+<h2>Nine rooms</h2>
+<p><label>Compare <select id="round"><option value="final">Latest terrain</option><option value="after">Second review</option><option value="first">First review</option><option value="before">Earlier world</option></select></label> · Select a room to enlarge it.</p>
+<div class="grid" id="map"></div>
+<p><a href="levels-497.html">Design scores and reproduction steps</a> · <a href="intact.json">256 original routes</a> · <a href="damaged.json">256 damaged routes</a></p>
+<h2>Unarmed return trip</h2>
+<p>All 512 runs visited every room and returned at full health. The damaged set has the treads stripped down to steel. Seeds share the switchbacks. Different washes, pits and ceiling profiles changed the round trip from 10 to 20 jumps.</p>
+<figure><canvas width="1080" height="175" aria-label="Recorded elevation and camera zoom over the route"></canvas>
+<input id="tick" aria-label="Route tick" type="range" min="1" value="1"><output id="sample"></output></figure>
+<p>Green shows the player’s elevation. Amber shows camera zoom between 0.78 and 1. The plot covers all 2,271 steps of the browser run. Zoom and position matched across 30, 60 and 144 Hz in ten scripted camera cases.</p>
+<div class="grid"><a href="meadow.png"><img src="meadow.png" alt="Start"></a><a href="ascent.png"><img src="ascent.png" alt="First ascent"></a><a href="summit.png"><img src="summit.png" alt="Summit"></a></div>
+<p><a href="camera-496.html">Camera review</a> · <a href="climb.json">Player inputs</a> · <a href="route-camera.json">Follow data</a> · <a href="framing.json">Camera cases</a> · <a href="play.json">Keyboard replay</a></p>
+<p>At full zoom-out the cavern ceiling reappeared over the flag. Compare the <a href="summit-before.png">original sky</a> with the <a href="summit.png">corrected sky</a>. The cave overlay at the summit fell from <a href="sky-before.json">135/255</a> to <a href="final/screens.json">zero</a>.</p>
+<h2>What broke</h2>
+<table><tr><th>Test</th><th>Measured result</th><th>Evidence</th></tr>
+<tr><td>Cut underneath the player</td><td>Ten fragments used to disappear when the boots moved over newly freed ground. The same shaft now gives 1,626 of 1,626. The cache also needed more headroom to escape through the debris.</td><td><a href="destruction-before.json">Before</a> · <a href="destruction.json">After</a></td></tr>
+<tr><td>Break the bridge</td><td>One end holds the deck. Cutting both frees 246 grains. Two cuts inside the span release 150 grains including the isolated middle.</td><td><a href="gallery.json">Gallery</a></td></tr>
+<tr><td>Flood and blast</td><td>The start admitted 5,200 water particles and refused 1,820. The player escaped. A 128-cell grenade cut left a usable stair.</td><td><a href="destruction.json">Runs</a></td></tr>
+<tr><td>Budget</td><td>Zero loose particles in 16 starts. The dedicated flood run peaked at 8,200. Its display-paced p95 interval rose from 25 to 33.3 ms under load. In the actual game, holding the cutter reached 6,300 particles and averaged 59.87 ticks/s with 25.05 ms p95 between visible state changes.</td><td><a href="cadence.json">Game loop</a> · <a href="load.json">Starts</a> · <a href="budget.json">Flood</a> · <a href="../review/basin.json">Basin</a></td></tr>
+<tr><td>Movement</td><td>Five ticks of late jump, eight ticks of early jump, two ticks of apex hang. Weapon presses queue for four ticks. Each assist can be switched off.</td><td><a href="feel.json">Motion</a> · <a href="action.json">Actions</a> · <a href="abuse.json">Abuse</a></td></tr>
+<tr><td>Scale</td><td>A 36 px sprite stands 1.35 m at 37.5 mm/px. Water falls in 89 ticks against an ideal 86. Dry player movement uses stronger gravity.</td><td><a href="scale-494.html">Scale review</a> · <a href="water.json">Water</a></td></tr>
+<tr><td>GPU feedback</td><td>Holding force notifications for 12 ms changed 55 of 64 recorded states. All 64 now match. Repeating with hot matter also matched through delays to four kinds of GPU feedback.</td><td><a href="feedback-before.json">Before</a> · <a href="feedback.json">After</a></td></tr>
+<tr><td>Quality</td><td>Seven sandbox and seven game profiles matched at corresponding simulation steps. The slow profile combines 4× CPU throttling with added GPU draws and delay on the same Mac.</td><td><a href="sandbox-before.json">Before</a> · <a href="sandbox-after.json">Sandbox</a> · <a href="quality.json">Game</a> · <a href="clocks.json">Clocks</a> · <a href="defaults.json">Default controls</a></td></tr>
+</table>
+<p><a href="review-494.html">Movement and combat review</a> · <a href="0169-region-controls.html">Region controls</a> · <a href="0170-one-simulation.html">Quality audit</a> · <a href="0171-motion-profile.html">Motion profile</a> · <a href="0172-camera-window.html">Camera and layout</a></p>
+<script>
+const get=id=>document.getElementById(id),round=get('round');
+function update(){
+  get('map').replaceChildren(...[6,7,8,3,4,5,0,1,2].map(i=>{
+    const a=document.createElement('a'),img=new Image();
+    img.src=a.href=round.value+'/room-'+i+'.png';img.alt='Room '+i;
+    a.append(img);return a;
+  }));
+}
+round.onchange=update;update();
+fetch('climb.json').then(r=>r.json()).then(({rows})=>{
+  const slider=get('tick'),c=document.querySelector('canvas').getContext('2d');
+  slider.max=rows.length;
+  function draw(){
+    const t=slider.value-1,r=rows[t],x=i=>i*1079/(rows.length-1);
+    c.clearRect(0,0,1080,175);
+    for(const [colour,y] of [['#88d9c6',a=>170-a[4]*.41],['#ffc783',a=>165-(a[13]-.78)*705]]){
+      c.strokeStyle=colour;c.lineWidth=2;c.beginPath();
+      rows.forEach((a,i)=>c.lineTo(x(i),y(a)));c.stroke();
+    }
+    c.fillStyle='#fff';c.fillRect(x(t),0,2,175);
+    get('sample').value='Tick '+(t+1)+' / '+rows.length+' · x '+Math.round(r[3])+' · y '+Math.round(r[4])+' · zoom '+r[13].toFixed(3)+' · HP '+Math.round(r[7]);
+  }
+  slider.oninput=draw;draw();
+});
+</script>
+</html>
