@@ -1,3 +1,8 @@
+# #489 · Carve seeded chambers and recoverable pits into High Meadow · 17 December
+
+All six pit exits crossed on foot in 754 ticks with full health. GAME-3/caves.json. Next budget ADR for #491 before its implementation, then movement and firing.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Shelf snag fixed · stop until 21 December
 
 feat/game-engine. Plan 0a42e3ea in docs/game/gameplay-review-1.md.

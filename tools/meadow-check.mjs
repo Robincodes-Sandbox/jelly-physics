@@ -24,6 +24,7 @@ function timings(trip){
 }
 
 const url=new URL(process.argv[2]||'http://127.0.0.1:8796/b/feat-game-engine/game/');
+url.searchParams.set('classic','1');
 url.searchParams.set('record','1');
 const out=process.argv[3]||'target/high-meadow';
 const errors=[];

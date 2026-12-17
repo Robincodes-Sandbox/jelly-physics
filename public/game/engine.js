@@ -31,6 +31,7 @@ export async function connect(field,overlay,key){
       v.runner_hose(ids.water);
       v.runner_hose_pressure(120000);
     },
+    limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,slot}){
       v.sense();

@@ -6,11 +6,9 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#487. High Meadow in game/. Run right across three screens and fire a grenade into a grassy bank.
+#489. Carve seeded chambers and recoverable pits into High Meadow. Open game/ for High Meadow.
 
-Seed 487. Jump into a floating shelf from either side and keep moving. On a missed jump the runner can slip clear of the lip and continue underneath (#489).
-
-A and D move, Space jumps, 1 to 5 choose a weapon. Restart with R. The viewer still opens the sandbox.
+A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 
 ## controls
 

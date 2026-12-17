@@ -1,3 +1,4 @@
+import {caverns} from './caverns.js';
 import {generate,width,height,seed} from './world.js';
 import {connect} from './engine.js';
 import {anchor} from './terrain.js';
@@ -61,10 +62,10 @@ function error(e){
 async function start(){
   const field=byId('field'),fx=byId('fx');
   for(const c of [field,fx])Object.assign(c,{width,height});
-  const world=generate(seed),engine=await connect(field,fx,seed);
+  const world=new URLSearchParams(location.search).has('classic')?generate(seed):caverns(seed),engine=await connect(field,fx,seed);
   const survey=anchor(world,engine);
   engine.spawn(world.spawn);
-  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed);
+  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
   let previous,owed=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
     window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span}),aim:cam.aim};

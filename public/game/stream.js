@@ -35,12 +35,12 @@ function ridge(key,index){
 }
 
 // Only keep the visible ridges and a guard chunk at each edge.
-export function stream(sky,key){
+export function stream(sky,key,arches=[]){
   const cache=new Map(),c=sky.getContext('2d');
   let last=-1;
   return (left,span)=>{
     const start=Math.round(left*.38),w=Math.ceil(span);
-    if(start===last&&w===sky.width)return;
+    if(!arches.length&&start===last&&w===sky.width)return;
     last=start;
     if(w!==sky.width)sky.width=w;
     const skyTone=c.createLinearGradient(0,0,0,95);
@@ -66,6 +66,22 @@ export function stream(sky,key){
     for(let i=first;i<=end;i++){
       if(!cache.has(i))cache.set(i,ridge(key,i));
       c.drawImage(cache.get(i),i*size-start,0);
+    }
+    for(const arch of arches){
+      const x=Math.round(arch.x-left);
+      if(x<-arch.half||x>w+arch.half)continue;
+      const shade=c.createLinearGradient(x-arch.half,0,x+arch.half,0);
+      for(const [stop,colour] of [[0,'#15193100'],[.25,'#26243ace'],[.55,'#171730fc'],[.8,'#28243ec9'],[1,'#15193100']])shade.addColorStop(stop,colour);
+      c.fillStyle=shade;
+      c.fillRect(x-arch.half,18,2*arch.half,126);
+      for(let i=-arch.half+5;i<arch.half-5;i+=3){
+        const f=Math.cos(i/arch.half*1.56);
+        c.fillStyle='rgba(38,40,62,'+f+')';
+        const h=22+f*(16+10*Math.sin(i/6)+12*Math.cos(i/3));
+        c.fillRect(x+i,18,3,Math.round(h));
+        c.fillStyle='rgba(19,20,38,'+f+')';
+        c.fillRect(x+i,Math.round(144-h*1.4),3,88);
+      }
     }
   };
 }
