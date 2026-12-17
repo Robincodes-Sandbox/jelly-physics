@@ -208,7 +208,7 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         if (any_bd == (1 << 30)) { return; }
         best = any_best;
     }
-    p.x = relocate(k, p.x, vec2<i32>(x, y) + best);
+    p.x = relocate(p.m, p.x, vec2<i32>(x, y) + best);
     let wall = sweep_v(word - 2u, p.x);
     if (bodies[word - 2u].grip.y != 0u) {
         let normal = normalize(vec2<f32>(best));
@@ -222,8 +222,11 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     parts[k] = p;
 }
 
-fn relocate(k: u32, p: vec2<f32>, dest: vec2<i32>) -> vec2<f32> {
+fn relocate(material: u32, p: vec2<f32>, dest: vec2<i32>) -> vec2<f32> {
     let o = vec2<f32>(P.ox, P.oy);
+    // Append slots depend on GPU scheduling. Use only incoming particle state.
+    let bits = bitcast<vec2<u32>>(p);
+    let k = bits.x ^ (bits.y * 2246822519u) ^ (material & 0xffffffu);
     let h = k * 747796405u + 2891336453u;
     let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;
     return o + (vec2<f32>(dest) + fract((p - o) / P.s + turn)) * P.s;
@@ -241,7 +244,7 @@ fn displace(@builtin(global_invocation_id) id: vec3<u32>) {
     let dst = kind[u32(src.y) * P.nx + u32(src.x)];
     if (dst <= 3u || dst >= P.ncell) { return; }
     let cell = vec2<i32>(i32(dst % P.nx), i32(dst / P.nx));
-    p.x = relocate(k, p.x, 2 * cell + (xy % 2));
+    p.x = relocate(p.m, p.x, 2 * cell + (xy % 2));
     p.cu = vec2<f32>(0.0);
     p.cv = vec2<f32>(0.0);
     parts[k] = p;

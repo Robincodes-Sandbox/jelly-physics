@@ -1,3 +1,8 @@
+# #495 · Keep mask displacements independent of particle append order · 17 December
+
+All 160 steps now match in four 5568-grain burial runs, including 30 and 144 Hz. Final particle hash 3680239668. The first difference had been step 58. Quick gate green. Full native gate running in target/gate495b.log. Next finish action controls and recheck both clients.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Document a storage-order dependency in collision placement · 17 December
 
 Independent burial captures diverge at tick 58 across all three comparisons including 60 Hz against itself. ADR 0170 adds the source and fix. Next remove slot dependence, retest exact actor and particle checksums, finish the shot and abuse work.
