@@ -19,7 +19,7 @@ export async function browser(p,base){
   return {initial,edited,stored,reset};
 }
 export function check({initial,edited,stored,reset},assert){
-  assert.equal(initial.length,14);
+  assert.equal(initial.length,27);
   assert(edited[0]>initial[0]&&edited.slice(1).every(a=>a[2]));
   assert(stored.slice(1).every(a=>a[2]));
   assert.deepEqual(initial.slice(1),reset.slice(1));

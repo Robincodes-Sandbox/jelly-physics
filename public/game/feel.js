@@ -13,6 +13,19 @@ export const controls={
   fire:['Queue shot',4,1,8,1,' ticks'],
   level:['Level pistol',1.5,.5,3,.25,'°'],
   stop:['Blast pause',2,1,4,1,' ticks'],
+  windowPx:['Camera window',6,2,20,1,' px'],
+  look:['Travel lead',27,6,48,1,' px'],
+  aimLead:['Aim lead',16,4,30,1,' px'],
+  platform:['Landing lock',9,3,18,1,' px'],
+  springX:['Horizontal damping',90,65,260,5,' ms'],
+  springY:['Vertical damping',85,50,190,5,' ms'],
+  lookDown:['Fall preview',38,4,44,1,' px'],
+  speedZoom:['Speed zoom',.17,.05,.25,.01,''],
+  openZoom:['Open space zoom',.05,.01,.12,.01,''],
+  blastZoom:['Blast zoom',.13,.04,.2,.01,''],
+  zoomTime:['Zoom damping',190,80,400,10,' ms'],
+  edge:['Ease at bounds',16,4,32,1,' px'],
+  attract:['Landmark pull',8,2,20,1,' px'],
   shake:['Blast shake',1.5,.25,3,.25,' px']
 };
 export const defaults=Object.fromEntries(Object.entries(controls).map(([k,d])=>[k,d[1]]));

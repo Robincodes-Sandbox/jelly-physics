@@ -18,7 +18,14 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
   v.game_world(width,height);
   v.game_seed(key);
   v.clear_air(true);
-  let high=true,feel=initialFeel;
+  let high=true,feel=initialFeel,blast=false;
+  function framing(a,aim,points){
+    let clear=0;
+    for(const dx of [-48,0,48])for(const dy of [56,80,104]){
+      if(!isBed(Math.floor(a[0]+dx),Math.floor(a[1]+dy)))clear++;
+    }
+    return {settings:feel,open:clear/9,aim,points,blast};
+  }
   function tune(settings){
     if(!v.runner_motion_v1(motion(settings)))throw Error('Invalid runner profile');
     feel=settings;
@@ -59,7 +66,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     return solid.has(id);
   };
   return {
-    quality,tune,completed:()=>v.completed(),
+    quality,tune,framing,completed:()=>v.completed(),
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
       if(!ids[name])throw Error('Missing terrain material '+name);
@@ -100,7 +107,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot},present=true){
       if(ticks!==1)throw Error("Submit one fixed tick at a time");
-      flashes=[];
+      flashes=[];blast=false;
       const command=pull.begin(v.ticks(),v.runner_state(),{jump,aim,fire,pressed,slot},feel);
       if(!command)return v.runner_state();
       ({jump,aim,slot}=command);
@@ -129,6 +136,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
         if(v.has_explosive_fx()){
           const fx=v.take_explosive_fx();
           for(let j=0;j<fx.length;j+=6)if(fx[j]===1){
+            blast||=Math.hypot(grip[0]-fx[j+1],grip[1]+18-fx[j+2])<=110;
             pull.blast(grip,fx[j+1],fx[j+2],feel);
             effects.burst(v.ticks(),fx[j+1],fx[j+2]);
           }

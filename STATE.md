@@ -1,3 +1,8 @@
+# #496 · Track landings and ease aim, travel, fall and blast framing · 17 December
+
+Ten camera runs agree at 30, 60 and 144 Hz. Same-platform jump motion 40.46 px to zero, reversal lag 22 to 12 ticks. Real handset and desktop framing, toggle and climb checks passed. Next #497 generation and structure abuse.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #494 · Reduce airborne drag and measure the full gravel drop · 17 December
 
 Water now falls in 89 vs 126 ticks against an 86 tick reference. Both authored density checks and a real 60-grain drop pass the two pixel limit. Final shader gate 495 passed and seven ignored. Next camera and level review.

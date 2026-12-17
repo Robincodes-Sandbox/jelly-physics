@@ -84,7 +84,7 @@ async function start(){
   }
   engine.spawn(world.spawn);
   window.addEventListener('blur',engine.cancel);
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const points=world.climb?[[739,104],[27,250],[730,350]]:[];
   panel(engine.configure);
   feelPanel(engine.tune);
   const quality=byId('quality');
@@ -128,8 +128,8 @@ async function start(){
         return;
       }
       byId('health').textContent=Math.ceil(player[5])+' HP';
-      if(tick!==prior)cam.follow(player,engine.tickMs);
-      byId('stage').style.translate=reduce.matches?'none':dx*stage.clientHeight/144+'px '+dy*stage.clientHeight/144+'px';
+      if(tick!==prior)cam.follow(player,engine.tickMs,engine.framing(player,pointer?aim:null,points));
+      cam.shake([dx,dy]);
       simulated+=engine.tickMs;
       await engine.completed();
     }
