@@ -90,3 +90,20 @@ This bounds discretionary injection and settlement work. It cannot
 guarantee arbitrary frame times for a fully moving world. A moving
 pressure solve cannot safely be frozen at a camera edge. No disk
 streaming, new enemies or sandbox UI changes here.
+
+## Conserving a ground transfer · 17 December, before implementation
+
+The first cutter run removed 16 cells with the rectangular eraser.
+Only 699 of 700 water particles plus 16 chips survived. The eraser also
+clears loose matter, including newly admitted fragments at that pixel.
+
+Add control_release(x, y, expected, loose, vx, vy) for one fixed cell.
+Coordinates are integer world pixels, velocities m/s and both material
+IDs come from the host. With controls disabled return false. Refuse stale
+contacts, protected or absent ground, invalid fragments and over-budget
+offers without touching the cell. Queue one fragment at the cell centre
+through control_emit first. Only then vacate that single ground cell via
+the existing ground fracture path. Never erase other particles. The host
+chooses impact conditions and mapping, including any density conversion.
+The sandbox never calls it. Check exact counts, refusal and unchanged
+sandbox hashes before publishing the new binding.

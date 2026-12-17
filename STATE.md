@@ -1,3 +1,8 @@
+# #491 · Specify a conservative single-cell ground release · 17 December
+
+Cutter prototype lost 17 particles using erase. ADR 0169 adds control_release with admission before fracture. Next implement it and replay refusal, conservation and sandbox checks. Material weapons in progress.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Connect nine chambers across three ascending trails · 17 December
 
 Seed 487 reached all nine rooms and returned in 2323 ticks at full health. Worst aim error 0.215 px. Camera test now checks both sprite margins against actual span. GPU pacing cut peak stale reads from 269 ticks to 5. Normal and abuse p95 9.65 and 25.105 ms. Next material weapons.
