@@ -15,7 +15,7 @@ Lead and aim now brake separately. The horizontal window contracts near rest and
 | Run and stop | Peak zoom change 0.22. Return pan 10.27 px. |
 | Repeated jump | Zero vertical travel and zoom change. |
 | +48 px landing | 48 px of travel, no overshoot. Peak jerk 0.132 px/tick³. |
-| Long fall | Floor enters 12 ticks early. Peak jerk 0.636. |
+| Long fall | Floor enters 12 ticks early. Peak jerk 0.490. |
 | Wall reversal | Correct lead after 12 ticks. Peak jerk 0.534. |
 | Grenade impulse | Zoom excursion 0.066. No centre displacement. |
 | World edge | No sprite clipping. No final drift. |
@@ -23,3 +23,5 @@ Lead and aim now brake separately. The horizontal window contracts near rest and
 | Idle and landmark | Stationary in both. The landmark pulls the centre eight pixels. |
 
 All matched ticks are identical across cadences. The tests bound jerk below 0.75 px/tick³, horizontal and vertical speed below five and eight px/tick, and the distance between paints by the number of elapsed ticks. All return to zoom 1 with zero velocity over the final 15 ticks. The readability recheck found no serious failure. Reversal and landing preview are at their current limits. The real view tests use a separate subpixel aim check and flag drift at rest.
+
+A third pass replayed the full climb with node tools/meadow/route-camera.mjs docs/receipts/GAME-4. A short downward landing still reached 1.144 px/tick³. Blending the falling target at half the vertical damping time and adding preview on drops deeper than 95 px brought the route peaks to 0.423 horizontal and 0.663 vertical, preserving 12 ticks of preview in the long drop. The lowest recorded headroom was 11.96 px.

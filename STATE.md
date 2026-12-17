@@ -1,3 +1,8 @@
+# #496 · Ease downward landings on the full camera route · 17 December
+
+Camera stress suite and actual 2297-tick route pass. Worst vertical jerk 1.144 to 0.663, minimum head clearance 11.96 px. Native shader gate green. Next #497.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #496 · Track landings and ease aim, travel, fall and blast framing · 17 December
 
 Ten camera runs agree at 30, 60 and 144 Hz. Same-platform jump motion 40.46 px to zero, reversal lag 22 to 12 ticks. Real handset and desktop framing, toggle and climb checks passed. Next #497 generation and structure abuse.

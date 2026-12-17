@@ -72,8 +72,8 @@ export function camera(stage,layer){
       track=clamp(track??x,x-band,x+band);
       const offset=reduced?0:clamp(look+pull,-span*.21,span*.21);
       const focus=horizontal(track+offset,ms,s.springX);
-      const floor=floorLock(falling||!s.platform?y:anchor,ms,falling?0:s.springY*2.1);
-      const preview=drop(reduced?0:down*s.lookDown,ms,100);
+      const floor=floorLock(falling||!s.platform?y:anchor,ms,falling?s.springY*.5:s.springY*2.1);
+      const preview=drop(reduced?0:down*(s.lookDown+Math.min(s.lookDown,Math.max(0,anchor-y-95)*.12)),ms,100);
       const target=vertical(floor+34-preview,ms,s.springY);
       const u=clamp(focus,x-span*.29,x+span*.29);
       const v=clamp(target,body-rise/2+25,body+rise/2-25);
