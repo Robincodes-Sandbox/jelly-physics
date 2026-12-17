@@ -98,6 +98,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     requested:()=>pull.requested,
     feedback:()=>[v.ticks(),pull.slot,pull.frozen,...pull.offset(feel)],
     kit,configure,policy,ids,copy:()=>v.copy(),
+    objects:()=>v.runner_objects_v1(),
     // Do not keep feeding the GPU stale contacts on a slow frame.
     ready(){
       if(v.ticks()-v.copy_tick()<=5)return true;

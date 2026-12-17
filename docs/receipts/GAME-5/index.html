@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion lab · Jelly Physics</title>
+<link rel="stylesheet" href="style.css">
+<header><div><small>JELLY PHYSICS &nbsp; / &nbsp; 05</small><h1>Motion lab</h1></div>
+<nav><a href="../game/">High Meadow</a><a href="../">Sandbox</a><a href="../checks/">Field tests</a></nav></header>
+<section>
+<label>Run <select id="run"></select></label>
+<label id="comparison">Capture <select id="version"><option>before</option></select></label>
+<label>Layer <select id="layer"><option>Composite</option><option>Sky</option><option>Field</option><option>Effects</option><option>Actor</option><option>Overlay</option></select></label>
+<label>Onion <input id="count" type="number" min="1" max="24" value="4"></label>
+<label><input id="vectors" type="checkbox" checked> Vectors</label>
+</section>
+<main><div>
+<canvas id="screen" width="960" height="540"></canvas>
+<section><button id="prev" aria-label="Previous frame">−</button><input id="bar" type="range" value="0" min="0" aria-label="Frame"><button id="next" aria-label="Next frame">+</button></section>
+<output id="stamp">Reading frames…</output>
+<p>Step with ← and → or drag the time ruler. Arrows show direction and speed, from <b>cyan</b> to <em>orange</em>. Onion shows up to 24 exposures.</p>
+<pre id="readout"></pre>
+</div><div id="charts"></div></main>
+<h2 id="title">Recorded checks</h2>
+<p id="scope"></p>
+<table><thead><tr><th>Metric</th><th>Value</th><th>Limit</th><th>Hold / jump</th><th>Reversals</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+<p><a id="data">Frame data</a></p>
+<script type="module" src="lab.js"></script>

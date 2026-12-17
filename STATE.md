@@ -1,3 +1,8 @@
+# #499 · Capture painted frames and expose the original judder in the motion lab · 17 December
+
+ADR 0173 and lab at http://127.0.0.1:8796/b/feat-game-engine/lab/ . All eight original schedules reproduce presentation errors. Matched simulation samples agree. Next interpolate the renderer and repeat, with sandbox testing in parallel.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #497 · Keep the summit clear through zoom and publish the gameplay checks · 17 December
 
 Ready for review on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ or see http://127.0.0.1:8796/b/feat-game-engine/checks/ . All 51 links, 512 round trips, gallery, destruction, feedback, camera, viewer and quality checks passed. Latest native gate 495 passed and seven ignored. Summit overlay alpha 135 to zero. Actual loaded pace 59.87 ticks/s, p95 25.05 ms. Longer frame intervals tracked by #493. No merge or deploy. Resume from this worktree only, with W-series paused.

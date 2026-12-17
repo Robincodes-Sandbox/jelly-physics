@@ -73,8 +73,9 @@ async function start(){
   const params=new URLSearchParams(location.search);
   const key=params.has('seed')&&/^\d{1,10}$/.test(params.get('seed'))?Number(params.get('seed'))>>>0:seed;
   const pool=params.has('pool');
-  const world=pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
-    params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(key);
+  const lab=params.has('record')?window.motionLab:null;
+  const world=lab?.world??(pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
+    params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(key));
   const engine=await connect(field,fx,world.key);
   const survey=anchor(world,engine);
   if(pool){
@@ -101,7 +102,8 @@ async function start(){
   }
   message.hidden=true;
   async function frame(now){
-    const ms=Math.min(80,now-(previous??now));
+    const dt=now-(previous??now),ms=Math.min(80,dt);
+    const initial=lab&&engine.read().tick;
     previous=now;
     elapsed+=ms;
     owed=Math.min(owed+ms,3*engine.tickMs);
@@ -112,8 +114,10 @@ async function start(){
       const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
       const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
       const prior=engine.read().tick;
-      player=engine.advance(1,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
-        duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed},false);
+      const cmd={axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
+        duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed};
+      if(lab)Object.assign(cmd,lab.input(lab.step++));
+      player=engine.advance(1,cmd,false);
       const flashes=engine.flashes();
       for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
       const [tick,active,,dx,dy]=engine.feedback();
@@ -144,6 +148,7 @@ async function start(){
     }
     byId('limit').hidden=!engine.policy.limited;
     backdrop(cam.left,cam.span,cam.bottom,cam.rise,high,engine.read().tick);
+    if(lab)lab.frame({now,dt,steps:engine.read().tick-initial,ticks,alpha:owed/engine.tickMs,player,cam,stage,engine,field,fx,slot});
     requestAnimationFrame(run);
   }
   function run(now){frame(now).catch(error)}

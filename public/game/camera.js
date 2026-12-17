@@ -24,6 +24,7 @@ function edge(x,max,r){
 
 export function camera(stage,layer){
   let left=0,bottom=0,span=256,rise=144,zoom=1,stageW=256,stageH=144;
+  let raw;
   let anchor,track,contact=0,falling=false,blast=0,land=0,rest=0,shift=[0,0];
   const floorLock=spring(),horizontal=spring(),vertical=spring(),lens=spring(),lead=spring(),gaze=spring(),drop=spring();
   const quiet=stage?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
@@ -33,6 +34,7 @@ export function camera(stage,layer){
   }
   if(stage){resize();new ResizeObserver(resize).observe(stage)}
   return {
+    get raw(){return raw},
     get left(){return left},get bottom(){return bottom},
     get span(){return span},get rise(){return rise},get zoom(){return zoom},
     follow(a,ms,{settings:s=defaults,aim,points=[],open=0,blast:impact=false}={}){
@@ -74,6 +76,7 @@ export function camera(stage,layer){
       const focus=horizontal(track+offset,ms,s.springX);
       const floor=floorLock(falling||!s.platform?y:anchor,ms,falling?s.springY*.5:s.springY*2.1);
       const preview=drop(reduced?0:down*(s.lookDown+Math.min(s.lookDown,Math.max(0,anchor-y-95)*.12)),ms,100);
+      raw=[track+offset,(falling||!s.platform?y:anchor)+34-preview,reduced?1:1-widen];
       const target=vertical(floor+34-preview,ms,s.springY);
       const u=clamp(focus,x-span*.29,x+span*.29);
       const v=clamp(target,body-rise/2+25,body+rise/2-25);

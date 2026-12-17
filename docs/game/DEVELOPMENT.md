@@ -62,6 +62,10 @@ time in range, plus the abuse pass (dig straight down, flood the start, blow up 
 ## 7. The motion lab (#498, #499)
 
 The validation system for anything that moves, in the game and the sandbox.
+See [ADR 0173](../adr/0173-motion-lab.md) and the [local lab](http://127.0.0.1:8796/b/feat-game-engine/lab/).
+Run `node tools/motion/capture.mjs URL docs/receipts/GAME-5/runs after 144,60,uneven,30 640 high` against the
+game entry with its trailing slash. Repeat with low and use `node tools/motion/check.mjs after`.
+The original walk fails on painted frames even though the fixed-tick suite passes. Keep both checks.
 
 - **Capture**: deterministic replays of scripted input. Per rendered frame: frame time, sim steps, the camera (raw,
   smoothed, snapped, zoom), each background and parallax layer, the player and every entity (sim and drawn

@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#497. Keep the summit clear through zoom and publish the gameplay checks. Open game/ for High Meadow.
+#499. Capture painted frames and expose the original judder in the motion lab. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

@@ -40,7 +40,7 @@ if (checks / "index.html").exists():
     out = destination / "checks"
     copytree(checks, out, dirs_exist_ok=True)
     sources = list((root / 'docs/game').glob('*.md'))
-    for n in range(168, 173):
+    for n in range(168, 174):
         sources.extend((root / 'docs/adr').glob(f'{n:04d}-*.md'))
     for path in sources:
         (out / (path.stem + '.html')).write_text(
@@ -50,6 +50,10 @@ if (checks / "index.html").exists():
             'a{color:#8fd6c6}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>'
             '<a href="./">High Meadow · Checks</a><pre>' + escape(path.read_text()) + '</pre>'
         )
+
+lab = root / "docs/receipts/GAME-5"
+if (lab / "index.html").exists():
+    copytree(lab, destination / "lab", dirs_exist_ok=True)
 
 # Only the ignored branch previews get navigation. No changes to public/index.html.
 link = '<a href="../feat-game-engine/game/" style="color:#aedcf8">Play High Meadow</a>'
