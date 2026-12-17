@@ -157,6 +157,7 @@ async function openRun(){
   if(seq!==serial)return;
   [sample,pictures]=result;
   rows=sample.frames.filter(f=>!game||f.phase===key&&f.img!=null);
+  el('comfort').hidden=!game;
   el('data').href=url;el('comparison').hidden=layer.parentNode.hidden=!game;
   const metrics=sample.metrics;
   el('scope').textContent=game?'High · 144 Hz · jitter measured during steady travel on ticks 65–106. Select a layer under the zoom chart to inspect its velocity.':sample.scope;

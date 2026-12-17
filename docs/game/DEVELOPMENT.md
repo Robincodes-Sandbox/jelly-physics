@@ -67,6 +67,9 @@ Run `node tools/motion/capture.mjs URL docs/receipts/GAME-5/runs after 144,60,un
 game entry with its trailing slash. Repeat with low and use `node tools/motion/check.mjs after`.
 Run `bash tools/motion/run.sh` for a fresh browser pass. Include the portrait pointing test in
 `node tools/motion/comfort.mjs`. Sweep all 100 clock offsets for the comfort limits.
+Include both reduced and normal motion in the aspect sweep. The motion switch fixes the view wide enough for
+a fall. Test the stand-alone switch and the OS preference on actual browser stages, with measured sprite size.
+The [motion review](motion-review.md) records the baselines and the remaining coverage limits.
 The original walk fails on painted frames even though the fixed-tick suite passes. Keep both checks.
 
 - **Capture**: deterministic replays of scripted input. Per rendered frame: frame time, sim steps, the camera (raw,

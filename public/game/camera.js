@@ -27,7 +27,11 @@ export function camera(stage,layer,linear=false){
   let raw,previous,current,view,reduced;
   // Keep a minimum horizontal field on narrow screens, using the extra
   // vertical space to preview a drop instead of magnifying every step.
-  const density=()=>Math.min(stageH/144,stageW/220);
+  function density(){
+    // With no dynamic lens, reserve room for the full fall from the outset.
+    const minSpan=reduced?288:clamp(220+100*(stageW/stageH-1),220,248);
+    return Math.min(stageH/144,stageW/minSpan);
+  }
   const snap=x=>Math.round(x*4096)/4096;
   let anchor,track,contact=0,falling=false,blast=0,land=0,rest=0,shift=[0,0];
   const floorLock=spring(),horizontal=spring(),vertical=spring(),lens=spring(linear?.001:.000001),lead=spring(),gaze=spring(),drop=spring();
@@ -74,7 +78,7 @@ export function camera(stage,layer,linear=false){
       const widen=Math.min(.29,Math.max(travel,down,land)*s.speedZoom+travel*open*s.openZoom+blast*s.blastZoom);
       blast*=Math.exp(-ms/290);
       if(blast<.001)blast=0;
-      zoom=lens(reduced?1:1-widen,ms,s.zoomTime);
+      zoom=lens(reduced?1:1-widen,ms,reduced?0:s.zoomTime);
       const scale=density()*zoom;
       span=Math.min(width,stageW/scale);
       rise=stageH/scale;

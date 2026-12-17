@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#498. Interpolate every paint and bound camera motion across display cadences. Open game/ for High Meadow.
+#496. Reserve a stable view for reduced motion and verify 504 camera profiles. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

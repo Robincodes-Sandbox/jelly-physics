@@ -22,6 +22,7 @@ export async function browser(p,base){
   });
   const settings=[];
   for(const os of [false,true]){
+    await p.setViewportSize(os?{width:390,height:844}:{width:768,height:1024});
     await p.emulateMedia({reducedMotion:os?'reduce':'no-preference'});
     await p.goto(base+'?record');
     await p.waitForFunction(()=>window.measure?.read().tick>5);
@@ -35,8 +36,8 @@ export async function browser(p,base){
       const a=[];
       for(let i=0;i<75;i++){
         await new Promise(requestAnimationFrame);
-        const {zoom,tick,player}=measure.read();
-        a.push([tick,zoom,player[0],document.querySelector('#stage').style.getPropertyValue('--shake')]);
+        const {zoom,tick,player,span}=measure.read();
+        a.push([tick,zoom,player[0],document.querySelector('#stage').style.getPropertyValue('--shake'),span]);
       }
       localStorage.clear();
       return a;
@@ -50,7 +51,7 @@ export function check({stripes,settings},assert){
   console.log('Sun interior dimmed',shaded.length,'of',stripes.length);
   for(const run of settings){
     assert(run.at(-1)[2]-run[0][2]>15);
-    assert(run.every(([,z,,shake])=>z===1&&shake==='0px 0px'));
+    assert(run.every(([,z,,shake,span])=>z===1&&shake==='0px 0px'&&Math.abs(span-288)<.01));
   }
   assert.equal(shaded.length,0);
 }

@@ -31,6 +31,12 @@ The display schedules are synthetic. Their agreement says nothing about a partic
 
 5. **Pointer and launch.** The first weapon check began after the projectile had already travelled a tick. On emission the grenade first appeared 27.6 CSS px ahead of the muzzle, then stalled. Interpolate from the muzzle on the launch tick. The added test checks the fractional travel at first sight. A separate pointer test replays the measured player path, reconstructing velocity from successive positions. At 390 × 409.5 the camera had magnified the fall to 2.287 screen widths/s. The camera now takes a wider view on narrow screens, increases vertical damping and blends aim with travel. Peak speed on this path is 1.216 widths/s, and the stationary pointer swing peaks at 26.9 widths/s³. On a 390 px phone the resting player is about 64 px tall. The extra camera test uses reconstructed poses rather than another full physics run.
 
+6. **Reduced motion.** Turning off zoom left the tablet camera too close. A 768 × 614.4 stage reached 1.587 widths/s and 150.93 widths/s³. A fixed 288-cell horizontal span brings that to 1.140 and 48.86. The 390 px phone now shows a 49 px resting player with reduced motion, 64 px by default. The normal tablet lens reserves more width too. Six view sizes, two preferences and three input patterns passed, followed by 84 aspect ratios from 0.95 to 1.78 with the same profiles. These 504 numerical runs had peak speed 1.248, acceleration 7.461 and jerk 79.903. The limits are project checks, not a guarantee of comfort for every player.
+
+## Real-time check
+
+At 93ca484e, cutter fire reached 6,300 particles. Over ticks 920–1140 the real client averaged 60.13 ticks/s with 25.02 ms p95 between changed physics states. Frames can be painted between those states. The seven quality and throttling replays matched, and both clients advanced 60 ticks at each of 30, 60 and 144 Hz. The native gate passed 500 tests with nine ignored. The final narrow and reduced camera adjustment changes only JavaScript presentation.
+
 ## Reproduce
 
 Run `bash tools/motion/run.sh` for fresh game and settlement captures. The final sandbox step exits nonzero for any unresolved material threshold. Run `node tools/motion/check.mjs before` for the failing baseline and `node tools/motion/check.mjs after` for the current recorded game. `node tools/stress-lab/check.mjs` verifies the separate ten-minute and overload records. For the remaining material flags see [the sandbox report](../sandbox/ANALYSIS.md).

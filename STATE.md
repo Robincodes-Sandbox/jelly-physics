@@ -1,3 +1,8 @@
+# #496 · Reserve a stable view for reduced motion and verify 504 camera profiles · 17 December
+
+Review build on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ and review http://127.0.0.1:8796/b/feat-game-engine/lab/ . From this worktree read docs/game/DEVELOPMENT.md, docs/game/motion-review.md and docs/sandbox/ANALYSIS.md. All eight display schedules, 504 camera profiles, the five active settling scenarios, all 26180 replay samples and the seven quality controls pass. Latest native gate 500 passed and nine ignored. No engine changes since gate. Remaining leads #288 wet snow, #505 sleep motion, #506 reflection and #507 slow spout. The matrix is a screening test, with shared air and short contact windows. Keep W debugging paused. No merge or deploy.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #498 · Interpolate every paint and bound camera motion across display cadences · 17 December
 
 Play http://127.0.0.1:8796/b/feat-game-engine/game/ and compare http://127.0.0.1:8796/b/feat-game-engine/lab/ . All eight runs, 100 comfort offsets, portrait pointing, launch, composition, touch and five fresh material captures passed with the combined bindings. Worst shared-paint discrepancy 0.016 px. Next check final native gate and publish handover.

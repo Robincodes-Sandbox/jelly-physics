@@ -10,6 +10,7 @@ for q in high low; do
 done
 node tools/motion/check.mjs after "$out"
 node tools/motion/comfort.mjs "$out/aim-after.json" "$out"
+node tools/motion/comfort.mjs "$out/aspects.json" "$out" --sweep
 for scenario in framing camera composition inputs toggles; do
   node tools/meadow-run.mjs "$scenario" "$base" "$out"
 done
