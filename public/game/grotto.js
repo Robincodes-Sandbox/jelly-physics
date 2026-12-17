@@ -3,13 +3,14 @@
 export function grotto(c,w,left,bottom,rise,detail){
   const depth=Math.min(1,Math.max(0,(280-bottom)/100));
   if(!depth)return;
-  const middle=Math.min(1,bottom/124);
+  const middle=Math.min(1,Math.max(0,bottom/124));
+  const mix=(a,b)=>'rgb('+a.map((v,i)=>Math.round(v+middle*(b[i]-v))).join(',')+')';
   c.save();
   c.globalAlpha=depth*.96;
   const tone=c.createLinearGradient(0,0,0,144);
   tone.addColorStop(0,'#111528');
-  tone.addColorStop(.52,middle>.5?'#315868':'#343b59');
-  tone.addColorStop(.82,middle>.5?'#487a76':'#81505b');
+  tone.addColorStop(.52,mix([52,59,89],[49,88,104]));
+  tone.addColorStop(.82,mix([129,80,91],[72,122,118]));
   tone.addColorStop(1,'#1a2034');
   c.fillStyle=tone;c.fillRect(0,0,w,144);
   const scale=144/rise;

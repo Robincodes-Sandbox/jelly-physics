@@ -93,8 +93,8 @@ async function start(){
   function setQuality(){engine.quality(high);quality.textContent=high?'High':'Low'}
   setQuality();
   quality.onclick=()=>{high=!high;setQuality()};
-  const guide=world.climb?trail(byId('route'),byId('fx')):null;
-  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),world.key,world.arches);
+  const guide=world.climb?trail(byId('route'),byId('fx'),world.branches):null;
+  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),world.key,world.arches,engine.solid);
   let previous,owed=0,elapsed=0,simulated=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
     window.measure={overview:()=>engine.draw(player,slot,true),survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
@@ -143,7 +143,7 @@ async function start(){
       guide?.(player,engine.read().tick);
     }
     byId('limit').hidden=!engine.policy.limited;
-    backdrop(cam.left,cam.span,cam.bottom,cam.rise,high);
+    backdrop(cam.left,cam.span,cam.bottom,cam.rise,high,engine.read().tick);
     requestAnimationFrame(run);
   }
   function run(now){frame(now).catch(error)}

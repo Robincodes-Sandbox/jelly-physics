@@ -1,6 +1,6 @@
 export async function record(){
   const {highlands}=await import('./highlands.js');
-  const {e,tick,pause,world}=await lab(highlands(487));
+  const {e,tick,pause,world}=await lab(highlands(487),{manualFocus:true});
   const frames=[],debris=[];
   const {policy:q,ids}=e;
   const {height}=await import('./world.js');
@@ -33,6 +33,7 @@ export async function record(){
     const regional=[];
     for(let i=1;i<regions.length;i+=8)regional.push([regions[i],regions[i+1],regions[i+6]]);
     if(t>0)frames.push([t,+(now-last).toFixed(3),+policyMs.toFixed(4),changes>prev,rejected,+a[0].toFixed(2),regions[0],regional]);
+    await e.completed();
     last=now;prev=changes;
     before=Math.max(before,e.read().particles);
   }

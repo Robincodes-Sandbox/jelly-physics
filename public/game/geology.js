@@ -102,6 +102,14 @@ export function geology(world){
       x=end;
     }
   }
+  if(world.branches){
+    const [x,y]=world.branches[1].entrance;
+    for(let i=-16;i<17;i++){
+      const h=y-1-Math.floor(2*Math.abs(Math.sin(i/4)));
+      marks.push([x+i,h,names[1],'#351c29',true]);
+      if(i%4===0)marks.push([x+i,h+1,names[1],'#ffce78',true]);
+    }
+  }
   for(const s of world.seams||[]){
     const hot=s.kind==='lava';
     for(let j=-3;j<=3;j++)for(let i=-10;i<=10;i++){

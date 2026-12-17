@@ -1,3 +1,4 @@
+import {landmarks} from './landmarks.js';
 import {grotto} from './grotto.js';
 import {randomStream} from './world.js';
 
@@ -16,7 +17,7 @@ function ridge(key,index){
   ]){
     for(let x=0;x<size;x++){
       const u=x+index*size;
-      const a=u/period+base;
+      const a=u/period+base+.41*Math.sin(u/63+base);
       const y=base-amplitude*(Math.abs(Math.sin(a))+.15*Math.sin(4*a))-.9*Math.sin(u)-2*rand();
       box(x,y,1,height,Math.sin(a*2)<-.3?light:shade);
       if(y<50)box(x,y,1,2+rand()*4,'#f8c2aa');
@@ -30,16 +31,16 @@ function ridge(key,index){
         box(x-r,top+k*4+j,1+r*2,1,'#303e57');
       }
     }
-    box(x,top+17,1,17,'#303e57');
+    box(x,top+17,1,height,'#303e57');
   }
   return canvas;
 }
 
 // Only keep the visible ridges and a guard chunk at each edge.
-export function stream(sky,key,arches=[]){
+export function stream(sky,key,arches=[],solid=()=>true){
   const cache=new Map(),c=sky.getContext('2d');
   let last=-1;
-  return (left,span,bottom,rise,detail=true)=>{
+  return (left,span,bottom,rise,detail=true,tick=0)=>{
     const start=Math.round(left*.38),w=Math.ceil(span);
     if(!arches.length&&start===last&&w===sky.width)return;
     last=start;
@@ -73,6 +74,7 @@ export function stream(sky,key,arches=[]){
     c.translate(0,144-(144-bottom)*144/rise);
     c.scale(1,144/rise);
     for(const arch of arches){
+      if(arch.level===288)continue;
       c.save();
       c.translate(0,-(arch.level||0));
       const x=Math.round(arch.x-left);
@@ -99,5 +101,6 @@ export function stream(sky,key,arches=[]){
       c.restore();
     }
     c.restore();
+    if(arches.length)landmarks(c,w,left,bottom,rise,tick,solid);
   };
 }

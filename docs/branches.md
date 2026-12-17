@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#497. Carve seeded terraces and support a breakable mine gallery. Open game/ for High Meadow.
+#497. Vary pit pacing and prove traversal after tread destruction. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

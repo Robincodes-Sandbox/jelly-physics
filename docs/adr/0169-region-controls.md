@@ -107,3 +107,18 @@ the existing ground fracture path. Never erase other particles. The host
 chooses impact conditions and mapping, including any density conversion.
 The sandbox never calls it. Check exact counts, refusal and unchanged
 sandbox hashes before publishing the new binding.
+
+## Transfer under moving masks · #497
+
+A vertical cut under a standing runner exposed a second loss. Two separate
+cuts of 217 and 1,626 cells each lose ten on the first full-width row.
+The host accepts a replacement against the old ground. Before the GPU
+admits it, a moving mask can already cover the newly vacated pixels.
+The ordinary inlet rejects every such candidate.
+
+Tag only the reserved transfer in queue_fragment. Still reject fixed ground.
+When a moving body covers the fragment, give it the same collision response
+as loose matter the mask overtakes mid-step. Clear the tag before storing
+the particle. Keep ordinary pour rejection in place. Check counts at rest
+after the readback delay, including a split deck and both underfoot cuts.
+No new solver setting or behaviour on the unconfigured path.

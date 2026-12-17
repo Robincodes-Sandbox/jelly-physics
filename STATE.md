@@ -1,3 +1,8 @@
+# #497 · Vary pit pacing and prove traversal after tread destruction · 17 December
+
+All 512 round trips held 100 HP, 10 to 19 jumps. Added a second secret, discovery cues and switchback landmarks. Timed 16 WebGPU starts and 1400 budget ticks. Five abuse escapes passed. Two cuts lose ten grains underfoot. Next verify the ADR 0169 transfer change against destruction-before.json and repeat the checks.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #497 · Carve seeded terraces and support a breakable mine gallery · 17 December
 
 Fixed five blocked return trips under the mine. Unarmed round trips now pass all 12 checkpoints on 256 seeds. Cutting both supports releases 246 grains. Escape, finite vents, ground, climb and keyboard play passed. Next abuse runs and screen reviews.

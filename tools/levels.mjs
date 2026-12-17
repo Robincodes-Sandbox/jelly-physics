@@ -20,6 +20,11 @@ for(let start=0;start<count;start+=16){
       for(let v=y;v<top;v++)grid.fill(1,v*width+x,v*width+end);
       assert(!['water','lava','sand'].includes(name));
     }
+    if(process.argv.includes('--damage')){
+      for(const s of world.beds)if(s.step){
+        for(let y=s.top-6;y<s.top;y++)grid.fill(0,y*width+s.x,y*width+s.end);
+      }
+    }
     rows.push({key,ms:+(performance.now()-t).toFixed(2),counts,depths:world.pits.map(p=>p.depth)});
     chunks.push(meta,grid);
   }

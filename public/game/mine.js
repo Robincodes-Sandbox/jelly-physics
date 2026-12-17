@@ -20,7 +20,7 @@ export function mine(cells,at,world){
   for(let x=313;x<449;x++){
     for(let j=0;j<3;j++){
       const y=107+j+Math.round(2*Math.sin(x/6)+Math.sin(x/2));
-      if((x+j)%5!==0)put(x,y,5);
+      if(((x>>2)+j)%6<3&&Math.sin(x/10)>.05)put(x,y,5);
     }
   }
   // A fault of packed sand spans the opening. Two breakable abutments
@@ -28,6 +28,18 @@ export function mine(cells,at,world){
   for(let x=410;x<451;x++)for(let y=160;y<166;y++)put(x,y,6);
   for(const x0 of [406,451])for(let x=x0;x<x0+4;x++)for(let y=160;y<166;y++)put(x,y,1);
   world.fault={from:410,to:451,base:160,top:166};
+  // A thin drillable cap hides a second passage beneath the upper trail.
+  // The smooth ramp back to the hatch keeps the exit jump below 50 px.
+  const [cx,cy]=world.branches[1].entrance;
+  for(let x=cx-18;x<468;x++){
+    const roof=cy-6+Math.round(2*Math.sin(x/8));
+    const floor=cy-43-Math.min(10,Math.max(0,Math.floor((x-cx-19)/4)));
+    for(let y=floor-9;y<cy;y++){
+      if(y<floor)put(x,y,y===floor-3&&x>cx+32&&x%6?5:y<floor-2?3:4);
+      else if(y<roof)put(x,y,0);
+      else if(x<cx+18)put(x,y,1);
+    }
+  }
   for(const {x,end,top,step} of world.beds){
     if(!step)continue;
     for(let u=x;u<end;u++)for(let y=top-8;y<top-5;y++)put(u,y,7);

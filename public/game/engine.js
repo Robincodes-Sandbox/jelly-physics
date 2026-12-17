@@ -67,7 +67,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
     return solid.has(id);
   };
   return {
-    quality,tune,framing,completed:()=>v.completed(),
+    solid:isBed,quality,tune,framing,completed:()=>v.completed(),
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
       if(!ids[name])throw Error('Missing terrain material '+name);

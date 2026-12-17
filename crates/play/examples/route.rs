@@ -41,6 +41,8 @@ fn main() {
             (728, 1, 0),
             (54, 0, 0),
         ] {
+            // Use the surviving footplate for stripped tread probes.
+            let top = if top > 0 && !get(target, top - 1).hard && get(target, top - 7).hard { top - 6 } else { top };
             let mut hold = 0;
             let dir = (target as f32 - r.at[0]).signum();
             let mut coast = 0;
