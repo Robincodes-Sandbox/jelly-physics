@@ -1,3 +1,8 @@
+# #502 · Specify stable phase retirement after the reversed glass trial · 17 December
+
+Reversing cold glass placement changed 223 surviving positions at the same retained count. See ADR 0174. Next prove phase replay and performance against the original matrix.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #500 · Rank sandbox defects from 1540 isolated material trials and GPU profiles · 17 December
 
 Lab matrix at http://127.0.0.1:8796/b/feat-game-engine/lab/sandbox/ . Findings and scope in docs/sandbox/ANALYSIS.md. Short quality runs agree but long freezing runs diverge. Next isolate #502 and #503 and finish the motion replay.

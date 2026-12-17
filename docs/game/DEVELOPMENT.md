@@ -96,7 +96,8 @@ the sandbox must not get slower.
 The [material matrix](http://127.0.0.1:8796/b/feat-game-engine/lab/sandbox/) covers 55 singles and 1,485 pairs.
 See [the analysis and limitations](../sandbox/ANALYSIS.md). Run `node tools/stress-lab/check.mjs` for the recorded
 idle, load and cadence cases and `node tools/settling-lab/check.mjs --strict` for physical thresholds.
-The latter currently exposes #501, #503 and #504.
+[ADR 0174](../adr/0174-phase-replay.md) records why equal counts can hide different freezing locations.
+The settling check currently exposes #501, #503 and #504.
 
 ## 9. Showing Robin
 
