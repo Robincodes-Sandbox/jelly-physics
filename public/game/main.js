@@ -1,5 +1,6 @@
 import {trail} from './trail.js';
 import {highlands} from './highlands.js';
+import {feelPanel} from './feel.js';
 import {panel} from './water.js';
 import {reportSound} from './fire.js';
 import {caverns} from './caverns.js';
@@ -25,7 +26,7 @@ weapons.forEach((b,i)=>b.onclick=()=>choose(i+1));
 byId('restart').onclick=()=>location.reload();
 const jumping=k=>['KeyW','ArrowUp','Space'].includes(k);
 window.onkeydown=e=>{
-  if(e.target.closest?.('#tuning')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest?.('#tuning,#feel')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(e.code==='KeyR')location.reload();
@@ -83,6 +84,7 @@ async function start(){
   }
   engine.spawn(world.spawn);
   panel(engine.configure);
+  feelPanel(engine.tune);
   const quality=byId('quality');
   let high=params.get('quality')!=='low';
   function setQuality(){engine.quality(high);quality.textContent=high?'High':'Low'}

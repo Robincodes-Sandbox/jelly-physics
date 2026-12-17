@@ -1,3 +1,8 @@
+# #494 · Expose live movement assists and verify sprite contact windows · 17 December
+
+40 motion traces repeated byte for byte, 69 shelf runs clear and all nine rooms reached at 100 HP. Native gate 495 passed, seven ignored. Open Feel to change each assist. Next weapon input, impacts and abuse cases, then terrain and water scale review.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Check actual browser clocks and specify opt-in movement controls · 17 December
 
 Six real client loops at 30, 60 and 144 Hz each advanced exactly 60 ticks. Sandbox hash 68463f7d4a0bb04f, player and camera equal. ADR 0171 defines optional runner profile and input boundaries. Next implement and retest.

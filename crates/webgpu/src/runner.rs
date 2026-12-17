@@ -255,6 +255,10 @@ impl GpuView {
         Some(id)
     }
 
+    pub fn runner_motion_v1(&mut self, values: &[f32]) -> bool {
+        self.player.as_mut().is_some_and(|p| p.state.motion_profile(values))
+    }
+
     pub fn runner_swim(&mut self, held: bool) {
         if let Some(p) = &mut self.player {
             p.state.input.swim_held = held;

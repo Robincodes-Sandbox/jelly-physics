@@ -1,3 +1,4 @@
+import {defaults as initialFeel,motion} from './feel.js';
 import {camera} from './camera.js';
 import {ordnance} from './ordnance.js';
 import {nozzle,defaults} from './water.js';
@@ -10,13 +11,17 @@ import {drawHeld,drawFlight} from '../viewer/carried.js';
 import {width,height,wall} from './world.js';
 import {capacity,budget} from './budget.js';
 
-export async function connect(field,overlay,key){
+export async function connect(field,overlay,key,{manualFocus=false}={}){
   await init();
   const v=await GpuView.create_sandbox(field,width-2*wall,height-wall,.0375,.0375,capacity);
   v.game_world(width,height);
   v.game_seed(key);
   v.clear_air(true);
-  let high=true;
+  let high=true,feel=initialFeel;
+  function tune(settings){
+    if(!v.runner_motion_v1(motion(settings)))throw Error('Invalid runner profile');
+    feel=settings;
+  }
   const regionView=camera();
   function quality(on){
     high=on;
@@ -53,7 +58,7 @@ export async function connect(field,overlay,key){
     return solid.has(id);
   };
   return {
-    quality,completed:()=>v.completed(),
+    quality,tune,completed:()=>v.completed(),
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
       if(!ids[name])throw Error('Missing terrain material '+name);
@@ -63,6 +68,7 @@ export async function connect(field,overlay,key){
     matches:(name,x,y)=>v.material_at(x,y)===ids[name],
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
+      tune(feel);
       pull=trigger();
       steer=ledgeSteering(isBed);
       controlJump=jumpInput();
@@ -113,7 +119,7 @@ export async function connect(field,overlay,key){
       }
       const a=v.runner_state();
       regionView.follow(a,1000/60);
-      policy.focus(regionView.left,regionView.bottom,regionView.span,regionView.rise);
+      if(!manualFocus)policy.focus(regionView.left,regionView.bottom,regionView.span,regionView.rise);
       if(present)this.draw(a,slot);
       if(v.failed())throw Error('Physics stopped');
       return a;

@@ -1,5 +1,5 @@
 export async function record(){
-  const {e,tick,pause}=await lab({key:487,beds:[{x:4,end:764,base:4,top:24}],spawn:[56,24]});
+  const {e,tick,pause}=await lab({key:487,beds:[{x:4,end:764,base:4,top:24}],spawn:[56,24]},{manualFocus:true});
   const {policy,ids}=e;
   const rows=[];
   for(let t=0;t<180;t++){
@@ -22,7 +22,7 @@ export async function record(){
     }
     const q=policy.snapshot().regions;
     rows.push([t,q[0],water,hot,+(yn/(water||1)).toFixed(2),+(yh/(hot||1)).toFixed(2),q[7],q[23],q[71],+cost.toFixed(4)]);
-    if(t%3===0)await pause();
+    await e.completed();
   }
   return {rows};
 }

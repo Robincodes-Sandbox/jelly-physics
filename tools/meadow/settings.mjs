@@ -12,7 +12,7 @@ export async function browser(p,base){
   await p.waitForFunction(()=>window.measure?.read().tick>10);
   const retained=await state();
   await p.click('#settings');
-  await p.click('button[type=reset]');
+  await p.click('#tuning button[type=reset]');
   const reset=await state();
   await p.click('#close');
   await p.keyboard.press('5');

@@ -43,8 +43,22 @@ pub(super) fn tuning() -> &'static Tuning {
     DATA.get_or_init(|| toml::from_str(include_str!("../../../../data/controls.toml")).unwrap_or_else(|e| panic!("controls.toml {e}")))
 }
 
+#[derive(Clone, Copy)]
+struct Profile {
+    grace: u8,
+    buffer: u8,
+    tap: f32,
+    corner: i32,
+    descent: f32,
+    apex: u8,
+    fall: f32,
+    reach: i32,
+}
+
 #[derive(Default)]
 pub(super) struct Jump {
+    profile: Option<Profile>,
+    hang: u8,
     grace: u8,
     queue: u8,
     active: bool,
@@ -54,6 +68,23 @@ pub(super) struct Jump {
 }
 
 impl Jump {
+    pub(super) fn reset(&mut self) {
+        *self = Self { profile: self.profile, ..Self::default() };
+    }
+
+    pub(super) fn gravity(&mut self, vy: f32, g: f32, dt: f32) -> f32 {
+        let Some(p) = self.profile else { return g };
+        if self.active && self.hang > 0 && vy.abs() <= g * dt {
+            self.hang -= 1;
+            return 0.25 * g;
+        }
+        if vy < 0. { g * p.descent } else { g }
+    }
+
+    pub(super) fn fall_limit(&self, scale: f32, limit: f32) -> f32 {
+        self.profile.filter(|p| p.fall > 0.).map_or(limit, |p| (p.fall * scale).min(limit))
+    }
+
     pub(super) fn begin(&mut self, supported: bool, vy: f32, press: bool) {
         let t = tuning();
         if supported && vy <= 0. {
@@ -61,12 +92,12 @@ impl Jump {
             // foot or an actual landing earns a fresh window.
             if vy == 0. || self.grace == 0 {
                 // finish() also runs on the last supported tick and on edge tick zero.
-                self.grace = t.grace_ticks + 2;
+                self.grace = self.profile.map_or(t.grace_ticks + 2, |p| if p.grace == 0 { 0 } else { p.grace + 2 });
             }
             self.active = false;
         }
         if press {
-            self.queue = t.buffer_ticks + 1;
+            self.queue = self.profile.map_or(t.buffer_ticks, |p| p.buffer) + 1;
         }
     }
 
@@ -78,10 +109,14 @@ impl Jump {
         }
         self.released = true;
         let t = tuning();
+        let tap = self.profile.map_or(t.tap_height_px, |p| p.tap);
+        if tap == 0. {
+            return;
+        }
         let rise = y - self.origin;
-        let remaining = (t.tap_height_px - rise).max(0.) * scale;
+        let remaining = (tap - rise).max(0.) * scale;
         let cap = (2. * g * remaining).sqrt() + 0.5 * g * dt;
-        let continuation = ((rise - t.tap_height_px) / t.tap_height_px).clamp(0., 1.);
+        let continuation = ((rise - tap) / tap).clamp(0., 1.);
         *vy = vy.min(cap + continuation * t.late_release * *vy);
     }
 
@@ -89,7 +124,14 @@ impl Jump {
         if self.queue == 0 || (!supported && self.grace == 0) {
             return false;
         }
-        *self = Self { active: true, origin, room: tuning().corner_px * d, ..Self::default() };
+        *self = Self {
+            profile: self.profile,
+            hang: self.profile.map_or(0, |p| p.apex),
+            active: true,
+            origin,
+            room: self.profile.map_or(tuning().corner_px, |p| p.corner) * d,
+            ..Self::default()
+        };
         true
     }
 
@@ -104,6 +146,54 @@ impl Jump {
 }
 
 impl Runner {
+    /// Optional dry movement controls in design pixels and fixed ticks (ADR 0171).
+    pub fn motion_profile(&mut self, values: &[f32]) -> bool {
+        let &[grace, buffer, tap, corner, descent, apex, fall, reach] = values else { return false };
+        if values.iter().any(|x| !x.is_finite() || *x < 0.)
+            || [grace, buffer, corner, apex, reach].iter().any(|x| x.fract() != 0.)
+            || grace > 15.
+            || buffer > 15.
+            || tap > 60.
+            || corner > 6.
+            || !(1.0..=2.0).contains(&descent)
+            || apex > 4.
+            || fall > 360.
+            || reach > 4.
+        {
+            return false;
+        }
+        let p = Profile { grace: grace as u8, buffer: buffer as u8, tap, corner: corner as i32, descent, apex: apex as u8, fall, reach: reach as i32 };
+        self.jump.profile = Some(p);
+        self.jump.grace = self.jump.grace.min(p.grace);
+        self.jump.queue = self.jump.queue.min(p.buffer);
+        self.jump.room = self.jump.room.min(p.corner * self.d);
+        self.jump.hang = self.jump.hang.min(p.apex);
+        true
+    }
+
+    pub(super) fn catch_landing(&mut self, next: &mut [f32; 2], axis: f32, get: &impl Fn(i32, i32) -> Cell) -> bool {
+        let Some(p) = self.jump.profile else { return false };
+        if p.reach == 0 || axis == 0. || self.at[1].round() == next[1].round() {
+            return false;
+        }
+        let y = next[1].round() as i32;
+        for i in 1..=p.reach * self.d {
+            let x = next[0] + axis.signum() * i as f32;
+            if self.shape().hit([x, self.at[1]], get).is_some() {
+                break;
+            }
+            if self.shape().soles.iter().any(|&[u, v]| {
+                let c = get(x.round() as i32 + u, y + v);
+                v <= self.d && c.hard && c.body == 0
+            }) {
+                self.at[0] = x;
+                next[0] = x;
+                return true;
+            }
+        }
+        false
+    }
+
     /// Catch a reachable shelf once near the top of a released jump. The normal
     /// sweep handles the climb, including moving edges and overhead obstructions.
     pub(super) fn vault(&mut self, scale: f32, get: &impl Fn(i32, i32) -> Cell) {
@@ -130,7 +220,7 @@ impl Runner {
     }
 
     pub(super) fn clear_lip(&mut self, next: [f32; 2], get: &impl Fn(i32, i32) -> Cell) -> bool {
-        if !self.jump.active {
+        if !self.jump.active || self.jump.profile.is_some_and(|p| p.corner == 0) {
             return false;
         }
         // The raised wrist extends one pixel beyond the helmet. Tuck it by

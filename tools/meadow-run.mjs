@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const [name,base='http://127.0.0.1:8796/b/feat-game-engine/game/',out='target/gameplay']=process.argv.slice(2);
 const test=await import('./meadow/'+name+'.mjs');
-const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']});
+const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--enable-gpu','--ignore-gpu-blocklist',...(process.platform==='darwin'?['--use-angle=metal']:[])]});
 const p=await b.newPage({viewport:{width:1280,height:720}});
 const errors=[];
 p.on('pageerror',e=>errors.push(e.message));

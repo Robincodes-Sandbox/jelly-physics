@@ -52,3 +52,10 @@ nav button{white-space:nowrap;padding-inline:3px}
 }
 #slow{position:absolute;top:6px;left:6px;z-index:2;background:#1b1b23da;color:#ffd491;padding:3px 5px;font-size:11px}
 @media(max-width:520px){header strong{display:none}.route{flex-shrink:0}}
+#feel{position:absolute;right:0;top:48px;z-index:4;width:min(100%,310px);max-height:76dvh;overflow:auto;background:#192233fc;border:1px solid #47566b;padding:0 16px 10px;font-size:13px;box-shadow:0 8px 24px #0005}
+#feel header{position:sticky;top:0;background:#192233;justify-content:space-between}
+#feel strong{font-size:15px}
+#feel output{position:static;transform:none;background:none;padding:2px;float:right;font-size:12px;color:#ffd491}
+#feel input{accent-color:#ffd491;vertical-align:middle}
+#feel input[type=range]{display:block;width:100%;margin:6px 0 12px}
+@media(max-width:410px){header{gap:3px}#health{white-space:nowrap}#limit{position:absolute;right:4px;top:40px}header button{padding-inline:3px}}

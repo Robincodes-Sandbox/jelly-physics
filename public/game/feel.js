@@ -1,0 +1,58 @@
+// The first eight fields follow runner_motion_v1 (ADR 0171). Off keeps
+// the solver's six-pixel safety sweep and the ordinary dry gravity.
+export const controls={
+  grace:['Coyote time',5,1,12,1,' ticks'],
+  buffer:['Early jump',8,1,12,1,' ticks'],
+  tap:['Short jump',28,14,48,1,' px'],
+  corner:['Helmet clearance',4,1,6,1,' px'],
+  descent:['Faster descent',1.25,1.05,1.8,.05,'×',1],
+  apex:['Apex hang',2,1,4,1,' ticks'],
+  fall:['Fall limit',330,240,360,5,' px/s'],
+  reach:['Catch a landing',3,1,4,1,' px'],
+};
+export const defaults=Object.fromEntries(Object.entries(controls).map(([k,d])=>[k,d[1]]));
+export const motion=s=>Float32Array.of(s.grace,s.buffer,s.tap,s.corner,s.descent,s.apex,s.fall,s.reach);
+export const kickTicks=4,shakeTicks=9,blastRangePx=110;
+
+export function feelPanel(apply){
+  const form=document.querySelector('#feel'),open=document.querySelector('#assist');
+  const key='high-meadow-feel-v1';
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+  const fields=[];
+  for(const [name,[text,value,min,max,step,unit,off=0]] of Object.entries(controls)){
+    const row=document.createElement('div'),label=document.createElement('label');
+    const box=document.createElement('input'),slider=document.createElement('input'),out=document.createElement('output');
+    Object.assign(box,{type:'checkbox',checked:saved[name]!==off,name:name+'On'});
+    Object.assign(slider,{type:'range',min,max,step,name,value:saved[name]>=min?saved[name]:value});
+    slider.setAttribute('aria-label',text);
+    label.append(box,text);
+    row.append(out,label,slider);
+    form.append(row);
+    fields.push(reset=>{
+      if(reset){box.checked=true;slider.value=value}
+      slider.disabled=!box.checked;
+      out.textContent=box.checked?slider.value+unit:'Off';
+      return [name,box.checked?slider.valueAsNumber:off];
+    });
+  }
+  function sync(reset){
+    const values=Object.fromEntries(fields.map(read=>read(reset)));
+    apply(values);
+    try{localStorage.setItem(key,JSON.stringify(values))}catch{}
+  }
+  form.oninput=()=>sync(false);
+  form.onreset=e=>{e.preventDefault();sync(true)};
+  form.onsubmit=e=>e.preventDefault();
+  function show(on){
+    if(on&&!document.querySelector('#tuning').hidden)document.querySelector('#close').click();
+    form.hidden=!on;
+    open.setAttribute('aria-expanded',on);
+    if(!on)open.focus();
+  }
+  open.onclick=()=>show(form.hidden);
+  form.querySelector('[type=button]').onclick=()=>show(false);
+  document.querySelector('#settings').addEventListener('click',()=>{if(!form.hidden)show(false)});
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!form.hidden)show(false)});
+  sync(false);
+}

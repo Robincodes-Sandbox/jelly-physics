@@ -251,7 +251,7 @@ impl Runner {
         self.health = (self.health - dt * (harm + if self.air_s > SUFFOCATE_S { 14. } else { 0. })).max(0.);
         let previous = self.stride_bed.take();
         if embedded {
-            self.jump = motion::Jump::default();
+            self.jump.reset();
             self.v = [0., 0.];
             self.input.jump = false;
             return;
@@ -308,7 +308,7 @@ impl Runner {
         let gravity_mps2 = if in_water || self.trapped {
             g
         } else {
-            let dry = scale * tuning.gravity_px_s2 * (g / 9.81);
+            let dry = self.jump.gravity(self.v[1], scale * tuning.gravity_px_s2 * (g / 9.81), dt);
             if self.leaving_bank { dry * (scale / tuning.stride_m).sqrt().min(1.) } else { dry }
         };
         let can_jump = alive && !self.trapped && !swimming;
@@ -321,7 +321,7 @@ impl Runner {
                 self.jump.release(self.at[1] / d as f32, scale, gravity_mps2, dt, &mut self.v[1]);
             }
         } else {
-            self.jump = motion::Jump::default();
+            self.jump.reset();
         }
         // A solid floor under loose fill gives the foot purchase. Limit
         // the desired pace, while retaining the actual load in the impulse.
@@ -437,7 +437,8 @@ impl Runner {
         }
         let limit = (tuning.cap_px_s * scale).min(6. * scale / dt);
         self.v[0] = self.v[0].clamp(-MAX_SPEED.min(limit), MAX_SPEED.min(limit));
-        self.v[1] = self.v[1].clamp(-limit, limit);
+        let fall_limit = if in_water { limit } else { self.jump.fall_limit(scale, limit) };
+        self.v[1] = self.v[1].clamp(-fall_limit, limit);
         if striding && self.grounded && controls.axis * self.v[0] > 0. && bed.blocked[usize::from(self.v[0] > 0.)] {
             // A submerged toe can push through a yielding bank, but a
             // standing face above the waist must still stop the stride.
@@ -463,7 +464,12 @@ impl Runner {
                 }
                 let mut next = self.at;
                 next[axis] += self.v[axis] * dt / (s * steps as f32);
-                if let Some(c) = self.shape().hit(next, &get) {
+                let mut hit = self.shape().hit(next, &get);
+                if axis == 1 && self.v[1] < 0. && hit.is_none() && can_jump && !self.grounded && !in_water && self.catch_landing(&mut next, controls.axis, &get)
+                {
+                    hit = self.shape().hit(next, &get);
+                }
+                if let Some(c) = hit {
                     if axis == 0
                         && self.grounded
                         && !self.trapped
