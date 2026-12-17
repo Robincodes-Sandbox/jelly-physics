@@ -1,3 +1,8 @@
+# #504 · Define a thermal wake experiment for resting viscous liquids · 17 December
+
+The no-draw native control confirms the lava defect. Disabling expansion only for diagnosis reduced drift from 1.016 to 0.194 px. ADR 0177 proposes a general wake estimate. Next test the actual pool with the original physical thresholds.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #501 · Specify a slope fit that excludes interior hollows in sand piles · 17 December
 
 The left flank is 31.93 degrees but the old right fit crosses an interior hollow. Keep both estimates and the original acceptance band. Next replay the eight pile geometries and finish verifying game motion.
