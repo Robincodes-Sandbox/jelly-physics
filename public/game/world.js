@@ -1,4 +1,4 @@
-export const screenWidth=256, width=3*screenWidth, height=144, wall=4;
+export const screenWidth=256, width=3*screenWidth, height=432, wall=4;
 export const seed=487;
 
 export function randomStream(key) {

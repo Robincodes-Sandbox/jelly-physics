@@ -1,6 +1,6 @@
-import {height,randomStream} from './world.js';
+import {randomStream} from './world.js';
 
-const size=128;
+const size=128,height=144;
 function ridge(key,index){
   const canvas=document.createElement('canvas');
   canvas.width=size;
@@ -71,8 +71,10 @@ export function stream(sky,key,arches=[]){
     c.translate(0,144-(144-bottom)*144/rise);
     c.scale(1,144/rise);
     for(const arch of arches){
+      c.save();
+      c.translate(0,-(arch.level||0));
       const x=Math.round(arch.x-left);
-      if(x<-arch.half||x>w+arch.half)continue;
+      if(x<-arch.half||x>w+arch.half){c.restore();continue}
       const shade=c.createLinearGradient(x-arch.half,0,x+arch.half,0);
       for(const [stop,colour] of [[0,'#15193100'],[.25,'#26243ace'],[.55,'#171730fc'],[.8,'#28243ec9'],[1,'#15193100']])shade.addColorStop(stop,colour);
       c.fillStyle=shade;
@@ -85,6 +87,7 @@ export function stream(sky,key,arches=[]){
         c.fillStyle='rgba(19,20,38,'+f+')';
         c.fillRect(x+i,Math.round(144-h*1.4),3,88);
       }
+      c.restore();
     }
     c.restore();
   };

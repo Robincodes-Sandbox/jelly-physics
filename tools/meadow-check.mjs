@@ -44,8 +44,8 @@ const start=async()=>{
     window.framesTaken=[];
     let prev;
     function sample(now){
-      const {tick,particles,player,left}=measure.read();
-      if(prev)framesTaken.push([tick,+(now-prev).toFixed(2),+player[0].toFixed(2),+left.toFixed(2),particles]);
+      const {tick,particles,player,left,span}=measure.read();
+      if(prev)framesTaken.push([tick,+(now-prev).toFixed(2),+player[0].toFixed(2),+left.toFixed(2),particles,span]);
       prev=now;
       requestAnimationFrame(sample);
     }
@@ -67,7 +67,7 @@ try{
   await p.waitForTimeout(1850);
   const right=await read();
   assert(right.left>508);
-  assert(trip.every(([,ms,x,left,n])=>n===0&&x-left>0&&x-left<257));
+  assert(trip.every(([,ms,x,left,n,span])=>n===0&&x-left>6&&x-left<span-6));
   assert(Math.max(...trip.slice(1).map((r,i)=>Math.abs(r[3]-trip[i][3])))<12);
   await p.keyboard.down('a');
   await wait(()=>measure.read().player[0]<390);
@@ -114,7 +114,7 @@ try{
     phoneSpan:+phone.span.toFixed(2),phoneAimX:+target[0].toFixed(2),
     cut:xs.length,bounds,intact:after.intact,particles:end.particles};
   console.log(stats);
-  await writeFile(join(out,'run.json'),JSON.stringify({stats,columns:['tick','intervalMs','playerX','left','particles'],trip,reverse,cut,changed:after.changed}));
+  await writeFile(join(out,'run.json'),JSON.stringify({stats,columns:['tick','intervalMs','playerX','left','particles','span'],trip,reverse,cut,changed:after.changed}));
   assert(xs.length>0&&bounds[2]-bounds[0]<64&&bounds[3]-bounds[1]<64);
   assert(end.particles===xs.length&&after.intact+xs.length===initial.total);
   assert.deepEqual(errors,[]);

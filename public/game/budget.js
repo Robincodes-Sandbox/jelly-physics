@@ -2,8 +2,8 @@ import {width,height,screenWidth} from './world.js';
 
 export const capacity=65536;
 const cellH=144,cols=width/screenWidth,rooms=cols*Math.ceil(height/cellH);
-const stock=18000,streamLimit=11000,guard=32;
-const local={1:6800,2:3000,4:1100};
+const stock=18000,streamLimit=8200,guard=32;
+const local={1:5200,2:2600,4:1100};
 const region=(x,y)=>Math.floor(x/screenWidth)+cols*Math.floor(y/cellH);
 const delayTicks=24,fragmentReserve=2048;
 

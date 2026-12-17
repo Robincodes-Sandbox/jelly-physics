@@ -65,6 +65,13 @@ export async function connect(field,overlay,key){
     block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
     flashes:()=>flashes,
     configure,policy,ids,copy:()=>v.copy(),
+    // Do not keep feeding the GPU stale contacts on a slow frame.
+    ready(){
+      if(v.ticks()-v.copy_tick()<=5)return true;
+      v.sense();
+      if(v.failed())throw Error(v.failed());
+      return v.ticks()-v.copy_tick()<=5;
+    },
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
     advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot}){

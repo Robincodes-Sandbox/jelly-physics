@@ -1,3 +1,8 @@
+# #489 · Connect nine chambers across three ascending trails · 17 December
+
+Seed 487 reached all nine rooms and returned in 2323 ticks at full health. Worst aim error 0.215 px. Camera test now checks both sprite margins against actual span. GPU pacing cut peak stale reads from 269 ticks to 5. Normal and abuse p95 9.65 and 25.105 ms. Next material weapons.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #490 · Tune water scale and settling live in High Meadow · 17 December
 
 One-pixel nozzle at 7.5 m/s. Near wall peak rebound 3.33 to 1.24 m/s and 4.52 to 2.52 at double density. Both water and grain totals preserved. Live edit, reload and reset verified. Next connect nine rooms.

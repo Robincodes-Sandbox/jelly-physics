@@ -31,3 +31,9 @@ main{position:relative}
 #tuning input{display:block;width:100%;accent-color:#ffd491;margin:8px 0 12px}
 #tuning div{color:#b9cde2;margin:8px 0}
 @media(max-width:480px){strong{font-size:15px}#health{font-size:12px}header button{padding:8px 5px}}
+.route{display:flex;align-items:center;gap:8px}
+.route span:first-child{display:grid;grid-template-columns:repeat(3,7px);gap:2px}
+.route i{background:#38475d;height:5px}
+.route .seen{background:#75ccb4}
+.route .here{background:#ffce83}
+@media(max-width:760px){.route span:last-child{display:none}}

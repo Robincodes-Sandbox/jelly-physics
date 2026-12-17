@@ -1,3 +1,5 @@
+import {trail} from './trail.js';
+import {highlands} from './highlands.js';
 import {panel} from './water.js';
 import {reportSound} from './fire.js';
 import {caverns} from './caverns.js';
@@ -70,7 +72,7 @@ async function start(){
   const params=new URLSearchParams(location.search);
   const pool=params.has('pool');
   const world=pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
-    params.has('classic')?generate(seed):caverns(seed);
+    params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(seed);
   const engine=await connect(field,fx,seed);
   const survey=anchor(world,engine);
   if(pool){
@@ -81,6 +83,7 @@ async function start(){
   }
   engine.spawn(world.spawn);
   panel(engine.configure);
+  const guide=world.climb?trail(byId('route'),byId('fx')):null;
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
   let previous,owed=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
@@ -90,8 +93,8 @@ async function start(){
   function frame(now){
     const ms=Math.min(80,now-(previous??now));
     previous=now;
-    owed+=ms;
-    const ticks=Math.floor(owed/engine.tickMs);
+    owed=Math.min(owed+ms,2*engine.tickMs);
+    const ticks=owed>=engine.tickMs&&engine.ready()?Math.min(2,Math.floor(owed/engine.tickMs)):0;
     owed-=ticks*engine.tickMs;
     const held=new Set([...keys,...touches.values()]);
     const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
@@ -99,6 +102,7 @@ async function start(){
     if(ticks){
       player=engine.advance(ticks,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
         duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed});
+      guide?.(player,engine.read().tick);
       const flashes=engine.flashes();
       for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
       weapons[slot-1].style.setProperty('--wait',Math.round(player[21]*100)+'%');

@@ -1,5 +1,6 @@
 export async function record(){
-  const {e,tick,pause,world}=await lab();
+  const {highlands}=await import('./highlands.js');
+  const {e,tick,pause,world}=await lab(highlands(487));
   const frames=[],debris=[];
   const {policy:q,ids}=e;
   const {height}=await import('./world.js');
@@ -7,7 +8,11 @@ export async function record(){
   const enemy=q.body(parts);
   let last=0,prev=0,before=0;
   for(let t=0;t<1400;t++){
-    const now=await pause();
+    let now=await pause();
+    for(let waits=0;!e.ready();waits++){
+      if(waits===80)throw Error('GPU readback timeout');
+      now=await pause();
+    }
     const move=Math.min(512,Math.max(0,Math.min(t-205,1360-t)*1.7));
     const y=height>144?Math.max(0,Math.min(288,Math.min(t-440,1150-t)*1.5)):0;
     const start=performance.now();
@@ -39,6 +44,9 @@ export function check({frames,debris,peak},assert){
   console.log({peak,normal:p95(normal,1),abuse:p95(abuse,1),promotions:warm.length,changeFrame:p95(warm,1),cost:p95(warm,2),denied:frames.at(-1)[4],debris:debris.at(-1)});
   assert(debris.some(([,live,pending,,n])=>live===120&&n+pending===24));
   assert(debris.some(([,live,pending,,n])=>!live&&!pending&&n===144));
+  const lag=Math.max(...frames.map(r=>r[0]-r[6]));
+  console.log('copy age',lag);
+  assert(lag<=5);
   assert(peak<=18000&&frames.at(-1)[4]>0&&warm.length>=2);
   assert(frames.every(r=>r[7].every(([n,active,stride])=>active<=n&&[1,2,4].includes(stride))));
 }
