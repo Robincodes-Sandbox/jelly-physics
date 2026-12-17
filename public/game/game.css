@@ -37,3 +37,15 @@ main{position:relative}
 .route .seen{background:#75ccb4}
 .route .here{background:#ffce83}
 @media(max-width:760px){.route span:last-child{display:none}}
+nav button{white-space:nowrap;padding-inline:3px}
+@media(max-width:820px){
+  nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  main{width:min(100vw,calc((100dvh - 126px)*16/9))}
+  header{display:flex;padding:2px}
+  nav{display:flex;padding:3px;gap:2px}
+  nav button,header button{padding:5px 1px;font-size:11px}
+  header strong,header small{display:none}
+  #tuning{top:32px}
+}

@@ -1,3 +1,4 @@
+import {ordnance} from './ordnance.js';
 import {nozzle,defaults} from './water.js';
 import {trigger,feedback} from './fire.js';
 import {jumpInput} from './jump.js';
@@ -15,13 +16,16 @@ export async function connect(field,overlay,key){
   v.game_seed(key);
   v.clear_air(true);
   v.set_lighting(true);
-  const ids=Object.fromEntries(JSON.parse(v.materials()).map(m=>[m.name,m.id]));
+  const materials=JSON.parse(v.materials());
+  const solid=new Set(materials.filter(m=>m.family==='solid').map(m=>m.id));
+  const ids=Object.fromEntries(materials.map(m=>[m.name,m.id]));
   const ctx=overlay.getContext('2d');
   const policy=budget({
     init:(...args)=>v.control_regions(...args),activity:(...args)=>v.control_activity(...args),
+    release:(...args)=>v.control_release(...args),
     read:()=>v.control_read(),emit:(...args)=>v.control_emit(...args)
   });
-  const effects=feedback();
+  const effects=feedback(),kit=ordnance(v,policy,ids,solid);
   let flashes=[],pull;
   let steer,controlJump,spring,lastStock=-1;
   const spray=nozzle();
@@ -64,7 +68,7 @@ export async function connect(field,overlay,key){
     },
     block:(x,y)=>v.body(ids.steel,x,y,32,28,new Uint8Array(32*28).fill(1)),
     flashes:()=>flashes,
-    configure,policy,ids,copy:()=>v.copy(),
+    kit,configure,policy,ids,copy:()=>v.copy(),
     // Do not keep feeding the GPU stale contacts on a slow frame.
     ready(){
       if(v.ticks()-v.copy_tick()<=5)return true;
@@ -88,10 +92,13 @@ export async function connect(field,overlay,key){
         v.runner_swim(sustain);
         const move=steer(a,axis,press);
         const use=pull(slot,fire,pressed&&i===0);
-        const shot=use&&slot!==5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
-        v.runner_input(move,press,duck,...aim,shot,slot);
-        if(use&&slot===5)jet(a,aim);
+        const shot=use&&slot<5&&a[12]<=0&&policy.event(slot===3?512:32,slot===3?210:48);
+        v.runner_input(move,press,duck,...aim,shot,Math.min(5,slot));
         v.step(0,0,false,false,0,0,0,0);
+        const grip=v.runner_state();
+        if(use&&slot===5)jet(grip,aim);
+        const n=kit.shoot(v.ticks(),grip,slot,use);
+        if(n&&(slot!==8||v.ticks()%6===0))flashes.push(slot,n);
         if(v.runner_events_ready())flashes.push(...effects.add(v.ticks(),v.take_runner_events_v1()));
       }
       v.present();
@@ -99,7 +106,10 @@ export async function connect(field,overlay,key){
       const a=v.runner_state();
       ctx.clearRect(0,0,width,height);
       drawFlight(ctx,v.runner_paths_v1(),v.runner_objects_v1(),v.runner_wakes_v1(),1,[0,height]);
-      if(a[5]>0)drawHeld(ctx,a,1,[0,height]);
+      if(a[5]>0){
+        drawHeld(ctx,a,1,[0,height]);
+        kit.draw(ctx,height,a,slot,v.ticks());
+      }
       effects.draw(ctx,v.ticks(),height);
       return a;
     }

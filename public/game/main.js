@@ -29,7 +29,7 @@ window.onkeydown=e=>{
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   if(e.repeat)return;
   if(e.code==='KeyR')location.reload();
-  if(/^Digit[1-5]$/.test(e.code))choose(Number(e.code.at(-1)));
+  if(/^Digit[1-8]$/.test(e.code))choose(Number(e.code.at(-1)));
   keys.add(e.code);
   if(jumping(e.code))jump=true;
 };
@@ -105,7 +105,7 @@ async function start(){
       guide?.(player,engine.read().tick);
       const flashes=engine.flashes();
       for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
-      weapons[slot-1].style.setProperty('--wait',Math.round(player[21]*100)+'%');
+      weapons[slot-1].style.setProperty('--wait',Math.round((slot>=6?engine.kit.wait(engine.read().tick,slot):player[21])*100)+'%');
       pressed=jump=false;
       if(!(player[5]>0)){
         message.hidden=false;

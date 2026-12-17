@@ -7,7 +7,7 @@ export function trigger(){
     if(fresh)owner=slot;
     if(!down||slot!==owner)owner=0;
     held=down;
-    return owner===slot&&(fresh||slot>=4);
+    return owner===slot&&(fresh||slot>=4&&slot!==7);
   };
 }
 
@@ -21,15 +21,15 @@ export function reportSound(){
     },
     shot(slot){
       if(context?.state!=='running')return;
-      const t=context.currentTime,length=[0,.09,.19,.24,.065][slot];
+      const t=context.currentTime,length=[0,.09,.19,.24,.065,.09,.14,.21,.11][slot];
       const filter=context.createBiquadFilter(),amp=context.createGain();
-      filter.frequency.setValueAtTime([0,2800,1800,750,3200][slot],t);
+      filter.frequency.setValueAtTime([0,2800,1800,750,3200,2200,540,2200,5000][slot],t);
       filter.frequency.exponentialRampToValueAtTime(120,t+length);
       const sound=context.createBufferSource();
       sound.buffer=context.createBuffer(1,Math.ceil(context.sampleRate*length),context.sampleRate);
       const samples=sound.buffer.getChannelData(0);
       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-      amp.gain.setValueAtTime(.22,t);
+      amp.gain.setValueAtTime(slot===6||slot===8?.055:.22,t);
       amp.gain.exponentialRampToValueAtTime(.001,t+length);
       sound.connect(filter).connect(amp).connect(context.destination);
       sound.start(t);

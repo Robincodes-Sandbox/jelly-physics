@@ -1,3 +1,8 @@
+# #489 · Equip a lava thrower, gravel scattergun and water cutter · 17 December
+
+Slots 6 to 8 use the shared grip. Against one soil bank the same 100-tick hold gave 300 lava particles, one 28-grain volley, or 700 water particles plus 14 loose chips. All 714 accounted for. Next detail the ground and repeat the climb, cut and stress runs.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Reserve loose fragments before releasing ground and exercise all three regional tiers · 17 December
 
 All 495 native tests passed, 7 ignored. Six sandbox hashes matched. Median 8.33 ms both and p95 8.975 vs 9.155 ms. Ground release refuses stale, invalid and over-limit edits. Distant fall kept all 96 water and 96 hot particles. All three tiers exercised, peak 8200 and copy age 5. Rerun after ground detailing. Next publish material weapons.
