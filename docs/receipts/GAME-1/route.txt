@@ -1,0 +1,9 @@
+{
+  spawn: 0,
+  peak: 0,
+  atRest: 600,
+  cells: 35290,
+  initial: 35290,
+  rest: 35290,
+  compare: 120
+}

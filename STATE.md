@@ -1,3 +1,23 @@
+# #487 · First playable slice verified · 17 December 2026
+
+Stop here for Robin. feat/game-engine, game code b6a0492a, links
+220ac0fc, evidence in docs/receipts/GAME-1. No deploy or W rounds.
+Play http://127.0.0.1:8796/b/feat-game-engine/game/ and review
+http://127.0.0.1:8796/b/feat-game-engine/receipt/ . Controls viewer
+has a link under ? and the catalogue is /b/. Local launch service
+local.jellyphysics.controls8796 serves the controls public tree.
+
+Repeat node tools/game-route.mjs and node tools/meadow-check.mjs.
+Two runs matched 35,290 cells at rest and 168 released, 35,122
+intact. Camera returned to zero. Walk p50 16.67 ms, p95 17.45 ms
+(17.21 repeat) for new physics pictures. Both sandbox viewer checks
+passed. No changes to the shared player, sandbox or engine.
+
+Next if requested, follow docs/plans/game-engine.html step 3.
+Check weak versus hard jet erosion locally and measure the mass
+ledger. No sliding solver window, saturation proof or saved edits
+yet. See ADR 0168 before extending. Earlier checkpoints follow.
+
 # #487 · Local links verified
 
 The controls ? panel and http://127.0.0.1:8796/b/ link to High Meadow.

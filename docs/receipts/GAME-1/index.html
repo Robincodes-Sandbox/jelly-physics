@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High Meadow · First playable route</title>
+<style>
+*{box-sizing:border-box}
+body{margin:4vw auto;padding:0 4vw 3em;max-width:1120px;background:#10151e;color:#eae8d8;font:16px/1.55 system-ui}
+nav,small,figcaption,code{font:14px/1.5 ui-monospace,monospace;color:#b6c4d8}
+nav{display:flex;flex-wrap:wrap;gap:18px}
+a{color:#ffd491}
+h1{font-size:clamp(31px,6vw,66px);letter-spacing:-.05em;line-height:1;margin-bottom:.26em}
+h2{margin-top:1.5em}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+figure{margin:0}img{width:100%;display:block}figcaption{padding:8px 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:7px 0;border-bottom:1px solid #374455}
+td:first-child,th:first-child{text-align:left}
+p{max-width:78ch}
+</style>
+<nav><a href="../game/">Play High Meadow</a><a href="../../controls/?setup=@workshop">Workshop</a>
+<a href="run.json">Frame series and changed cells</a><a href="route.txt">Route check</a><a href="phone.png">Phone resize</a></nav>
+<h1>High Meadow</h1>
+<small>GAME-1 · #487 · 17 December 2026 · b6a0492a · WebGPU on Metal</small>
+<p>Seed 487 spans three 256 × 144 views at 37.5 mm per pixel. The public constructor accepts up to 800 interior pixels. The 768 px route fits with both side walls.</p>
+<section>
+<figure><a href="start.png"><img src="start.png" alt="Player at the start of the ridge"></a><figcaption>Spawn · 35,290 fixed cells · 0 particles</figcaption></figure>
+<figure><a href="centre.png"><img src="centre.png" alt="The return trip between the shelves"></a><figcaption>Returning between the two seams</figcaption></figure>
+<figure><a href="impact.png"><img src="impact.png" alt="Grenade breaking the grass and soil"></a><figcaption>First loose matter after detonation</figcaption></figure>
+<figure><a href="after.png"><img src="after.png" alt="Smoke and settling debris after the blast"></a><figcaption>1.25 s later · 35,122 fixed cells · 168 particles</figcaption></figure>
+</section>
+<h2>What moved</h2>
+<p>At tick 600 all 35,290 original cells still matched their material IDs. The highest sampled loose count was zero. Direct Workshop runner calls and the game adapter matched for 120 movement ticks on the same beds, checking both axes of position and velocity, health, trapped, grounded and wet state.</p>
+<table>
+<tr><th>Walk sample</th><th>Player x</th><th>Camera left</th></tr>
+<tr><td>Spawn</td><td>56.00</td><td>0.00</td></tr>
+<tr><td>Far end</td><td>741.00</td><td>512.11</td></tr>
+<tr><td>Return</td><td>388.34</td><td>257.08</td></tr>
+<tr><td>Back at start</td><td>59.64</td><td>0.00</td></tr>
+</table>
+<p>At 390 × 844 the centre of the phone view mapped back to x 388.10. Every cell survived the return and resize. In a fresh run the grenade aimed at (110, 5) changed 168 cells, all within x 62–81 and y 42–51. The GPU reported 168 particles after the burst.</p>
+<h2>Frame intervals</h2>
+<p>At 1280 × 720, 361 outbound frames with new physics ticks measured 16.67 ms median and 17.45 ms p95. All 722 animation callbacks measured 8.33 ms and 9.05 ms respectively. These are browser intervals from the recorded walk. GPU execution time and heavy particle loads remain unmeasured.</p>
+<h2>Repeat</h2>
+<p>Run <code>node tools/game-route.mjs</code> and <code>node tools/meadow-check.mjs</code> with the preview on port 8796. The second writes the walk, return, cut and changed coordinates to <code>target/high-meadow/run.json</code>. Both sandbox viewer checks passed. The shared player, renderer and default entry are unchanged.</p>
+<p>The camera streams scenery. The collision and solver grids stay resident across this small route. The hose reserves debris capacity. A moving simulation window, budget saturation, saved edits and hard-jet erosion remain later work.</p>
+</html>
