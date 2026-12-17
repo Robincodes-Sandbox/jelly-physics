@@ -1,3 +1,19 @@
+# #489 · Shelf snag fixed · stop until 21 December
+
+feat/game-engine. Plan 0a42e3ea in docs/game/gameplay-review-1.md.
+Seed 487, 69 fixed-tick approaches on six shelf ends. Baseline
+5a12f575 failed nine, the game steering change passed all. Longest
+stop 54 to 3 ticks. Max retreat 9.19 px. The other 60 traces match.
+Run node tools/meadow-ledge.mjs against the local preview. Evidence
+docs/receipts/GAME-2. Shared runner and sandbox unchanged. Route,
+player parity and viewer smoke checks passed.
+
+Play http://127.0.0.1:8796/b/feat-game-engine/game/
+Review http://127.0.0.1:8796/b/feat-game-engine/ledge/
+Rebuild previews as in #487 below. No deployment. After the reset,
+resume the wider jump work and camera under #488. No other gameplay
+changes in this pass. W debugging remains paused.
+
 # #489 · Gameplay review plan · 17 December
 
 See docs/game/gameplay-review-1.md. #488 covers the same note.

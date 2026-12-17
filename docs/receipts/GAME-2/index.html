@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High Meadow · Shelf collision</title>
+<style>
+body{margin:5vw auto;max-width:800px;padding:0 4vw;background:#10151e;color:#eae8d8;font:16px/1.6 system-ui}
+a{color:#ffcf90;margin-right:1em}button,select{font:inherit}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:5px;border-bottom:1px solid #354257;text-align:right}
+code{overflow-wrap:anywhere}strong{color:#bbe69f}
+</style>
+<nav><a href="../game/">Play High Meadow</a><a href="plan.html">Review plan</a>
+<a href="before.json">Before data</a><a href="after.json">After data</a></nav>
+<h1>High Meadow · Shelf collision</h1>
+<p>Seed 487 · #489 · 17 December · WebGPU · reference 5a12f575</p>
+<p><strong>9 stalls became 0 in 69 approaches.</strong> The longest stop fell from
+54 ticks (900 ms) to 3 (50 ms). The other 60 traces matched at the recorded
+precision. Every run finished more than 12 pixels beyond the approached edge.</p>
+<p>The runner could catch on the side of a floating shelf and report grounded
+with both feet below the top. When movement into a shelf stalls over empty
+space, the game briefly steers clear. The largest retreat was 9.19 px.
+Gravity takes the player underneath. Releasing the direction or jumping
+cancels the assist.</p>
+<h2>Compare the nine catches</h2>
+<label>Approach <select id="pick"></select></label>
+<table><thead><tr><th>Tick</th><th>Old x</th><th>Old y</th><th>New x</th><th>New y</th><th>New vx</th><th>New vy</th></tr></thead><tbody></tbody></table>
+<p>Feet in pixels, velocity in m/s. Jump at tick zero. All nine catches were
+full presses. All tests held direction throughout. The test counts 12
+consecutive ticks at zero velocity within a sprite half-width of the corner
+as a stall. It also requires continued forward travel.</p>
+<p>Run <code>node tools/meadow-ledge.mjs</code> at port 8796. Optional arguments
+are a game URL and output JSON path. Each shelf end has three press durations
+and four approach distances, except the rightmost where the wall leaves room
+for three. This reconstructs the contact from the recorded scene. The original
+keystrokes were unavailable.</p>
+<script type="module">
+const [before,after]=await Promise.all(['before','after'].map(k=>fetch(k+'.json').then(r=>r.json())));
+const pick=document.querySelector('select');
+before.data.forEach((b,i)=>{
+  if(b.stall>=12)pick.add(new Option('Edge '+b.edge+' · gap '+b.gap+' px · '+b.stall+' ticks',i));
+});
+function show(){
+  const old=before.data[pick.value],next=after.data[pick.value];
+  const body=document.querySelector('tbody');
+  body.replaceChildren();
+  for(const i of [10,25,30,35,40,45,50,55,60,65,70,75,80,87]){
+    const row=body.insertRow();
+    for(const v of [...old.rows[i].slice(0,3),...next.rows[i].slice(1,5)])row.insertCell().textContent=v;
+  }
+}
+pick.onchange=show;
+show();
+</script>
+</html>

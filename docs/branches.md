@@ -8,7 +8,9 @@ Keep each section short and current; update it in the same commit as the work.
 
 #487. High Meadow in game/. Run right across three screens and fire a grenade into a grassy bank.
 
-Seed 487. A and D move, Space jumps, 1 to 5 choose a weapon. Restart with R. The viewer still opens the sandbox.
+Seed 487. Jump into a floating shelf from either side and keep moving. On a missed jump the runner can slip clear of the lip and continue underneath (#489).
+
+A and D move, Space jumps, 1 to 5 choose a weapon. Restart with R. The viewer still opens the sandbox.
 
 ## controls
 

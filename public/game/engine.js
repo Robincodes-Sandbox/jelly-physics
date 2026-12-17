@@ -1,3 +1,4 @@
+import {ledgeSteering} from './ledge.js';
 import init,{GpuView} from '../viewer/gpu/jp_webgpu.js';
 import {drawHeld,drawFlight} from '../viewer/carried.js';
 import {width,height,wall} from './world.js';
@@ -12,6 +13,11 @@ export async function connect(field,overlay,key){
   v.set_lighting(true);
   const ids=Object.fromEntries(JSON.parse(v.materials()).map(m=>[m.name,m.id]));
   const ctx=overlay.getContext('2d');
+  let steer;
+  const isBed=(x,y)=>{
+    const id=v.material_at(x,y);
+    return id===ids.sod||id===ids['packed soil'];
+  };
   return {
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
@@ -21,6 +27,7 @@ export async function connect(field,overlay,key){
     matches:(name,x,y)=>v.material_at(x,y)===ids[name],
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
+      steer=ledgeSteering(isBed);
       v.runner_hose(ids.water);
       v.runner_hose_pressure(120000);
     },
@@ -29,8 +36,13 @@ export async function connect(field,overlay,key){
       v.sense();
       const allow=slot!==5||canPour(v.particles());
       v.runner_swim(swim);
-      v.runner_input(axis,jump,duck,...aim,fire&&allow,slot);
-      v.frame(ticks,0,0,false,false,0,0,0,0);
+      for(let i=0;i<ticks;i++){
+        const press=jump&&i===0;
+        const move=steer(v.runner_state(),axis,press);
+        v.runner_input(move,press,duck,...aim,fire&&allow,slot);
+        v.step(0,0,false,false,0,0,0,0);
+      }
+      v.present();
       if(v.failed())throw Error('Physics stopped');
       const a=v.runner_state();
       ctx.clearRect(0,0,width,height);

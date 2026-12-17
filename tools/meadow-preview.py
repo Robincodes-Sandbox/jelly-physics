@@ -18,6 +18,18 @@ receipt = root / "docs/receipts/GAME-1"
 if receipt.exists():
     copytree(receipt, destination / "receipt", dirs_exist_ok=True)
 
+review = root / "docs/receipts/GAME-2"
+if review.exists():
+    copytree(review, destination / "ledge", dirs_exist_ok=True)
+    # Render the short Markdown plan as escaped text for a local browser.
+    from html import escape
+    plan = (root / "docs/game/gameplay-review-1.md").read_text()
+    (destination / "ledge/plan.html").write_text(
+        '<!doctype html><meta charset="utf-8"><title>Gameplay review 1</title>'
+        '<pre style="white-space:pre-wrap;max-width:80ch;margin:4vw auto;font:16px/1.6 monospace">'
+        + escape(plan) + '</pre>'
+    )
+
 # Only the ignored branch previews get navigation. No changes to public/index.html.
 link = '<a href="../feat-game-engine/game/" style="color:#aedcf8">Play High Meadow</a>'
 html = controls.read_text()
