@@ -1,3 +1,8 @@
+# #489 · Ease the camera out on runs and drops and return to resting zoom · 17 December
+
+Desktop and phone zoom 1 to 0.797 and 0.796 back to 1. Worst aim error 0.296 px. Check climbs after world expansion. Next water settings.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #489 · Make sidearms fire once per press and cue actual muzzle events · 17 December
 
 Single holds now produce 1, 1 and 1 shots instead of 5, 2 and 2. Rifle fires 15. Mid-press swaps stay quiet and original grenade cut still releases 168 cells. Next camera.

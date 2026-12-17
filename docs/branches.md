@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## feat/game-engine
 
-#489. Make sidearms fire once per press and cue actual muzzle events. Open game/ for High Meadow.
+#489. Ease the camera out on runs and drops and return to resting zoom. Open game/ for High Meadow.
 
 A and D move. Space jumps. Use the numbered slots to switch weapons. The sandbox remains the default.
 

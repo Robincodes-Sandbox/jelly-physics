@@ -38,7 +38,7 @@ function ridge(key,index){
 export function stream(sky,key,arches=[]){
   const cache=new Map(),c=sky.getContext('2d');
   let last=-1;
-  return (left,span)=>{
+  return (left,span,bottom,rise)=>{
     const start=Math.round(left*.38),w=Math.ceil(span);
     if(!arches.length&&start===last&&w===sky.width)return;
     last=start;
@@ -67,6 +67,9 @@ export function stream(sky,key,arches=[]){
       if(!cache.has(i))cache.set(i,ridge(key,i));
       c.drawImage(cache.get(i),i*size-start,0);
     }
+    c.save();
+    c.translate(0,144-(144-bottom)*144/rise);
+    c.scale(1,144/rise);
     for(const arch of arches){
       const x=Math.round(arch.x-left);
       if(x<-arch.half||x>w+arch.half)continue;
@@ -83,5 +86,6 @@ export function stream(sky,key,arches=[]){
         c.fillRect(x+i,Math.round(144-h*1.4),3,88);
       }
     }
+    c.restore();
   };
 }

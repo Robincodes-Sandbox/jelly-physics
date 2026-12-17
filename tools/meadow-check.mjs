@@ -63,14 +63,16 @@ try{
   await p.keyboard.down('d');
   await wait(()=>measure.read().player[0]>740);
   await p.keyboard.up('d');
-  const right=await read(),trip=await frames();
+  const trip=await frames();
+  await p.waitForTimeout(1850);
+  const right=await read();
   assert(right.left>508);
   assert(trip.every(([,ms,x,left,n])=>n===0&&x-left>0&&x-left<257));
   assert(Math.max(...trip.slice(1).map((r,i)=>Math.abs(r[3]-trip[i][3])))<12);
   await p.keyboard.down('a');
   await wait(()=>measure.read().player[0]<390);
   await p.keyboard.up('a');
-  await p.waitForTimeout(400);
+  await p.waitForTimeout(1850);
   await shot('centre');
   const centre=await read();
   assert(Math.abs(centre.player[0]-centre.left-128)<5);
@@ -88,7 +90,7 @@ try{
   await p.keyboard.down('a');
   await wait(()=>measure.read().player[0]<62);
   await p.keyboard.up('a');
-  await p.waitForTimeout(300);
+  await p.waitForTimeout(1850);
   const back=await read(),reverse=await frames();
   assert(back.left<1);
   assert.equal((await survey()).intact,initial.total);

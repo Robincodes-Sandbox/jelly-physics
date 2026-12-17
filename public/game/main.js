@@ -82,7 +82,7 @@ async function start(){
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
   let previous,owed=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
-    window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span}),aim:cam.aim};
+    window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
   }
   message.hidden=true;
   function frame(now){
@@ -110,9 +110,9 @@ async function start(){
       byId('health').textContent=Math.ceil(player[5])+' HP';
     }
     cam.follow(player,ms);
-    engine.policy.focus(cam.left,0,cam.span,height);
+    engine.policy.focus(cam.left,cam.bottom,cam.span,cam.rise);
     byId('limit').hidden=!engine.policy.limited;
-    backdrop(cam.left,cam.span);
+    backdrop(cam.left,cam.span,cam.bottom,cam.rise);
     requestAnimationFrame(run);
   }
   function run(now){try{frame(now)}catch(e){error(e)}}
