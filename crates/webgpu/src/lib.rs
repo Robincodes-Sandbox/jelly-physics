@@ -362,6 +362,8 @@ impl GpuView {
         for _ in 0..ticks {
             self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)?;
         }
+        self.warming = None;
+        self.lighting = None;
         self.present()
     }
 
@@ -369,13 +371,14 @@ impl GpuView {
     /// many as the time owed, then draws once (pixel-game-4#17).
     #[allow(clippy::too_many_arguments)]
     pub fn step(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
-        self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)
-    }
-
-    /// The picture of the ticks run so far; the heat tool's and the fire brush's holds end with it.
-    pub fn present(&mut self) -> Result<(), JsError> {
+        self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)?;
         self.warming = None;
         self.lighting = None;
+        Ok(())
+    }
+
+    /// The picture of the ticks run so far.
+    pub fn present(&mut self) -> Result<(), JsError> {
         let s = self.sim.settings.pixel_size_m;
         self.gelatin.update_look(&mut self.live, &self.sim.table, s, self.sim.settings.play_pixel_m / s);
         self.live.present().map_err(|e| JsError::new(&e))

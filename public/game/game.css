@@ -50,3 +50,5 @@ nav button{white-space:nowrap;padding-inline:3px}
   header strong,header small{display:none}
   #tuning{top:32px}
 }
+#slow{position:absolute;top:6px;left:6px;z-index:2;background:#1b1b23da;color:#ffd491;padding:3px 5px;font-size:11px}
+@media(max-width:520px){header strong{display:none}.route{flex-shrink:0}}

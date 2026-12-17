@@ -97,6 +97,25 @@ impl Readback {
 }
 
 impl Live {
+    /// A completion point after all preceding submissions and mapping callbacks.
+    /// The caller can yield between ticks without holding a borrow on the view.
+    pub fn completion(&self) -> impl std::future::Future<Output = ()> + use<> {
+        use std::sync::{OnceLock, atomic::AtomicBool};
+        use std::task::{Poll, Waker};
+        let pair = Arc::new((AtomicBool::new(false), OnceLock::<Waker>::new()));
+        let signal = pair.clone();
+        self.matter.gpu.queue.on_submitted_work_done(move || {
+            signal.0.store(true, Ordering::Release);
+            if let Some(w) = signal.1.get() {
+                w.wake_by_ref();
+            }
+        });
+        std::future::poll_fn(move |cx| {
+            pair.1.get_or_init(|| cx.waker().clone());
+            if pair.0.load(Ordering::Acquire) { Poll::Ready(()) } else { Poll::Pending }
+        })
+    }
+
     pub(super) fn reset_count_readbacks(&mut self, np: u32) {
         // Loaded particles belong to the slice. Only new inflow can leave in depth.
         self.depth_outflow.fill(0);

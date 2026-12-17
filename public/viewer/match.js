@@ -130,8 +130,7 @@ export function mount({ hosts, view: liveView, place, choose, restart }) {
   banner.className = 'match-banner';
   banner.style.cssText = 'position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:6;font:12px/1.4 ui-monospace,monospace;color:#e8e8e8;background:rgba(14,16,22,.8);padding:4px 10px;display:none;white-space:nowrap';
   document.body.append(banner);
-  const loop = () => { frame(); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+
 }
 
 function build() {
@@ -160,7 +159,7 @@ function build() {
 }
 
 // Each frame: the state read, the panel, the banner and the bars drawn, and the player's tank taken on its turn.
-function frame() {
+export function frame() {
   if (!host) return;
   sync();
   const ts = tanks();

@@ -189,8 +189,7 @@ export function mount(after, place, view, { world, front, paused, changed, palet
   hud.hidden = true;
   document.body.append(hud);
   rebuild();
-  const loop = () => { tick(); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+
 }
 let sight = null;
 let hud = null;

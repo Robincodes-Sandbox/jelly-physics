@@ -133,12 +133,11 @@ export function mount(view, world, frame) {
   panel.style.cssText = 'position:fixed;left:12px;bottom:52px;pointer-events:none;z-index:5;font:11px/1.35 ui-monospace,monospace;color:#d8d8d8;background:rgba(14,16,22,.72);padding:3px 6px;white-space:nowrap';
   panel.hidden = true;
   document.body.append(panel);
-  const loop = () => { tick(); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+
 }
 
 // A new start: `?figure=1` asks for one on the field.
-export function started() { pending = FIGURE_AT_START ? [{ x: null, y: null, facing: 1, take: true, at: performance.now() }] : []; }
+export function started() { pending = FIGURE_AT_START ? [{ x: null, y: null, facing: 1, take: true, tries: 0 }] : []; }
 
 // Whether the page should sense the loose matter each frame (viewer.js): a figure stands on it, or waits to be put down.
 export function busy() {
@@ -146,7 +145,7 @@ export function busy() {
   return pending.length > 0 || (!!v && v.characters().length > 0);
 }
 
-function tick() {
+export function step() {
   const v = host?.view();
   // The engine's copy of the matter comes back from the GPU a few frames after it is first asked for; until then it
   // puts no figure down, and the ask is tried again.
@@ -154,7 +153,7 @@ function tick() {
     const f = host.frame();
     pending = pending.filter((p) => {
       const [x, y] = p.x == null ? (f ? [f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1]] : [NaN, NaN]) : [p.x, p.y];
-      return !(Number.isFinite(x) && figure(v, x, y, p.facing, p.take)) && performance.now() - p.at < SPAWN_TRY_MS;
+      return !(Number.isFinite(x) && figure(v, x, y, p.facing, p.take)) && ++p.tries < SPAWN_TRY_MS * .06;
     });
   }
   const d = driving();
@@ -175,7 +174,7 @@ addEventListener('keydown', (e) => {
   const w = v && host.world(lastPointer[0], lastPointer[1]);
   if (!w) return;
   const f = host.frame();
-  pending.push({ x: w[0], y: w[1], facing: f && w[0] > f[0] + f[2] / 2 ? -1 : 1, take: true, at: performance.now() });
+  pending.push({ x: w[0], y: w[1], facing: f && w[0] > f[0] + f[2] / 2 ? -1 : 1, take: true, tries: 0 });
   e.preventDefault();
 });
 

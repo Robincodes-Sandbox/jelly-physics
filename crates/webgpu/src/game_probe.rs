@@ -6,6 +6,15 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 impl GpuView {
+    /// Resolve after feedback submitted by the preceding fixed step.
+    pub fn completed(&self) -> web_sys::js_sys::Promise {
+        let done = self.live.completion();
+        wasm_bindgen_futures::future_to_promise(async move {
+            done.await;
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+
     /// The last particle copy `sense` took, five numbers a particle: x, y in world pixels, vx, vy in m/s, material.
     pub fn copy(&self) -> Vec<f32> {
         self.sensed.copy.clone()

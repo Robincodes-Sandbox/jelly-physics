@@ -158,7 +158,7 @@ function fmtCount(n) {
 }
 
 function qualityName(d) {
-  return d >= 3 ? 'high' : d === 2 ? 'med' : 'low';
+  return d + '× grid';
 }
 
 function setLabel(text) {
@@ -316,9 +316,9 @@ export async function loadById(idOrName) {
   const doc = await apiGet(id);
   const bytes = base64ToBytes(doc.data_b64);
 
-  // Align backdrop, quality density, and world scale before restoring pixels so dimensions match cleanly.
+  // Align backdrop, saved geometry, and world scale before restoring pixels so dimensions match cleanly.
   await ctx.prepare({
-    density: doc.density,
+    density: doc.density, w: doc.w, h: doc.h,
     scale: doc.scale,
     backdrop: doc.backdrop,
   });

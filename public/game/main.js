@@ -83,26 +83,31 @@ async function start(){
   }
   engine.spawn(world.spawn);
   panel(engine.configure);
+  const quality=byId('quality');
+  let high=params.get('quality')!=='low';
+  function setQuality(){engine.quality(high);quality.textContent=high?'High':'Low'}
+  setQuality();
+  quality.onclick=()=>{high=!high;setQuality()};
   const guide=world.climb?trail(byId('route'),byId('fx')):null;
   const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
-  let previous,owed=0,player=engine.read().player;
+  let previous,owed=0,elapsed=0,simulated=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
     window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
   }
   message.hidden=true;
-  function frame(now){
+  async function frame(now){
     const ms=Math.min(80,now-(previous??now));
     previous=now;
-    owed=Math.min(owed+ms,2*engine.tickMs);
-    const ticks=owed>=engine.tickMs&&engine.ready()?Math.min(2,Math.floor(owed/engine.tickMs)):0;
+    elapsed+=ms;
+    owed=Math.min(owed+ms,3*engine.tickMs);
+    const ticks=Math.floor(owed/engine.tickMs);
     owed-=ticks*engine.tickMs;
+    for(let i=0;i<ticks;i++){
     const held=new Set([...keys,...touches.values()]);
     const axis=Number(held.has('KeyD')||held.has('ArrowRight'))-Number(held.has('KeyA')||held.has('ArrowLeft'));
     const aim=pointer?cam.aim(pointer):[player[0]+(player[4]>=6?-80:80),player[1]+17];
-    if(ticks){
-      player=engine.advance(ticks,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
-        duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed});
-      guide?.(player,engine.read().tick);
+      player=engine.advance(1,{axis,aim,jump,slot,pressed,swim:[...held].some(jumping),
+        duck:held.has('KeyS')||held.has('ArrowDown'),fire:trigger!==null||pressed},false);
       const flashes=engine.flashes();
       for(let i=0;i<flashes.length;i+=2)sound.shot(flashes[i]);
       weapons[slot-1].style.setProperty('--wait',Math.round((slot>=6?engine.kit.wait(engine.read().tick,slot):player[21])*100)+'%');
@@ -114,14 +119,23 @@ async function start(){
         return;
       }
       byId('health').textContent=Math.ceil(player[5])+' HP';
+      cam.follow(player,engine.tickMs);
+      simulated+=engine.tickMs;
+      await engine.completed();
     }
-    cam.follow(player,ms);
-    engine.policy.focus(cam.left,cam.bottom,cam.span,cam.rise);
+    if(elapsed>=1000){
+      byId('slow').hidden=simulated/elapsed>=.9;
+      elapsed=simulated=0;
+    }
+    if(ticks){
+      engine.draw(player,slot);
+      guide?.(player,engine.read().tick);
+    }
     byId('limit').hidden=!engine.policy.limited;
     backdrop(cam.left,cam.span,cam.bottom,cam.rise);
     requestAnimationFrame(run);
   }
-  function run(now){try{frame(now)}catch(e){error(e)}}
+  function run(now){frame(now).catch(error)}
   requestAnimationFrame(run);
 }
 start().catch(error);

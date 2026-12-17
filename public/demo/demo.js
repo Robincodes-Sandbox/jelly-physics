@@ -223,13 +223,13 @@ build();
 // MAX_STEPS a frame; the rest under a tick carries to the next frame, and time owed past the cap is dropped and counted
 // in `dropped`. Under ?fixed exactly one step a frame, once the copy of the tick before has landed.
 let last = performance.now(), owed = 0, dropped = 0;
-function frame(t) {
+async function frame(t) {
   // A frame's time can come before the clock read at the start.
   let real = Math.max(0, (t - last) / 1000);
   last = t;
   // Under ?fixed a plan's shot holds the clock; asking for a copy then would let the next tick see a fresher one, or
   // not, as the GPU's timing falls: the copy the game sees is always the tick before's.
-  if (!FIXED || drive.state !== 'shot') view.sense();
+  if (FIXED && drive.state !== 'shot') view.sense();
   let steps;
   if (FIXED) { steps = view.copy_tick() >= view.ticks() - 1 ? 1 : 0; real = steps * TICK_S; owed = 0; }
   else {
@@ -241,6 +241,7 @@ function frame(t) {
   if (drive.state === 'shot') { steps = 0; real = 0; }
   let ms = 0, ran = 0;
   for (; ran < steps && drive.state !== 'shot'; ran++) {
+    if(!FIXED||ran)view.sense();
     Object.assign(was, { x: fig.x, y: fig.y });
     drive.tick();
     occ = view.occupancy();
@@ -253,6 +254,7 @@ function frame(t) {
     const t0 = performance.now();
     view.step(cx, cy, stream, false, PLASMA.width, LAVA, aim + Math.PI / 2, pressure);
     ms += performance.now() - t0;
+    await view.completed();
   }
   if (!ran) { occ = view.occupancy(); aimNow(); }
   view.present();

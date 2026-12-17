@@ -1,3 +1,8 @@
+# #495 · Keep visual presets out of fixed physics ticks and wait for GPU feedback · 17 December
+
+Baseline mismatch 2582 vs 2062 vs 1542 particles at tick 90. All seven sandbox runs now 2582 and 8e4f9c013bc57695. Seven game runs match at each of 125 steps including a live switch, renders at 30/60/144 and 4x CPU with extra GPU passes and delayed readback. Viewer, 22 Workshop cases and camera checks passed. Next game-feel assists and design reviews for #494.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #495 · Separate simulation and presentation settings across both clients · 17 December
 
 ADR 0170 traces density, thermal scaling, viewport sizing, asynchronous feedback, simulation clocks and camera policy at bc210587. Next capture failing preset checks before changing code, then verify matched steps and resume #494.

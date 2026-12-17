@@ -22,7 +22,7 @@ document.body.append(badge);
 const depth = document.createElement('span');
 depth.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:15;display:none;font-size:10px;line-height:12px;color:#c9cbd0;background:#121316cc;padding:0 3px';
 document.body.append(depth);
-let cx = 0, cy = 0, since = null, angle = 0, last = performance.now();
+let cx = 0, cy = 0, held = 0, angle = 0, last = performance.now();
 
 // The depth's name to show under the badge, empty for none.
 export function setDepth(name) {
@@ -33,9 +33,9 @@ document.addEventListener('pointermove', (e) => { cx = e.clientX; cy = e.clientY
 export function moveTo(x, y) { cx = x; cy = y; }
 
 // The share of the heat tool's rate to apply now, called while it is held: FLOOR at the press, rising to 1 at RAMP_S.
+export function heatTick(on,dt) { held = on ? Math.min(RAMP_S, held+dt) : 0; }
 export function power() {
-  if (since === null) since = performance.now();
-  const f = Math.min(1, (performance.now() - since) / 1000 / RAMP_S);
+  const f = held/RAMP_S;
   return FLOOR + (1 - FLOOR) * f * f;
 }
 
@@ -46,8 +46,6 @@ export function draw(mode, rgb, inside, down, erase, sign) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const heating = mode === 'heat' && down && !erase;
-  if (heating && since === null) since = now;
-  if (!heating) since = null;
   if (heating) angle += sign * (SPIN[0] + (SPIN[1] - SPIN[0]) * power()) * dt;
   badge.style.display = inside ? 'block' : 'none';
   depth.style.display = inside && depth.textContent ? 'block' : 'none';

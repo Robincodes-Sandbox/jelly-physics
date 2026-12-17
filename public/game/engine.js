@@ -1,3 +1,4 @@
+import {camera} from './camera.js';
 import {ordnance} from './ordnance.js';
 import {nozzle,defaults} from './water.js';
 import {trigger,feedback} from './fire.js';
@@ -15,7 +16,14 @@ export async function connect(field,overlay,key){
   v.game_world(width,height);
   v.game_seed(key);
   v.clear_air(true);
-  v.set_lighting(true);
+  let high=true;
+  const regionView=camera();
+  function quality(on){
+    high=on;
+    v.set_lighting(on);
+    v.set_smoothing(on);
+  }
+  quality(true);
   const materials=JSON.parse(v.materials());
   const solid=new Set(materials.filter(m=>m.family==='solid').map(m=>m.id));
   const ids=Object.fromEntries(materials.map(m=>[m.name,m.id]));
@@ -45,6 +53,7 @@ export async function connect(field,overlay,key){
     return solid.has(id);
   };
   return {
+    quality,completed:()=>v.completed(),
     tickMs:v.tick_s()*1000,
     fill(name,...bounds){
       if(!ids[name])throw Error('Missing terrain material '+name);
@@ -79,7 +88,7 @@ export async function connect(field,overlay,key){
     },
     limits:()=>[v.vmax(),v.substeps(),v.substep_cap()],
     read:()=>({tick:v.ticks(),particles:v.particles(),player:Array.from(v.runner_state())}),
-    advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot}){
+    advance(ticks,{axis,jump,swim,duck,aim,fire,pressed=false,slot},present=true){
       flashes=[];
       v.sense();
       if(spring&&v.copy_tick()>lastStock){
@@ -102,11 +111,17 @@ export async function connect(field,overlay,key){
         if(n&&(slot!==8||v.ticks()%6===0))flashes.push(slot,n);
         if(v.runner_events_ready())flashes.push(...effects.add(v.ticks(),v.take_runner_events_v1()));
       }
-      v.present();
-      if(v.failed())throw Error('Physics stopped');
       const a=v.runner_state();
+      regionView.follow(a,1000/60);
+      policy.focus(regionView.left,regionView.bottom,regionView.span,regionView.rise);
+      if(present)this.draw(a,slot);
+      if(v.failed())throw Error('Physics stopped');
+      return a;
+    },
+    draw(a,slot){
+      v.present();
       ctx.clearRect(0,0,width,height);
-      for(const [x,y,m,tint] of relief){
+      if(high)for(const [x,y,m,tint] of relief){
         if(Math.abs(a[0]-x)>240||Math.abs(a[1]-y)>185||v.material_at(x,y)!==m)continue;
         ctx.fillStyle=tint;
         ctx.fillRect(x,height-y-1,1,1);
@@ -117,7 +132,6 @@ export async function connect(field,overlay,key){
         kit.draw(ctx,height,a,slot,v.ticks());
       }
       effects.draw(ctx,v.ticks(),height);
-      return a;
     }
   };
 }

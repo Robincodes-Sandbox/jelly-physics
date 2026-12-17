@@ -61,6 +61,11 @@ const nan = (v) => (Number.isNaN(v) ? null : v);
 // `view` with its inputs logged into `log`; everything else passes through.
 export function wrap(view, log) {
   const ops = {
+    step(x,y,pour,push,r,m,aim,pressure) {
+      const a = pour || push ? [q(x),q(y),pour?1:0,push?1:0,r,m,aim,pressure] : [0,0,0,0,0,0,0,0];
+      log.step(1,a);
+      return view.step(a[0],a[1],!!a[2],!!a[3],a[4],a[5],a[6],a[7]);
+    },
     frame(ticks, x, y, pour, push, r, m, aim, pressure) {
       const held = pour || push;
       const a = held ? [q(x), q(y), pour ? 1 : 0, push ? 1 : 0, r, m, aim, pressure] : [0, 0, 0, 0, 0, 0, 0, 0];
@@ -144,7 +149,7 @@ export class Replay {
   get played() { return this.i >= this.until; }
   get done() { return this.played && this.pending === null; }
   // Plays on `view`; `canvas` takes each recorded surface size. Returns the ticks run.
-  step(view, canvas, speed = 1) {
+  async step(view, canvas, speed = 1, current = () => true) {
     this.poll(view);
     let ran = 0;
     while (!this.played && ran < 2 * speed) {
@@ -153,8 +158,13 @@ export class Replay {
       const t = parseInt(this.ticks[this.i], 36);
       const a = this.args;
       // Recordings from before the hose (ADR 0051) have no aim or pressure: the tap.
-      if (view.growth_needs_sense() || view.entities_active() || view.explosives_busy() || view.vessels_busy()) view.sense();
-      view.frame(t, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6] ?? 0, a[7] ?? 0);
+      for(let k=0;k<t;k++){
+        if (view.growth_needs_sense() || view.entities_active() || view.explosives_busy() || view.vessels_busy()) view.sense();
+        view.step(a[0],a[1],!!a[2],!!a[3],a[4],a[5],a[6]??0,a[7]??0);
+        await view.completed();
+        if(!current())return ran;
+      }
+      view.present();
       ran += t;
       this.i++;
       this.poll(view);

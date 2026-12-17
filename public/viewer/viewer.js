@@ -56,7 +56,7 @@ const PLAY_M = 0.015;
 // The scene (the sandbox unless a save or a replay says otherwise), the solver path (WebGPU when the browser has it,
 // ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
-let scene = '3', path = 'webgpu', density = '1', scale = '2.5';
+let scene = '3', path = 'webgpu', density = '1', preset = '2', savedRoom = null, scale = '2.5';
 const brushPx = () => Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
@@ -532,11 +532,6 @@ function laserSliders(g) {
 async function start(bytes, playground) {
   gpuRun = 0; slow = 0; fastFor = 0;
   pauseSign.reset();
-  // Ultra is nine times the particles of low: the CPU path would crawl, so it is offered on the GPU only.
-  const ultra = $('res').querySelector('[data-value="3"]');
-  ultra.disabled = path === 'cpu';
-  ultra.title = path === 'cpu' ? 'ultra needs the GPU path' : '0.5 cm pixels, for high-end systems';
-  if (path === 'cpu' && density === '3') setDensity('2');
   DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1;
   SCALE = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(scale) : 1; SIZE = PLAY_M * SCALE / DENSITY;
   const run = ++starting;
@@ -556,27 +551,10 @@ async function start(bytes, playground) {
       scene = String(jp.jp_scene(h));
     }
   }
-  // Fit a fresh Workshop to the playable rectangle, including safe areas.
-  // Loaded worlds retain their authored dimensions.
-  const room = [null, null];
   const framed = simple.ON && !!playground && playground !== '@workshop';
   document.body.classList.toggle('framed', framed);
-  if (framed) {
-    room[0] = $('panes').clientWidth;
-    room[1] = $('panes').clientHeight;
-  }
-  if (simple.ON && phone.on && playground === '@workshop') {
-    const [width, height] = simple.viewport();
-    const strips = document.createElement('div');
-    strips.style.cssText = 'position:fixed;visibility:hidden;height:calc(var(--play-top) + var(--play-bottom))';
-    document.body.append(strips);
-    room[0] = width;
-    room[1] = height - strips.offsetHeight;
-    strips.remove();
-  }
-  const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
-    ? simple.sandboxSize(...room, phone.on ? 48000 : 400 * 220)
-    : null;
+  const sandboxBox = scene === '3' && !(bytes instanceof ArrayBuffer) && jp.jp_create_sandbox
+    ? savedRoom ?? [400,220] : null;
   const makeSim = () => (sandboxBox
     ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
     : jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE));
@@ -626,7 +604,6 @@ async function start(bytes, playground) {
       if (run === starting) gpuWhy = '';
     } catch (e) {
       crash.report('gpu_open_fail', { why: e.message, density: DENSITY });
-      if (run === starting && DENSITY === 3) { ultraFailed(e.message.split('\n')[0]); start(); return; }
       if (run === starting) gpuWhy = e.message.split('\n')[0];
       // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
       const fresh = document.createElement('canvas');
@@ -649,21 +626,14 @@ async function start(bytes, playground) {
   // scene's own ground and air, drawn by margin.js.
   let needPresent = true;
   let openWalls = false;
-  const [initW, initH] = simple.viewport();
-  const initPortrait = initH > initW;
   let lastSurf = [0, 0];
   const fit = () => {
     const [vw, vh] = simple.ON ? simple.viewport() : [window.innerWidth, window.innerHeight];
-    // If a phone flips portrait <-> landscape while the sandbox is empty, rebuild to the new native aspect.
-    if (!playground && sandboxBox && phone.on && (vh > vw) !== initPortrait && (!view || view.particles() === 0)) {
-      start();
-      return;
-    }
     needPresent = true;
     if (framed || document.body.classList.contains('play-controls')) {
       zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
     } else if (simple.ON) {
-      zoom = Math.max(vw / w, vh / ht);
+      zoom = Math.min(vw / w, vh / ht);
     } else {
       const most = Math.max(0.25, Math.min(vw / w, vh / ht));
       const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
@@ -819,6 +789,7 @@ async function start(bytes, playground) {
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
   workshop.install(replay ? null : view, canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), DENSITY, fit);
+  applyQuality(view,h);
   const liquidNames = view ? Array.from(view.gelatin_liquids(), id => materialName(h, id)).sort() : [];
   gelatinFill.replaceChildren(...liquidNames.map(name => new Option(name, name)));
   gelatinFill.value = liquidNames.includes(gelatinLiquid) ? gelatinLiquid : 'jelly';
@@ -916,12 +887,12 @@ function menuRows() {
   const names = START_NAMES;
   let next = $('start').value;
   const shown = DENSITIES.filter((d) => !$('res').querySelector(`[data-value="${d}"]`).disabled);
-  let q = density;
+  let q = preset;
   const qName = (d) => $('res').querySelector(`[data-value="${d}"] .nm`).textContent;
   const on = (t) => (t.on ? 'on' : 'off');
   const bkdList = BACKDROPS;
   const settings = [
-    ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
+    ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickQuality(q) }]),
     ...(simple.ON || smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
     ...(simple.ON || hdr.disabled ? [] : [{ label: 'hdr', value: () => on(hdr), pick: () => { hdr.flip(); return true; } }]),
     ...(simple.ON || maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
@@ -1198,7 +1169,7 @@ addEventListener('keydown', (e) => {
   if (k === 'x' && !simple.ON) setMode('gun');
   if (k === 'j' && blobAvailable()) setMode('blob');
   if (k === 'r') $('restart').click();
-  if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
+  if (k === 'g' && !$('res').hidden) pickQuality(DENSITIES[(DENSITIES.indexOf(preset) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !simple.ON && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && pane?.view) { maps.pressure.flip(); $('vessel-stress-btn')?.classList.toggle('on', maps.pressure.on); }
@@ -1314,7 +1285,7 @@ let fps = 0, frames = 0, fpsFrom = 0, tps = 0, ticked = 0;
 // Per frame, smoothed: ms in ticks, ms drawing, and the whole frame's interval, so time spent outside both shows.
 let stepMs = 0, drawMs = 0, frameMs = 16.7;
 
-function frame(now) {
+async function frame(now) {
   gamepad.poll(now, pad);
   const gap = (now - last) / 1000;
   const real = Math.min(gap, 0.1);
@@ -1328,7 +1299,7 @@ function frame(now) {
   }
   phone.show(fps, tps);
   if (pane?.view) {
-    gpuFrame(real, gap);
+    await gpuFrame(real, gap);
     if (pane?.view && backdrop.on()) {
       backdrop.refract(pane.view, jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht);
       backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
@@ -1387,7 +1358,7 @@ const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
 document.addEventListener('visibilitychange', () => { hidden = true; });
-function gpuFrame(real, gap) {
+async function gpuFrame(real, gap) {
   const p = pane;
   let ticks = 0;
   if (!p.replay && workshop.heldFrame(modal.isModalOpen() || menu.state().open || !!layeredRadialState().open)) {
@@ -1395,7 +1366,7 @@ function gpuFrame(real, gap) {
     owed = 0;
   } else if (!paused) {
     owed += real;
-    const maxTicks = (simple.ON && phone.on) || behindFor >= BEHIND_S ? 1 : 2;
+    const maxTicks = 3;
     ticks = Math.min(maxTicks, Math.floor(owed / TICK_S));
     owed -= ticks * TICK_S;
     if (owed > TICK_S) owed = 0;
@@ -1406,33 +1377,38 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     const didEdit = pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay;
-    if (didEdit) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
-    if (ticks > 0 && !p.replay) {
-      if (p.sparkPress) {
-        p.view.spark(...p.sparkPress, r);
-        p.sparkPress = null;
-      } else if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark') {
-        p.view.spark(pointer.cx, pointer.cy, r);
-      }
-    }
-    if (!p.replay) {
-      if(workshop.following() && pointer.sampled && pointer.inside)p.at({clientX:pointer.clientX,clientY:pointer.clientY,pointerType:pointer.touch?'touch':'mouse'});
-      workshop.input(pointer,ticks);
-    }
-    const expBusy = !p.replay && (!paused || ticks > 0) && (p.view.explosives_busy() || p.view.vessels_busy());
-    // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
-    // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
-    // mount is busy, something is still flying, or energetic/vessel pressure tracking is active.
-    if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
-      p.view.sense();
-      for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    } else if (!p.replay && (p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' || (p.guns && (characters.busy() || expBusy)))) p.view.sense();
     if (p.replay) {
-      ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
+      ticks = p.replay.done ? 0 : await p.replay.step(p.view, p.canvas, replaySpeed, () => pane === p);
+      if (pane !== p) return;
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
-    } else if (!simple.ON || ticks > 0 || didEdit || gpuRun === 0 || p.needPresent()) {
-      p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
+    } else {
+      if (paused && !ticks && didEdit) brush((...rect) => p.view.erase(...rect));
+      for (let i=0;i<ticks;i++) {
+        if (didEdit) brush((...rect) => p.view.erase(...rect));
+        const heat = pointer.down && !pointer.push && !pointer.erase && mode === 'heat';
+        cursor.heatTick(heat,TICK_S);
+        if (heat) {
+          if (heatSign === 0) p.view.light(pointer.cx,pointer.cy,r);
+          else p.view.warm(pointer.cx,pointer.cy,r,heatSign * levelShare(p.view) * cursor.power());
+        }
+        if (p.sparkPress) {
+          p.view.spark(...p.sparkPress,r);
+          p.sparkPress=null;
+        } else if (pointer.down && !pointer.push && !pointer.erase && mode === 'spark') p.view.spark(pointer.cx,pointer.cy,r);
+        characters.step();
+        control.tick();
+        match.frame();
+        if(workshop.following() && pointer.sampled && pointer.inside)p.at({clientX:pointer.clientX,clientY:pointer.clientY,pointerType:pointer.touch?'touch':'mouse'});
+        workshop.input(pointer,1);
+        const driving = p.guns && (control.driving() || control.busy() || p.guns.busy());
+        if (driving || p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' ||
+            characters.busy() || p.view.explosives_busy() || p.view.vessels_busy()) p.view.sense();
+        if (driving) {control.step(TICK_S);p.guns.tick(TICK_S);}
+        p.view.step(pointer.cx,pointer.cy,pour,pointer.down && pointer.push,r,material,hose.aimRad(),hose.pressure(p.view,r));
+        await p.view.completed();
+        if (pane !== p) return;
+      }
+      if (!simple.ON || ticks || didEdit || gpuRun === 0 || p.needPresent()) p.view.present();
     }
     if (p.guns && !p.replay && p.view.runner_events_ready()) p.guns.ingestRunner(p.view.take_runner_events_v1());
     if (p.guns && !p.replay && p.view.has_explosive_fx()) {
@@ -1452,8 +1428,7 @@ function gpuFrame(real, gap) {
     console.warn('webgpu failed, falling back:', why);
     crash.report('gpu_lost', { why, density: DENSITY });
     gpuWhy = why.split('\n')[0];
-    if (DENSITY === 3) ultraFailed(gpuWhy);
-    else path = 'cpu';
+    path = 'cpu';
     start();
     return;
   }
@@ -1474,13 +1449,14 @@ function gpuFrame(real, gap) {
     pauseSign.tick(real, paused);
   }
   if (!paused) guarded = '';
-  if ($('notice').textContent !== guarded) $('notice').textContent = guarded;
+  const warning = guarded || (behindFor >= BEHIND_S && !paused ? 'Simulation slow' : '');
+  if ($('notice').textContent !== warning) $('notice').textContent = warning;
   hidden = false;
   simSpent += ticks * TICK_S; realSpent += real;
   const rate = realSpent > 0 ? simSpent / realSpent : 1;
   if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   behindFor = paused || rate >= BEHIND_RATE ? 0 : behindFor + real;
-  const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
+  const behind = behindFor >= BEHIND_S ? '  simulation slow' : '';
   p.t = p.view.seconds();
   const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
   $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s${settle.text(p.view)}`;
@@ -1544,23 +1520,30 @@ control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect
 match.mount({ hosts: control.hosts, view: () => pane?.view, place: control.place, choose: control.choose, restart: () => $('restart').click() });
 characters.mount(() => pane?.view, (cx, cy) => { if (!pane) return null; pane.at({ clientX: cx, clientY: cy }); return [pointer.x, pointer.y]; },
   () => pane && [jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht]);
-// Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
-const DENSITIES = ['1', '2', '3'];
-if (simple.ON && phone.on) density = '1';
-else if (DENSITIES.includes(saved.density)) density = saved.density;
-const quality = dropdown($('res'), pickDensity);
-function setDensity(d) {
-  density = DENSITIES.includes(d) ? d : '1';
-  quality.show(density);
+// Only explicit file geometry can restore a refined lattice.
+const DENSITIES = ['1','2','3'];
+const quality = dropdown($('res'), pickQuality);
+function setDensity(d) { density = DENSITIES.includes(d) ? d : '1'; }
+function pickQuality(d) {
+  preset = DENSITIES.includes(d) ? d : '2';
+  quality.show(preset);
+  if (pane) {
+    applyQuality(pane.view, pane.h);
+    pane.presentNow();
+    if (!pane.view) draw();
+  }
 }
-setDensity(density);
-// A new quality is a new world: asked first, in the page's own dialog. Ultra carries a warning.
-function pickDensity(d) {
-  if (density === d) return;
-  if (d === '3') ask('Ultra only runs well on high-end systems. This will restart the simulation.', 'restart on ultra', () => { setDensity(d); start(); });
-  else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
+function applyQuality(view,h) {
+  const lit = preset !== '1' && !LIGHT_OFF;
+  if (!view) { jp.jp_light(h, Number(lit)); return; }
+  view.set_lighting(lit);
+  const button=$('work-light');
+  if(button){button.setAttribute('aria-pressed',String(lit));button.textContent=lit?'Light on':'Light off';}
+  view.set_smoothing(preset !== '1' && smooth.on);
+  if (preset !== '1' && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
+  view.set_tonemap(preset === '3' || hdr.on ? TONEMAP : 0);
 }
-// Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
+pickQuality(saved.quality ?? saved.density);
 // The world scale (pixel-game-4#218): the play pixel 1.5 cm times it. The menu (pixel-game-4#267) is x1 (test, the
 // harness's physics scale), the game scale (pixel-game-4#251, ADR 0107: x2.5, 3.75 cm, the vehicles drawn as at x10
 // and their physics a quarter of it), x4, x10 and x25; x100 and x1000 left it (Robin, 7 Nov: "make 100x 25x") and
@@ -1588,10 +1571,6 @@ function pickScale(k) {
   if (scale === k) return;
   const m = PLAY_M * Number(k);
   ask(`A ${m < 1 ? `${+(m * 100).toFixed(1)} cm` : `${+m.toFixed(1)} m`} pixel: the sandbox becomes ${+(408 * m).toFixed(1)} m wide. This will restart the simulation.`, 'restart', () => { setScale(k); start(); });
-}
-function ultraFailed(why) {
-  setDensity('2');
-  ask(`Ultra did not run on this GPU: ${why.split('. ')[0]}. Back on high.`, 'ok', () => {}, true);
 }
 // The dialog: `text`, cancel and `yes`; Escape cancels, Enter confirms. `alone` shows the one button.
 function ask(text, yes, then, alone = false) {
@@ -1695,7 +1674,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, quality: preset, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
   blob: { pressure: Number(blobPressure.value), size: Number(blobSize.value), random: blobColour.checked, shape: Number(blobShape.value), kind: entityKind.value, fill: gelatinLiquid, gelatinSize: Number(gelatinSize.value) },
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
@@ -1784,6 +1763,7 @@ crash.init({
 setups.init({
   canPlaygrounds: () => !!pane?.view?.entities_supported() && !pane.replay,
   loadPlayground: async (id) => {
+    savedRoom=null; setDensity('1');
     scene = '3';
     await start(null, id);
     if (!pane?.view) throw new Error('WebGPU is required to load this playground');
@@ -1796,14 +1776,16 @@ setups.init({
   scale: () => scale,
   backdrop: () => backdrop.current(),
   paused: () => paused,
-  prepare: async ({ density: wantD, scale: wantS, backdrop: wantB }) => {
+  prepare: async ({ density: wantD, scale: wantS, backdrop: wantB, w, h }) => {
     if (wantB && wantB !== backdrop.current()) pickBackdrop(wantB);
-    const dStr = wantD ? String(wantD) : density;
-    const sStr = !simple.ON && wantS ? String(wantS) : scale;
-    const needRestart = (DENSITIES.includes(dStr) && dStr !== density) || (sStr !== scale) || !pane?.view;
-    if (needRestart) {
-      if (DENSITIES.includes(dStr)) setDensity(dStr);
-      if (!simple.ON && wantS) setScale(sStr);
+    const d = Number(wantD) || 1;
+    if (!DENSITIES.includes(String(d))) throw Error('Unsupported setup grid');
+    const room = w && h ? [w/d-8,h/d-4] : [400,220];
+    if (room.some(x=>!Number.isInteger(x)||x<1||x>800)) throw Error('Invalid setup dimensions');
+    const target = anyScale(wantS) ?? scale;
+    if (!pane?.view || d !== DENSITY || target !== scale || w !== pane.w || h !== pane.ht) {
+      savedRoom=room;
+      setDensity(String(d)); setScale(target);
       await start();
     }
   },

@@ -134,7 +134,7 @@ function draw(fresh) {
   r.shown = same ? t : -1;
 }
 
-function frame(now) {
+async function frame(now) {
   const real = Math.min((now - last) / 1000, 0.1);
   last = now;
   const r = run;
@@ -157,9 +157,12 @@ function frame(now) {
       for (let k = 0; k < ticks; k++) {
         if (pointer.down) jp.jp_pour(r.h, r.water, x, pointer.y, bw, ROWS_PER_S);
         jp.jp_step(r.h);
+        r.view.frame_rows(1, x, pointer.y, bw, ROWS_PER_S, pointer.down, 0);
+        await r.view.completed();
+        if(run!==r){requestAnimationFrame(frame);return;}
       }
       if (ticks > 0) r.cpuMs = 0.9 * r.cpuMs + 0.1 * (performance.now() - a) / ticks;
-      r.view.frame_rows(ticks, x, pointer.y, bw, ROWS_PER_S, pointer.down, 0);
+      if(!ticks)r.view.frame_rows(0, x, pointer.y, bw, ROWS_PER_S, pointer.down, 0);
       if (r.view.failed()) throw new Error(r.view.failed());
       draw(false);
     } catch (e) {

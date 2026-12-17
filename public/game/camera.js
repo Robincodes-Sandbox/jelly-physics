@@ -7,15 +7,14 @@ const smooth=(value,goal,ms,tau)=>goal+(value-goal)*Math.exp(-ms/tau);
 // transform carries the actor, lighting, particles and foreground art.
 export function camera(stage,layer){
   let left=0,bottom=0,span=256,rise=144,scale=1,zoom=1;
-  let centre,anchor,lead=0,vertical=0,stageW=0,stageH=0;
-  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+  let centre,anchor,lead=0,vertical=0,stageW=256,stageH=144;
+  const quiet=stage?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
   function resize(){
     const r=stage.getBoundingClientRect();
     stageW=r.width;
     stageH=r.height;
   }
-  resize();
-  new ResizeObserver(resize).observe(stage);
+  if(stage){resize();new ResizeObserver(resize).observe(stage)}
   return {
     get left(){return left},
     get bottom(){return bottom},
@@ -41,6 +40,7 @@ export function camera(stage,layer){
       // Keep the full sprite in shot even after a long frame or a reversal.
       left=clamp(clamp(centre+lead,x-span*.24,x+span*.24)-span/2,0,width-span);
       bottom=clamp(clamp(vertical,body-rise*.24,body+rise*.24)-rise/2,0,height-rise);
+      if(!layer)return;
       layer.style.width=width*scale+'px';
       layer.style.height=height*scale+'px';
       layer.style.transform='translate('+Math.round(-left*scale)+'px,'+
