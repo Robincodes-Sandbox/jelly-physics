@@ -1,3 +1,8 @@
+# #489 · Publish gameplay replays and regional budget evidence for review · 17 December
+
+Ready for review on feat/game-engine. Play http://127.0.0.1:8796/b/feat-game-engine/game/ and inspect http://127.0.0.1:8796/b/feat-game-engine/review/ . No deployment or merge. All 37 links checked. Viewer, 22 Workshop cases, gameplay and parity checks passed. Gate 495 passed, 7 ignored. Follow-ups #492 cutter sample variation and #493 overload tail timing. No W-series work resumed.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #491 · Replay two minutes of metered lava in the full game world · 17 December
 
 Full-size replay after warmup held the surface between 23.94 and 25.89 px, with no spill until steel displacement pushed 159 particles across. First and last p95 intervals 16.65 and 16.725 ms. Readback age at most three ticks. Next finish input checks and review page.

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High Meadow · Field notes</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1060px;padding:4vw 3vw;background:#10151e;color:#dddfe6;font:16px/1.55 system-ui,sans-serif}
+h1{font-size:clamp(38px,7vw,72px);letter-spacing:-.05em;line-height:1;margin:.2em 0}h2{margin-top:2em;color:#f3e6ce}
+p{max-width:82ch}a{color:#8fd6c6;text-underline-offset:4px}small,code,output{font:13px/1.65 ui-monospace,monospace;color:#ffd491}
+nav{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}nav a{padding:8px 16px;border-radius:5px;background:#263344;text-decoration:none}nav a:first-child{background:#ffd491;color:#10151e;font-weight:700}
+img{display:block;width:100%;image-rendering:pixelated}.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:8px}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #34404f;padding:10px 8px}th{color:#9cafc5}td:first-child{color:#ffd491}
+.chart{background:#18222f;padding:14px;margin:18px 0;border-radius:8px}canvas{display:block;width:100%;height:148px}input{width:100%;accent-color:#ffd491}output{display:block;min-height:22px}
+details{padding:14px;background:#1a2231;margin:24px 0}summary{cursor:pointer}pre{overflow:auto}
+@media(max-width:540px){table{font-size:13px}th,td{padding:8px 4px}}
+</style>
+<small>JELLY PHYSICS &nbsp; / &nbsp; SEED 487 &nbsp; / &nbsp; 17 DEC 2026</small>
+<h1>High Meadow</h1>
+<p>Climb three ridges, dig through the ground and reach the summit. Follow the green lights. A and D move, Space jumps, S ducks, 1–8 select a weapon and R restarts. Aim and hold the mouse to use a stream.</p>
+<nav><a href="../game/">Play High Meadow</a><a href="../game/?pool">Drop a block into lava</a><a href="../">Open sandbox</a></nav>
+<a href="ascent.png"><img src="ascent.png" alt="The first switchback above the valley"></a>
+<section>
+<h2>The route</h2>
+<p>Seven pits, two switchbacks and nine rooms. A 2,321-tick traversal visited every room and returned at full health. The in-page keyboard replay reached the summit by tick 1,170 with at most 0.001 px difference at five checkpoints. Select a frame below to inspect the data.</p>
+<div class="chart" id="route"></div>
+<div class="shots"><a href="meadow.png"><img src="meadow.png" alt="Starting area"></a><a href="ravine.png"><img src="ravine.png" alt="Crossing a pit"></a><a href="summit.png"><img src="summit.png" alt="Summit reached"></a></div>
+<p>Of 115,285 anchored cells, 84,108 were packed soil, 9,927 sod, 14,493 rock and 6,757 packed gravel. After 600 ticks at rest there were zero loose particles. A grenade freed 152 cells, producing 85 turf, 65 loose soil and two gravel particles. Every other contact still matched.</p>
+<p><a href="ground.json">Ground survey</a> · <a href="caves.json">Pit escapes</a> · <a href="climb.json">Round trip</a> · <a href="play.json">Keyboard replay</a> · <a href="../ledge/">Shelf snag</a></p>
+<h2>Controls under test</h2>
+<table><thead><tr><th>Action</th><th>Result</th><th>Run</th></tr></thead>
+<tr><td>Jump</td><td>3–5 ticks reached 28 px. Held jump reached 60.2 px in a 41-tick flight. Presses up to eight ticks before landing carried through.</td><td><a href="jump-before.json">Before</a> · <a href="jump.json">After</a></td></tr>
+<tr><td>Fire</td><td>Holding pistol, shotgun and grenade previously fired 5, 2 and 2 times. Each fires once now. Rifle still fires 15 times. Switching during a hold gave no extra shot.</td><td><a href="fire-before.json">Before</a> · <a href="fire.json">After</a></td></tr>
+<tr><td>Camera</td><td>Zoom pulled back to 0.797 on desktop and 0.796 on phone, then settled at 1. Worst pointer error 0.30 px. Full climb error 0.211 px.</td><td><a href="camera.json">Zoom</a></td></tr>
+<tr><td>Layout</td><td>All eight weapons, settings and restart outside the scene. Player height at rest was 102 px at 390 × 844, 66 px in landscape and 143 px on desktop.</td><td><a href="handset.png">Phone</a> · <a href="inputs.json">Inputs</a></td></tr>
+</table>
+<h2>Material weapons</h2>
+<div class="shots"><a href="slot-6.png"><img src="slot-6.png" alt="Lava thrower"></a><a href="slot-7.png"><img src="slot-7.png" alt="Gravel volley"></a><a href="slot-8.png"><img src="slot-8.png" alt="High pressure water"></a></div>
+<p>In a separate 100-tick hold against the same bank, lava fired 25 pulses of 12 particles. Gravel fired one 28-grain volley. The cutter delivered 700 water particles and dislodged 14 chips. A <a href="materials-repeat.json">second run</a> gave 13 chips with the same water count. The timing of GPU contact samples varies. The first implementation lost 17 particles using a rectangular erase. Ground transfer now reserves each fragment before fracture. The cutter checks recent streams, water speed, direction and the first solid ahead. Rock stops the cut.</p>
+<p><a href="materials-before.json">Lost fragments</a> · <a href="materials.json">Replay</a> · <a href="release.json">Refusal checks</a></p>
+<h2>Water against a wall</h2>
+<p>Water settings change the game while it runs. One pixel is 1/36 of a player height. The default nozzle is one third its previous width, at 7.5 m/s with drag 1.1/s and a 0.55 s settle window. The sandbox keeps its own defaults. Equal volumes were delivered over different durations, then gravel was dropped into the pool. The comparison changes the combination of settings.</p>
+<table><thead><tr><th>Resolution / bore</th><th>Peak return m/s</th><th>Highest water in body heights</th><th>Quiet after pour</th></tr></thead>
+<tr><td>1× / 3 px</td><td>3.33</td><td>4.64</td><td>389 ticks</td></tr>
+<tr><td>1× / 2 px</td><td>1.65</td><td>2.20</td><td>359 ticks</td></tr>
+<tr><td>1× / 1 px</td><td>1.24</td><td>1.50</td><td>253 ticks</td></tr>
+<tr><td>2× / 3 px</td><td>4.52</td><td>4.32</td><td>Unconfirmed</td></tr>
+<tr><td>2× / 2 px</td><td>2.35</td><td>2.16</td><td>137 ticks</td></tr>
+<tr><td>2× / 1 px</td><td>2.52</td><td>1.80</td><td>93 ticks</td></tr></table>
+<p>Quiet means a surface spread of at most two pixels for at least the last second of the recording. Height is measured from the world origin, including airborne spray. All runs retained 2,160 particles at 1× or 8,640 at 2×, including the gravel. <a href="water.json">Wall series</a> · <a href="settings.json">Edit, reload and reset</a></p>
+</section>
+<h2>Budget under load</h2>
+<p>These timings are intervals between accepted simulation ticks on Chromium and Metal. The stress run offers a tick on every display callback, faster than the game’s 60 Hz clock. A full frame can include several callbacks waiting for the GPU. Normal p95 was 9.15 ms. Sustained mixed-material abuse reached 25.03 ms with a 12.30 ms mean. Occasional long frames remain under overload.</p>
+<div class="chart" id="budget"></div>
+<p>The camera promotes regions within 32 px of the view. Neighbours get a smaller allowance and distant regions settle sooner. Their source schedules run at reduced frequency when the rate permits. Flow, pressure, motion and heat continue at full tick rate. There is no catch-up burst. The first version never reached the far tier. The final run reached all three with live material. Sixteen changes cost 0.035 ms p95 on the host, with a 24.20 ms p95 frame interval at those changes.</p>
+<p>Streams stop at 8,200 particles globally and 5,200, 2,600 or 1,100 per region. The 18,000 admission budget leaves space for destruction and fragments. This limits new requests. Existing matter can cross regional limits and destroyable ground is separate. The run denied 10,680 requests, peaked at 1,922 awake two-pixel cells and limited copy age to five ticks. The unpaced experiment reached 269 ticks. A future enemy was represented by a 144-piece reservation. Breaking off 24 pieces and then the rest transferred all 144.</p>
+<p><a href="budget.json">Regional counts</a> · <a href="budget-unpaced.json">Unpaced</a> · <a href="budget-two-tiers.json">Two tiers</a> · <a href="remote.json">Distant fall</a></p>
+<h2>The spring</h2>
+<div class="shots"><a href="spring.png"><img src="spring.png" alt="Steady spring"></a><a href="spill.png"><img src="spill.png" alt="Overflow after the drop"></a></div>
+<p>A source feeds 18 particles/s into an 80 px pool. A submerged intake adjusts its rate from material stock. An incoming block displaces liquid while the drain continues. The full world held a median surface of 23.94–25.89 px for 120 simulated seconds after warm-up. No particles crossed the rim until the block fell. Peak spill was 159. The first and last 20-second windows measured 16.65 and 16.73 ms p95.</p>
+<div class="chart" id="basin"></div>
+<p><a href="basin.json">Full world</a> · <a href="spring.json">Isolated basin</a></p>
+<h2>Sandbox parity</h2>
+<p>The sandbox entry, shipped bindings and Workshop player stayed unchanged. With the controls unused, six sand and water particle hashes matched the original engine through 360 ticks. Median frame intervals were 8.33 ms on both builds. The 95th percentiles were 8.975 and 9.155 ms. The native suite passed 495 tests with seven ignored. The viewer check and 22 Workshop cases passed. <a href="defaults.json">Hashes and timing samples</a></p>
+<details><summary>How to repeat</summary>
+<p>On the branch preview, use the game URL as the second argument. Each case writes JSON into the output folder. Run climb before play. Use one GPU test at a time for timings.</p>
+<pre>for test in caves jump fire camera water settings climb play ground inputs materials release budget remote basin defaults
+do
+  node tools/meadow-run.mjs "$test" http://127.0.0.1:8796/b/feat-game-engine/game/ target/replay || break
+done</pre>
+<p>The budget series records tick, interval in ms, policy cost in ms, tier change, refusal count, player x, readback tick and nine groups of population, active cells and stride from the bottom left. The basin rows record sample tick, median surface, spill, total, active cells, offered stock admitted, drain requests, sample age and frame interval. The frames array includes every interval.</p></details>
+<script type="module">
+async function plot(id,file,select,values,describe,label){
+  const box=document.getElementById(id);
+  const data=await fetch(file+'.json').then(r=>r.json());
+  const rows=select(data);
+  const canvas=document.createElement('canvas'),range=document.createElement('input'),out=document.createElement('output');
+  const title=document.createElement('small');
+  title.textContent=label;
+  Object.assign(range,{type:'range',min:0,max:rows.length-1,value:0});
+  range.setAttribute('aria-label',label);
+  canvas.width=1600;canvas.height=300;
+  box.append(title,canvas,range,out);
+  const g=canvas.getContext('2d');
+  const series=rows.map(values);
+  range.oninput=()=>{
+    const index=range.valueAsNumber;
+    g.clearRect(0,0,1600,300);
+    for(let i=0;i<=4;i++){g.fillStyle='#34404f';g.fillRect(0,10+i*70,1600,2)}
+    for(let k=0;k<2;k++){
+      g.strokeStyle=k?'#ffa982':'#8edace';g.lineWidth=3;g.beginPath();
+      series.forEach((p,i)=>g.lineTo(i*1599/(rows.length-1),290-280*Math.min(1,Math.max(0,p[k]))));
+      g.stroke();
+    }
+    g.fillStyle='#fff';g.fillRect(index*1599/(rows.length-1),0,3,300);
+    out.textContent=describe(rows[index],index);
+  };
+  range.value=Math.floor(.64*rows.length);
+  range.oninput();
+}
+await plot('route','climb',d=>d.rows,r=>[r[4]/432,(1-r[13])/.25],(r,i)=>'Tick '+(i+1)+' · position '+r[3]+', '+r[4]+' · zoom '+r[13]+' · HP '+r[7],'Mint · elevation to 432 px    /    Peach · pullback to 25%');
+const count=r=>r[7].reduce((a,b)=>a+b[0],0);
+await plot('budget','budget',d=>d.frames,r=>[count(r)/8200,r[1]/50],r=>'Tick '+r[0]+' · '+count(r)+' particles · '+r[1]+' ms · tiers '+r[7].map(a=>a[2]).join(' '),'Mint · stock to 8,200    /    Peach · interval to 50 ms');
+await plot('basin','basin',d=>d.rows.filter(r=>r[0]>=300),r=>[(r[1]-20)/16,r[2]/160],r=>'Tick '+r[0]+' · '+r[1]+' px · '+r[2]+' past rim · '+r[3]+' particles','Mint · surface 20–36 px    /    Peach · overflow to 160 particles');
+</script>
+</html>

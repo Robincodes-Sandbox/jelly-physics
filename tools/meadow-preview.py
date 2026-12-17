@@ -30,6 +30,10 @@ if review.exists():
         + escape(plan) + '</pre>'
     )
 
+gameplay = root / "docs/receipts/GAME-3"
+if (gameplay / "index.html").exists():
+    copytree(gameplay, destination / "review", dirs_exist_ok=True)
+
 # Only the ignored branch previews get navigation. No changes to public/index.html.
 link = '<a href="../feat-game-engine/game/" style="color:#aedcf8">Play High Meadow</a>'
 html = controls.read_text()
