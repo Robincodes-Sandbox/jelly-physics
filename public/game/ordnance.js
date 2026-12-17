@@ -25,8 +25,8 @@ export function ordnance(v,policy,ids,solid){
         const a=Math.floor(x+d*u/speed),b=Math.floor(y+d*w/speed);
         const m=v.material_at(a,b);
         if(!solid.has(m))continue;
-        if(m!==ids.sod&&m!==ids['packed soil'])break;
-        if(policy.release(a,b,m,m===ids.sod?ids.turf:ids['loose soil'],-u*.13,1-w*.13))totals.chips++;
+        if(m!==ids.sod&&m!==ids['packed soil']&&m!==ids['packed sand'])break;
+        if(policy.release(a,b,m,m===ids.sod?ids.turf:m===ids['packed sand']?ids.sand:ids['loose soil'],-u*.13,1-w*.13))totals.chips++;
         return;
       }
     }

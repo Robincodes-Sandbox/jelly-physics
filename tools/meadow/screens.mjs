@@ -10,6 +10,7 @@ export async function browser(p,base,out){
   });
   await p.goto(base+'?record');
   await p.waitForFunction(()=>window.parked);
+  await p.evaluate(()=>measure.overview?.());
   const rows=[];
   for(let i=0;i<9;i++){
     rows.push(await p.evaluate(async i=>{

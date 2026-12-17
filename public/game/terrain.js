@@ -8,6 +8,7 @@ export function anchor(world,engine) {
   for(const span of spans)engine.fill(...span);
 
   if(marks)engine.relief(marks);
+  if(world.fault)engine.fault(world);
 
   // On-demand validation against the actual collision field. Never run on a frame.
   return function survey(){

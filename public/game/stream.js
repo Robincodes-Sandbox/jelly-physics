@@ -1,3 +1,4 @@
+import {grotto} from './grotto.js';
 import {randomStream} from './world.js';
 
 const size=128,height=144;
@@ -38,7 +39,7 @@ function ridge(key,index){
 export function stream(sky,key,arches=[]){
   const cache=new Map(),c=sky.getContext('2d');
   let last=-1;
-  return (left,span,bottom,rise)=>{
+  return (left,span,bottom,rise,detail=true)=>{
     const start=Math.round(left*.38),w=Math.ceil(span);
     if(!arches.length&&start===last&&w===sky.width)return;
     last=start;
@@ -67,6 +68,7 @@ export function stream(sky,key,arches=[]){
       if(!cache.has(i))cache.set(i,ridge(key,i));
       c.drawImage(cache.get(i),i*size-start,0);
     }
+    if(arches.length)grotto(c,w,left,bottom,rise,detail);
     c.save();
     c.translate(0,144-(144-bottom)*144/rise);
     c.scale(1,144/rise);

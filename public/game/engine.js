@@ -1,4 +1,5 @@
 import {defaults as initialFeel,motion} from './feel.js';
+import {fault} from './mine.js';
 import {camera} from './camera.js';
 import {ordnance} from './ordnance.js';
 import {nozzle,defaults} from './water.js';
@@ -48,7 +49,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
   });
   const effects=feedback(),kit=ordnance(v,policy,ids,solid);
   let flashes=[],pull,relief=[];
-  let steer,controlJump,spring,lastStock=-1;
+  let mineStep,steer,controlJump,spring,lastStock=-1;
   const spray=nozzle();
   let water=defaults;
   function configure(settings){
@@ -72,7 +73,8 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
       if(!ids[name])throw Error('Missing terrain material '+name);
       v.paint(ids[name],...bounds);
     },
-    relief(marks){relief=marks.map(([x,y,name,tint])=>[x,y,ids[name],tint])},
+    fault(world){mineStep=fault(world,v,ids,policy)},
+    relief(marks){relief=marks.map(([x,y,name,tint,important])=>[x,y,ids[name],tint,important])},
     matches:(name,x,y)=>v.material_at(x,y)===ids[name],
     spawn([x,y]){
       if(v.spawn_runner(x,y+18)==null)throw Error('Blocked spawn');
@@ -118,6 +120,7 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
       }
       for(let i=0;i<ticks;i++){
         policy.begin();
+        mineStep?.();
         const a=v.runner_state();
         const [press,sustain]=controlJump(a,jump&&i===0,swim);
         v.runner_swim(sustain);
@@ -149,11 +152,12 @@ export async function connect(field,overlay,key,{manualFocus=false}={}){
       if(v.failed())throw Error('Physics stopped');
       return a;
     },
-    draw(a,slot){
+    draw(a,slot,overview=false){
       v.present();
       ctx.clearRect(0,0,width,height);
-      if(high)for(const [x,y,m,tint] of relief){
-        if(Math.abs(a[0]-x)>240||Math.abs(a[1]-y)>185||v.material_at(x,y)!==m)continue;
+      for(const [x,y,m,tint,important] of relief){
+        if(!high&&!important)continue;
+        if((!overview&&(Math.abs(a[0]-x)>240||Math.abs(a[1]-y)>185))||v.material_at(x,y)!==m)continue;
         ctx.fillStyle=tint;
         ctx.fillRect(x,height-y-1,1,1);
       }

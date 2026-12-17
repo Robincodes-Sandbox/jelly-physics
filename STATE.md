@@ -1,3 +1,8 @@
+# #497 · Carve seeded terraces and support a breakable mine gallery · 17 December
+
+Fixed five blocked return trips under the mine. Unarmed round trips now pass all 12 checkpoints on 256 seeds. Cutting both supports releases 246 grains. Escape, finite vents, ground, climb and keyboard play passed. Next abuse runs and screen reviews.
+Build only on feat/game-engine. No deployment. Earlier checkpoints below.
+
 # #496 · Ease downward landings on the full camera route · 17 December
 
 Camera stress suite and actual 2297-tick route pass. Worst vertical jerk 1.144 to 0.663, minimum head clearance 11.96 px. Native shader gate green. Next #497.

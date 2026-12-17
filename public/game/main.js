@@ -71,10 +71,11 @@ async function start(){
   const field=byId('field'),fx=byId('fx');
   for(const c of [field,fx])Object.assign(c,{width,height});
   const params=new URLSearchParams(location.search);
+  const key=params.has('seed')&&/^\d{1,10}$/.test(params.get('seed'))?Number(params.get('seed'))>>>0:seed;
   const pool=params.has('pool');
   const world=pool?{key:seed,spawn:[45,52],beds:[{x:4,end:80,base:4,top:52}]}:
-    params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(seed);
-  const engine=await connect(field,fx,seed);
+    params.has('classic')?generate(seed):params.has('caves')?caverns(seed):highlands(key);
+  const engine=await connect(field,fx,world.key);
   const survey=anchor(world,engine);
   if(pool){
     engine.spring(88,4);
@@ -93,10 +94,10 @@ async function start(){
   setQuality();
   quality.onclick=()=>{high=!high;setQuality()};
   const guide=world.climb?trail(byId('route'),byId('fx')):null;
-  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),seed,world.arches);
+  const cam=camera(stage,byId('layer')),backdrop=stream(byId('sky'),world.key,world.arches);
   let previous,owed=0,elapsed=0,simulated=0,player=engine.read().player;
   if(new URLSearchParams(location.search).has('record')){
-    window.measure={survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
+    window.measure={overview:()=>engine.draw(player,slot,true),survey,read:()=>({...engine.read(),left:cam.left,span:cam.span,bottom:cam.bottom,rise:cam.rise,zoom:cam.zoom}),aim:cam.aim};
   }
   message.hidden=true;
   async function frame(now){
@@ -142,7 +143,7 @@ async function start(){
       guide?.(player,engine.read().tick);
     }
     byId('limit').hidden=!engine.policy.limited;
-    backdrop(cam.left,cam.span,cam.bottom,cam.rise);
+    backdrop(cam.left,cam.span,cam.bottom,cam.rise,high);
     requestAnimationFrame(run);
   }
   function run(now){frame(now).catch(error)}
