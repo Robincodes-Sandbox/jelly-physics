@@ -4,6 +4,10 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## feat/intro-modal
+
+The first-visit guide in three pages, replacing "Choose a scene". Clear site data or untick "Don't show again" and reload, or press Guide. Page 1 is a 24 s reel of five things the sandbox does, recorded from it (tools/promo/intro-reel.mjs), with its captions following the picture; click a caption to jump. Page 2 is the mouse, keyboard and touch basics. Page 3 is eight scenes as thumbnails (tools/promo/intro-thumbs.mjs); click one to load it. Try it keyboard only (Tab, Enter, Escape) and at phone width. No player, character or weapons anywhere in it.
+
 ## controls
 
 #450. In ?setup=@chamber aim a 12 px water jet left across the lava cube. Stop and leave the cubes in place. Watch the current return through the submerged passages at HIGH and LOW. See ADR 0148.

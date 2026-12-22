@@ -1,0 +1,30 @@
+{
+ "duration": 24.167,
+ "cues": [
+  {
+   "at": 0,
+   "text": "Sand, snow and three liquids fall through the same rock pegs",
+   "shot": "pegs"
+  },
+  {
+   "at": 4.7,
+   "text": "Two walls of water collapse and toss five jelly blobs",
+   "shot": "jelly"
+  },
+  {
+   "at": 9.733,
+   "text": "Lava poured on snow melts it to water and steam",
+   "shot": "kiln"
+  },
+  {
+   "at": 15.1,
+   "text": "A ball of honey falls into water and sinks to the floor",
+   "shot": "honey"
+  },
+  {
+   "at": 18.8,
+   "text": "A water jet stirs two dyed liquids into a pool",
+   "shot": "swirl"
+  }
+ ]
+}

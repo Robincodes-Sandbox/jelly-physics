@@ -1,9 +1,10 @@
-// Unified pixel-style modal format for desktop and phone, including the scene guide on load.
+// Unified pixel-style modal format for desktop and phone; the first-visit guide itself is intro.js.
 // Every new dialog (confirm, intro/help, phone material picker, stuck restart) shares the same sharp frame.
 
 import { enabled } from './flags.js';
 import * as icons from './icons.js';
 import * as tour from './tour.js';
+import { openGuide } from './intro.js';
 export { tourState } from './tour.js';
 
 let current = null;
@@ -72,38 +73,20 @@ function ensureStyle() {
 #intro-btn { color:var(--hot); height:32px; border-color:#776438; font-weight:600 }
 body.phone #intro-btn { height:26px; padding:0 5px; font-size:11px }
 #intro-card { background:#05080fc7 }
-#intro-card .jp-modal { width:min(628px,100%); border-color:#57606e; background:#151821; box-shadow:0 12px 50px #0009 }
+#intro-card .jp-modal { border-color:#57606e; background:#151821; box-shadow:0 12px 50px #0009 }
 #intro-card .jp-m-head { padding:12px 16px; border-top:3px solid var(--hot) }
 #intro-card .jp-m-title { font:bold 21px/1.2 system-ui,sans-serif; letter-spacing:-.02em; text-transform:none; color:var(--ink) }
 #intro-card .jp-m-x { width:34px; height:34px; font-size:16px }
-#intro-card .jp-m-body { padding:0; overscroll-behavior:contain }
-#intro-card .scene-row {
-  display:grid; grid-template-columns:86px 1fr auto; align-items:center; gap:14px;
-  padding:7px 16px; font:14px/1.3 system-ui,sans-serif; color:#abb6c7;
-}
-#intro-card .scene-row + .scene-row { border-top:1px solid var(--line) }
-#intro-card .scene-row:is(:hover,:focus-within) { background:#212737 }
-#intro-card img { display:block; width:100%; height:47px; object-fit:cover }
-#intro-card strong { display:block; color:#f6f7fb; font-size:15px; margin-bottom:2px }
-#intro-card .scene-row button { background:#202938; border-color:#41516b; color:#bce4ff; font:600 13px system-ui,sans-serif; min-height:36px; padding:0 14px; box-shadow:none }
-#intro-card .scene-row button:hover { background:#314564 }
+#intro-card .jp-m-body { overscroll-behavior:contain }
 #intro-card :focus-visible { outline:2px solid #ffce58; outline-offset:2px }
 #intro-card .jp-m-foot { background:var(--bg); padding:11px 16px }
 #intro-card .jp-m-chk { font:14px system-ui,sans-serif; color:#cbd2df; gap:8px }
-#intro-card input { width:17px; height:17px }
+#intro-card .jp-m-chk input { width:17px; height:17px }
 #intro-card .jp-m-ok { font:600 14px system-ui,sans-serif; height:36px; padding:0 18px }
 @media(max-width:600px), (max-height:760px) {
   #intro-card { padding:8px }
   #intro-card .jp-m-head,#intro-card .jp-m-foot { padding:8px 10px }
   #intro-card .jp-m-title { font-size:18px }
-  #intro-card .scene-row { grid-template-columns:56px 1fr auto; gap:9px; font-size:12px; padding:7px 10px }
-  #intro-card strong { font-size:14px }
-  #intro-card .scene-row button { min-height:44px; padding:0 10px }
-  #intro-card img { height:44px }
-}
-@media(max-width:355px) {
-  #intro-card .scene-row { grid-template-columns:1fr auto }
-  #intro-card img { display:none }
 }
 body.simple #hint-win { display: none !important; }
 .intro-sec { display: flex; flex-direction: column; gap: 6px; }
@@ -325,35 +308,6 @@ export function mountIntro({ simpleOn, phoneOn, presets, onLoad, auto }) {
     helpBtn.before(guide);
     const show = () => {
       tour.closeTour();
-      const rows = document.createElement('div');
-      for (const {id, name, description} of presets) {
-        const row = document.createElement('div');
-        row.className = 'scene-row';
-        const image = document.createElement('img');
-        image.alt = '';
-        image.src = new URL('./scenes/' + id.slice(1) + '.webp', import.meta.url);
-        const text = document.createElement('div');
-        const title = document.createElement('strong');
-        title.textContent = name;
-        text.append(title, description);
-        const load = document.createElement('button');
-        load.textContent = 'Load this';
-        load.dataset.scene = id;
-        load.setAttribute('aria-label', 'Load this scene, ' + name);
-        load.onclick = () => {
-          closeModal();
-          onLoad(id);
-        };
-        row.append(image, text, load);
-        rows.append(row);
-      }
-      const dialog = openModal({
-        id: 'intro-card',
-        title: 'Choose a scene',
-        body: rows,
-        actions: [{label: 'Play now', primary: true}],
-        onClose: () => guide.focus({preventScroll:true}),
-      });
       const label = document.createElement('label');
       label.className = 'jp-m-chk';
       const check = document.createElement('input');
@@ -362,7 +316,7 @@ export function mountIntro({ simpleOn, phoneOn, presets, onLoad, auto }) {
       check.checked = introHidden();
       check.onchange = () => setIntroHidden(check.checked);
       label.append(check, "Don't show again");
-      dialog.querySelector('.jp-m-foot').prepend(label);
+      openGuide({ phoneOn, presets, onLoad, check: label, onClose: () => guide.focus({ preventScroll: true }) });
     };
     guide.onclick = show;
     if (auto && !introHidden()) show();
