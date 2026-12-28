@@ -36,6 +36,9 @@ function shine(g, w, much) {
   }
 }
 export const called = (name) => say(NAMES[name] ?? name);
+// What a spark can set going, and the answer when it lands on something else.
+export const BURNS = ['oil', 'crude', 'tar', 'gunpowder', 'c4', 'nitroglycerin', 'thermite'];
+export const wontBurn = (name) => `${called(name)} ${name.endsWith('beans') ? 'don\'t' : 'doesn\'t'} burn here. Try oil, gunpowder or C4.`;
 
 // A mouse press that moves this far drags the row.
 const DRAG_PX = 6;

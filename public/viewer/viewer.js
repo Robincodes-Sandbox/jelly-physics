@@ -1432,7 +1432,7 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    } else if (!p.replay && (p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' || (paused && front.ON) || (p.guns && (characters.busy() || expBusy)))) p.view.sense();
+    } else if (!p.replay && (p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' || (front.ON && (paused || mode === 'spark')) || (p.guns && (characters.busy() || expBusy)))) p.view.sense();
     // Paused, the public page lays the material down where the pointer goes, and nothing moves until Play.
     if (front.ON && paused && pour && !p.replay) {
       const [x, y] = p.laid ?? [pointer.cx, pointer.cy];
@@ -1797,6 +1797,7 @@ front.setup({
     const all = tiles(jp, shown.map((m) => m.id));
     return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0 }));
   },
+  names: () => Object.fromEntries(JSON.parse(pane.view.materials()).map(({ id, name }) => [id, name])),
   // Without WebGPU there are no scenes: a block of sand and one of water to start from.
   heap: () => {
     const { h, w, ht } = pane, x0 = jp.jp_view_x0(h), y0 = jp.jp_view_y0(h);

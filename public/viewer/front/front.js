@@ -8,7 +8,7 @@ import { icon } from '../icons.js';
 import { brush } from './brush.js';
 import { demo } from './demo.js';
 import * as sized from './size.js';
-import { shelf, NOTES, called } from './shelf.js';
+import { shelf, NOTES, called, BURNS, wontBurn } from './shelf.js';
 import { undo } from './undo.js';
 
 const asked = new URLSearchParams(location.search);
@@ -39,7 +39,7 @@ let hand = null;            // the material item in hand, or 'blob'
 let falls = false;          // a solid drops when let go
 let items = [], tried = false, empty = null, scene = null, wantScene = null, asking = false;
 let mouse = null, fingers = new Map(), pinch = null, pressed = null, shown = 0, sizing = false, far = false;
-let tail = null, noted = 0;
+let tail = null, noted = 0, dud = null;
 
 export const size = () => sized.get();
 // The sky of the scene the page opens on, so no other is seen while it loads.
@@ -51,6 +51,25 @@ export const away = () => far;
 const gpu = () => !!api?.pane()?.view;
 const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls ? 'fall' : 'draw') : 'pour');
 const blobStep = () => { const s = size(); return s < 13 ? 0 : s < 19 ? 1 : 2; };
+
+// The name of what a spark at the pointer meets and cannot light, or null: nothing there, or something that burns.
+function unlit() {
+  const v = api.pane().view, r = Math.max(2, Math.min(28, api.brushPx() / 2)), { x, y } = api.pointer;
+  for (let id = 0, left = v.entity_count(); left && id < 1e5; id++) {
+    const e = v.entity_pose_v1(id);
+    if (!e.length) continue;
+    left--;
+    if (Math.hypot(e[0] - x, e[1] - y) <= r + e[4]) return null;
+  }
+  const names = api.names(), met = new Map(), step = Math.max(1, r / 8);
+  for (let dy = -r; dy <= r; dy += step) for (let dx = -r; dx <= r; dx += step) {
+    if (Math.hypot(dx, dy) > r) continue;
+    const id = v.material_at(Math.round(x + dx), Math.round(y + dy)), name = id && names[id];
+    if (BURNS.includes(name)) return null;
+    if (name) met.set(name, (met.get(name) ?? 0) + 1);
+  }
+  return [...met].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
 
 function apply() {
   if (!api?.pane()) return;
@@ -73,8 +92,8 @@ function sync() {
   const spark = action === 'spark';
   $('settle').hidden = !solid && ((!!action && !spark) || performance.now() > noted);
   $('settle').classList.toggle('solid', solid);
-  $('settle-of').textContent = spark ? 'Spark' : key ? called(key) : '';
-  $('settle-note').textContent = spark ? NOTES.spark : solid ? '' : NOTES[key] ?? '';
+  $('settle-of').textContent = spark ? (dud ? '' : 'Spark') : key ? called(key) : '';
+  $('settle-note').textContent = spark ? (dud ? wontBurn(dud) : NOTES.spark) : solid ? '' : NOTES[key] ?? '';
   for (const b of $('settle').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
   $('size-wedge').classList.toggle('idle', action === 'push');
   $('size-wedge').setAttribute('aria-disabled', String(action === 'push'));
@@ -86,6 +105,7 @@ function act(a) {
   if (a === 'undo') { undoOne(); return; }
   if (a === 'clear') { clear(); return; }
   action = action === a ? null : a;
+  dud = null;
   if (action === 'spark') noted = performance.now() + NOTE_MS;
   apply();
 }
@@ -179,7 +199,7 @@ export function down(e) {
   pressed = { id: e.pointerId, kind: k, at: performance.now(), touch: e.pointerType === 'touch' };
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
   if (p.press(e, erase, push) === false) steps.forget();
-  if (k === 'spark') { p.sparkPress = [api.pointer.cx, api.pointer.cy]; noted = performance.now() + NOTE_MS; sync(); }
+  if (k === 'spark') { p.sparkPress = [api.pointer.cx, api.pointer.cy]; dud = unlit(); noted = performance.now() + NOTE_MS; sync(); }
 }
 export function move(e) {
   const p = api.pane();

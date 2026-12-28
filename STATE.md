@@ -1,3 +1,27 @@
+# Paused at Robin's request, 28 December 2026, late evening (#509, `sandbox-front`)
+
+Don't resume until the coordinator says so. Nothing merged or live. No run or agent of this lead's is left going.
+
+**Done.** Round two up to the last full commit: Undo, taps, swipes, smoke, paused placing, notes. The desktop newcomer (Tom) passed without help. The phone newcomer (Priya) failed; what was wrong on the page is fixed since, wood is #511 (waits for Robin) and the faint blob in water #512 (engine).
+
+**Half done, in the WIP commit, never opened in a browser (syntax checked only).**
+- Spark answers when it lands on something it can't light: "Wood doesn't burn here. Try oil, gunpowder or C4." `unlit()` in `front.js` reads `view.material_at` under the brush; `BURNS` and `wontBurn` in `shelf.js`; `names` and the sensing condition in `viewer.js`. Try it on wood, sand, water, oil, gunpowder, a blob, empty air, and straight after choosing Spark. `BURNS` leaves out plants, which the engine can also light.
+- `tools/front/task-done.mjs` records each scene left alone and played on the real controls. Never run. Decide "done" from its series.
+
+**Tom's findings, not acted on.** Gunpowder is almost gone 0.3 s after Spark and hardly reads as burning. In Lava cube a 4 s pour only capped the cube and nothing showed progress. The opening scene moves by itself, so it wasn't clear what the visitor had done. Wood hangs in mid-air. Undo puts landed sand back in mid-fall (minor). Tom didn't try Erase or Push.
+
+**Suspected from reading the scene code, not measured.** These may finish by themselves: Water wheels (paddles are motor driven), Sand mill (a sand disc starts above it), Particle sorter (sand starts above the pegs), Blob lagoon (water columns fall at the start).
+
+**Next, in order (the coordinator's list).**
+1. Try the Spark answer above. Engine left alone for wood.
+2. All eight scene tasks: can be done, seconds taken, doesn't finish by itself. Fix any that fail.
+3. Sideways newcomer, then a new phone newcomer, one at a time, told nothing of earlier rounds. Pass: desktop, phone and sideways people each make something they meant to, undo it and clear it without help.
+4. After the last page edit: one GPU `check.mjs` at all sizes, plus the moved note and Size handle on a sideways phone. Again after any later edit. The last GPU pass predates the latest page edits.
+5. `docs/design/gate-2.md`, deck link, done line.
+6. Report with stills of the opening at 1440, 390 and sideways from the final build, and all wording as one list for Robin.
+
+The pause message mentions a list "just sent". The one above is the latest this lead received; ask if there is a newer one. GPU runs were held because memory pressure read 2; they need 1.
+
 # Sandbox front, 28 December 2026
 
 #509 on `sandbox-front`, from feat/intro-modal bcfa9bb2. `public/viewer/front/` is the whole of the new page: `front.js` (state, input, keys), `size.js` (the one size and its wedge), `brush.js` (the cursor), `shelf.js`, `undo.js`, `front.css`. viewer.js calls it by hooks named `front.`; `?full` and `?classic` turn it off. Design in `docs/design/` (contract, walkthroughs, gate), ideas in `reviews/sandbox-front-2026-12-28/`. Checks: `node tools/front/check.mjs [url] [out] [--cpu] [--only=phone]`, `tools/front/frames.mjs`, `size-trial.mjs`, `undo-trial.mjs`, `shelf-trial.mjs`, `clear-trial.mjs`, `paused-blob-trial.mjs`, `first-press.mjs`; the GPU ones go one at a time under `lockf -k -t 1800 /tmp/liminal-chrome.lock`. `view.particles()` is stale while paused: count `view.occupancy()`. Undo keeps one world per press, blobs included, each in its own staging buffer (crates/gpu/src/live/readback.rs). Material and blob presses are laid while paused; Push and Spark start it again. Served through a symlink at https://pixel-game-4.projects.localhost/b/sandbox-front/. Nothing deployed; the wording waits on Robin.
