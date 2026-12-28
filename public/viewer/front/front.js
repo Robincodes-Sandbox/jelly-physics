@@ -6,6 +6,7 @@
 import * as twin from '../twinpeaks.js';
 import { icon } from '../icons.js';
 import { brush } from './brush.js';
+import { demo } from './demo.js';
 import * as sized from './size.js';
 import { shelf } from './shelf.js';
 import { undo } from './undo.js';
@@ -28,7 +29,7 @@ const PINCH_PX = 12, EDGE_PX = 24;
 const LINGER_MS = 900;
 const NOTCH = 1.15, NOTCH_PX = 60;
 
-let api, look, bar, steps, redraw;
+let api, look, bar, steps, redraw, show;
 let action = null;          // null, or 'erase', 'push', 'spark'
 let hand = null;            // the material item in hand, or 'blob'
 let falls = false;          // a solid drops when let go
@@ -53,7 +54,7 @@ function apply() {
   sync();
 }
 function sync() {
-  bar?.show(action ? '' : hand === 'blob' ? 'blob' : hand?.name);
+  bar?.show(hand === 'blob' ? 'blob' : hand?.name, !!action);
   for (const b of document.querySelectorAll('#front [data-act]')) {
     const a = b.dataset.act;
     if (a === 'undo') b.disabled = !steps?.count();
@@ -61,7 +62,8 @@ function sync() {
     b.hidden = !gpu() && ['push', 'spark', 'undo'].includes(a);
   }
   $('settle').hidden = !(hand?.solid && !action);
-  for (const b of $('settle').children) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
+  $('settle-of').textContent = hand?.name ?? '';
+  for (const b of $('settle').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
   $('size-wedge').classList.toggle('idle', action === 'push');
   redraw?.();
   api.dirty();
@@ -126,7 +128,7 @@ function arrive() {
   if (!v || empty || asking || v.ticks() < BUILT) return;
   asking = true;
   // The scene waits for the copy of the empty world to land, a few frames.
-  steps.grab((bytes) => { asking = false; empty = bytes; const id = wantScene; wantScene = null; if (id) lay(id); });
+  steps.grab((bytes) => { asking = false; empty = bytes; const id = wantScene; wantScene = null; if (id) lay(id); if (id === FIRST_SCENE) show.start(); });
 }
 
 // The pointer over the world.
@@ -152,6 +154,7 @@ export function down(e) {
 export function move(e) {
   const p = api.pane();
   if (!p) return;
+  show.end();
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, spot(e));
   if (pinch) { spread(); return; }
   if (pressed && pressed.id !== e.pointerId) return;
@@ -214,7 +217,7 @@ export function frame(now) {
   steps.poll();
   arrive();
   const p = api.pane();
-  const paused = api.paused();
+  const paused = api.paused(), shows = paused ? null : show.frame(now);
   if ($('front-pause').getAttribute('aria-pressed') !== String(paused)) {
     $('front-pause').setAttribute('aria-pressed', String(paused));
     $('front-pause').replaceChildren(icon(paused ? 'play' : 'pause', 18), paused ? 'Play' : 'Pause');
@@ -223,8 +226,8 @@ export function frame(now) {
   const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, host = $('panes').getBoundingClientRect();
   const recent = sizing || pinch?.live || now - shown < LINGER_MS;
   const touch = !!pressed?.touch;
-  if (!mouse && !recent) { look.show(null); return; }
-  const at = mouse ?? { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, dx: 1, dy: 0 };
+  if (!mouse && !recent && !shows) { look.show(null); return; }
+  const at = shows ?? mouse ?? { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, dx: 1, dy: 0 };
   const k = pressed?.kind ?? kind(), play = p.w / api.playWidth();
   let px = api.brushPx();
   if (k === 'blob') px = BLOBS[blobStep()] * play;
@@ -246,15 +249,17 @@ export function setup(a) {
     if (back) { scene = back.scene; if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
-  redraw = sized.wedge($('size-wedge'), () => (hand === 'blob' ? null : hand?.tile), (on) => { sizing = on; shown = performance.now(); });
+  show = demo(() => api.pane(), sized);
+  redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
   sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); api.dirty(); });
   for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
   // Safari zooms the page on a pinch whatever touch-action says; the pinch is the size here.
   for (const type of ['gesturestart', 'gesturechange']) $('app').addEventListener(type, (e) => e.preventDefault(), { passive: false });
-  for (const b of $('settle').children) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
+  for (const b of $('settle').querySelectorAll('button')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
   $('front-pause').onclick = () => api.setPaused(!api.paused());
   const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   $('front-scenes').onclick = () => $('scenes').scrollIntoView({ behavior: smooth });
+  $('back').onclick = () => scrollTo({ top: 0, behavior: smooth });
   $('more').addEventListener('click', (e) => {
     const link = e.target.closest('a[data-scene]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || !gpu()) return;
@@ -269,7 +274,7 @@ export function setup(a) {
   const want = asked.get('setup');
   if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
-    state: () => ({ action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, undo: steps.state() }),
+    state: () => ({ action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state() }),
     size: sized.set, load,
   };
 }

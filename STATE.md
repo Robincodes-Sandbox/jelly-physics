@@ -1,3 +1,7 @@
+# Sandbox front, 28 December 2026
+
+#509 on `sandbox-front`, from feat/intro-modal bcfa9bb2. `public/viewer/front/` is the whole of the new page: `front.js` (state, input, keys), `size.js` (the one size and its wedge), `brush.js` (the cursor), `shelf.js`, `undo.js`, `front.css`. viewer.js calls it by hooks named `front.`; `?full` and `?classic` turn it off. Design in `docs/design/` (contract, walkthroughs, gate), ideas in `reviews/sandbox-front-2026-12-28/`. Checks: `node tools/front/check.mjs [url] [out] [--cpu] [--only=phone]`, `tools/front/frames.mjs`, `tools/front/size-trial.mjs`. Served through a symlink at https://pixel-game-4.projects.localhost/b/sandbox-front/. Nothing deployed; the wording waits on Robin.
+
 # Chamber boundary, 15 December 2026
 
 Reopened #450 on controls. Fix 381a8170 replaces ADR 0147. See ADR 0148 and docs/receipts/450-flow/README.md. The native gate passed (490, 7 ignored), along with all 51 upload assertions, viewer, 28 Workshop cases, gelatin, deep drop and matched HIGH and LOW chamber replays. The unrelated dry runner fixture in around-check also fails unchanged on 5e61e2f and is tracked as #454. Waiting for host integration. No deployment or master changes.

@@ -622,7 +622,7 @@ body.play-controls.phone #hp-track{width:50px}
     <button type="button" id="front-scenes">Scenes</button>
     <button type="button" id="front-pause">Pause</button>
   </div>
-  <div id="settle" role="group" aria-label="Solid" hidden><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
+  <div id="settle" role="group" aria-label="Solid" hidden><span id="settle-of"></span><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
   <div id="front-bar">
     <div id="shelf" role="group" aria-label="Material"></div>
     <div id="size-wedge" role="slider" tabindex="0" aria-label="Size"></div>
@@ -638,6 +638,7 @@ body.play-controls.phone #hp-track{width:50px}
 </div>
 </div>
 <section id="more">
+  <button type="button" id="back">Back to game</button>
   <h2 id="scenes">Scenes</h2>
   <ul>
     <li><a href="?setup=@rotors" data-scene="@rotors"><img src="viewer/intro/rotors.webp" width="400" height="300" alt="" loading="lazy"><strong>Water wheels</strong><span>Pour between the paddles.</span></a></li>

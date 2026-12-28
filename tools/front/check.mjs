@@ -33,6 +33,12 @@ try {
     log.readyMs = Date.now() - t0;
     await wait(1200);
     await shot('arrive');
+    if (!cpu) {
+      const d = await st(); await wait(900); await shot('demo'); const e = await st();
+      ok('sand pours by itself at first, its width changing', d.demo && e.demo && e.n > d.n && e.size !== d.size, [d.demo, d.n, e.n, d.size, e.size]);
+      await page.waitForFunction(() => jpFront.state().shown, null, { timeout: 8000 }); await wait(500);
+      const z = await st(); ok('and stops, the size as it was, nothing to undo', z.size === 12 && z.undo.steps === 0 && !z.tried, [z.size, z.undo.steps]);
+    }
     const view = await page.evaluate(() => { const r = document.querySelector('.pane canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const cx = view[0] + view[2] * 0.5, cy = view[1] + view[3] * 0.35;
     log.toyShare = +(view[2] * view[3] / (width * height)).toFixed(2);
@@ -124,6 +130,7 @@ try {
     if (!cpu) {
       ok('out of view, the toy is held', off.away && off2.t === off.t, [off.away, off.t, off2.t]);
       await tap('[data-scene="@spillway"]'); await wait(1500); const c = await st();
+      ok('the scene brings its own backdrop', await page.evaluate(() => jpBackdrop.name === 'forest' || document.querySelector('#bkd .now')?.textContent.includes('forest')), null);
       ok('a scene picture loads that scene at the top', c.scene === '@spillway' && c.n > 0 && !c.away && await page.evaluate(() => scrollY < 5), [c.scene, c.n]); await shot('spillway');
     }
     ok('no page errors', !log.errors.length, log.errors);

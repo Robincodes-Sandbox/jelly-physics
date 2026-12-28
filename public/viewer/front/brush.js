@@ -5,7 +5,7 @@
 import { brushRows } from '../tools.js';
 
 // The finger covers about this much around the touch, css px; the width is shown again this far above it.
-const FINGER = 26, ABOVE = 66;
+const FINGER = 26, ABOVE = 72;
 const ROOM = 60;
 const FALL_MS = 70;
 
@@ -45,20 +45,12 @@ export function brush(host) {
     // Screen rows run down, so the disc's rows are turned over with it; a disc is the same either way.
     const disc = brushRows(0, 0, px);
     if (kind === 'pour') {
-      // The nozzle's lower rim, where the stream leaves it: a grain in every column of the brush.
-      const rim = [];
-      for (let i = 0; i < px; i++) {
-        const x = i - (px >> 1), half = Math.sqrt(Math.max(0, px * px / 4 - (i + 0.5 - px / 2) ** 2)), y = Math.floor(half);
-        rim.push([x, y, x + 1, y + (px > 12 ? 2 : 1)]);
-      }
-      outline(rim, z, tile);
-      // A few grains on their way down.
-      const few = [];
-      for (let n = 0; n < Math.min(5, Math.ceil(px / 3)); n++) {
-        const i = (n * 7 + 3) % px, x = i - (px >> 1), half = Math.sqrt(Math.max(0, px * px / 4 - (i + 0.5 - px / 2) ** 2));
-        const down = 4 + ((step + n * 5) % 12);
-        if ((down + Math.max(0, Math.floor(half))) * z < side - 4) few.push([x, Math.floor(half) + down, x + 1, Math.floor(half) + down + 1]);
-      }
+      // An opening as wide as the stream, its ends turned down, and grains falling from it.
+      const l = -(px >> 1), t = Math.max(1, Math.round(3 / z)), cap = Math.max(2, Math.round(9 / z));
+      outline([[l, 0, l + px, t], [l - t, 0, l, cap], [l + px, 0, l + px + t, cap]], z, tile);
+      const few = [], reach = Math.max(10, Math.round(34 / z));
+      for (let n = 0; n < Math.min(9, Math.ceil(px / 2)); n++) few.push([l + (n * 7 + 3) % px, t + 2 + ((step + n * 5) % reach)]);
+      for (const f of few) f.push(f[0] + 1, f[1] + 1);
       g.fillStyle = '#000';
       for (const [x0, y0, x1, y1] of few) g.fillRect(x0 * z - 1, y0 * z - 1, (x1 - x0) * z + 2, (y1 - y0) * z + 2);
       inside(few, z, tile);
@@ -94,22 +86,16 @@ export function brush(host) {
     }
   };
 
-  // Under a finger: the ring it hides, and the true width held out above it, tied back by two lines.
+  // Under a finger: what it hides is held out above it at true size, a dotted line back to the point it acts on.
   const finger = (s) => {
-    const w = s.px * s.z / 2, up = s.below ? 1 : -1, y = up * ABOVE;
-    const path = (grow) => {
-      g.beginPath();
-      g.arc(0, 0, Math.max(FINGER, w), 0, 7);
-      if (w < FINGER + 8) {
-        g.moveTo(-w - 7, y - 8); g.lineTo(-w, y - 8); g.lineTo(-w, y + 8); g.lineTo(-w - 7, y + 8);
-        g.moveTo(w + 7, y - 8); g.lineTo(w, y - 8); g.lineTo(w, y + 8); g.lineTo(w + 7, y + 8);
-        g.moveTo(-w, y - up * 8); g.lineTo(-w, up * FINGER); g.moveTo(w, y - up * 8); g.lineTo(w, up * FINGER);
-      }
-      g.lineWidth = grow;
-      g.stroke();
-    };
-    g.strokeStyle = '#000'; path(4.5);
-    g.strokeStyle = '#fff'; path(1.75);
+    const w = s.px * s.z / 2;
+    if (w > FINGER + 8) { paint(s); return; }
+    const up = s.below ? 1 : -1, flat = s.kind === 'pour', y = up * (ABOVE + (flat ? 0 : w));
+    for (const [d, col] of [[5, '#000'], [2.5, '#fff']]) {
+      g.fillStyle = col;
+      for (let a = 14; a < ABOVE - 8; a += 9) g.fillRect(-d / 2, up * a - d / 2, d, d);
+    }
+    g.save(); g.translate(0, y); paint(s); g.restore();
   };
 
   return {
@@ -117,20 +103,20 @@ export function brush(host) {
     show(s, now) {
       if (!s) { if (was) { was = ''; c.style.display = 'none'; } return; }
       c.style.transform = `translate3d(${s.x}px,${s.y}px,0)`;
-      const step = !s.touch && (s.kind === 'pour' || s.kind === 'spark') ? Math.floor(now / FALL_MS) : 0;
+      const step = (s.kind === 'pour' || s.kind === 'spark') ? Math.floor(now / FALL_MS) : 0;
       const turn = s.kind === 'push' ? Math.round(Math.atan2(s.dy, s.dx) * 8) : 0;
       const key = `${s.kind} ${s.px} ${s.z.toFixed(3)} ${s.name} ${s.touch} ${s.below} ${step} ${turn}`;
       if (key === was) return;
       if (!was) c.style.display = 'block';
       was = key;
       const k = Math.min(2, devicePixelRatio || 1);
-      side = Math.ceil(Math.max(s.px * s.z / 2 + ROOM, s.touch ? ABOVE + 20 : 0));
+      side = Math.ceil(Math.max(s.px * s.z / 2 + ROOM, s.touch ? ABOVE + 2 * FINGER + 44 : 0));
       const n = Math.round(2 * side * k);
       if (c.width !== n) { c.width = c.height = n; c.style.width = c.style.height = `${2 * side}px`; c.style.margin = `${-side}px 0 0 ${-side}px`; }
       g.setTransform(k, 0, 0, k, 0, 0);
       g.clearRect(0, 0, 2 * side, 2 * side);
       g.translate(side, side);
-      if (s.touch) finger(s); else paint({ ...s, step });
+      if (s.touch) finger({ ...s, step }); else paint({ ...s, step });
     },
     state: () => was,
   };

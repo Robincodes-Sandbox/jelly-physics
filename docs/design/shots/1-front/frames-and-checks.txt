@@ -1,0 +1,32 @@
+20:14  up 18 days, 51 mins, 43 users, load averages: 4.43 8.30 15.70
+{"size":"desktop","which":"old","load":4.2,"n0":24960,"n1":25594,"frames":601,"p50":8.3,"p95":9.2,"p99":9.3,"simShare":1,"px":[1088,830]}
+{"size":"desktop","which":"new","load":4.9,"n0":22324,"n1":23150,"frames":601,"p50":8.3,"p95":9.1,"p99":9.3,"simShare":1,"px":[1440,765]}
+{"size":"desktop","which":"old","load":4.7,"n0":24960,"n1":25577,"frames":602,"p50":8.3,"p95":9,"p99":9.2,"simShare":1,"px":[1088,830]}
+{"size":"desktop","which":"new","load":7.2,"n0":22324,"n1":23144,"frames":601,"p50":8.3,"p95":9,"p99":9.3,"simShare":1,"px":[1440,765]}
+{"size":"phone","which":"old","load":6.7,"n0":16976,"n1":17617,"frames":601,"p50":8.3,"p95":9.1,"p99":9.3,"simShare":1,"px":[390,701]}
+{"size":"phone","which":"new","load":6.4,"n0":16990,"n1":17815,"frames":601,"p50":8.3,"p95":9,"p99":9.3,"simShare":1,"px":[388,710]}
+{"size":"phone","which":"old","load":5.7,"n0":16976,"n1":17612,"frames":601,"p50":8.3,"p95":9.1,"p99":9.3,"simShare":1,"px":[390,701]}
+{"size":"phone","which":"new","load":5.6,"n0":16990,"n1":17828,"frames":601,"p50":8.3,"p95":9.1,"p99":9.3,"simShare":1,"px":[388,710]}
+== phone ready 569 ms, toy 0.84 of the screen, undo {"steps":0,"waiting":false,"ms":0.16499996185302734,"bytes":1097777,"load":2.899999976158142,"frames":2}
+26 of 26
+== small ready 633 ms, toy 0.8 of the screen, undo {"steps":0,"waiting":false,"ms":0.18500006198883057,"bytes":1049125,"load":2.9850000143051147,"frames":1}
+26 of 26
+== classic
+url     https://pixel-game-4.projects.localhost/b/sandbox-front/?classic
+build   (none: the server answered with the page)
+status  physics v8  webgpu apple metal-3  sim/real 0.98  120 fps  frame 8.3 ms  substeps 2  vmax 10.01 m/s  full sim 0.0 s
+before  3.75 cm pixels  14.17 x 9.07 m  t 0.00 s  0 particles  gpu solver
+after   3.75 cm pixels  14.17 x 9.07 m  t 3.08 s  282 particles  gpu solver
+keys    Digit2 sand,m-drop  Shift+Digit5 crude,m-drop  KeyB wood,m-draw  Alt+Digit1 concrete,m-draw  Digit1 water,m-drop  Alt+Digit1 concrete,m-draw  KeyE ,m-erase  KeyQ water,m-drop  Digit1 water,m-drop
+brush   round only, O does nothing
+aim     right turns clockwise (0.000 -> -0.262)
+== full
+url     https://pixel-game-4.projects.localhost/b/sandbox-front/?full
+build   (none: the server answered with the page)
+status  physics v8  webgpu apple metal-3  sim/real 0.99  120 fps  frame 8.4 ms  substeps 2  vmax 6.47 m/s  full sim 0.0 s
+before  3.75 cm pixels  15.30 x 8.40 m  t 0.00 s  0 particles  gpu solver
+after   3.75 cm pixels  15.30 x 8.40 m  t 3.10 s  416 particles  gpu solver
+keys    Digit2 sand,m-drop  Shift+Digit5 crude,m-drop  KeyB wood,m-draw  Alt+Digit1 concrete,m-draw  Digit1 water,m-drop  Alt+Digit1 concrete,m-draw  KeyE ,m-erase  KeyQ water,m-drop  Digit1 water,m-drop
+brush   round only, O does nothing
+aim     right turns clockwise (0.000 -> -0.262)
+done

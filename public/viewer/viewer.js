@@ -1781,7 +1781,7 @@ front.setup({
   blobs: blobAvailable,
   blob: (n) => { entityKind.value = 'blob'; blobSize.value = String(n); },
   sky: () => backdrop.current(),
-  backdrop: (sky) => { backdrop.choose(sky); bkd.show(backdrop.current()); },
+  backdrop: (sky) => pickBackdrop(sky),
   lay: (id) => { layPlayground(id, pane.view, pane.w, pane.ht, 4 * DENSITY); pane.presentNow(); },
   materials: () => {
     const h = pane.h;

@@ -1,0 +1,16 @@
+You are a hostile reviewer who had no part in this. Judge the pictures; read no files and run no commands. No praise.
+
+THE THING. A web page with a full-screen 2D physics sandbox of tiny pixels. Strangers arrive from searches such as "falling sand game", over half on phones, with about ten seconds of patience. The aim: they touch, something pours, and within a minute they have changed material, made the stream wider and undone something, without reading instructions.
+
+PICTURES. A: a phone, five stills in order: on arrival (nothing touched yet), a finger holding while pouring, the size being changed, wood being drawn, erasing. B: the page scrolled below the toy, the world after Clear, another scene. C: a desktop on arrival, the mouse resting with sand chosen, the mouse resting with wood chosen, the Push action in use; and a phone on its side drawing wood.
+
+FACTS. The two wheels turn by themselves on arrival. A press pours within a tenth of a second. The wedge marked Size is tapped or dragged; a pinch and the mouse wheel do the same. The ring with two uprights appears round a finger while it is down; the uprights are as far apart as the brush is wide. Tapping a lit action again returns to the material. Clear empties the world at once and Undo restores it. Undo holds six steps. Push has one fixed size, so Size is dimmed for it.
+
+ANSWER
+1. Before anything else: looking only at A, how would a stranger make the stream wider? How sure are you, and what else might they try first?
+2. What does the ring with two uprights mean to someone who was not told? If it confuses, what exactly would you draw instead?
+3. The ten worst faults in what you see, worst first. For each: which picture, what a stranger does wrong because of it, the smallest fix. Separate faults you can see from ones you suspect.
+4. Which control or word would you remove, and which is missing?
+5. What would make a visitor close this in ten seconds? And what is missing that would make them send it to a friend?
+6. PASS or HOLD, with the one change that would turn it.
+No more than 900 words.

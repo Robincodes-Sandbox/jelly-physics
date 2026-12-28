@@ -24,6 +24,10 @@ export function shelf(el, pick) {
     cells.set(key, b);
     return b;
   };
+  // A faded edge while there is more past it.
+  const edge = () => el.classList.toggle('last', el.scrollLeft + el.clientWidth > el.scrollWidth - 8 && el.scrollTop + el.clientHeight > el.scrollHeight - 8);
+  el.addEventListener('scroll', edge, { passive: true });
+  new ResizeObserver(edge).observe(el);
   return {
     // items: { id, name, tile }, `blob` whether there are any to drop in.
     fill(items, blob) {
@@ -38,10 +42,13 @@ export function shelf(el, pick) {
       });
       if (blob) all.splice(4, 0, cell('blob', 'blob', icon('blob', 36), null));
       el.replaceChildren(...all);
+      edge();
     },
-    show(key) {
+    // spare: an action has the hand, and this is what it goes back to.
+    show(key, spare) {
       for (const [k, b] of cells) {
-        const on = k === key;
+        const on = k === key && !spare;
+        b.classList.toggle('spare', k === key && spare);
         if (on && b.getAttribute('aria-pressed') !== 'true') reveal(el, b);
         b.setAttribute('aria-pressed', String(on));
       }
