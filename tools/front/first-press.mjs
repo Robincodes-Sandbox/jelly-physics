@@ -9,7 +9,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width, height }, ignoreHTTPSErrors: true, reducedMotion: demo ? 'no-preference' : 'reduce' });
     const page = await ctx.newPage();
     await page.goto(url);
-    await page.waitForFunction(() => jpFront?.state().shown && jpFront.state().empty > 0, null, { timeout: 30000 });
+    await page.waitForFunction(() => globalThis.jpFront?.state().shown && jpFront.state().empty > 0, null, { timeout: 30000 });
     await page.waitForTimeout(1500);
     const got = await page.evaluate(async () => {
       const c = document.querySelector('.pane canvas'), r = c.getBoundingClientRect(), frame = () => new Promise(requestAnimationFrame), out = [];
