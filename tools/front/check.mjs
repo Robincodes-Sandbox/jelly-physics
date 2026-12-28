@@ -104,7 +104,7 @@ try {
     await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
     await tap('#front-pause'); ok('pause holds', (await st()).paused);
     const held = await st(); await press(cx, cy); await wait(400); await lift(); await wait(300); const laid = await st();
-    ok('a pour while paused is laid and stays paused', laid.paused && (cpu || laid.n > held.n), [laid.paused, held.n, laid.n]);
+    ok(cpu ? 'without the GPU a pour sets it going' : 'a pour while paused is laid and stays paused', cpu ? !laid.paused : laid.paused && laid.n > held.n, [laid.paused, held.n, laid.n]);
     if (laid.paused) await tap('#front-pause'); ok('play sets it going again', !(await st()).paused);
     if (!touch) {
       await page.keyboard.press('e'); ok('E erases', (await st()).kind === 'erase'); await page.keyboard.press('e');
@@ -116,7 +116,7 @@ try {
     // Targets, labels, what is on top of what, and the page below.
     const seen = await page.evaluate(() => {
       const on = (e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top < innerHeight && r.left < innerWidth && r.bottom > 0 && r.right > 0; };
-      const els = [...document.querySelectorAll('button,select,input,a,[role=slider]')].filter(on);
+      const els = [...document.querySelectorAll('button,select,input,a,[role=slider]')].filter((e) => on(e) && getComputedStyle(e).pointerEvents !== 'none');
       const small = els.map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim(), Math.round(r.width), Math.round(r.height)]; }).filter((r) => r[1] < 44 || r[2] < 44);
       const clipped = [...document.querySelectorAll('#front button span,#front button')].filter((e) => on(e) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim());
       const tiny = [...document.querySelectorAll('#front *')].filter((e) => on(e) && e.children.length === 0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim());

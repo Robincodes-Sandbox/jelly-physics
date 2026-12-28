@@ -24,14 +24,14 @@ export const NOTES = {
   nitroglycerin: 'explodes when hit or heated', thermite: 'burns hot enough to melt steel, light it with Spark', 'molten glass': '1800 °C and very slow',
   tar: 'barely moves when cold', brine: 'sinks in fresh water', crude: 'dark and thick, floats on water', oobleck: 'cornflour and water, stiffens when hit',
   turf: 'grass and roots, holds together', loam: 'rich earth, soaks slowly', 'packed soil': 'stays where it is put', bromine: 'dark red, three times as heavy as water',
-  galinstan: 'galinstan, melts at room heat', 'clerici solution': 'Clerici solution, four times as heavy as water',
+  galinstan: 'galinstan, liquid when cold', 'clerici solution': 'Clerici solution, four times as heavy as water',
 };
-// Liquid metals are flat grey at rest, so their tiles get the highlight that says metal.
-const METAL = ['mercury', 'galinstan'];
-function shine(g, w) {
+// Liquid metals are flat grey at rest and tar is flat black, so their tiles get a highlight.
+const METAL = ['mercury', 'galinstan'], BLACK = ['tar', 'crude', 'crude oil'];
+function shine(g, w, much) {
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
     const d = (x + y) / (2 * w), a = d < 0.2 ? 0.55 : d > 0.42 && d < 0.5 ? 0.9 : d > 0.5 && d < 0.62 ? 0.35 : 0.12;
-    g.fillStyle = `rgba(222,232,244,${a})`;
+    g.fillStyle = `rgba(222,232,244,${a * much})`;
     g.fillRect(x, y, 1, 1);
   }
 }
@@ -100,7 +100,8 @@ export function shelf(el, pick) {
         c.width = c.height = it.tile?.width ?? 18;
         const g = c.getContext('2d');
         if (it.tile) g.drawImage(it.tile, 0, 0);
-        if (METAL.includes(it.name)) shine(g, c.width);
+        if (METAL.includes(it.name)) shine(g, c.width, 1);
+        else if (BLACK.includes(it.name)) shine(g, c.width, 0.3);
         return cell(it.name, NAMES[it.name] ?? it.name, c, it);
       });
       if (blob) all.splice(2, 0, cell('blob', 'blob', icon('blob', 36), null));
