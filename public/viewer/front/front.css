@@ -37,8 +37,8 @@ body.front #front [hidden]{display:none!important}
 #front #front-pause{min-width:98px}
 #settle{position:absolute;left:calc(12px + var(--sal));bottom:calc(var(--bar-h) + var(--sab) + 12px);display:flex;outline:2px solid #0d0f14}
 #front #settle button{padding:0 14px;font-size:15px}
-#settle-of{display:flex;align-items:center;padding:0 12px;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
-#settle-of::first-letter{text-transform:uppercase}
+#settle-of{line-height:44px;padding:0 12px;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
+#settle #settle-of::first-letter{text-transform:uppercase}
 #app-loading{position:absolute;left:0;right:0;top:35%;margin:0;text-align:center;font-size:17px;color:#fff;pointer-events:none}
 
 /* The bar: the shelf in two rows, then size over the actions. */

@@ -34,7 +34,7 @@ try {
     await wait(1200);
     await shot('arrive');
     if (!cpu) {
-      const d = await st(); await wait(900); await shot('demo'); const e = await st();
+      const d = await st(); await wait(500); const e = await st(); await shot('demo');
       ok('sand pours by itself at first, its width changing', d.demo && e.demo && e.n > d.n && e.size !== d.size, [d.demo, d.n, e.n, d.size, e.size]);
       await page.waitForFunction(() => jpFront.state().shown, null, { timeout: 8000 }); await wait(500);
       const z = await st(); ok('and stops, the size as it was, nothing to undo', z.size === 12 && z.undo.steps === 0 && !z.tried, [z.size, z.undo.steps]);
@@ -56,8 +56,8 @@ try {
       await tap('[data-act=undo]'); await wait(500);
       let c = await st();
       ok('undo takes the poured sand away', Math.abs(c.n - a.n) < Math.max(20, 0.02 * a.n), [a.n, b.n, c.n]);
-      await tap('[data-act=clear]'); await wait(500); c = await st();
-      ok('clear empties the world', c.n === 0, c.n); await shot('clear');
+      await tap('[data-act=clear]'); const cleared = await page.evaluate(async () => { const t = performance.now(); while (jpDebug.view().particles() && performance.now() - t < 3000) await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); }); c = await st();
+      ok('clear empties the world', c.n === 0, [c.n, `${cleared} ms`]); await shot('clear');
       await tap('[data-act=undo]'); await wait(500); c = await st();
       ok('undo brings it back', c.n > 0.9 * a.n, c.n);
       log.undo = c.undo;
