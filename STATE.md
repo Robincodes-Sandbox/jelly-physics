@@ -2,6 +2,11 @@
 
 Don't resume until the coordinator says so. Nothing merged or live. No run or agent of this lead's is left going.
 
+**Robin, 28 December 2026, late, after looking at the page. Do these first:** *"jelly physics good but need to retain ability to have hose spraying at any angle and change pressure too. also ability to draw shapes that then physically react. That's for tomorrow though!"*
+- Hose: sprays at any angle, with pressure he can change. Start from the lava sprayer (#191) and the nozzle work (#179).
+- Drawn shapes that physically react. Drawing already exists in the full version (#52), where shapes stay in place. Look at what it does now before building.
+- "Retain": both must be easy to find on the new page, on phones too, not only under `?full`.
+
 **Done.** Round two up to the last full commit: Undo, taps, swipes, smoke, paused placing, notes. The desktop newcomer (Tom) passed without help. The phone newcomer (Priya) failed; what was wrong on the page is fixed since, wood is #511 (waits for Robin) and the faint blob in water #512 (engine).
 
 **Half done, in the WIP commit, never opened in a browser (syntax checked only).**
