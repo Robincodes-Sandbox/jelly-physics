@@ -103,7 +103,9 @@ try {
     }
     await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
     await tap('#front-pause'); ok('pause holds', (await st()).paused);
-    const held = await st(); await press(cx, cy); await wait(400); await lift(); await wait(300); const laid = await st();
+    // Counted from the picture of the world: the particle counter is only read again on Play.
+    const full = () => page.evaluate(() => jpDebug.view()?.occupancy().reduce((n, k) => n + (k > 1), 0) ?? null), top = view[1] + view[3] * 0.2;
+    const held = { n: await full() }; await press(cx + 60, top); await wait(400); await lift(); await wait(300); const laid = { ...await st(), n: await full() };
     ok(cpu ? 'without the GPU a pour sets it going' : 'a pour while paused is laid and stays paused', cpu ? !laid.paused : laid.paused && laid.n > held.n, [laid.paused, held.n, laid.n]);
     if (laid.paused) await tap('#front-pause'); ok('play sets it going again', !(await st()).paused);
     if (!touch) {
@@ -134,7 +136,7 @@ try {
       ok('out of view, the toy is held', off.away && off2.t === off.t, [off.away, off.t, off2.t]);
       await tap('[data-scene="@spillway"]'); await wait(1500); const c = await st();
       ok('the scene brings its own backdrop', await page.evaluate(() => jpBackdrop.name === 'forest' || document.querySelector('#bkd .now')?.textContent.includes('forest')), null);
-      ok('a scene picture loads that scene at the top', c.scene === '@spillway' && c.n > 0 && !c.away && await page.evaluate(() => scrollY < 5), [c.scene, c.n]); await shot('spillway');
+      ok('a scene picture loads that scene at the top', c.scene === '@spillway' && c.hand === 'water' && c.n > 0 && !c.away && await page.evaluate(() => scrollY < 5), [c.scene, c.n]); await shot('spillway');
       const line = await page.evaluate(() => { const e = document.querySelector('#task'); return e.checkVisibility() ? e.textContent.trim() : ''; }); await wait(6000);
       ok('the scene says what to do and goes on saying it', line && await page.evaluate(() => document.querySelector('#task').checkVisibility()), line); await shot('task');
     }

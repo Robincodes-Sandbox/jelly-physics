@@ -297,6 +297,9 @@ export function setup(a) {
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || !gpu()) return;
     e.preventDefault();
     load(link.dataset.scene);
+    // The task's own material is put in hand, whatever was open before.
+    const it = items.find((i) => i.name === link.dataset.with);
+    if (it) pick(it);
     history.replaceState(null, '', link.href);
     scrollTo({ top: 0, behavior: smooth });
   });
