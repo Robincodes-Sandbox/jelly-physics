@@ -105,6 +105,7 @@ pub struct AirField {
 pub(crate) struct Air {
     pub q: wgpu::Buffer,
     pub(crate) vel: wgpu::Buffer,
+    scal: wgpu::Buffer,
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
@@ -193,7 +194,14 @@ impl Air {
         if !scale.on {
             ops.clear();
         }
-        Air { q, vel, scale, ops, hdr, words }
+        Air { q, vel, scal, scale, ops, hdr, words }
+    }
+
+    /// Still, fresh air everywhere, as it starts.
+    pub(crate) fn clear(&self, enc: &mut wgpu::CommandEncoder) {
+        for b in [&self.q, &self.vel, &self.scal] {
+            enc.clear_buffer(b, 0, None);
+        }
     }
 
     /// The air's step for a tick of `dt_s` into `pass`.

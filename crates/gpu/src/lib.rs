@@ -41,7 +41,7 @@ use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
 pub use live::{
-    BLOB_MAX, BodyForces, BodyStamp, EditOverlap, Emitted, Exposure, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
+    Aside, AsideState, BLOB_MAX, BodyForces, BodyStamp, EditOverlap, Emitted, Exposure, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
     SpawnMarks, Tonemap, ViewPixels, clump,
 };
 pub use live::{GELATIN_SLOTS, GelatinLook, MAX_FACE_SPEED_M_S};

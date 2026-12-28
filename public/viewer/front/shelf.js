@@ -3,15 +3,49 @@
 
 import { icon } from '../icons.js';
 
-// The ones that show the most first; the rest follow in the viewer's own order.
-const FIRST = ['sand', 'water', 'lava', 'wood', 'gunpowder', 'ice', 'oil', 'snow', 'honey', 'steel', 'liquid nitrogen', 'thermite', 'jelly', 'salt', 'mercury', 'c4'];
-const NAMES = { 'liquid nitrogen': 'nitrogen', 'clerici solution': 'clerici' };
+// Everyday things first, with the two that Spark is for; the rest follow, the oddest last.
+const FIRST = [
+  'sand', 'water', 'lava', 'wood', 'gunpowder', 'ice', 'oil', 'snow', 'honey', 'salt', 'soil', 'gravel', 'steel', 'concrete', 'glass', 'jelly',
+  'orange juice', 'baked beans', 'foam', 'flour', 'liquid nitrogen', 'mercury', 'c4', 'nitroglycerin', 'thermite', 'molten glass', 'tar', 'brine',
+  'crude', 'oobleck', 'turf', 'loam', 'packed soil', 'bromine', 'galinstan', 'clerici solution',
+];
+const NAMES = {
+  'liquid nitrogen': 'nitrogen', 'clerici solution': 'heavy liquid', galinstan: 'liquid metal', crude: 'crude oil', brine: 'salt water',
+  'molten glass': 'hot glass', 'packed soil': 'firm soil', loam: 'dark soil',
+};
+// What each does, in a few words, shown when it is picked.
+export const NOTES = {
+  sand: 'pours and heaps', water: 'runs and finds its level', blob: 'soft and bouncy, one a tap', lava: '1150 °C, crusts as it cools',
+  wood: 'solid, burns', gunpowder: 'burns along its length, light it with Spark', ice: 'melts into water', oil: 'floats on water',
+  snow: 'light, melts when warm', honey: 'thick and slow', salt: 'dissolves in water', soil: 'loose earth', gravel: 'coarse, heaps steeply',
+  steel: 'solid, thermite melts it', concrete: 'solid', glass: 'grains, melt when very hot', jelly: 'thick, loosens when stirred',
+  'orange juice': 'runs like water, leaves a stain', 'baked beans': 'beans in tomato sauce', foam: 'very light, piles up', flour: 'fine powder that clumps',
+  'liquid nitrogen': '-196 °C, freezes and boils away', mercury: 'liquid metal, steel floats on it', c4: 'explosive putty, set it off with Spark',
+  nitroglycerin: 'explodes when hit or heated', thermite: 'burns hot enough to melt steel, light it with Spark', 'molten glass': '1800 °C and very slow',
+  tar: 'barely moves when cold', brine: 'sinks in fresh water', crude: 'dark and thick, floats on water', oobleck: 'cornflour and water, stiffens when hit',
+  turf: 'grass and roots, holds together', loam: 'rich earth, soaks slowly', 'packed soil': 'stays where it is put', bromine: 'dark red, three times as heavy as water',
+  galinstan: 'galinstan, melts at room heat', 'clerici solution': 'Clerici solution, four times as heavy as water',
+};
+// Liquid metals are flat grey at rest, so their tiles get the highlight that says metal.
+const METAL = ['mercury', 'galinstan'];
+function shine(g, w) {
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const d = (x + y) / (2 * w), a = d < 0.2 ? 0.55 : d > 0.42 && d < 0.5 ? 0.9 : d > 0.5 && d < 0.62 ? 0.35 : 0.12;
+    g.fillStyle = `rgba(222,232,244,${a})`;
+    g.fillRect(x, y, 1, 1);
+  }
+}
+export const called = (name) => say(NAMES[name] ?? name);
+
+// A mouse press that moves this far drags the row.
+const DRAG_PX = 6;
 
 const say = (s) => s[0].toUpperCase() + s.slice(1);
 
 // pick(item) for a material, item null for the blob.
 export function shelf(el, pick) {
   const cells = new Map();
+  let dragged = false;
   const cell = (key, name, picture, item) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -20,13 +54,40 @@ export function shelf(el, pick) {
     const s = document.createElement('span');
     s.textContent = say(name);
     b.append(picture, s);
-    b.onclick = () => pick(item);
+    b.onclick = () => { if (!dragged) pick(item); };
     cells.set(key, b);
     return b;
   };
   // A faded edge while there is more past it.
-  const edge = () => el.classList.toggle('last', el.scrollLeft + el.clientWidth > el.scrollWidth - 8 && el.scrollTop + el.clientHeight > el.scrollHeight - 8);
+  const edge = () => {
+    const last = el.scrollLeft + el.clientWidth > el.scrollWidth - 8 && el.scrollTop + el.clientHeight > el.scrollHeight - 8;
+    el.classList.toggle('last', last);
+    more.hidden = last;
+    less.hidden = el.scrollLeft < 8;
+  };
   el.addEventListener('scroll', edge, { passive: true });
+  const [less, more] = ['less', 'more-of'].map((id) => document.getElementById(`shelf-${id}`));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const along = (way) => el.scrollBy({ left: way * (el.clientWidth - 90), behavior: calm.matches ? 'auto' : 'smooth' });
+  less.onclick = () => along(-1);
+  more.onclick = () => along(1);
+  // A mouse has no swipe: the wheel and a drag move the row too. A finger, and a trackpad's sideways swipe, do already.
+  const wide = () => el.scrollWidth > el.clientWidth + 1;
+  el.addEventListener('wheel', (e) => {
+    if (!wide() || e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    el.scrollLeft += e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;
+  }, { passive: false });
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0 && wide()) drag = { x: e.clientX, from: el.scrollLeft, on: false }; });
+  addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerType !== 'mouse') return;
+    if (!drag.on && Math.abs(e.clientX - drag.x) > DRAG_PX) drag.on = true;
+    if (drag.on) el.scrollLeft = drag.from - (e.clientX - drag.x);
+  });
+  // The click that ends a drag picks nothing.
+  addEventListener('pointerup', () => { if (drag?.on) { dragged = true; setTimeout(() => { dragged = false; }); } drag = null; });
+  addEventListener('pointercancel', () => { drag = null; });
   new ResizeObserver(edge).observe(el);
   return {
     // items: { id, name, tile }, `blob` whether there are any to drop in.
@@ -37,10 +98,12 @@ export function shelf(el, pick) {
       const all = items.map((it) => {
         const c = document.createElement('canvas');
         c.width = c.height = it.tile?.width ?? 18;
-        if (it.tile) c.getContext('2d').drawImage(it.tile, 0, 0);
+        const g = c.getContext('2d');
+        if (it.tile) g.drawImage(it.tile, 0, 0);
+        if (METAL.includes(it.name)) shine(g, c.width);
         return cell(it.name, NAMES[it.name] ?? it.name, c, it);
       });
-      if (blob) all.splice(4, 0, cell('blob', 'blob', icon('blob', 36), null));
+      if (blob) all.splice(2, 0, cell('blob', 'blob', icon('blob', 36), null));
       el.replaceChildren(...all);
       edge();
     },

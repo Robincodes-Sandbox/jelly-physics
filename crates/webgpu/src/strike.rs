@@ -15,6 +15,8 @@ pub(crate) struct Sensed {
     pub(crate) w: i32,
     pub(crate) h: i32,
     pub(super) loose: Vec<u16>,
+    /// Copies asked for before this tick lack what was placed while paused, so they do not replace `loose`.
+    pub(super) placed_at: u64,
     /// The last particle copy for probes (`game_probe.rs`): x, y in world pixels, vx, vy in m/s, material; and the
     /// tick it was asked for at.
     pub(crate) copy: Vec<f32>,
@@ -316,7 +318,7 @@ impl GpuView {
         }
         if let Some((tick, parts, materials, states)) = self.live.take_particles_with_state() {
             let s = self.sim.settings.pixel_size_m;
-            if self.reset_at > 0 && tick <= self.reset_at {
+            if tick < self.sensed.placed_at || self.reset_at > 0 && tick <= self.reset_at {
                 return;
             }
             if self.explosives.armed || states.is_some() {

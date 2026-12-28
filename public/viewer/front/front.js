@@ -8,7 +8,7 @@ import { icon } from '../icons.js';
 import { brush } from './brush.js';
 import { demo } from './demo.js';
 import * as sized from './size.js';
-import { shelf } from './shelf.js';
+import { shelf, NOTES, called } from './shelf.js';
 import { undo } from './undo.js';
 
 const asked = new URLSearchParams(location.search);
@@ -28,6 +28,10 @@ const PINCH_PX = 12, EDGE_PX = 24;
 // The size shown in the world after the last change to it, ms.
 const LINGER_MS = 900;
 const NOTCH = 1.15, NOTCH_PX = 60;
+// How long a press works at the least: a tap pours a handful, and anything else gets the frames it needs to be seen.
+const TAP_MS = { pour: 350 }, LEAST_MS = 50;
+// What the material in hand does, shown this long after it is picked.
+const NOTE_MS = 5000;
 
 let api, look, bar, steps, redraw, show;
 let action = null;          // null, or 'erase', 'push', 'spark'
@@ -35,6 +39,7 @@ let hand = null;            // the material item in hand, or 'blob'
 let falls = false;          // a solid drops when let go
 let items = [], tried = false, empty = null, scene = null, wantScene = null, asking = false;
 let mouse = null, fingers = new Map(), pinch = null, pressed = null, shown = 0, sizing = false, far = false;
+let tail = null, noted = 0;
 
 export const size = () => sized.get();
 export const touched = () => tried;
@@ -47,6 +52,7 @@ const blobStep = () => { const s = size(); return s < 13 ? 0 : s < 19 ? 1 : 2; }
 
 function apply() {
   if (!api?.pane()) return;
+  finish();
   const k = kind();
   if (k === 'blob') { api.blob(blobStep()); api.setMode('blob'); }
   else if (k === 'spark') api.setMode('spark');
@@ -61,14 +67,18 @@ function sync() {
     else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === action));
     b.hidden = !gpu() && ['push', 'spark', 'undo'].includes(a);
   }
-  $('settle').hidden = !(hand?.solid && !action);
-  $('settle-of').textContent = hand?.name ?? '';
+  const solid = !!hand?.solid && !action, key = hand === 'blob' ? 'blob' : hand?.name;
+  $('settle').hidden = !solid && (!!action || performance.now() > noted);
+  $('settle').classList.toggle('solid', solid);
+  $('settle-of').textContent = key ? called(key) : '';
+  $('settle-note').textContent = solid ? '' : NOTES[key] ?? '';
   for (const b of $('settle').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
   $('size-wedge').classList.toggle('idle', action === 'push');
+  $('size-wedge').setAttribute('aria-disabled', String(action === 'push'));
   redraw?.();
   api.dirty();
 }
-function pick(item) { action = null; hand = item ?? 'blob'; apply(); }
+function pick(item) { action = null; hand = item ?? 'blob'; noted = performance.now() + NOTE_MS; apply(); }
 function act(a) {
   if (a === 'undo') { undoOne(); return; }
   if (a === 'clear') { clear(); return; }
@@ -80,6 +90,7 @@ function act(a) {
 function bare() {
   const v = api.pane()?.view;
   if (!v || !empty) return false;
+  tail = null;
   api.pane().cancel();
   steps.load(empty);
   return true;
@@ -87,14 +98,24 @@ function bare() {
 function clear() {
   if (!gpu()) { tried = true; api.start(null); return; }
   tried = true;
-  steps.mark(() => { bare(); scene = null; });
+  steps.mark();
+  bare();
+  scene = null;
+  task();
 }
 function undoOne() {
+  tail = null;
   api.pane()?.cancel();
   steps.back();
 }
+// The scene and the thing to try in it, over the toy until the world is cleared.
+function task() {
+  const s = gpu() && api.scenes.find((p) => p.id === scene);
+  $('task').textContent = s ? `${s.name}: ${s.description[0].toLowerCase()}${s.description.slice(1)}` : '';
+}
 function lay(id) {
   scene = id;
+  task();
   const s = api.scenes.find((p) => p.id === id);
   if (!s || !gpu()) return;
   api.backdrop(s.sky);
@@ -104,13 +125,16 @@ export function load(id) {
   if (HIDDEN.includes(id) || !api.scenes.some((s) => s.id === id)) return;
   if (!gpu() || !empty) { wantScene = id; return; }
   api.setPaused(false);
-  steps.mark(() => { bare(); lay(id); });
+  steps.mark();
+  bare();
+  lay(id);
 }
 
 // viewer.js, at the end of every start: a fresh world, nothing laid yet.
 export function started() {
   if (!ON) return;
   steps.clear();
+  tail = null;
   empty = null; asking = false; far = false;
   wantScene ??= scene ?? FIRST_SCENE;
   tried = false;
@@ -137,6 +161,7 @@ const erasing = (e) => action === 'erase' || e.shiftKey || e.button === 2 || e.b
 export function down(e) {
   const p = api.pane();
   if (!p) return;
+  finish();
   p.canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'touch') {
     fingers.set(e.pointerId, spot(e));
@@ -144,11 +169,12 @@ export function down(e) {
   } else if (e.button === 1 || pressed) return;
   tried = true;
   const erase = erasing(e), push = !erase && (action === 'push' || e.altKey) && gpu(), k = erase ? 'erase' : push ? 'push' : kind();
-  if (api.paused() && ['pour', 'push', 'spark', 'blob'].includes(k)) api.setPaused(false);
+  // Pushing and lighting only mean something in a world that moves; the rest is laid while it is paused.
+  if (api.paused() && (k === 'push' || k === 'spark' || !gpu())) api.setPaused(false);
   steps.mark();
   pressed = { id: e.pointerId, kind: k, at: performance.now(), touch: e.pointerType === 'touch' };
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
-  p.press(e, erase, push);
+  if (p.press(e, erase, push) === false) steps.forget();
   if (k === 'spark') p.sparkPress = [api.pointer.cx, api.pointer.cy];
 }
 export function move(e) {
@@ -162,7 +188,7 @@ export function move(e) {
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
   // The push's heading, smoothed over the last few moves.
   if (far2 > 0.5) { mouse.dx = 0.7 * mouse.dx + 0.3 * dx / far2; mouse.dy = 0.7 * mouse.dy + 0.3 * dy / far2; }
-  p.at(e);
+  if (!tail) p.at(e);
   api.dirty();
 }
 export function leave() { if (ON && !pressed) mouse = null; }
@@ -170,10 +196,13 @@ export function up(e, cancelled) {
   fingers.delete(e.pointerId);
   if (pinch) { if (!fingers.size) { pinch = null; shown = performance.now(); } return; }
   if (pressed?.id !== e.pointerId) return;
-  if (cancelled) api.pane()?.cancel(); else api.pane()?.release();
+  const least = pressed.at + (TAP_MS[pressed.kind] ?? LEAST_MS);
+  if (cancelled) api.pane()?.cancel(); else if (performance.now() < least) tail = least; else api.pane()?.release();
   if (pressed.touch) mouse = null;
   pressed = null;
 }
+// Ends a tap that is still pouring.
+function finish() { if (tail) { tail = null; api.pane()?.release(); } }
 // A second finger: whatever the first began stops, and the two set the size.
 function squeeze() {
   if (pinch || fingers.size !== 2) return;
@@ -189,9 +218,10 @@ function spread() {
   if (!pinch.live && Math.abs(d - pinch.from) < PINCH_PX) return;
   if (!pinch.live) { pinch.live = true; pinch.from = d; }
   mouse = { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2, pointerType: 'touch', dx: 1, dy: 0 };
-  sized.set(pinch.size * d / pinch.from);
+  if (action !== 'push') sized.set(pinch.size * d / pinch.from);
 }
 export function wheel(e) {
+  if (action === 'push') return;
   const n = e.deltaMode === 0 ? e.deltaY / NOTCH_PX : Math.sign(e.deltaY);
   sized.set(size() * NOTCH ** Math.max(-2, Math.min(2, -n)));
 }
@@ -204,7 +234,7 @@ export function key(e) {
   if (far || (e.target.closest?.('button, a') && (k === ' ' || k === 'enter'))) return false;
   const n = '1234567890'.indexOf(k);
   if (n >= 0) { const name = bar.names()[n]; if (name) pick(items.find((i) => i.name === name) ?? null); return true; }
-  if (k === '[' || k === ']') { sized.set(size() * (k === ']' ? NOTCH : 1 / NOTCH)); return true; }
+  if (k === '[' || k === ']') { if (action !== 'push') sized.set(size() * (k === ']' ? NOTCH : 1 / NOTCH)); return true; }
   const a = { e: 'erase', p: 'push', s: 'spark', z: 'undo', delete: 'clear', backspace: 'clear' }[k];
   if (a) { if (gpu() || a === 'erase' || a === 'clear') act(a); return true; }
   if (k === ' ') { e.preventDefault(); api.setPaused(!api.paused()); return true; }
@@ -214,8 +244,10 @@ export function key(e) {
 // Each animation frame, after the engine's.
 export function frame(now) {
   if (!api) return;
+  if (tail && now > tail) finish();
   steps.poll();
   arrive();
+  if (noted && now > noted) { noted = 0; sync(); }
   const p = api.pane();
   const paused = api.paused(), shows = paused ? null : show.frame(now);
   if ($('front-pause').getAttribute('aria-pressed') !== String(paused)) {
@@ -245,8 +277,8 @@ export function setup(a) {
   api = a;
   look = brush($('panes'));
   bar = shelf($('shelf'), pick);
-  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky() }), (back) => {
-    if (back) { scene = back.scene; if (back.sky !== api.sky()) api.backdrop(back.sky); }
+  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky() }), () => api.paused(), (back) => {
+    if (back) { scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
   show = demo(() => api.pane(), sized);
@@ -258,7 +290,7 @@ export function setup(a) {
   for (const b of $('settle').querySelectorAll('button')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
   $('front-pause').onclick = () => api.setPaused(!api.paused());
   const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-  $('front-scenes').onclick = () => $('scenes').scrollIntoView({ behavior: smooth });
+  $('front-scenes').onclick = () => $('more').scrollIntoView({ behavior: smooth });
   $('back').onclick = () => scrollTo({ top: 0, behavior: smooth });
   $('more').addEventListener('click', (e) => {
     const link = e.target.closest('a[data-scene]');

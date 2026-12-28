@@ -30,6 +30,7 @@ pub use look::{Look, Overlay, Smoothing};
 pub use overlap::EditOverlap;
 pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
+pub use readback::{Aside, AsideState};
 
 use crate::kernels::Op;
 use crate::{GpuMatter, Part, device};
@@ -575,6 +576,15 @@ impl Live {
         self.matter.flat.reset();
         self.cross.reset(&self.matter.gpu);
         self.matter.sleep.clear(&self.matter.gpu);
+        // The picture draws `params.np` particles, which only a tick refreshes: while paused the last count would stay
+        // and draw what the buffer still holds past the new one.
+        let g = &self.matter.gpu;
+        g.queue.write_buffer(&self.matter.params, 8, bytemuck::bytes_of(&np));
+        // Fire, smoke and warm air belong to the world being replaced (pixel-game-4#510).
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("clear air") });
+        self.matter.heat.air.clear(&mut enc);
+        enc.clear_buffer(&self.matter.heat.gas, 0, None);
+        g.queue.submit([enc.finish()]);
 
         let mats_used = used.iter().enumerate().filter_map(|(id, &on)| on.then_some(id as u16)).collect();
         Ok((np, mats_used))

@@ -44,6 +44,22 @@ impl CopyLayout {
     }
 }
 
+/// A copy of the particles and their heat in a buffer of its own, for undo: it never waits for the particle readback's
+/// one slot, and any number can be on their way.
+pub struct Aside {
+    buf: wgpu::Buffer,
+    ready: MapCompletion,
+    copied: u32,
+}
+
+/// Where an `Aside` stands.
+pub enum AsideState {
+    Waiting,
+    Failed,
+    /// The particle bytes, the heat-state bytes and the count.
+    Landed(Vec<u8>, Vec<u8>, u32),
+}
+
 /// A copy on its way back: the tally and the particles below a bound on the count, labelled by the caller.
 pub(super) struct Readback {
     /// Grows with the largest requested prefix, independently of reserved particle slots.
@@ -156,6 +172,49 @@ impl Live {
         buf.slice(..layout.end).map_async(wgpu::MapMode::Read, move |r| ready.finish(r.is_ok()));
         (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited, rb.states) = (true, label, n, rb.offered, 0, states);
         true
+    }
+
+    /// Copies the particles and their heat as they stand into a buffer of its own.
+    pub fn copy_aside(&self) -> Aside {
+        let g = &self.matter.gpu;
+        let copied = self.rb.bound.min(self.matter.capacity);
+        let layout = CopyLayout::new(copied, true);
+        let buf = g.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("undo copy"),
+            size: layout.end,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("undo copy") });
+        enc.copy_buffer_to_buffer(&self.tally, 0, &buf, 0, TALLY_BYTES);
+        if copied > 0 {
+            enc.copy_buffer_to_buffer(&self.matter.parts, 0, &buf, TALLY_BYTES, PART_BYTES * u64::from(copied));
+            enc.copy_buffer_to_buffer(&self.matter.heat.state, 0, &buf, layout.state_at, crate::heat::STATE_BYTES * u64::from(copied));
+        }
+        g.queue.submit([enc.finish()]);
+        let ready = MapCompletion::default();
+        let done = ready.clone();
+        buf.slice(..).map_async(wgpu::MapMode::Read, move |r| done.finish(r.is_ok()));
+        Aside { buf, ready, copied }
+    }
+
+    /// What `copy_aside` made, once it has landed. Its bytes are handed over once.
+    pub fn take_aside(&self, aside: &Aside) -> AsideState {
+        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        match aside.ready.take() {
+            None => return AsideState::Waiting,
+            Some(false) => return AsideState::Failed,
+            Some(true) => {}
+        }
+        let layout = CopyLayout::new(aside.copied, true);
+        let out = aside.buf.slice(..).get_mapped_range().ok().map(|range| {
+            let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(aside.copied);
+            let (at, parts) = (TALLY_BYTES as usize, np as usize * PART_BYTES as usize);
+            let (state_at, states) = (layout.state_at as usize, np as usize * crate::heat::STATE_BYTES as usize);
+            (range[at..at + parts].to_vec(), range[state_at..state_at + states].to_vec(), np)
+        });
+        aside.buf.unmap();
+        out.map_or(AsideState::Failed, |(parts, states, np)| AsideState::Landed(parts, states, np))
     }
 
     /// Releases a pending particle reader's slot once its copy completes, without unpacking its payload.

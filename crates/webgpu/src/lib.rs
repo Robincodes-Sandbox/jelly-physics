@@ -614,6 +614,47 @@ impl GpuView {
         self.live.hold_matter = on;
     }
 
+    /// Fills the empty pixels of a round brush, `width_px` across, along canvas (x0, y0) to (x1, y1) with `material` at
+    /// rest: how a paused world is poured into. Shown by the next `tick_held`. Returns how many pixels were filled.
+    #[allow(clippy::too_many_arguments)]
+    pub fn place_paused(&mut self, material: u16, x0: f32, y0: f32, x1: f32, y1: f32, width_px: u32) -> u32 {
+        if !matches!(self.sim.table.family(MaterialId(material)), Some(Family::Liquid | Family::Granular)) {
+            return 0;
+        }
+        self.explosives.arm_if_energetic(material);
+        let (a, b) = (self.live.to_world_px(x0, y0), self.live.to_world_px(x1, y1));
+        let r = 0.5 * width_px.max(1) as f32;
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let long = dx * dx + dy * dy;
+        let mut n = 0;
+        for y in (a.1.min(b.1) - r).floor() as i32..=(a.1.max(b.1) + r).ceil() as i32 {
+            for x in (a.0.min(b.0) - r).floor() as i32..=(a.0.max(b.0) + r).ceil() as i32 {
+                let (px, py) = (x as f32 + 0.5 - a.0, y as f32 + 0.5 - a.1);
+                let t = if long > 0.0 { ((px * dx + py * dy) / long).clamp(0.0, 1.0) } else { 0.0 };
+                if (px - t * dx).hypot(py - t * dy) > r {
+                    continue;
+                }
+                let Some(p) = self.sensed.pixel(x, y).filter(|&p| self.sensed.loose[p] == 0) else { continue };
+                if !self.live.can_place_particles(1) {
+                    return n;
+                }
+                self.live.place(x, y, x + 1, y + 1, material);
+                self.sensed.loose[p] = material;
+                n += 1;
+            }
+        }
+        self.sensed.placed_at = self.ticks + 1;
+        n
+    }
+
+    /// A tick in which nothing moves: takes in what was placed while paused.
+    pub fn tick_held(&mut self) -> Result<(), JsError> {
+        let was = std::mem::replace(&mut self.live.hold_matter, true);
+        let done = self.tick_once(0.0, 0.0, false, false, 1, 0, 0.0, 0.0);
+        self.live.hold_matter = was;
+        done
+    }
+
     /// Matched pour controls for the depth regression check.
     pub fn set_pour_depth(&mut self, on: bool) {
         self.live.set_pour_depth(on);

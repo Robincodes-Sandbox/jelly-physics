@@ -199,6 +199,62 @@ fn encode_snapshot_prefix(view: &GpuView, w: i32, h: i32) -> Vec<u8> {
     out
 }
 
+fn assemble(mut out: Vec<u8>, np: u32, parts: &[u8], states: &[u8], extensions: &[u8]) -> Vec<u8> {
+    out.reserve(12 + parts.len() + states.len() + extensions.len());
+    push_u32(&mut out, np);
+    push_u32(&mut out, parts.len() as u32);
+    out.extend_from_slice(parts);
+    push_u32(&mut out, states.len() as u32);
+    out.extend_from_slice(states);
+    out.extend_from_slice(extensions);
+    out
+}
+
+/// One undo step on its way: the ground, bodies and blobs at the press, and the particles' own copy.
+#[wasm_bindgen]
+pub struct HeldSetup {
+    prefix: Vec<u8>,
+    extensions: Vec<u8>,
+    aside: jp_gpu::Aside,
+    blobs: crate::entities::KeptBlobs,
+    failed: bool,
+}
+
+#[wasm_bindgen]
+impl HeldSetup {
+    /// The encoded `JPS1` snapshot once the particles have landed, handed over once.
+    pub fn take(&mut self, view: &GpuView) -> Option<Vec<u8>> {
+        match view.live.take_aside(&self.aside) {
+            jp_gpu::AsideState::Waiting => None,
+            jp_gpu::AsideState::Failed => {
+                self.failed = true;
+                None
+            }
+            jp_gpu::AsideState::Landed(parts, states, np) => {
+                Some(assemble(std::mem::take(&mut self.prefix), np, &parts, &states, &std::mem::take(&mut self.extensions)))
+            }
+        }
+    }
+
+    /// The copy was lost and will never land.
+    pub fn failed(&self) -> bool {
+        self.failed
+    }
+}
+
+impl GpuView {
+    fn write_extensions(&self, extensions: &mut Vec<u8>) {
+        self.gelatin.snapshot(extensions);
+        workshop::write(self, extensions);
+        let start = extensions.len();
+        extensions.extend_from_slice(GROWTH_MAGIC);
+        self.growth_snapshot(extensions);
+        if extensions.len() == start + GROWTH_MAGIC.len() {
+            extensions.truncate(start);
+        }
+    }
+}
+
 #[wasm_bindgen]
 impl GpuView {
     /// Requests a bit-exact snapshot of terrain, bodies, particles and heat state at the current tick.
@@ -218,14 +274,7 @@ impl GpuView {
         self.snapshot_prefix = Some(encode_snapshot_prefix(self, self.sensed.w, self.sensed.h));
         let mut extensions = std::mem::take(&mut self.snapshot_extensions);
         extensions.clear();
-        self.gelatin.snapshot(&mut extensions);
-        workshop::write(self, &mut extensions);
-        let start = extensions.len();
-        extensions.extend_from_slice(GROWTH_MAGIC);
-        self.growth_snapshot(&mut extensions);
-        if extensions.len() == start + GROWTH_MAGIC.len() {
-            extensions.truncate(start);
-        }
+        self.write_extensions(&mut extensions);
         self.snapshot_extensions = extensions;
         true
     }
@@ -239,15 +288,28 @@ impl GpuView {
             }
             return None;
         };
-        let mut out = self.snapshot_prefix.take()?;
-        out.reserve(12 + parts.len() + states.len());
-        push_u32(&mut out, np);
-        push_u32(&mut out, parts.len() as u32);
-        out.extend_from_slice(&parts);
-        push_u32(&mut out, states.len() as u32);
-        out.extend_from_slice(&states);
-        out.extend_from_slice(&self.snapshot_extensions);
-        Some(out)
+        Some(assemble(self.snapshot_prefix.take()?, np, &parts, &states, &self.snapshot_extensions))
+    }
+
+    /// Takes the world as it stands for an undo step, blobs included. Unlike `request_setup_snapshot` it is never
+    /// refused: the copy has a buffer of its own, so a press can always be undone by itself.
+    pub fn hold_setup(&self) -> HeldSetup {
+        let mut extensions = Vec::new();
+        self.write_extensions(&mut extensions);
+        HeldSetup {
+            prefix: encode_snapshot_prefix(self, self.sensed.w, self.sensed.h),
+            extensions,
+            aside: self.live.copy_aside(),
+            blobs: self.entities.keep(),
+            failed: false,
+        }
+    }
+
+    /// Puts back the blobs an undo step holds, after its bytes went through `load_setup_snapshot`.
+    pub fn return_held_blobs(&mut self, held: &HeldSetup) {
+        self.return_blobs(&held.blobs);
+        self.bodies.tick(&mut self.sim, &mut self.live, 0.0);
+        let _ = self.present();
     }
 
     /// Releases the snapshot claim when the save dialog closes.

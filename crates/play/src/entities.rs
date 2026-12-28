@@ -23,6 +23,7 @@ pub enum Kind {
 pub const LIMIT: usize = 8;
 
 /// The entity's identity, pose and velocity belong to the game. The viewer stamps a contact proxy from this pose.
+#[derive(Clone)]
 pub struct Entity {
     pub kind: Kind,
     pub centre_px: [f32; 2],

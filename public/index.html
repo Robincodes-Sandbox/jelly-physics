@@ -618,13 +618,16 @@ body.play-controls.phone #hp-track{width:50px}
 </footer>
 <div id="front">
   <h1>Jelly Physics <span>Falling sand game</span></h1>
+  <p id="task" aria-live="polite"></p>
   <div id="front-top">
     <button type="button" id="front-scenes">Scenes</button>
     <button type="button" id="front-pause">Pause</button>
   </div>
-  <div id="settle" role="group" aria-label="Solid" hidden><span id="settle-of"></span><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
+  <div id="settle" role="group" aria-label="Material" hidden><span id="settle-of"></span><span id="settle-note"></span><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
   <div id="front-bar">
-    <div id="shelf" role="group" aria-label="Material"></div>
+    <div id="shelf" role="group" aria-label="Materials"></div>
+    <button type="button" id="shelf-less" aria-label="Previous materials" hidden><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+    <button type="button" id="shelf-more-of" aria-label="More materials" hidden><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
     <div id="size-wedge" role="slider" tabindex="0" aria-label="Size"></div>
     <div id="acts" role="group" aria-label="Action">
       <button type="button" data-act="erase" data-icon="eraser" data-px="18" aria-pressed="false"><span>Erase</span></button>
@@ -638,7 +641,7 @@ body.play-controls.phone #hp-track{width:50px}
 </div>
 </div>
 <section id="more">
-  <button type="button" id="back">Back to game</button>
+  <div id="back-row"><button type="button" id="back">Back to game</button></div>
   <h2 id="scenes">Scenes</h2>
   <ul>
     <li><a href="?setup=@rotors" data-scene="@rotors"><img src="viewer/intro/rotors.webp" width="400" height="300" alt="" loading="lazy"><strong>Water wheels</strong><span>Pour between the paddles.</span></a></li>
@@ -653,8 +656,9 @@ body.play-controls.phone #hp-track{width:50px}
   <h2>About Jelly Physics</h2>
   <p>Jelly Physics is a falling sand game where each material follows its own physics. Water finds its level, sand settles into heaps, oil floats, lava crusts as it cools and gunpowder burns along its length.</p>
   <p>It is free, there is nothing to install, and it works on a phone, a tablet or a computer.</p>
-  <h2>Keys</h2>
-  <dl>
+  <p class="by-touch">Pinch on the game with two fingers to change the size.</p>
+  <h2 class="by-key">Keys</h2>
+  <dl class="by-key">
     <div><dt>Right button or Shift</dt><dd>Erase</dd></div>
     <div><dt>Alt</dt><dd>Push</dd></div>
     <div><dt>Wheel, pinch, or [ and ]</dt><dd>Size</dd></div>

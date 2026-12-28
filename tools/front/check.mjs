@@ -92,6 +92,7 @@ try {
       await press(cx - 30, cy); await wait(100); const at = await st(); await drag(cx + 30, cy); await wait(250);
       if (k === 'erase' || !touch) await shot(k);
       await lift();
+      if (k === 'push') { const z = (await st()).size, b = await page.locator('#size-wedge').boundingBox(); await press(b.x + 12, b.y + b.height / 2); await wait(60); await lift(); await wait(60); ok('size is off with push and does not move', (await st()).size === z && await page.locator('#size-wedge').getAttribute('aria-disabled') === 'true', [z, (await st()).size]); }
       ok(`${k} is chosen and used`, on.kind === k && at.pressed === k, [on.kind, at.pressed]);
       await tap(`[data-act=${k}]`); ok(`${k} again returns to the material`, (await st()).kind === 'draw');
     }
@@ -102,7 +103,9 @@ try {
     }
     await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
     await tap('#front-pause'); ok('pause holds', (await st()).paused);
-    await press(cx, cy); await wait(200); await lift(); ok('a pour sets it going again', !(await st()).paused);
+    const held = await st(); await press(cx, cy); await wait(400); await lift(); await wait(300); const laid = await st();
+    ok('a pour while paused is laid and stays paused', laid.paused && (cpu || laid.n > held.n), [laid.paused, held.n, laid.n]);
+    if (laid.paused) await tap('#front-pause'); ok('play sets it going again', !(await st()).paused);
     if (!touch) {
       await page.keyboard.press('e'); ok('E erases', (await st()).kind === 'erase'); await page.keyboard.press('e');
       await page.keyboard.press('1'); ok('1 is the first material', (await st()).hand === 'sand');
@@ -132,6 +135,8 @@ try {
       await tap('[data-scene="@spillway"]'); await wait(1500); const c = await st();
       ok('the scene brings its own backdrop', await page.evaluate(() => jpBackdrop.name === 'forest' || document.querySelector('#bkd .now')?.textContent.includes('forest')), null);
       ok('a scene picture loads that scene at the top', c.scene === '@spillway' && c.n > 0 && !c.away && await page.evaluate(() => scrollY < 5), [c.scene, c.n]); await shot('spillway');
+      const line = await page.evaluate(() => { const e = document.querySelector('#task'); return e.checkVisibility() ? e.textContent.trim() : ''; }); await wait(6000);
+      ok('the scene says what to do and goes on saying it', line && await page.evaluate(() => document.querySelector('#task').checkVisibility()), line); await shot('task');
     }
     ok('no page errors', !log.errors.length, log.errors);
     await ctx.close();

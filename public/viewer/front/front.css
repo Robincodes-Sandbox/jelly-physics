@@ -32,13 +32,16 @@ body.front #front [hidden]{display:none!important}
 /* Over the toy. */
 #front h1{position:absolute;left:calc(16px + var(--sal));top:calc(12px + var(--sat));margin:0;font-size:20px;line-height:1.2;font-weight:700;color:#fff;pointer-events:none;text-shadow:0 0 2px #000,0 1px 3px #000,0 0 10px #000a}
 #front h1 span{display:block;font-size:15px;font-weight:500}
+#task{position:absolute;left:calc(16px + var(--sal));top:calc(62px + var(--sat));margin:0;max-width:calc(100% - 32px);font-size:17px;font-weight:600;color:#ffd23f;pointer-events:none;text-shadow:0 0 2px #000,0 1px 3px #000,0 0 10px #000a}
 #front-top{position:absolute;right:calc(12px + var(--sar));top:calc(12px + var(--sat));display:flex;gap:var(--gap)}
 #front #front-top button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;background:#0d0f14e0;font-size:15px}
 #front #front-pause{min-width:98px}
-#settle{position:absolute;left:calc(12px + var(--sal));bottom:calc(var(--bar-h) + var(--sab) + 12px);display:flex;outline:2px solid #0d0f14}
+#settle{position:absolute;left:calc(12px + var(--sal));bottom:calc(var(--bar-h) + var(--sab) + 12px);display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
+#settle:not(.solid){pointer-events:none}
+#front #settle:not(.solid) button,#settle-note:empty{display:none}
+#settle-note{padding:11px 14px 11px 0;font-size:15px;line-height:22px;color:var(--ink)}
 #front #settle button{padding:0 14px;font-size:15px}
-#settle-of{line-height:44px;padding:0 12px;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
-#settle #settle-of::first-letter{text-transform:uppercase}
+#settle-of{line-height:44px;padding:0 12px;white-space:nowrap;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
 #app-loading{position:absolute;left:0;right:0;top:35%;margin:0;text-align:center;font-size:17px;color:#fff;pointer-events:none}
 
 /* The bar: the shelf in two rows, then size over the actions. */
@@ -47,12 +50,19 @@ body.front #front [hidden]{display:none!important}
   padding:6px calc(6px + var(--sar)) calc(6px + var(--sab)) calc(6px + var(--sal));background:#0d0f14;
   display:grid;grid-template:"shelf size" 1fr "shelf acts" 1fr / minmax(0,1fr) 344px;gap:4px 10px;
 }
-#shelf{grid-area:shelf;display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;grid-auto-columns:minmax(var(--cell),max-content);gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+#shelf{grid-area:shelf;display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;grid-auto-columns:max-content;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
 #shelf::-webkit-scrollbar{display:none}
-#shelf:not(.last){-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),#0003);mask-image:linear-gradient(to right,#000 calc(100% - 44px),#0003)}
+/* Buttons for a mouse. A finger swipes the row, and sees that there is more. */
+#shelf-less,#shelf-more-of{grid-area:shelf;z-index:1;width:44px;display:none}
+#shelf-more-of{justify-self:end}
+@media (hover:hover){#front #shelf-less,#front #shelf-more-of{display:flex;align-items:center;justify-content:center;background:#454d5f}}
+@media (hover:none){#front #shelf-more-of{display:flex;align-items:center;justify-content:flex-end;padding-right:4px;pointer-events:none;background:linear-gradient(to right,#0d0f1400,#0d0f14 80%)}}
 #front #shelf button.spare{box-shadow:inset 0 -3px 0 #fff}
-#front #shelf button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 6px;font-size:12px;font-weight:500;white-space:nowrap;touch-action:pan-x pan-y}
+#front #shelf button{min-width:var(--cell);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 6px;font-size:12px;font-weight:500;white-space:nowrap;touch-action:pan-x pan-y}
 #shelf canvas,#shelf svg{width:36px;height:30px;image-rendering:pixelated;object-fit:cover}
+/* The phone rules turn touch off on every canvas (index.html, mobile.js), so a swipe begun on a picture must miss it. */
+#shelf canvas,#shelf svg{pointer-events:none}
+#shelf canvas{outline:1px solid #ffffff30;outline-offset:-1px}
 #size-wedge{grid-area:size;position:relative;background:#20242e;cursor:ew-resize;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #size-wedge canvas{position:absolute;inset:0;width:100%;height:100%}
 #size-wedge span{position:absolute;left:10px;top:6px;font-size:13px;font-weight:600;pointer-events:none}
@@ -64,8 +74,9 @@ body.front #front [hidden]{display:none!important}
 /* Under the toy. */
 body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 auto;padding:32px calc(20px + var(--sar)) 56px calc(20px + var(--sal));font-size:17px}
 #more h2{font-size:24px;line-height:1.25;margin:40px 0 14px;font-weight:700}
-#more h2:first-child{margin-top:0;scroll-margin-top:20px}
-#more #back{position:sticky;top:12px;float:right;z-index:2;min-height:44px;padding:0 16px;border:0;border-radius:0;background:#fff;color:#0d0f14;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}
+#more #scenes{margin-top:12px}
+#back-row{position:sticky;top:0;z-index:2;padding:12px 0;background:var(--bg)}
+#more #back{min-height:44px;padding:0 16px;border:0;border-radius:0;background:#fff;color:#0d0f14;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}
 #more p{max-width:62ch;margin:0 0 14px}
 #more a{color:#8fd8ff}
 #more ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}
@@ -78,6 +89,8 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
 #more dl div{display:flex;gap:16px;padding:6px 0;border-bottom:1px solid #2a2f3b}
 #more dt{flex:1}
 #more dd{margin:0}
+#more .by-touch{display:none}
+@media (hover:none) and (pointer:coarse){#more .by-key{display:none}#more .by-touch{display:block}}
 
 /* A phone upright: one row of materials, then the actions with the size under the right thumb. */
 @media (max-width:700px) and (orientation:portrait){
@@ -86,6 +99,7 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
   #shelf{grid-template-rows:1fr}
   #front h1{font-size:17px;left:12px}
   #front h1 span{font-size:13px}
+  #task{left:12px;top:calc(60px + var(--sat));font-size:15px}
   #front #front-top button{padding:0 11px;font-size:14px}
   #front #front-pause{min-width:88px}
   #front #acts button{font-size:12px;min-width:0}
@@ -98,17 +112,20 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
   body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front.simple.phone.framed:not(.play-controls) #panes{inset:0 var(--right) 0 var(--left)}
   #front-bar{display:contents}
   #shelf{position:absolute;left:0;top:0;bottom:0;width:var(--left);box-sizing:border-box;padding:4px 2px 4px calc(2px + var(--sal));background:#0d0f14;grid-auto-flow:row;grid-template:none;grid-auto-columns:auto;grid-auto-rows:60px;overflow:hidden auto;overscroll-behavior:contain}
-  #shelf:not(.last){-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),#0003);mask-image:linear-gradient(#000 calc(100% - 44px),#0003)}
   #size-wedge{position:absolute;right:calc(2px + var(--sar));top:52px;width:94px;height:76px}
   #acts{position:absolute;right:calc(2px + var(--sar));top:132px;bottom:4px;width:94px;grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,1fr)}
   #front #acts button{font-size:12px;min-width:0}
   #front::after{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--right);background:#0d0f14;z-index:-1}
   #front #front-top{right:calc(2px + var(--sar));top:4px;gap:0}
   #front #front-pause{width:94px;min-width:0;padding:0 8px}
-  #front #shelf button{padding:0 1px;gap:2px;font-size:11px;line-height:1.1;white-space:normal}
+  #front #shelf button{min-width:0;padding:0 1px;gap:2px;font-size:11px;line-height:1.1;white-space:normal}
   #front #front-scenes{position:absolute;right:calc(94px + 12px);top:4px}
   #front h1{left:calc(var(--left) + 12px);font-size:17px}
   #front h1 span{font-size:13px}
+  #task{left:calc(var(--left) + 12px);top:52px;font-size:14px}
+  #front #shelf-less{display:none}
+  #front #shelf-more-of{display:flex;position:absolute;left:0;bottom:0;width:var(--left);height:40px;min-height:0;align-items:flex-end;justify-content:center;padding:0 0 2px var(--sal);pointer-events:none;background:linear-gradient(#0d0f1400,#0d0f14 80%)}
+  #shelf-more-of svg{transform:rotate(90deg)}
   #settle{left:calc(var(--left) + 12px);bottom:8px}
 }
 @media (max-width:1000px) and (min-width:701px){#more ul{grid-template-columns:repeat(3,minmax(0,1fr))}}

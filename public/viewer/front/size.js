@@ -28,6 +28,8 @@ export function wedge(el, held) {
   el.setAttribute('aria-valuemin', LEAST);
   el.setAttribute('aria-valuemax', MOST);
   let grip = null;
+  // Set while the action in hand has a reach of its own.
+  const off = () => el.getAttribute('aria-disabled') === 'true';
   const draw = () => {
     el.setAttribute('aria-valuenow', Math.round(size));
     el.setAttribute('aria-valuetext', `${Math.round(size)} pixels wide`);
@@ -47,7 +49,7 @@ export function wedge(el, held) {
   };
   const place = (e) => { const r = el.getBoundingClientRect(); set(LEAST * Math.exp(SPAN * Math.max(0, Math.min(1, (e.clientX - r.left - EDGE) / (r.width - 2 * EDGE))))); };
   el.onpointerdown = (e) => {
-    if (grip) return;
+    if (grip || off()) return;
     el.setPointerCapture(e.pointerId);
     grip = { id: e.pointerId, x: e.clientX, from: size, moved: false };
     held(true);
@@ -67,6 +69,7 @@ export function wedge(el, held) {
     held(false);
   };
   el.onkeydown = (e) => {
+    if (off()) return;
     const f = { ArrowRight: 1.15, ArrowUp: 1.15, ArrowLeft: 1 / 1.15, ArrowDown: 1 / 1.15 }[e.key];
     if (f) set(size * f); else if (e.key === 'Home') set(LEAST); else if (e.key === 'End') set(MOST); else return;
     e.preventDefault(); e.stopPropagation();

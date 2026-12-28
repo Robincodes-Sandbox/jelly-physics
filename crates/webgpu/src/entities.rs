@@ -44,7 +44,17 @@ struct Slot {
     ground_revision: u64,
 }
 
+/// The blobs as they stood when an undo step was taken.
+pub(crate) struct KeptBlobs {
+    serial: u64,
+    rows: Vec<(Entity, BlobSpec, Option<[u8; 3]>, Skin, f32)>,
+}
+
 impl Cast {
+    pub(crate) fn keep(&self) -> KeptBlobs {
+        KeptBlobs { serial: self.serial, rows: self.slots.iter().map(|s| (s.entity.clone(), s.spec, s.colour, s.skin.clone(), s.immersion)).collect() }
+    }
+
     pub fn new() -> Result<Self, JsError> {
         let spec = EntitiesSpec::builtin().map_err(|e| JsError::new(&e.to_string()))?;
         Ok(Self {
@@ -79,6 +89,28 @@ impl GpuView {
             self.sim.bodies.remove(slot.id);
             self.bodies.puppet_ns.remove(&slot.id);
         }
+    }
+
+    /// Puts kept blobs back where they were, over a world just loaded. They get new ids.
+    pub(crate) fn return_blobs(&mut self, kept: &KeptBlobs) {
+        let space = self.entity_space();
+        let Some(backing) = self.sim.table.id("wood") else { return };
+        for (entity, spec, colour, skin, immersion) in &kept.rows {
+            let _ = self.stand_blob(entity.clone(), *spec, *colour, skin.clone(), *immersion, space, backing.0);
+        }
+        self.entities.serial = kept.serial;
+    }
+
+    #[allow(clippy::too_many_arguments, reason = "one blob's row and the space it stands in")]
+    fn stand_blob(&mut self, entity: Entity, spec: BlobSpec, colour: Option<[u8; 3]>, skin: Skin, immersion: f32, space: Space, backing: u16) -> Option<u32> {
+        let last = DrawPose::new(&entity, &skin, self.entities.skin, colour);
+        let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+        let (mask, colours, origin) = last.raster(spec, space, backing, &world);
+        let room = spec.mass_kg(space) * spec.max_speed(space);
+        let id = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room)?;
+        self.sim.bodies.set_puppet_matter(id, mobility(spec, space, entity.spin_rad_s));
+        self.entities.slots.push(Slot { id, entity, spec, colour, skin, immersion, force_n: [0.0; 2], last, ground_revision: self.sim.world.revision() });
+        Some(id)
     }
 
     fn entity_space(&self) -> Space {
@@ -240,6 +272,11 @@ impl GpuView {
         self.player.is_some() || !self.robots.is_empty() || self.carried.busy() || !self.entities.slots.is_empty()
     }
 
+    /// How many blobs there are.
+    pub fn entity_count(&self) -> usize {
+        self.entities.slots.len()
+    }
+
     /// Put a blob's centre in empty space at world pixel (x, y), with y up. None if occupied or at capacity.
     pub fn spawn_blob(&mut self, x: f32, y: f32) -> Option<u32> {
         self.place_blob(x, y, self.entities.spec, None)
@@ -294,13 +331,7 @@ impl GpuView {
         }
         let entity = Entity::spawn(Kind::Blob, [x, y], spec, space, |x, y| surface(&world, x, y))?;
         let skin = Skin::new(self.entities.skin);
-        let last = DrawPose::new(&entity, &skin, self.entities.skin, colour);
-        let (mask, colours, origin) = last.raster(spec, space, backing.0, &world);
-        let room = spec.mass_kg(space) * spec.max_speed(space);
-        let id = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room)?;
-        self.sim.bodies.set_puppet_matter(id, mobility(spec, space, entity.spin_rad_s));
-        self.entities.slots.push(Slot { id, entity, spec, colour, skin, immersion: 0.0, force_n: [0.0; 2], last, ground_revision: self.sim.world.revision() });
-        Some(id)
+        self.stand_blob(entity, spec, colour, skin, 0.0, space, backing.0)
     }
 }
 

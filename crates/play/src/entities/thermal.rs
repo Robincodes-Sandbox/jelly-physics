@@ -17,6 +17,7 @@ pub struct SkinSpec {
     fuel_s: f32,
 }
 
+#[derive(Clone)]
 pub struct Skin {
     pub temperature_k: f32,
     pub burning: bool,

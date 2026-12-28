@@ -733,7 +733,7 @@ async function start(bytes, playground) {
       else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
       $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
       needPresent = true;
-      return;
+      return id != null;
     }
     pointer.down = true; pointer.erase = erase; pointer.push = push;
     pointer.lx = pointer.x; pointer.ly = pointer.y;
@@ -1430,7 +1430,13 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    } else if (!p.replay && (p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' || (p.guns && (characters.busy() || expBusy)))) p.view.sense();
+    } else if (!p.replay && (p.view.growth_needs_sense() || p.view.entities_active() || mode === 'blob' || (paused && front.ON) || (p.guns && (characters.busy() || expBusy)))) p.view.sense();
+    // Paused, the public page lays the material down where the pointer goes, and nothing moves until Play.
+    if (front.ON && paused && pour && !p.replay) {
+      const [x, y] = p.laid ?? [pointer.cx, pointer.cy];
+      if (p.view.place_paused(material, x, y, pointer.cx, pointer.cy, r)) { p.view.tick_held(); p.presentNow(); }
+      p.laid = [pointer.cx, pointer.cy];
+    } else p.laid = null;
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
