@@ -68,10 +68,11 @@ function sync() {
     b.hidden = !gpu() && ['push', 'spark', 'undo'].includes(a);
   }
   const solid = !!hand?.solid && !action, key = hand === 'blob' ? 'blob' : hand?.name;
-  $('settle').hidden = !solid && (!!action || performance.now() > noted);
+  const spark = action === 'spark';
+  $('settle').hidden = !solid && ((!!action && !spark) || performance.now() > noted);
   $('settle').classList.toggle('solid', solid);
-  $('settle-of').textContent = key ? called(key) : '';
-  $('settle-note').textContent = solid ? '' : NOTES[key] ?? '';
+  $('settle-of').textContent = spark ? 'Spark' : key ? called(key) : '';
+  $('settle-note').textContent = spark ? NOTES.spark : solid ? '' : NOTES[key] ?? '';
   for (const b of $('settle').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
   $('size-wedge').classList.toggle('idle', action === 'push');
   $('size-wedge').setAttribute('aria-disabled', String(action === 'push'));
@@ -83,6 +84,7 @@ function act(a) {
   if (a === 'undo') { undoOne(); return; }
   if (a === 'clear') { clear(); return; }
   action = action === a ? null : a;
+  if (action === 'spark') noted = performance.now() + NOTE_MS;
   apply();
 }
 
@@ -175,7 +177,7 @@ export function down(e) {
   pressed = { id: e.pointerId, kind: k, at: performance.now(), touch: e.pointerType === 'touch' };
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
   if (p.press(e, erase, push) === false) steps.forget();
-  if (k === 'spark') p.sparkPress = [api.pointer.cx, api.pointer.cy];
+  if (k === 'spark') { p.sparkPress = [api.pointer.cx, api.pointer.cy]; noted = performance.now() + NOTE_MS; sync(); }
 }
 export function move(e) {
   const p = api.pane();

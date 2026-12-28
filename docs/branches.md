@@ -6,7 +6,7 @@ Keep each section short and current; update it in the same commit as the work.
 
 ## sandbox-front
 
-The page for visitors from search (#509). It opens on the running water wheels with sand in hand: press anywhere. Try the Size wedge, a pinch or the wheel, Erase and Push, then Clear and Undo, and scroll down for the scenes. Characters, vehicles and the old tools are out of sight: `?full` has the workbench, `?classic` the previous simple page.
+The page for visitors from search (#509). It opens on the running water wheels with sand in hand: press anywhere. Try the Size wedge, a pinch or the wheel, Erase and Push, then Clear and Undo, and scroll down for the scenes. Swipe the row of materials. Pour, drop a blob and spark some gunpowder quickly, then Undo each: one thing goes per press. Pause and place things, then Play. Characters, vehicles and the old tools are out of sight: `?full` has the workbench, `?classic` the previous simple page.
 
 ## feat/intro-modal
 

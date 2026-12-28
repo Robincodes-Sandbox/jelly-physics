@@ -732,6 +732,8 @@ async function start(bytes, playground) {
       else if (kind === 'blob') id = view.spawn_blob_shape(x, y, Number(blobSize.value), Number(blobColour.checked), Number(blobShape.value), enabled('pressure') ? Number(blobPressure.value) / 100 : undefined);
       else id = view.spawn_prop(kind === 'crate' ? 0 : 1, x, y);
       $('picked').textContent = id == null ? 'Needs open space' : 'Click in open space';
+      // A body is only drawn once a tick has taken it in.
+      if (front.ON && paused && id != null) view.tick_held();
       needPresent = true;
       return id != null;
     }
