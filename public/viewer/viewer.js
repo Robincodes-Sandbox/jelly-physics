@@ -1705,7 +1705,7 @@ prefs.init(() => pane && !replaying && {
 icons.fill();
 pauseSign.init({ simpleOn: simple.ON, phoneOn: phone.on, ask, restart: () => { setPaused(false); start(); } });
 mobile.setup({
-  simpleOn: simple.ON,
+  simpleOn: simple.ON && !front.ON,
   phoneOn: phone.on,
   setMode,
   blobAvailable,

@@ -1,7 +1,17 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>Jelly Physics: a pixel physics sandbox in your browser</title>
 <meta name="description" content="A 2D pixel physics sandbox. Liquids, grains, rock, fire and jelly each move by their own physics. Written in Rust, it runs in your browser.">
+<link rel="canonical" href="https://solarise.dev/apps/jelly-physics/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://solarise.dev/apps/jelly-physics/">
+<meta property="og:title" content="Jelly Physics: a pixel physics sandbox in your browser">
+<meta property="og:description" content="A 2D pixel physics sandbox. Liquids, grains, rock, fire and jelly each move by their own physics. Written in Rust, it runs in your browser.">
+<meta property="og:image" content="https://solarise.dev/assets/og/app-jelly-physics.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{--bg:#0d0f14;--panel:#151821;--line:#2a2f3b;--ink:#dfe2e8;--dim:#7f8593;--hose:#5cc8ff;--draw:#ffd23f;--erase:#ff7fa8;--temp:#ff8a3d;--pres:#b48cff;--hot:#ffd23f;--tools:316px;--bar:44px;--foot:40px;--pad:12px}
@@ -610,18 +620,18 @@ body.play-controls.phone #hp-track{width:50px}
   <h1>Jelly Physics <span>Falling sand game</span></h1>
   <div id="front-top">
     <button type="button" id="front-scenes">Scenes</button>
-    <button type="button" id="front-pause" aria-pressed="false">Pause</button>
+    <button type="button" id="front-pause">Pause</button>
   </div>
   <div id="settle" role="group" aria-label="Solid" hidden><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
   <div id="front-bar">
     <div id="shelf" role="group" aria-label="Material"></div>
     <div id="size-wedge" role="slider" tabindex="0" aria-label="Size"></div>
     <div id="acts" role="group" aria-label="Action">
-      <button type="button" data-act="erase" data-icon="eraser" aria-pressed="false"><span>Erase</span></button>
-      <button type="button" data-act="push" data-icon="push" aria-pressed="false"><span>Push</span></button>
-      <button type="button" data-act="spark" data-icon="spark" aria-pressed="false"><span>Spark</span></button>
-      <button type="button" data-act="undo" data-icon="undo" disabled><span>Undo</span></button>
-      <button type="button" data-act="clear" data-icon="clear"><span>Clear</span></button>
+      <button type="button" data-act="erase" data-icon="eraser" data-px="18" aria-pressed="false"><span>Erase</span></button>
+      <button type="button" data-act="push" data-icon="push" data-px="18" aria-pressed="false"><span>Push</span></button>
+      <button type="button" data-act="spark" data-icon="spark" data-px="18" aria-pressed="false"><span>Spark</span></button>
+      <button type="button" data-act="undo" data-icon="undo" data-px="18" disabled><span>Undo</span></button>
+      <button type="button" data-act="clear" data-icon="clear" data-px="18"><span>Clear</span></button>
     </div>
   </div>
   <p id="app-loading">Loading, about 3 MB</p>

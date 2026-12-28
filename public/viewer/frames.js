@@ -19,6 +19,7 @@ const pauseBtn = document.getElementById('pause');
 
 {
   addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('front')) return;
     if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (film) { filmKey(e); return; }
     if (e.key === ' ') { e.preventDefault(); pauseBtn.click(); }

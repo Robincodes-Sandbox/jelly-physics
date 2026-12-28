@@ -248,10 +248,9 @@ export function setup(a) {
   });
   redraw = sized.wedge($('size-wedge'), () => (hand === 'blob' ? null : hand?.tile), (on) => { sizing = on; shown = performance.now(); });
   sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); api.dirty(); });
-  for (const b of document.querySelectorAll('#front [data-act]')) {
-    b.prepend(icon(b.dataset.icon, 18));
-    b.onclick = () => act(b.dataset.act);
-  }
+  for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
+  // Safari zooms the page on a pinch whatever touch-action says; the pinch is the size here.
+  for (const type of ['gesturestart', 'gesturechange']) $('app').addEventListener(type, (e) => e.preventDefault(), { passive: false });
   for (const b of $('settle').children) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
   $('front-pause').onclick = () => api.setPaused(!api.paused());
   const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
