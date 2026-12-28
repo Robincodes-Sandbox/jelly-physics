@@ -47,6 +47,7 @@ import * as mobile from './mobile.js';
 import * as crash from './crash.js';
 import * as setups from './setups.js';
 import { layPlayground, PLAYGROUNDS } from './playgrounds.js';
+import * as front from './front/front.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -56,7 +57,8 @@ const PLAY_M = 0.015;
 // ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
 let scene = '3', path = 'webgpu', density = '1', scale = '2.5';
-const brushPx = () => Number($('brush').value) * DENSITY;
+// The public page sizes the brush freely (front/); the workbench steps through the select's sizes.
+const brushPx = () => front.ON ? Math.max(1, Math.round(front.size() * DENSITY)) : Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
 const WHEEL_STEP_PX = 60;
@@ -104,6 +106,7 @@ let material = 0;
 // The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 if (twin.ON) prefs.scope('twinpeaks');
+else if (front.ON) prefs.scope('front');
 else if (simple.ON) prefs.scope('simple');
 // The name card on a pick (#212), the Twin Peaks mode's for now.
 if (twin.ON) namecard.enable();
@@ -557,7 +560,7 @@ async function start(bytes, playground) {
   // Fit a fresh Workshop to the playable rectangle, including safe areas.
   // Loaded worlds retain their authored dimensions.
   const room = [null, null];
-  const framed = simple.ON && !!playground && playground !== '@workshop';
+  const framed = front.ON || (simple.ON && !!playground && playground !== '@workshop');
   document.body.classList.toggle('framed', framed);
   if (framed) {
     room[0] = $('panes').clientWidth;
@@ -653,6 +656,7 @@ async function start(bytes, playground) {
   const fit = () => {
     const [vw, vh] = simple.ON ? simple.viewport() : [window.innerWidth, window.innerHeight];
     // If a phone flips portrait <-> landscape while the sandbox is empty, rebuild to the new native aspect.
+    if (front.ON && phone.on && (vh > vw) !== initPortrait && !front.touched()) { start(null); return; }
     if (!playground && sandboxBox && phone.on && (vh > vw) !== initPortrait && (!view || view.particles() === 0)) {
       start();
       return;
@@ -705,6 +709,7 @@ async function start(bytes, playground) {
   // so the travel is summed and a size taken each WHEEL_STEP_PX; a mouse's line clicks step one each.
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (front.ON) { front.wheel(e); dirty = true; return; }
     wheel = e.deltaMode === 0 ? wheel + e.deltaY : Math.sign(e.deltaY) * WHEEL_STEP_PX;
     const n = Math.trunc(wheel / WHEEL_STEP_PX);
     if (!n) return;
@@ -739,6 +744,7 @@ async function start(bytes, playground) {
     pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
   };
   canvas.onpointerdown = (e) => {
+    if (front.ON) { front.down(e); return; }
     if (!e.isPrimary && workshop.isPlaying() && e.pointerType==='touch') {
       const p=scr.toWorld(e.clientX,e.clientY);
       workshop.takePointer(e,p.x,p.y,mode,entityKind.value);
@@ -769,10 +775,11 @@ async function start(bytes, playground) {
     }
   };
   canvas.onpointermove = (e) => {
+    if (front.ON) { front.move(e); return; }
     if (!e.isPrimary && !workshop.ownsPointer(e.pointerId)) return;
     at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
-  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; shapes.move(null); };
+  canvas.onpointerleave = () => { front.leave(); pointer.inside = false; dirty = true; shapes.move(null); };
   canvas.ondblclick = () => shapes.dbl();
   const release = () => {
     if (!pointer.down) return;
@@ -802,8 +809,9 @@ async function start(bytes, playground) {
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
-  canvas.onpointerup = release;
-  canvas.onpointercancel = () => { stroke?.clear(); pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true; };
+  canvas.onpointerup = (e) => { if (front.ON) front.up(e); else release(); };
+  const cancel = () => { stroke?.clear(); pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true; };
+  canvas.onpointercancel = (e) => { if (front.ON) front.up(e, true); else cancel(); };
   // The sun (ADR 0076) unless ?light=0.
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
   if (view) view.set_smoothing(smooth.on);
@@ -815,7 +823,7 @@ async function start(bytes, playground) {
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
-  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
+  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, cancel, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, openWalls: () => { openWalls = true; margin.paint(canvas, true); needPresent = true; }, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
   workshop.install(replay ? null : view, canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), DENSITY, fit);
   const liquidNames = view ? Array.from(view.gelatin_liquids(), id => materialName(h, id)).sort() : [];
   gelatinFill.replaceChildren(...liquidNames.map(name => new Option(name, name)));
@@ -859,6 +867,7 @@ async function start(bytes, playground) {
   setups.syncVisibility(!!view);
   if (!view) draw();
   margin.paint(canvas, simple.ON || phone.on || openWalls);
+  front.started(playground);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const blobAvailable = () => !!pane?.view?.entities_supported() && !pane.replay;
@@ -1156,6 +1165,7 @@ maps.temp.on = simple.ON ? false : !!saved.temp;
 maps.pressure.on = simple.ON ? false : (!saved.temp && !!saved.pressure);
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
+  if (front.ON) { if (front.key(e)) dirty = true; return; }
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden || modal.isModalOpen()) return;
   if (mode === 'draw' && shapes.key(e)) { dirty = true; e.preventDefault(); return; }
   // The materials by place, on the key's code so that shift and the digit work on any layout.
@@ -1215,7 +1225,7 @@ function overlay() {
   dirty = false;
   const r = brushPx();
   hose.gauge(pane.view, mode === 'drop', r, material);
-  const at = pointer.inside && !workshop.isPlaying() && !pointer.rect && (mode !== 'blob' || pointer.erase) ? [pointer.x, pointer.y] : null;
+  const at = !front.ON && pointer.inside && !workshop.isPlaying() && !pointer.rect && (mode !== 'blob' || pointer.erase) ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
   const ctx = over.getContext('2d');
@@ -1318,14 +1328,14 @@ function frame(now) {
     tps = Math.round(ticked * 1000 / (now - fpsFrom));
     frames = 0; ticked = 0; fpsFrom = now;
   }
-  phone.show(fps, tps);
+  if (!front.ON) phone.show(fps, tps);
   if (pane?.view) {
     gpuFrame(real, gap);
     if (pane?.view && backdrop.on()) {
       backdrop.refract(pane.view, jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht);
       backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
     }
-  } else if (!paused && pane) {
+  } else if (!paused && pane && !front.away()) {
     owed += real;
     const t0 = performance.now();
     let stepped = 0;
@@ -1358,7 +1368,8 @@ function frame(now) {
   if (pane && !pane.view && paused && (mode === 'draw' || mode === 'fall' || pointer.erase)) tool(pane.h);
   if (pane?.guns) pane.guns.draw(true);
   if (pane?.view && !pane.replay) workshop.draw();
-  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving() && !workshop.isPlaying(), pointer.down, pointer.erase, heatSign);
+  if (front.ON) { overlay(); front.frame(now); }
+  else { overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving() && !workshop.isPlaying(), pointer.down, pointer.erase, heatSign); }
   requestAnimationFrame(frame);
 }
 
@@ -1382,7 +1393,7 @@ document.addEventListener('visibilitychange', () => { hidden = true; });
 function gpuFrame(real, gap) {
   const p = pane;
   let ticks = 0;
-  if (!p.replay && workshop.heldFrame(modal.isModalOpen() || menu.state().open || !!layeredRadialState().open)) {
+  if (!p.replay && (front.away() || workshop.heldFrame(modal.isModalOpen() || menu.state().open || !!layeredRadialState().open))) {
     // Do not accumulate simulation debt while the player cannot act.
     owed = 0;
   } else if (!paused) {
@@ -1754,6 +1765,38 @@ mobile.setup({
     return { mode, currentId: material, items };
   },
 });
+front.setup({
+  pane: () => pane,
+  pointer,
+  scenes: PLAYGROUNDS,
+  brushPx,
+  playWidth: () => pane.w / DENSITY,
+  paused: () => paused,
+  setPaused,
+  dirty: () => { dirty = true; },
+  start: (id) => start(null, id),
+  setMode,
+  // A solid drawn to fall keeps its own mode; choose() settles the rest.
+  choose: (m, id) => choose(m, id),
+  blobs: blobAvailable,
+  blob: (n) => { entityKind.value = 'blob'; blobSize.value = String(n); },
+  sky: () => backdrop.current(),
+  backdrop: (sky) => { backdrop.choose(sky); bkd.show(backdrop.current()); },
+  lay: (id) => { layPlayground(id, pane.view, pane.w, pane.ht, 4 * DENSITY); pane.presentNow(); },
+  materials: () => {
+    const h = pane.h;
+    const shown = places().filter(Boolean).map(([name]) => ({ name, id: materialId(h, name) })).filter((m) => m.id && offered(h, m.id, !!pane.view));
+    const all = tiles(jp, shown.map((m) => m.id));
+    return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0 }));
+  },
+  // Without WebGPU there are no scenes: a block of sand and one of water to start from.
+  heap: () => {
+    const { h, w, ht } = pane, x0 = jp.jp_view_x0(h), y0 = jp.jp_view_y0(h);
+    for (const [name, a, b] of [['sand', 0.15, 0.35], ['water', 0.55, 0.85]]) {
+      jp.jp_fill(h, materialId(h, name), x0 + Math.round(a * w), y0 + Math.round(0.3 * ht), x0 + Math.round(b * w), y0 + Math.round(0.55 * ht));
+    }
+  },
+});
 crash.init({
   phoneOn: phone.on,
   snapshot: () => ({
@@ -1814,7 +1857,8 @@ setups.init({
 const wantSetup = new URLSearchParams(location.search).get('setup');
 // A built-in link needs only one sandbox and no saved-setup request.
 const initialPlayground = scene === '3' && !replaying && PLAYGROUNDS.find(p => p.id === wantSetup);
-start(null, initialPlayground?.id).then(() => {
+start(null, front.ON ? undefined : initialPlayground?.id).then(() => {
+  if (front.ON) return;
   modal.mountIntro({
     simpleOn: simple.ON, phoneOn: phone.on,
     presets: blobAvailable() ? PLAYGROUNDS : [],

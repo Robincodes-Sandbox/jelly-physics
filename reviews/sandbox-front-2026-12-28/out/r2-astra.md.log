@@ -1,0 +1,268 @@
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.178.0
+--------
+workdir: /private/var/folders/7f/slrgz9q13qjcnbd3hqn8f12w0000gn/T/tmp.X0IGdrhQn5/a
+model: gpt-6.3-astra
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a2be34-d512-7da0-9f39-33b7fc0e4ac3
+--------
+user
+You are an adversarial reviewer. Your job is to kill the weak ones. Do not be polite and do not balance criticism with praise. Answer from your own knowledge; read no files and run no commands.
+
+THE THING. A web page with a full-screen 2D physics sandbox made of tiny pixels (about 35 materials, each with its own physics). Visitors arrive from searches such as "falling sand game", more than half on phones, with ten seconds of patience, never having seen it. Goal for a stranger: touch anywhere, see it pour in 100 ms, then change material and width without reading anything. No tooltips, tours, hints or dialogs. 80 percent of the first screen stays the toy. Targets at least 44 px. The simulation runs on the GPU, so reading the world back per frame is not possible.
+
+THE IDEAS
+1. Working specimen: the cursor is a level row of real grains of the material exactly as wide as the brush, with a few grains falling a short way and resetting; draw is a still disc of the solid; erase is a dithered hole; push is an outline with ticks in the direction of travel; spark flickers. Black and white edges. On touch it rests where the finger last lifted.
+2. Echo above the finger: matter comes out under the finger, and while a small brush is pressed a second true-width copy of it is shown about 65 px above the finger, with an outer ring round the finger. Large brushes show only their real edge.
+3. Detachable outlet: drag the material swatch into the world to park the outlet, then hold the swatch to run it from there.
+4. Gearbox key: a 90 by 52 px key showing the width as a strip of material. Flick right doubles, left halves, up and down change by one cell, holding repeats, a tap swaps with the last width.
+5. Thumb pad: a key by the thumb showing the brush at true size. Drag anywhere from it and the width grows by ratio with distance, the change shown in the world at the same time; a tap steps up and wraps round.
+6. Pull from the shelf: press a material and pull upward; the distance sets its width as you pick it.
+7. Second finger as a valve: while one finger pours, a second finger landing stops the pour and the spread between them sets the width.
+8. Cut a length: tap the width key, then drag across a gap in the world and that distance becomes the width.
+9. One shelf of all materials with names, sideways scrolling; picking a loose one pours, picking a solid one draws it in place. There is no separate pour or draw switch. Beside it: Erase, Push, Spark, Undo, Clear.
+10. Five drawers by family, each key showing strips of its materials, opening into five material keys above.
+11. The three-row workbench: materials, families, and seven action keys with names, 132 px high.
+12. Water wheels already turning on arrival, sand loaded at a middling width, no ghost hand, no message.
+13. A purpose-made opening machine with two streams and a visible gap where a third is missing, the visitor's stream landing in it.
+14. Clear needs no question: it empties the world at once and Undo brings it back.
+15. A 44 px strip on top with the page heading and a Scenes link; below the toy an ordinary page with a description and pictures of scenes, each a real link.
+
+DO THIS
+A. Kill at least 7 of the 15. For each: the number, the single reason it fails for a stranger on a phone, and what they would do instead of what the designer hopes.
+B. For each you kept: the one thing most likely to go wrong, and the smallest change that prevents it.
+C. For 4, 5, 6 and 7, say which ONE should be the primary way of changing width on a phone and which should also exist, and give the measured test you would run to settle it.
+D. Offer 5 replacements that are not on the list and not obvious, each with what the hand does, what is seen, and what a stranger gets wrong.
+E. Name the most likely reason this whole design fails with someone who has never seen it.
+Be concrete. No more than 1500 words.
+
+codex
+## A. Kill these eight
+
+| # | Why it fails | What the stranger does instead |
+|---|---|---|
+| **1** | A stationary touch cursor that sheds real-looking grains looks like a leak. | Taps somewhere else to stop it, depositing more material. |
+| **3** | Dragging a swatch into the world already has an obvious meaning to a novice. | Drags it where they want sand, releases, sees nothing pouring and abandons the gesture. |
+| **4** | The key conceals six commands behind one appearance. | Taps it repeatedly, alternating between two widths, and concludes those are the available sizes. |
+| **7** | Two fingers spreading on a phone means zoom. | Tries to inspect something closely, stops the stream and accidentally selects an enormous brush. |
+| **8** | It changes the meaning of the next stroke without a visible change to the world. | Taps width, draws their intended wall, and wonders where the wall went. |
+| **10** | Strips of unfamiliar pixel materials give no useful indication of which drawer contains what. | Opens drawers sequentially looking for water. You've built a search task into the first ten seconds. |
+| **11** | The height budget is already blown on a 640 px viewport. With the heading, controls consume 27.5%. | Tries to draw near the bottom of the world and hits an action key. |
+| **13** | The missing stream is only obvious to somebody who knows what the completed machine looks like. | Pours sand directly onto the most interesting moving part, jams it and never discovers the intended interaction. |
+
+## B. Keep these seven, with surgery
+
+| # | Most likely failure | Smallest prevention |
+|---|---|---|
+| **2** | The echo looks like a second emitter. | Make it a hollow pair of end brackets connected to the contact point by fine lines. Show the width without duplicating the matter. Flip below near the top edge. |
+| **5** | A true-size brush preview looks like another material swatch. | Give the key a permanent thin-to-thick wedge behind the specimen. The control must advertise variation even at rest. |
+| **6** | A slightly diagonal attempt to scroll the shelf changes width. | Lock the gesture to its first decisive axis. Require 12 px of predominantly upward movement before changing width. |
+| **9** | A full row of complete keys looks like the entire inventory. | Always expose part of the next key. Put Sand, Water, Stone and Fire within the initial visible run. |
+| **12** | Existing motion swallows the visual evidence of the visitor's first touch. | Confine the moving machinery to the bottom quarter. Leave a large, quiet, contrasting sky. |
+| **14** | Undo restores an empty world because simulation ticks have displaced the pre-clear state. | Retain a GPU-side snapshot immediately before Clear. Only another deliberate edit can advance that undo history. |
+| **15** | The heading spends scarce vertical space on information the search result already supplied. | Move it below the toy whenever the combined chrome exceeds 20% of the visible viewport. Keep Scenes accessible in the remaining controls. |
+
+The shelf in **9** needs a hard layout constraint. On a 360 px phone, five 44 px action keys and a 90 px width key leave **50 px for materials**. That arrangement is dead. Give materials their own horizontal row and put actions and width on a second row.
+
+## C. Width
+
+**Primary: 5. Also ship: 6, provided it earns its place. Kill 4 and 7.**
+
+Five is the only candidate where the most primitive exploratory action, tapping the thing that resembles a brush, can produce an immediately intelligible change.
+
+I'd give it four well-separated tap sizes. Dragging supplies continuous adjustment. The drag must let you shrink from the starting width without first growing it. Use signed displacement along a visible thin-to-thick diagonal, with logarithmic scaling.
+
+Six earns consideration because it combines two decisions people frequently make together. It must never be necessary to discover it.
+
+### The test
+
+Recruit 250 first-time visitors on their own phones. Randomly assign 50 each to **4, 5, 6, 7, or 5+6**. Identical worlds, materials and starting widths. No demonstrations.
+
+Give them three tasks in sequence.
+
+1. “Make a pile of sand.”
+2. “Make a much wider stream of water beside it.”
+3. “Now make a very thin stream of water.”
+
+Measure from the appearance of each instruction.
+
+- **Primary metric:** percentage producing water at least twice the initial width within ten seconds of task two.
+- Percentage subsequently producing water at half the initial width within five seconds.
+- Median time to first intentional width change.
+- Accidental deposits, aborted pours and unwanted width changes while browsing.
+- Whether the first touch produced visible feedback within 100 ms, measured separately from simulation input latency.
+
+Instrument pointer events, selected material, brush width and frame presentation. No world readback required. Screen-record a subset to distinguish intentional discoveries from accidents.
+
+I'd require **80% unaided success** on task two. Ship 6 alongside 5 only if the combination improves completion by at least ten percentage points without materially increasing accidental width changes. Expand the sample if the result is close.
+
+## D. Five replacements
+
+### 1. The displaced world
+
+**Hand:** Press anywhere.
+
+**Seen:** A circular shader distortion pushes the pixels hidden beneath the fingertip outward into a narrow visible annulus. The actual simulation continues at the original coordinates. The user can see the sand emerging and colliding around their thumb.
+
+**Wrong guess:** They think their finger physically repels matter. Particularly dangerous when Push exists.
+
+### 2. The working width gauge
+
+**Hand:** Touch anywhere along a horizontal control containing a continuous staircase of increasingly wide openings.
+
+**Seen:** A tiny stream falls through the selected opening inside the control. Sliding sideways moves between openings. The stream changes width immediately. Every 44 px section offers a useful size.
+
+**Wrong guess:** They expect the little stream to fall into the main world. Keep the sample visibly contained.
+
+### 3. Reaction specimens
+
+**Hand:** Select Water, then browse the material shelf.
+
+**Seen:** Each visible material key contains a miniature isolated sample encountering water. Fire goes out. Sand settles. Oil floats. Selecting another material changes the experiments.
+
+**Wrong guess:** They assume tapping a key mixes the two materials immediately. The selected material needs a strong, persistent outline.
+
+### 4. The disposable floor
+
+**Hand:** Pull down a 44 px handle integrated into the bottom boundary of the world.
+
+**Seen:** A progressively wider section of floor opens. The creation drains out under gravity. Release closes it. A full pull empties the world.
+
+**Wrong guess:** They expect to reveal more controls or scroll the page. The floor must visibly separate on the first few pixels of movement.
+
+### 5. Carbon paper
+
+**Hand:** Draw a shape, change material, then tap a small key displaying the silhouette of the last stroke.
+
+**Seen:** The previous stroke repeats in the new material at the same coordinates. A stone channel can be filled with water. A trail of fuel can be ignited along its length. Store pointer samples and replay them through the existing deposition path.
+
+**Wrong guess:** They expect the silhouette to be Undo. Show the new material travelling along the miniature stroke before they tap.
+
+## E. The most likely fatal failure
+
+**The stranger never realises width is something they can change.**
+
+They'll discover pouring by touching the world. They'll discover materials because several visibly different substances sit beside one another. A single width key has neither advantage. It shows the current state while concealing the existence of alternatives.
+
+Worse, the visitor can have a reasonably entertaining thirty seconds without discovering it. Your engagement figures could look healthy while the central interaction fails.
+
+The first prototype I'd build is **9 with the working width gauge from D2**, an empty upper world and sand already selected. Put it in front of ten strangers. Watch their second and third actions. That's where the design lives or dies.
+tokens used
+8,315
+## A. Kill these eight
+
+| # | Why it fails | What the stranger does instead |
+|---|---|---|
+| **1** | A stationary touch cursor that sheds real-looking grains looks like a leak. | Taps somewhere else to stop it, depositing more material. |
+| **3** | Dragging a swatch into the world already has an obvious meaning to a novice. | Drags it where they want sand, releases, sees nothing pouring and abandons the gesture. |
+| **4** | The key conceals six commands behind one appearance. | Taps it repeatedly, alternating between two widths, and concludes those are the available sizes. |
+| **7** | Two fingers spreading on a phone means zoom. | Tries to inspect something closely, stops the stream and accidentally selects an enormous brush. |
+| **8** | It changes the meaning of the next stroke without a visible change to the world. | Taps width, draws their intended wall, and wonders where the wall went. |
+| **10** | Strips of unfamiliar pixel materials give no useful indication of which drawer contains what. | Opens drawers sequentially looking for water. You've built a search task into the first ten seconds. |
+| **11** | The height budget is already blown on a 640 px viewport. With the heading, controls consume 27.5%. | Tries to draw near the bottom of the world and hits an action key. |
+| **13** | The missing stream is only obvious to somebody who knows what the completed machine looks like. | Pours sand directly onto the most interesting moving part, jams it and never discovers the intended interaction. |
+
+## B. Keep these seven, with surgery
+
+| # | Most likely failure | Smallest prevention |
+|---|---|---|
+| **2** | The echo looks like a second emitter. | Make it a hollow pair of end brackets connected to the contact point by fine lines. Show the width without duplicating the matter. Flip below near the top edge. |
+| **5** | A true-size brush preview looks like another material swatch. | Give the key a permanent thin-to-thick wedge behind the specimen. The control must advertise variation even at rest. |
+| **6** | A slightly diagonal attempt to scroll the shelf changes width. | Lock the gesture to its first decisive axis. Require 12 px of predominantly upward movement before changing width. |
+| **9** | A full row of complete keys looks like the entire inventory. | Always expose part of the next key. Put Sand, Water, Stone and Fire within the initial visible run. |
+| **12** | Existing motion swallows the visual evidence of the visitor's first touch. | Confine the moving machinery to the bottom quarter. Leave a large, quiet, contrasting sky. |
+| **14** | Undo restores an empty world because simulation ticks have displaced the pre-clear state. | Retain a GPU-side snapshot immediately before Clear. Only another deliberate edit can advance that undo history. |
+| **15** | The heading spends scarce vertical space on information the search result already supplied. | Move it below the toy whenever the combined chrome exceeds 20% of the visible viewport. Keep Scenes accessible in the remaining controls. |
+
+The shelf in **9** needs a hard layout constraint. On a 360 px phone, five 44 px action keys and a 90 px width key leave **50 px for materials**. That arrangement is dead. Give materials their own horizontal row and put actions and width on a second row.
+
+## C. Width
+
+**Primary: 5. Also ship: 6, provided it earns its place. Kill 4 and 7.**
+
+Five is the only candidate where the most primitive exploratory action, tapping the thing that resembles a brush, can produce an immediately intelligible change.
+
+I'd give it four well-separated tap sizes. Dragging supplies continuous adjustment. The drag must let you shrink from the starting width without first growing it. Use signed displacement along a visible thin-to-thick diagonal, with logarithmic scaling.
+
+Six earns consideration because it combines two decisions people frequently make together. It must never be necessary to discover it.
+
+### The test
+
+Recruit 250 first-time visitors on their own phones. Randomly assign 50 each to **4, 5, 6, 7, or 5+6**. Identical worlds, materials and starting widths. No demonstrations.
+
+Give them three tasks in sequence.
+
+1. “Make a pile of sand.”
+2. “Make a much wider stream of water beside it.”
+3. “Now make a very thin stream of water.”
+
+Measure from the appearance of each instruction.
+
+- **Primary metric:** percentage producing water at least twice the initial width within ten seconds of task two.
+- Percentage subsequently producing water at half the initial width within five seconds.
+- Median time to first intentional width change.
+- Accidental deposits, aborted pours and unwanted width changes while browsing.
+- Whether the first touch produced visible feedback within 100 ms, measured separately from simulation input latency.
+
+Instrument pointer events, selected material, brush width and frame presentation. No world readback required. Screen-record a subset to distinguish intentional discoveries from accidents.
+
+I'd require **80% unaided success** on task two. Ship 6 alongside 5 only if the combination improves completion by at least ten percentage points without materially increasing accidental width changes. Expand the sample if the result is close.
+
+## D. Five replacements
+
+### 1. The displaced world
+
+**Hand:** Press anywhere.
+
+**Seen:** A circular shader distortion pushes the pixels hidden beneath the fingertip outward into a narrow visible annulus. The actual simulation continues at the original coordinates. The user can see the sand emerging and colliding around their thumb.
+
+**Wrong guess:** They think their finger physically repels matter. Particularly dangerous when Push exists.
+
+### 2. The working width gauge
+
+**Hand:** Touch anywhere along a horizontal control containing a continuous staircase of increasingly wide openings.
+
+**Seen:** A tiny stream falls through the selected opening inside the control. Sliding sideways moves between openings. The stream changes width immediately. Every 44 px section offers a useful size.
+
+**Wrong guess:** They expect the little stream to fall into the main world. Keep the sample visibly contained.
+
+### 3. Reaction specimens
+
+**Hand:** Select Water, then browse the material shelf.
+
+**Seen:** Each visible material key contains a miniature isolated sample encountering water. Fire goes out. Sand settles. Oil floats. Selecting another material changes the experiments.
+
+**Wrong guess:** They assume tapping a key mixes the two materials immediately. The selected material needs a strong, persistent outline.
+
+### 4. The disposable floor
+
+**Hand:** Pull down a 44 px handle integrated into the bottom boundary of the world.
+
+**Seen:** A progressively wider section of floor opens. The creation drains out under gravity. Release closes it. A full pull empties the world.
+
+**Wrong guess:** They expect to reveal more controls or scroll the page. The floor must visibly separate on the first few pixels of movement.
+
+### 5. Carbon paper
+
+**Hand:** Draw a shape, change material, then tap a small key displaying the silhouette of the last stroke.
+
+**Seen:** The previous stroke repeats in the new material at the same coordinates. A stone channel can be filled with water. A trail of fuel can be ignited along its length. Store pointer samples and replay them through the existing deposition path.
+
+**Wrong guess:** They expect the silhouette to be Undo. Show the new material travelling along the miniature stroke before they tap.
+
+## E. The most likely fatal failure
+
+**The stranger never realises width is something they can change.**
+
+They'll discover pouring by touching the world. They'll discover materials because several visibly different substances sit beside one another. A single width key has neither advantage. It shows the current state while concealing the existence of alternatives.
+
+Worse, the visitor can have a reasonably entertaining thirty seconds without discovering it. Your engagement figures could look healthy while the central interaction fails.
+
+The first prototype I'd build is **9 with the working width gauge from D2**, an empty upper world and sand already selected. Put it in front of ten strangers. Watch their second and third actions. That's where the design lives or dies.

@@ -1,0 +1,135 @@
+// The public page's control paths, by mouse and by touch, judged from the page's own state (jpFront, jpDebug).
+// node tools/front/check.mjs [url] [outdir] [--cpu] [--only=phone,desktop]
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
+const flags = process.argv.slice(2).filter((a) => a.startsWith('--')), [base = 'https://pixel-game-4.projects.localhost/b/sandbox-front/', out = 'target/front'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const cpu = flags.includes('--cpu'), only = flags.find((f) => f.startsWith('--only='))?.slice(7).split(',');
+mkdirSync(out, { recursive: true });
+const SIZES = [['desktop', 1440, 900, false], ['tablet', 1024, 768, true], ['phone', 390, 844, true], ['small', 360, 660, true], ['landscape', 844, 390, true]].filter((s) => !only || only.includes(s[0]));
+const args = cpu ? ['--disable-gpu', '--ignore-certificate-errors'] : ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--ignore-certificate-errors'];
+const url = cpu ? `${base}?gpu=0` : base;
+const all = {};
+let bad = 0;
+const browser = await chromium.launch({ channel: 'chromium', args });
+try {
+  for (const [name, width, height, touch] of SIZES) {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, ignoreHTTPSErrors: true });
+    const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+    const log = all[name] = { checks: [], errors: [] };
+    page.on('pageerror', (e) => log.errors.push(e.message));
+    const ok = (what, pass, seen) => { log.checks.push({ what, pass: !!pass, seen }); if (!pass) bad++; };
+    const st = () => page.evaluate(() => ({ ...jpFront.state(), n: jpDebug.view()?.particles() ?? null, paused: jpDebug.pad().paused, brush: jpDebug.pad().brush, material: jpDebug.pad().material, t: jpDebug.view()?.seconds() }));
+    const wait = (ms) => page.waitForTimeout(ms);
+    const shot = (k) => page.screenshot({ path: `${out}/${name}-${k}.png` });
+    const touchTo = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const press = (x, y) => touch ? touchTo('touchStart', [[x, y]]) : page.mouse.move(x, y).then(() => page.mouse.down());
+    const drag = (x, y) => touch ? touchTo('touchMove', [[x, y]]) : page.mouse.move(x, y);
+    const lift = () => touch ? touchTo('touchEnd', []) : page.mouse.up();
+    const tap = async (sel) => { const l = page.locator(sel).first(); await (touch ? l.tap({ timeout: 3000 }) : l.click({ timeout: 3000 })); };
+    const t0 = Date.now();
+    await page.goto(url);
+    await page.waitForFunction(() => globalThis.jpFront && jpDebug.pad().material && (!jpDebug.view() || jpFront.state().empty > 0), null, { timeout: 30000 });
+    log.readyMs = Date.now() - t0;
+    await wait(1200);
+    await shot('arrive');
+    const view = await page.evaluate(() => { const r = document.querySelector('.pane canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    const cx = view[0] + view[2] * 0.5, cy = view[1] + view[3] * 0.35;
+    log.toyShare = +(view[2] * view[3] / (width * height)).toFixed(2);
+    let a = await st();
+    ok('a scene is laid and sand is in hand', a.hand === 'sand' && (cpu || (a.scene === '@rotors' && a.n > 0)), [a.scene, a.hand, a.n]);
+    // First press pours, and how soon.
+    await press(cx, cy);
+    const first = cpu ? null : await page.evaluate(async (n) => { const t = performance.now(); while (jpDebug.view().particles() <= n && performance.now() - t < 2000) await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); }, a.n);
+    await wait(700); await shot('pour'); await lift(); await wait(300);
+    let b = await st();
+    if (!cpu) ok('the first press pours sand', b.n > a.n && b.material === 'sand', [a.n, b.n, `${first} ms`]);
+    // Undo, then clear, then undo.
+    if (!cpu) {
+      ok('the press left a step to undo', b.undo.steps === 1, b.undo);
+      await tap('[data-act=undo]'); await wait(500);
+      let c = await st();
+      ok('undo takes the poured sand away', Math.abs(c.n - a.n) < Math.max(20, 0.02 * a.n), [a.n, b.n, c.n]);
+      await tap('[data-act=clear]'); await wait(500); c = await st();
+      ok('clear empties the world', c.n === 0, c.n); await shot('clear');
+      await tap('[data-act=undo]'); await wait(500); c = await st();
+      ok('undo brings it back', c.n > 0.9 * a.n, c.n);
+      log.undo = c.undo;
+    }
+    // Size by the wedge.
+    const w = await page.locator('#size-wedge').boundingBox();
+    const s0 = (await st()).size;
+    await press(w.x + w.width * 0.55, w.y + w.height / 2); await wait(60); await drag(w.x + w.width * 0.85, w.y + w.height / 2); await wait(120);
+    const cur = (await st()).cursor; await shot('sizing'); await lift();
+    let s1 = (await st()).size;
+    ok('dragging the wedge changes the size, shown in the world', s1 > s0 && cur, [s0, +s1.toFixed(1), cur]);
+    if (touch) {
+      await touchTo('touchStart', [[cx - 80, cy]]); await wait(30); await touchTo('touchStart', [[cx - 80, cy], [cx + 80, cy]]);
+      for (const d of [70, 55, 40]) { await touchTo('touchMove', [[cx - d, cy], [cx + d, cy]]); await wait(40); }
+      const p = await st(); await touchTo('touchEnd', []); await wait(100); const q = await st();
+      ok('a pinch makes it smaller and pours nothing', q.size < s1 && p.pressed === null && !q.pinch, [+s1.toFixed(1), +q.size.toFixed(1)]);
+    } else {
+      await page.mouse.move(cx, cy); await page.mouse.wheel(0, 120); await wait(100); const q = await st();
+      ok('the wheel makes it smaller', q.size < s1, [+s1.toFixed(1), +q.size.toFixed(1)]);
+      await shot('hover');
+    }
+    // Materials and actions.
+    await page.evaluate(() => jpFront.size(12));
+    await tap('#shelf [data-pick=wood]'); let m = await st();
+    ok('wood is drawn', m.kind === 'draw' && m.hand === 'wood', m.kind);
+    if (!touch) { await page.mouse.move(cx, cy); await wait(80); await shot('hover-wood'); }
+    await press(cx - 40, cy); await wait(80); await drag(cx + 40, cy + 10); await wait(150); await shot('draw'); await lift();
+    await tap('#settle [data-falls="1"]'); ok('and can be let fall', (await st()).kind === 'fall');
+    await tap('#settle [data-falls="0"]');
+    for (const k of cpu ? ['erase'] : ['erase', 'push', 'spark']) {
+      await tap(`[data-act=${k}]`); const on = await st();
+      await press(cx - 30, cy); await wait(100); const at = await st(); await drag(cx + 30, cy); await wait(250);
+      if (k === 'erase' || !touch) await shot(k);
+      await lift();
+      ok(`${k} is chosen and used`, on.kind === k && at.pressed === k, [on.kind, at.pressed]);
+      await tap(`[data-act=${k}]`); ok(`${k} again returns to the material`, (await st()).kind === 'draw');
+    }
+    if (!cpu) {
+      await tap('#shelf [data-pick=blob]'); const n0 = await page.evaluate(() => jpDebug.view().entities_active());
+      await press(cx, cy - 20); await lift(); await wait(200);
+      ok('a tap drops a blob', (await st()).kind === 'blob' && await page.evaluate(() => jpDebug.view().entities_active()), n0);
+    }
+    await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
+    await tap('#front-pause'); ok('pause holds', (await st()).paused);
+    await press(cx, cy); await wait(200); await lift(); ok('a pour sets it going again', !(await st()).paused);
+    if (!touch) {
+      await page.keyboard.press('e'); ok('E erases', (await st()).kind === 'erase'); await page.keyboard.press('e');
+      await page.keyboard.press('1'); ok('1 is the first material', (await st()).hand === 'sand');
+      await page.keyboard.press('Space'); ok('space pauses', (await st()).paused); await page.keyboard.press('Space');
+      if (!cpu) { const u = (await st()).undo.steps; await page.keyboard.press('Control+z'); await wait(300); ok('ctrl Z undoes', (await st()).undo.steps < u, u); }
+      await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); await wait(80); ok('the right button erases', (await st()).pressed === 'erase'); await page.mouse.up({ button: 'right' });
+    }
+    // Targets, labels, what is on top of what, and the page below.
+    const seen = await page.evaluate(() => {
+      const on = (e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top < innerHeight && r.left < innerWidth && r.bottom > 0 && r.right > 0; };
+      const els = [...document.querySelectorAll('button,select,input,a,[role=slider]')].filter(on);
+      const small = els.map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.textContent.trim(), Math.round(r.width), Math.round(r.height)]; }).filter((r) => r[1] < 44 || r[2] < 44);
+      const clipped = [...document.querySelectorAll('#front button span,#front button')].filter((e) => on(e) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim());
+      const tiny = [...document.querySelectorAll('#front *')].filter((e) => on(e) && e.children.length === 0 && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim());
+      const words = /player|vehicle|enem|turret|weapon|workshop|motor|catapult|crate|barrel/i;
+      const gameplay = [...document.querySelectorAll('body *')].filter((e) => e.children.length === 0 && !['SCRIPT', 'STYLE', 'OPTION'].includes(e.tagName) && e.checkVisibility() && words.test(e.textContent)).map((e) => e.textContent.trim().slice(0, 40));
+      return { targets: els.length, small, clipped, tiny, gameplay, wide: document.documentElement.scrollWidth > innerWidth };
+    });
+    Object.assign(log, seen);
+    ok('every target is 44 px or more', !seen.small.length, seen.small);
+    ok('no label clipped or under 12 px, no sideways page', !seen.clipped.length && !seen.tiny.length && !seen.wide, [seen.clipped, seen.tiny]);
+    ok('no gameplay words in sight', !seen.gameplay.length, seen.gameplay);
+    await tap('#front-scenes'); await wait(1200); await shot('scenes');
+    const off = await st(); await wait(400); const off2 = await st();
+    if (!cpu) {
+      ok('out of view, the toy is held', off.away && off2.t === off.t, [off.away, off.t, off2.t]);
+      await tap('[data-scene="@spillway"]'); await wait(1500); const c = await st();
+      ok('a scene picture loads that scene at the top', c.scene === '@spillway' && c.n > 0 && !c.away && await page.evaluate(() => scrollY < 5), [c.scene, c.n]); await shot('spillway');
+    }
+    ok('no page errors', !log.errors.length, log.errors);
+    await ctx.close();
+  }
+} finally { await browser.close(); }
+writeFileSync(`${out}/check${cpu ? '-cpu' : ''}.json`, JSON.stringify(all, null, 1));
+for (const [n, l] of Object.entries(all)) { console.log(`== ${n} ready ${l.readyMs} ms, toy ${l.toyShare} of the screen, undo ${JSON.stringify(l.undo)}`); for (const c of l.checks) if (!c.pass || flags.includes('--all')) console.log(c.pass ? 'ok  ' : 'FAIL', c.what, JSON.stringify(c.seen)); console.log(`${l.checks.filter((c) => c.pass).length} of ${l.checks.length}`); }
+process.exit(bad ? 1 : 0);

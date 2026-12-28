@@ -1,0 +1,16 @@
+You are a senior interaction designer and toy maker. Answer from your own knowledge; read no files and run no commands.
+
+THE THING. A web page with a full-screen 2D physics sandbox made of tiny pixels: about 25 materials (water, sand, gravel, lava, oil, ice, wood, steel, jelly and so on), each moving by its own physics, 60 frames a second in the browser. People arrive from searches such as "falling sand game" and "physics sandbox", more than half on phones, with about ten seconds of patience. They have never seen it. The materials pour out of an invisible hose at the pointer. Actions: pour a loose material, draw a solid one in place, let a solid fall, erase, push matter about, ignite a spark or blast. Every brush has a width, from a few pixels to a quarter of the screen. There are ready-made scenes (water wheels, a sand mill, a particle sorter, a lava cube, twin falls, a blob lagoon). It has a snapshot ability, so undo is possible.
+
+TODAY IT FAILS. It opens on an empty dark box with a dialog over it. On a phone the brush size is a tiny stepped slider inside a popover. The cursor doesn't show how much, how wide or what will come out. Nobody can tell which tool, material and size are active. On touch the finger covers the point where matter comes out.
+
+DESIGN PROBLEMS, in order of weight:
+A. The cursor. Before the press it must show what will come out, how much, how wide and what the action will be, at true size in the world, readable over any material, light or dark. On touch there is no hover and the finger hides the point.
+B. Changing brush size with a thumb while looking at the world, without a slider. Also with mouse wheel, keys and pen.
+C. Making tool, material and size obvious at a glance, on a 390x844 phone, with targets of at least 44 px, leaving 80 percent of the screen to the toy.
+D. The first five seconds: the world is already doing something beautiful, and the visitor's first touch pours something.
+E. A quiet layer of page (heading, a short description, ways into scenes) that serves search visitors without covering the toy.
+
+RULES. No tooltips, tours, coach marks, hint bubbles or instructions as teaching. No dialogs on arrival. No glass, gradients or emoji. It must cost almost nothing per frame.
+
+HOW TO ANSWER. Several designers get this same brief separately. Ideas most of them would give count as bad. So first list, in one line each, the ten most obvious answers (ring cursor, pinch to resize and so on) and do not use them as your ideas. Then give 10 ideas, at least two for A and three for B, each with: a name saying what it is; exactly what the hand does and what is seen, step by step; how it behaves on touch, mouse and keys; what a stranger will get wrong; what it costs to build in plain JavaScript over an existing canvas. Concrete and buildable, no themes or moods. Finish with facts: what is known to go wrong with touch drawing and sandbox controls, with where you know it from.

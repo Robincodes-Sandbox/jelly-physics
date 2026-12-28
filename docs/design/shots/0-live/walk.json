@@ -1,0 +1,1326 @@
+{
+ "desktop": {
+  "steps": [
+   {
+    "k": 0,
+    "what": "arrive, 3 s",
+    "ms": 6931,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.62  12 fps  frame 92.3 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 1,
+    "what": "press the middle of the picture",
+    "ms": 9589,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.47  19 fps  frame 49.2 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 2,
+    "what": "dismiss what is in the way",
+    "ms": 10368,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.50  27 fps  frame 38.2 ms  substeps 2  vmax 0.00 m/s  settl"
+   },
+   {
+    "k": 3,
+    "what": "press and hold in the picture",
+    "ms": 13750,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 112,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.27  24 fps  frame 44.0 ms  substeps 2  vmax 7.37 m/s  full "
+   },
+   {
+    "k": 4,
+    "what": "mouse wheel up twice",
+    "ms": 14707,
+    "mode": "drop",
+    "material": "water",
+    "brush": "32",
+    "n": 112,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.30  31 fps  frame 25.3 ms  substeps 2  vmax 9.57 m/s  full "
+   },
+   {
+    "k": 5,
+    "what": "find a size control",
+    "ms": 15959,
+    "mode": "drop",
+    "material": "water",
+    "brush": "12",
+    "n": 107,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.28  33 fps  frame 40.2 ms  substeps 2  vmax 9.82 m/s  full "
+   },
+   {
+    "k": 6,
+    "what": "close it",
+    "ms": 16629,
+    "mode": "drop",
+    "material": "water",
+    "brush": "12",
+    "n": 93,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.35  22 fps  frame 11.9 ms  substeps 2  vmax 6.71 m/s  full "
+   },
+   {
+    "k": 7,
+    "what": "open the materials",
+    "ms": 17608,
+    "mode": "drop",
+    "material": "lava",
+    "brush": "12",
+    "n": 84,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.30  47 fps  frame 46.6 ms  substeps 2  vmax 6.77 m/s  full "
+   },
+   {
+    "k": 8,
+    "what": "close with escape",
+    "ms": 18477,
+    "mode": "drop",
+    "material": "lava",
+    "brush": "12",
+    "n": 78,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.36  30 fps  frame 32.4 ms  substeps 2  vmax 5.74 m/s  full "
+   },
+   {
+    "k": 9,
+    "what": "undo with ctrl z",
+    "ms": 19267,
+    "mode": "drop",
+    "material": "lava",
+    "brush": "12",
+    "n": 75,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.36  24 fps  frame 25.0 ms  substeps 2  vmax 5.20 m/s  full "
+   }
+  ],
+  "errors": [],
+  "frames": {
+   "n": 139,
+   "p50": 9.3,
+   "p95": 158.6,
+   "p99": 174.2,
+   "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.34  28 fps  frame 25.1 ms  substeps 2  vmax 9.28 m/s  full sim 0.0 s",
+   "particles": 321
+  },
+  "targets": [
+   {
+    "id": "restart",
+    "t": "restart",
+    "w": 34,
+    "h": 34,
+    "x": 12,
+    "y": 9
+   },
+   {
+    "id": "pause",
+    "t": "pause",
+    "w": 34,
+    "h": 34,
+    "x": 54,
+    "y": 9
+   },
+   {
+    "id": "drop-btn",
+    "t": "quality",
+    "w": 63,
+    "h": 34,
+    "x": 183,
+    "y": 9
+   },
+   {
+    "id": "work-player",
+    "t": "Player",
+    "w": 65,
+    "h": 32,
+    "x": 254,
+    "y": 10
+   },
+   {
+    "id": "work-light",
+    "t": "Light on",
+    "w": 80,
+    "h": 32,
+    "x": 327,
+    "y": 10
+   },
+   {
+    "id": "drop-btn",
+    "t": "backdrop",
+    "w": 71,
+    "h": 34,
+    "x": 423,
+    "y": 9
+   },
+   {
+    "id": "setups-btn",
+    "t": "saved setups",
+    "w": 110,
+    "h": 34,
+    "x": 510,
+    "y": 9
+   },
+   {
+    "id": "setup-save",
+    "t": "save",
+    "w": 53,
+    "h": 34,
+    "x": 619,
+    "y": 9
+   },
+   {
+    "id": "intro-btn",
+    "t": "Guide",
+    "w": 58,
+    "h": 32,
+    "x": 1286,
+    "y": 10
+   },
+   {
+    "id": "help-btn",
+    "t": "controls",
+    "w": 34,
+    "h": 34,
+    "x": 1352,
+    "y": 9
+   },
+   {
+    "id": "info-btn",
+    "t": "info",
+    "w": 34,
+    "h": 34,
+    "x": 1394,
+    "y": 9
+   },
+   {
+    "id": "m-drop",
+    "t": "hose",
+    "w": 37,
+    "h": 48,
+    "x": 21,
+    "y": 65
+   },
+   {
+    "id": "m-draw",
+    "t": "draw fixed",
+    "w": 37,
+    "h": 48,
+    "x": 64,
+    "y": 65
+   },
+   {
+    "id": "m-fall",
+    "t": "draw falling",
+    "w": 37,
+    "h": 48,
+    "x": 108,
+    "y": 65
+   },
+   {
+    "id": "m-vessel",
+    "t": "ring vessel",
+    "w": 37,
+    "h": 48,
+    "x": 151,
+    "y": 65
+   },
+   {
+    "id": "m-blob",
+    "t": "place an entity",
+    "w": 37,
+    "h": 48,
+    "x": 195,
+    "y": 65
+   },
+   {
+    "id": "m-spark",
+    "t": "spark",
+    "w": 37,
+    "h": 48,
+    "x": 238,
+    "y": 65
+   },
+   {
+    "id": "m-erase",
+    "t": "erase",
+    "w": 37,
+    "h": 48,
+    "x": 282,
+    "y": 65
+   },
+   {
+    "id": "size",
+    "t": "size",
+    "w": 248,
+    "h": 24,
+    "x": 21,
+    "y": 121
+   },
+   {
+    "id": "temp-s",
+    "t": "spawn temperature",
+    "w": 146,
+    "h": 24,
+    "x": 73,
+    "y": 157
+   },
+   {
+    "id": "mat-fold",
+    "t": "-",
+    "w": 22,
+    "h": 20,
+    "x": 297,
+    "y": 211
+   },
+   {
+    "id": "",
+    "t": "water",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 238
+   },
+   {
+    "id": "",
+    "t": "sand",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 277
+   },
+   {
+    "id": "",
+    "t": "oil",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 316
+   },
+   {
+    "id": "on",
+    "t": "lava",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 355
+   },
+   {
+    "id": "",
+    "t": "gunpowder",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 394
+   },
+   {
+    "id": "",
+    "t": "nitroglycerin",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 433
+   },
+   {
+    "id": "",
+    "t": "c4",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 472
+   },
+   {
+    "id": "",
+    "t": "thermite",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 511
+   },
+   {
+    "id": "",
+    "t": "gravel",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 550
+   },
+   {
+    "id": "",
+    "t": "soil",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 589
+   },
+   {
+    "id": "",
+    "t": "snow",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 628
+   },
+   {
+    "id": "",
+    "t": "honey",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 667
+   },
+   {
+    "id": "",
+    "t": "tar",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 706
+   },
+   {
+    "id": "",
+    "t": "brine",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 745
+   },
+   {
+    "id": "",
+    "t": "crude",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 784
+   },
+   {
+    "id": "",
+    "t": "ice",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 823
+   },
+   {
+    "id": "",
+    "t": "salt",
+    "w": 296,
+    "h": 36,
+    "x": 22,
+    "y": 862
+   },
+   {
+    "id": "",
+    "t": "solarise.dev",
+    "w": 87,
+    "h": 14,
+    "x": 75,
+    "y": 871
+   }
+  ]
+ },
+ "tablet": {
+  "steps": [
+   {
+    "k": 0,
+    "what": "arrive, 3 s",
+    "ms": 4410,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.47  64 fps  frame 25.4 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 1,
+    "what": "press the middle of the picture",
+    "ms": 6421,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.41  32 fps  frame 53.3 ms  substeps 2  vmax 0.00 m/s  settl"
+   },
+   {
+    "k": 2,
+    "what": "dismiss what is in the way",
+    "ms": 7284,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.42  31 fps  frame 20.8 ms  substeps 2  vmax 0.00 m/s  settl"
+   },
+   {
+    "k": 3,
+    "what": "press and hold in the picture",
+    "ms": 10914,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 224,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.42  29 fps  frame 18.4 ms  substeps 2  vmax 8.79 m/s  full "
+   },
+   {
+    "k": 4,
+    "what": "pinch to make it bigger",
+    "ms": 12061,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 153,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.69  54 fps  frame 8.4 ms  substeps 2  vmax 6.09 m/s  full s"
+   },
+   {
+    "k": 5,
+    "what": "find a size control",
+    "ms": 12891,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 135,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.82  115 fps  frame 8.4 ms  substeps 2  vmax 3.52 m/s  full sim 0.1 s"
+   },
+   {
+    "k": 6,
+    "what": "close it",
+    "ms": 13588,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 129,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.88  115 fps  frame 8.3 ms  substeps 2  vmax 3.04 m/s  full sim 0.3 s"
+   },
+   {
+    "k": 7,
+    "what": "open the materials",
+    "ms": 14236,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 127,
+    "dialog": [
+     "materialsxwater1000 kg/m³ · boils at 100 Csand1600 kg/m³ · heaps at 33°oil830 kg/m³ · floa"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.91  115 fps  frame 8.4 ms  substeps 2  vmax 1.12 m/s  full sim 0.9 s"
+   },
+   {
+    "k": 8,
+    "what": "close with escape",
+    "ms": 14808,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 127,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.94  114 fps  frame 8.3 ms  substeps 2  vmax 1.30 m/s  full sim 1.5 s"
+   },
+   {
+    "k": 9,
+    "what": "undo with ctrl z",
+    "ms": 15380,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 127,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.96  120 fps  frame 8.3 ms  substeps 2  vmax 1.11 m/s  full sim 2.1 s"
+   }
+  ],
+  "errors": [],
+  "frames": {
+   "n": 639,
+   "p50": 8.3,
+   "p95": 9.2,
+   "p99": 9.3,
+   "status": "physics v8  webgpu apple metal-3  sim/real 1.00  120 fps  frame 8.4 ms  substeps 2  vmax 3.90 m/s  full sim 0.0 s",
+   "particles": 235
+  },
+  "targets": [
+   {
+    "id": "restart",
+    "t": "restart",
+    "w": 26,
+    "h": 26,
+    "x": 396,
+    "y": 16
+   },
+   {
+    "id": "pause",
+    "t": "pause",
+    "w": 26,
+    "h": 26,
+    "x": 425,
+    "y": 16
+   },
+   {
+    "id": "drop-btn",
+    "t": "quality",
+    "w": 42,
+    "h": 26,
+    "x": 454,
+    "y": 16
+   },
+   {
+    "id": "work-player",
+    "t": "Player",
+    "w": 62,
+    "h": 30,
+    "x": 952,
+    "y": 728
+   },
+   {
+    "id": "work-light",
+    "t": "Light on",
+    "w": 75,
+    "h": 30,
+    "x": 867,
+    "y": 728
+   },
+   {
+    "id": "drop-btn",
+    "t": "backdrop",
+    "w": 48,
+    "h": 26,
+    "x": 499,
+    "y": 16
+   },
+   {
+    "id": "setups-btn",
+    "t": "saved setups",
+    "w": 48,
+    "h": 34,
+    "x": 551,
+    "y": 12
+   },
+   {
+    "id": "setup-save",
+    "t": "save",
+    "w": 36,
+    "h": 26,
+    "x": 598,
+    "y": 16
+   },
+   {
+    "id": "intro-btn",
+    "t": "Guide",
+    "w": 45,
+    "h": 26,
+    "x": 913,
+    "y": 16
+   },
+   {
+    "id": "help-btn",
+    "t": "controls",
+    "w": 26,
+    "h": 26,
+    "x": 961,
+    "y": 16
+   },
+   {
+    "id": "info-btn",
+    "t": "info",
+    "w": 26,
+    "h": 26,
+    "x": 990,
+    "y": 16
+   },
+   {
+    "id": "",
+    "t": "solarise.dev",
+    "w": 87,
+    "h": 14,
+    "x": 75,
+    "y": 739
+   },
+   {
+    "id": "mob-mat",
+    "t": "materials: water",
+    "w": 58,
+    "h": 44,
+    "x": 7,
+    "y": 5
+   },
+   {
+    "id": "mob-drop",
+    "t": "hose",
+    "w": 31,
+    "h": 44,
+    "x": 71,
+    "y": 6
+   },
+   {
+    "id": "mob-draw",
+    "t": "fixed",
+    "w": 31,
+    "h": 44,
+    "x": 107,
+    "y": 6
+   },
+   {
+    "id": "mob-fall",
+    "t": "fall",
+    "w": 31,
+    "h": 44,
+    "x": 144,
+    "y": 6
+   },
+   {
+    "id": "mob-vessel",
+    "t": "ring",
+    "w": 31,
+    "h": 44,
+    "x": 180,
+    "y": 6
+   },
+   {
+    "id": "mob-blob",
+    "t": "place",
+    "w": 31,
+    "h": 44,
+    "x": 217,
+    "y": 6
+   },
+   {
+    "id": "mob-spark",
+    "t": "spark",
+    "w": 31,
+    "h": 44,
+    "x": 253,
+    "y": 6
+   },
+   {
+    "id": "mob-erase",
+    "t": "erase",
+    "w": 31,
+    "h": 44,
+    "x": 290,
+    "y": 6
+   },
+   {
+    "id": "mob-tune-btn",
+    "t": "size, strength, temperat",
+    "w": 64,
+    "h": 44,
+    "x": 326,
+    "y": 6
+   }
+  ]
+ },
+ "phone": {
+  "steps": [
+   {
+    "k": 0,
+    "what": "arrive, 3 s",
+    "ms": 4722,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.92  120 fps  frame 26.4 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 1,
+    "what": "press the middle of the picture",
+    "ms": 6361,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.96  120 fps  frame 11.6 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 2,
+    "what": "dismiss what is in the way",
+    "ms": 7121,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.91  120 fps  frame 12.1 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 3,
+    "what": "press and hold in the picture",
+    "ms": 9724,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 313,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.99  120 fps  frame 8.4 ms  substeps 2  vmax 11.66 m/s  full sim 0.0 s"
+   },
+   {
+    "k": 4,
+    "what": "pinch to make it bigger",
+    "ms": 10634,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 248,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 1.00  120 fps  frame 8.3 ms  substeps 2  vmax 4.72 m/s  full sim 0.0 s"
+   },
+   {
+    "what": "find a size control",
+    "failed": "locator.tap: Timeout 2500ms exceeded."
+   },
+   {
+    "what": "close it",
+    "failed": "locator.tap: Timeout 2500ms exceeded."
+   },
+   {
+    "k": 5,
+    "what": "open the materials",
+    "ms": 16237,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 209,
+    "dialog": [
+     "materialsxwater1000 kg/m³ · boils at 100 Csand1600 kg/m³ · heaps at 33°oil830 kg/m³ · floa"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 1.00  120 fps  frame 8.3 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 6,
+    "what": "close with escape",
+    "ms": 16813,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 209,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 1.00  120 fps  frame 8.3 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 7,
+    "what": "undo with ctrl z",
+    "ms": 17368,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 209,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  sim/real 1.00  120 fps  frame 8.3 ms  substeps 2  vmax 0.00 m/s  settled"
+   }
+  ],
+  "errors": [],
+  "frames": {
+   "n": 481,
+   "p50": 8.3,
+   "p95": 24.4,
+   "p99": 83.3,
+   "status": "physics v8  webgpu apple metal-3  sim/real 0.52  25 fps  frame 44.1 ms  substeps 2  vmax 0.00 m/s  settled",
+   "particles": 209
+  },
+  "targets": [
+   {
+    "id": "restart",
+    "t": "restart",
+    "w": 26,
+    "h": 26,
+    "x": 8,
+    "y": 60
+   },
+   {
+    "id": "pause",
+    "t": "pause",
+    "w": 26,
+    "h": 26,
+    "x": 37,
+    "y": 60
+   },
+   {
+    "id": "drop-btn",
+    "t": "quality",
+    "w": 42,
+    "h": 26,
+    "x": 66,
+    "y": 60
+   },
+   {
+    "id": "work-player",
+    "t": "Player",
+    "w": 62,
+    "h": 30,
+    "x": 318,
+    "y": 804
+   },
+   {
+    "id": "work-light",
+    "t": "Light on",
+    "w": 75,
+    "h": 30,
+    "x": 233,
+    "y": 804
+   },
+   {
+    "id": "drop-btn",
+    "t": "backdrop",
+    "w": 48,
+    "h": 26,
+    "x": 111,
+    "y": 60
+   },
+   {
+    "id": "setups-btn",
+    "t": "saved setups",
+    "w": 48,
+    "h": 34,
+    "x": 163,
+    "y": 56
+   },
+   {
+    "id": "setup-save",
+    "t": "save",
+    "w": 36,
+    "h": 26,
+    "x": 210,
+    "y": 60
+   },
+   {
+    "id": "intro-btn",
+    "t": "Guide",
+    "w": 45,
+    "h": 26,
+    "x": 279,
+    "y": 60
+   },
+   {
+    "id": "help-btn",
+    "t": "controls",
+    "w": 26,
+    "h": 26,
+    "x": 327,
+    "y": 60
+   },
+   {
+    "id": "info-btn",
+    "t": "info",
+    "w": 26,
+    "h": 26,
+    "x": 356,
+    "y": 60
+   },
+   {
+    "id": "",
+    "t": "solarise.dev",
+    "w": 87,
+    "h": 14,
+    "x": 75,
+    "y": 815
+   },
+   {
+    "id": "mob-mat",
+    "t": "materials: water",
+    "w": 48,
+    "h": 44,
+    "x": 7,
+    "y": 5
+   },
+   {
+    "id": "mob-drop",
+    "t": "hose",
+    "w": 36,
+    "h": 44,
+    "x": 59,
+    "y": 6
+   },
+   {
+    "id": "mob-draw",
+    "t": "fixed",
+    "w": 36,
+    "h": 44,
+    "x": 98,
+    "y": 6
+   },
+   {
+    "id": "mob-fall",
+    "t": "fall",
+    "w": 36,
+    "h": 44,
+    "x": 136,
+    "y": 6
+   },
+   {
+    "id": "mob-vessel",
+    "t": "ring",
+    "w": 36,
+    "h": 44,
+    "x": 175,
+    "y": 6
+   },
+   {
+    "id": "mob-blob",
+    "t": "place",
+    "w": 36,
+    "h": 44,
+    "x": 214,
+    "y": 6
+   },
+   {
+    "id": "mob-spark",
+    "t": "spark",
+    "w": 36,
+    "h": 44,
+    "x": 253,
+    "y": 6
+   },
+   {
+    "id": "mob-erase",
+    "t": "erase",
+    "w": 36,
+    "h": 44,
+    "x": 291,
+    "y": 6
+   },
+   {
+    "id": "mob-tune-btn",
+    "t": "size, strength, temperat",
+    "w": 52,
+    "h": 44,
+    "x": 330,
+    "y": 6
+   }
+  ]
+ },
+ "landscape": {
+  "steps": [
+   {
+    "k": 0,
+    "what": "arrive, 3 s",
+    "ms": 4621,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  sim/real 0.38  43 fps  frame 43.4 ms  substeps 2  vmax 0.00 m/s  settled"
+   },
+   {
+    "k": 1,
+    "what": "press the middle of the picture",
+    "ms": 7094,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [
+     "Choose a scenexWorkshopCross the bridge above the lava.Load thisSand millFeed sand into th"
+    ],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.45  63 fps  frame 49.0 ms  substeps 2  vmax 0.00 m/s  settl"
+   },
+   {
+    "k": 2,
+    "what": "dismiss what is in the way",
+    "ms": 8459,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 0,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.44  28 fps  frame 43.8 ms  substeps 2  vmax 0.00 m/s  settl"
+   },
+   {
+    "k": 3,
+    "what": "press and hold in the picture",
+    "ms": 12618,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 168,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.35  22 fps  frame 75.2 ms  substeps 2  vmax 7.58 m/s  full "
+   },
+   {
+    "k": 4,
+    "what": "pinch to make it bigger",
+    "ms": 13914,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 131,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.43  48 fps  frame 15.3 ms  substeps 2  vmax 6.94 m/s  full "
+   },
+   {
+    "k": 5,
+    "what": "find a size control",
+    "ms": 15408,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 122,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.40  38 fps  frame 34.1 ms  substeps 2  vmax 6.31 m/s  full "
+   },
+   {
+    "k": 6,
+    "what": "close it",
+    "ms": 16799,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 115,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.31  30 fps  frame 43.0 ms  substeps 2  vmax 4.94 m/s  full "
+   },
+   {
+    "k": 7,
+    "what": "open the materials",
+    "ms": 17950,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 112,
+    "dialog": [
+     "materialsxwater1000 kg/m³ · boils at 100 Csand1600 kg/m³ · heaps at 33°oil830 kg/m³ · floa"
+    ],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.31  34 fps  frame 28.7 ms  substeps 2  vmax 4.25 m/s  full "
+   },
+   {
+    "k": 8,
+    "what": "close with escape",
+    "ms": 18965,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 108,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.29  22 fps  frame 37.5 ms  substeps 2  vmax 3.50 m/s  full "
+   },
+   {
+    "k": 9,
+    "what": "undo with ctrl z",
+    "ms": 19819,
+    "mode": "drop",
+    "material": "water",
+    "brush": "8",
+    "n": 103,
+    "dialog": [],
+    "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.32  22 fps  frame 33.8 ms  substeps 2  vmax 3.35 m/s  full "
+   }
+  ],
+  "errors": [],
+  "frames": {
+   "n": 346,
+   "p50": 8.5,
+   "p95": 74.8,
+   "p99": 107.7,
+   "status": "physics v8  webgpu apple metal-3  behind real time, one tick a frame  sim/real 0.73  83 fps  frame 8.3 ms  substeps 2  vmax 7.98 m/s  full sim 0.0 s",
+   "particles": 348
+  },
+  "targets": [
+   {
+    "id": "restart",
+    "t": "restart",
+    "w": 26,
+    "h": 26,
+    "x": 396,
+    "y": 16
+   },
+   {
+    "id": "pause",
+    "t": "pause",
+    "w": 26,
+    "h": 26,
+    "x": 425,
+    "y": 16
+   },
+   {
+    "id": "drop-btn",
+    "t": "quality",
+    "w": 42,
+    "h": 26,
+    "x": 454,
+    "y": 16
+   },
+   {
+    "id": "work-player",
+    "t": "Player",
+    "w": 62,
+    "h": 30,
+    "x": 772,
+    "y": 350
+   },
+   {
+    "id": "work-light",
+    "t": "Light on",
+    "w": 75,
+    "h": 30,
+    "x": 687,
+    "y": 350
+   },
+   {
+    "id": "drop-btn",
+    "t": "backdrop",
+    "w": 48,
+    "h": 26,
+    "x": 499,
+    "y": 16
+   },
+   {
+    "id": "setups-btn",
+    "t": "saved setups",
+    "w": 48,
+    "h": 34,
+    "x": 551,
+    "y": 12
+   },
+   {
+    "id": "setup-save",
+    "t": "save",
+    "w": 36,
+    "h": 26,
+    "x": 598,
+    "y": 16
+   },
+   {
+    "id": "intro-btn",
+    "t": "Guide",
+    "w": 45,
+    "h": 26,
+    "x": 733,
+    "y": 16
+   },
+   {
+    "id": "help-btn",
+    "t": "controls",
+    "w": 26,
+    "h": 26,
+    "x": 781,
+    "y": 16
+   },
+   {
+    "id": "info-btn",
+    "t": "info",
+    "w": 26,
+    "h": 26,
+    "x": 810,
+    "y": 16
+   },
+   {
+    "id": "",
+    "t": "solarise.dev",
+    "w": 87,
+    "h": 14,
+    "x": 75,
+    "y": 361
+   },
+   {
+    "id": "mob-mat",
+    "t": "materials: water",
+    "w": 58,
+    "h": 44,
+    "x": 7,
+    "y": 5
+   },
+   {
+    "id": "mob-drop",
+    "t": "hose",
+    "w": 31,
+    "h": 44,
+    "x": 71,
+    "y": 6
+   },
+   {
+    "id": "mob-draw",
+    "t": "fixed",
+    "w": 31,
+    "h": 44,
+    "x": 107,
+    "y": 6
+   },
+   {
+    "id": "mob-fall",
+    "t": "fall",
+    "w": 31,
+    "h": 44,
+    "x": 144,
+    "y": 6
+   },
+   {
+    "id": "mob-vessel",
+    "t": "ring",
+    "w": 31,
+    "h": 44,
+    "x": 180,
+    "y": 6
+   },
+   {
+    "id": "mob-blob",
+    "t": "place",
+    "w": 31,
+    "h": 44,
+    "x": 217,
+    "y": 6
+   },
+   {
+    "id": "mob-spark",
+    "t": "spark",
+    "w": 31,
+    "h": 44,
+    "x": 253,
+    "y": 6
+   },
+   {
+    "id": "mob-erase",
+    "t": "erase",
+    "w": 31,
+    "h": 44,
+    "x": 290,
+    "y": 6
+   },
+   {
+    "id": "mob-tune-btn",
+    "t": "size, strength, temperat",
+    "w": 64,
+    "h": 44,
+    "x": 326,
+    "y": 6
+   }
+  ]
+ }
+}

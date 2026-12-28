@@ -1,0 +1,106 @@
+/* The public page (front.js). Everything of the workbench's is out of sight; the toy, its bar and the page under it. */
+#front,#more{display:none}
+html:has(body.front){height:auto;overflow:auto}
+body.front{
+  --cell:76px;--bar-h:132px;--gap:8px;--ink:#eef0f4;--dim:#aab1bf;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+  height:auto;overflow:visible;font:15px/1.5 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+body.front>:not(#app,#more,#ask,#pause-sign.guard){display:none!important}
+body.front #app>:not(#stage,#front),body.front #stage>:not(#panes),body.front #panes>:not(.pane,#brush-cursor,#notice){display:none!important}
+body.front #app{position:relative;display:block;height:100vh;height:100svh;max-width:none;padding:0;margin:0;overflow:hidden}
+body.front #stage{position:static;display:block}
+body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front.simple.phone.framed:not(.play-controls) #panes{
+  position:absolute;inset:0 0 calc(var(--bar-h) + var(--sab)) 0;width:auto;height:auto;max-height:none;margin:0;padding:0;border:0;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;background:#141518;
+}
+body.front .pane canvas{touch-action:none;cursor:none;outline:0}
+body.front #brush-cursor{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:3;will-change:transform}
+body.front #front{display:block}
+body.front #front [hidden]{display:none!important}
+
+#front button{
+  box-sizing:border-box;min-width:44px;min-height:44px;padding:0;border:0;border-radius:0;box-shadow:none;transform:none;animation:none;
+  background:#20242e;color:var(--ink);font:600 13px/1.2 inherit;font-family:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#front button:hover:not(:disabled){background:#303644}
+#front button:active:not(:disabled){background:#454d5f}
+#front button[aria-pressed=true]:not(#front-pause){background:#fff;color:#0d0f14}
+#front button:disabled{opacity:.4}
+#front :focus-visible,#more :focus-visible{outline:3px solid #ffd23f;outline-offset:-3px}
+
+/* Over the toy. */
+#front h1{position:absolute;left:calc(16px + var(--sal));top:calc(12px + var(--sat));margin:0;font-size:20px;line-height:1.2;font-weight:700;color:#fff;pointer-events:none;text-shadow:0 0 2px #000,0 1px 3px #000,0 0 10px #000a}
+#front h1 span{display:block;font-size:15px;font-weight:500}
+#front-top{position:absolute;right:calc(12px + var(--sar));top:calc(12px + var(--sat));display:flex;gap:var(--gap)}
+#front #front-top button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;background:#0d0f14e0;font-size:15px}
+#front #front-pause{min-width:98px}
+#settle{position:absolute;left:calc(12px + var(--sal));bottom:calc(var(--bar-h) + var(--sab) + 12px);display:flex;outline:2px solid #0d0f14}
+#front #settle button{padding:0 14px;font-size:15px}
+#app-loading{position:absolute;left:0;right:0;top:35%;margin:0;text-align:center;font-size:17px;color:#fff;pointer-events:none}
+
+/* The bar: the shelf in two rows, then size over the actions. */
+#front-bar{
+  position:absolute;left:0;right:0;bottom:0;height:calc(var(--bar-h) + var(--sab));box-sizing:border-box;
+  padding:6px calc(6px + var(--sar)) calc(6px + var(--sab)) calc(6px + var(--sal));background:#0d0f14;
+  display:grid;grid-template:"shelf size" 1fr "shelf acts" 1fr / minmax(0,1fr) 344px;gap:4px 10px;
+}
+#shelf{grid-area:shelf;display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;grid-auto-columns:minmax(var(--cell),max-content);gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+#shelf::-webkit-scrollbar{display:none}
+#front #shelf button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 6px;font-size:12px;font-weight:500;white-space:nowrap;touch-action:pan-x pan-y}
+#shelf canvas,#shelf svg{width:36px;height:30px;image-rendering:pixelated;object-fit:cover}
+#size-wedge{grid-area:size;position:relative;background:#20242e;cursor:ew-resize;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#size-wedge canvas{position:absolute;inset:0;width:100%;height:100%}
+#size-wedge span{position:absolute;left:10px;top:6px;font-size:13px;font-weight:600;pointer-events:none}
+#size-wedge.idle{opacity:.4}
+#acts{grid-area:acts;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#front #acts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#front #acts button svg{width:18px;height:18px;color:inherit}
+
+/* Under the toy. */
+body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 auto;padding:32px calc(20px + var(--sar)) 56px calc(20px + var(--sal));font-size:17px}
+#more h2{font-size:24px;line-height:1.25;margin:40px 0 14px;font-weight:700}
+#more h2:first-child{margin-top:0;scroll-margin-top:20px}
+#more p{max-width:62ch;margin:0 0 14px}
+#more a{color:#8fd8ff}
+#more ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}
+#more li a{display:block;color:var(--ink);text-decoration:none}
+#more li img{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:8px}
+#more li a:hover img{outline:3px solid #fff}
+#more li strong,#more li span{display:block;line-height:1.35}
+#more li span{color:var(--dim);font-size:15px}
+#more dl{margin:0 0 28px;max-width:480px}
+#more dl div{display:flex;gap:16px;padding:6px 0;border-bottom:1px solid #2a2f3b}
+#more dt{flex:1}
+#more dd{margin:0}
+
+/* A phone upright: one row of materials, then the actions with the size under the right thumb. */
+@media (max-width:700px) and (orientation:portrait){
+  body.front{--bar-h:134px;--cell:66px}
+  #front-bar{grid-template:"shelf shelf" 64px "acts size" 1fr / minmax(0,1fr) 126px;gap:4px;padding-left:4px;padding-right:4px}
+  #shelf{grid-template-rows:1fr}
+  #front h1{font-size:17px;left:12px}
+  #front h1 span{font-size:13px}
+  #front #front-top button{padding:0 11px;font-size:14px}
+  #front #front-pause{min-width:88px}
+  #front #acts button{font-size:12px;min-width:0}
+  #more ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* A phone on its side: the materials down the left, size and actions down the right, the toy between. */
+@media (max-height:500px) and (orientation:landscape){
+  body.front{--bar-h:0px;--left:calc(84px + var(--sal));--right:calc(118px + var(--sar))}
+  body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front.simple.phone.framed:not(.play-controls) #panes{inset:0 var(--right) 0 var(--left)}
+  #front-bar{display:contents}
+  #shelf{position:absolute;left:0;top:0;bottom:0;width:var(--left);box-sizing:border-box;padding:4px 4px 4px calc(4px + var(--sal));background:#0d0f14;grid-auto-flow:row;grid-template:none;grid-auto-columns:auto;grid-auto-rows:60px;overflow:hidden auto;overscroll-behavior:contain}
+  #size-wedge{position:absolute;right:calc(4px + var(--sar));top:52px;width:110px;height:76px}
+  #acts{position:absolute;right:calc(4px + var(--sar));top:132px;bottom:4px;width:110px;grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,1fr)}
+  #front #acts button{font-size:12px;min-width:0}
+  #front::after{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--right);background:#0d0f14;z-index:-1}
+  #front #front-top{right:calc(4px + var(--sar));top:4px;gap:0}
+  #front #front-pause{width:110px}
+  #front #front-scenes{position:absolute;right:calc(110px + 16px);top:4px}
+  #front h1{left:calc(var(--left) + 12px);font-size:17px}
+  #front h1 span{font-size:13px}
+  #settle{left:calc(var(--left) + 12px);bottom:8px}
+}
+@media (max-width:1000px) and (min-width:701px){#more ul{grid-template-columns:repeat(3,minmax(0,1fr))}}

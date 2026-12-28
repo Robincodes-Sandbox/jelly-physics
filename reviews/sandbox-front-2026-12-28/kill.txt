@@ -1,0 +1,28 @@
+You are an adversarial reviewer. Your job is to kill the weak ones. Do not be polite and do not balance criticism with praise. Answer from your own knowledge; read no files and run no commands.
+
+THE THING. A web page with a full-screen 2D physics sandbox made of tiny pixels (about 35 materials, each with its own physics). Visitors arrive from searches such as "falling sand game", more than half on phones, with ten seconds of patience, never having seen it. Goal for a stranger: touch anywhere, see it pour in 100 ms, then change material and width without reading anything. No tooltips, tours, hints or dialogs. 80 percent of the first screen stays the toy. Targets at least 44 px. The simulation runs on the GPU, so reading the world back per frame is not possible.
+
+THE IDEAS
+1. Working specimen: the cursor is a level row of real grains of the material exactly as wide as the brush, with a few grains falling a short way and resetting; draw is a still disc of the solid; erase is a dithered hole; push is an outline with ticks in the direction of travel; spark flickers. Black and white edges. On touch it rests where the finger last lifted.
+2. Echo above the finger: matter comes out under the finger, and while a small brush is pressed a second true-width copy of it is shown about 65 px above the finger, with an outer ring round the finger. Large brushes show only their real edge.
+3. Detachable outlet: drag the material swatch into the world to park the outlet, then hold the swatch to run it from there.
+4. Gearbox key: a 90 by 52 px key showing the width as a strip of material. Flick right doubles, left halves, up and down change by one cell, holding repeats, a tap swaps with the last width.
+5. Thumb pad: a key by the thumb showing the brush at true size. Drag anywhere from it and the width grows by ratio with distance, the change shown in the world at the same time; a tap steps up and wraps round.
+6. Pull from the shelf: press a material and pull upward; the distance sets its width as you pick it.
+7. Second finger as a valve: while one finger pours, a second finger landing stops the pour and the spread between them sets the width.
+8. Cut a length: tap the width key, then drag across a gap in the world and that distance becomes the width.
+9. One shelf of all materials with names, sideways scrolling; picking a loose one pours, picking a solid one draws it in place. There is no separate pour or draw switch. Beside it: Erase, Push, Spark, Undo, Clear.
+10. Five drawers by family, each key showing strips of its materials, opening into five material keys above.
+11. The three-row workbench: materials, families, and seven action keys with names, 132 px high.
+12. Water wheels already turning on arrival, sand loaded at a middling width, no ghost hand, no message.
+13. A purpose-made opening machine with two streams and a visible gap where a third is missing, the visitor's stream landing in it.
+14. Clear needs no question: it empties the world at once and Undo brings it back.
+15. A 44 px strip on top with the page heading and a Scenes link; below the toy an ordinary page with a description and pictures of scenes, each a real link.
+
+DO THIS
+A. Kill at least 7 of the 15. For each: the number, the single reason it fails for a stranger on a phone, and what they would do instead of what the designer hopes.
+B. For each you kept: the one thing most likely to go wrong, and the smallest change that prevents it.
+C. For 4, 5, 6 and 7, say which ONE should be the primary way of changing width on a phone and which should also exist, and give the measured test you would run to settle it.
+D. Offer 5 replacements that are not on the list and not obvious, each with what the hand does, what is seen, and what a stranger gets wrong.
+E. Name the most likely reason this whole design fails with someone who has never seen it.
+Be concrete. No more than 1500 words.
