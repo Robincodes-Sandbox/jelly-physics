@@ -16,13 +16,13 @@ const NAMES = {
 // What each does, in a few words, shown when it is picked.
 export const NOTES = {
   sand: 'pours and heaps', water: 'runs and finds its level', blob: 'soft and bouncy, one a tap', lava: '1150 °C, crusts as it cools',
-  wood: 'solid, floats', spark: 'lights gunpowder, C4 and thermite', gunpowder: 'burns along its length, light it with Spark', ice: 'melts into water', oil: 'floats on water',
+  wood: 'solid, floats', spark: 'lights oil, gunpowder and C4', gunpowder: 'burns along its length, light it with Spark', ice: 'melts into water', oil: 'floats on water, burns',
   snow: 'light, melts when warm', honey: 'thick and slow', salt: 'dissolves in water', soil: 'loose earth', gravel: 'coarse, heaps steeply',
   steel: 'solid, thermite melts it', concrete: 'solid', glass: 'grains, melt when very hot', jelly: 'thick, loosens when stirred',
   'orange juice': 'runs like water, leaves a stain', 'baked beans': 'beans in tomato sauce', foam: 'very light, piles up', flour: 'fine powder that clumps',
   'liquid nitrogen': '-196 °C, freezes and boils away', mercury: 'liquid metal, steel floats on it', c4: 'explosive putty, set it off with Spark',
   nitroglycerin: 'explodes when hit or heated', thermite: 'burns hot enough to melt steel, light it with Spark', 'molten glass': '1800 °C and very slow',
-  tar: 'barely moves when cold', brine: 'sinks in fresh water', crude: 'dark and thick, floats on water', oobleck: 'cornflour and water, stiffens when hit',
+  tar: 'barely moves when cold', brine: 'sinks in fresh water', crude: 'dark and thick, floats on water, burns', oobleck: 'cornflour and water, stiffens when hit',
   turf: 'grass and roots, holds together', loam: 'rich earth, soaks slowly', 'packed soil': 'stays where it is put', bromine: 'dark red, three times as heavy as water',
   galinstan: 'galinstan, liquid when cold', 'clerici solution': 'Clerici solution, four times as heavy as water',
 };
