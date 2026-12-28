@@ -94,18 +94,19 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
 @media (max-width:380px) and (orientation:portrait){#front-bar{grid-template-columns:minmax(0,1fr) 108px}}
 /* A phone on its side: the materials down the left, size and actions down the right, the toy between. */
 @media (max-height:500px) and (orientation:landscape){
-  body.front{--bar-h:0px;--left:calc(84px + var(--sal));--right:calc(118px + var(--sar))}
+  body.front{--bar-h:0px;--left:calc(68px + var(--sal));--right:calc(98px + var(--sar))}
   body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front.simple.phone.framed:not(.play-controls) #panes{inset:0 var(--right) 0 var(--left)}
   #front-bar{display:contents}
-  #shelf{position:absolute;left:0;top:0;bottom:0;width:var(--left);box-sizing:border-box;padding:4px 4px 4px calc(4px + var(--sal));background:#0d0f14;grid-auto-flow:row;grid-template:none;grid-auto-columns:auto;grid-auto-rows:60px;overflow:hidden auto;overscroll-behavior:contain}
+  #shelf{position:absolute;left:0;top:0;bottom:0;width:var(--left);box-sizing:border-box;padding:4px 2px 4px calc(2px + var(--sal));background:#0d0f14;grid-auto-flow:row;grid-template:none;grid-auto-columns:auto;grid-auto-rows:60px;overflow:hidden auto;overscroll-behavior:contain}
   #shelf:not(.last){-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),#0003);mask-image:linear-gradient(#000 calc(100% - 44px),#0003)}
-  #size-wedge{position:absolute;right:calc(4px + var(--sar));top:52px;width:110px;height:76px}
-  #acts{position:absolute;right:calc(4px + var(--sar));top:132px;bottom:4px;width:110px;grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,1fr)}
+  #size-wedge{position:absolute;right:calc(2px + var(--sar));top:52px;width:94px;height:76px}
+  #acts{position:absolute;right:calc(2px + var(--sar));top:132px;bottom:4px;width:94px;grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,1fr)}
   #front #acts button{font-size:12px;min-width:0}
   #front::after{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--right);background:#0d0f14;z-index:-1}
-  #front #front-top{right:calc(4px + var(--sar));top:4px;gap:0}
-  #front #front-pause{width:110px}
-  #front #front-scenes{position:absolute;right:calc(110px + 16px);top:4px}
+  #front #front-top{right:calc(2px + var(--sar));top:4px;gap:0}
+  #front #front-pause{width:94px;min-width:0;padding:0 8px}
+  #front #shelf button{padding:0 1px;gap:2px;font-size:11px;line-height:1.1;white-space:normal}
+  #front #front-scenes{position:absolute;right:calc(94px + 12px);top:4px}
   #front h1{left:calc(var(--left) + 12px);font-size:17px}
   #front h1 span{font-size:13px}
   #settle{left:calc(var(--left) + 12px);bottom:8px}
