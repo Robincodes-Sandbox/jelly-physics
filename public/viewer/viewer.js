@@ -1525,7 +1525,7 @@ function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'rest
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
 const BACKDROPS = backdrop.NAMES;
-backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
+backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : (front.ON && front.firstSky(PLAYGROUNDS)) || saved.backdrop);
 const backdropList = $('bkd').querySelector('[role=listbox]');
 for (const name of BACKDROPS) {
   const option = document.createElement('button');

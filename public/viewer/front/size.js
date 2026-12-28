@@ -45,7 +45,9 @@ export function wedge(el, held) {
     const columns = (to) => { g.beginPath(); for (let a = EDGE; a < to; a += 4) { const t = Math.max(3, Math.round((a + 4 - EDGE) / long * tall * rise)); g.rect(a, base - t, Math.min(4, to - a), t); } };
     columns(w - EDGE); g.fillStyle = '#3a4150'; g.fill();
     columns(x); g.fillStyle = '#dfe2e8'; g.fill();
-    if (!PAD) { g.fillStyle = '#000'; g.fillRect(x - 4, 3, 8, h - 6); g.fillStyle = '#fff'; g.fillRect(x - 2, 4, 4, h - 8); }
+    // Shorter where it would cross the word.
+    const top = x < word.offsetLeft + word.offsetWidth + 4 ? word.offsetTop + word.offsetHeight : 3;
+    if (!PAD) { g.fillStyle = '#000'; g.fillRect(x - 4, top, 8, h - 3 - top); g.fillStyle = '#fff'; g.fillRect(x - 2, top + 1, 4, h - 5 - top); }
   };
   const place = (e) => { const r = el.getBoundingClientRect(); set(LEAST * Math.exp(SPAN * Math.max(0, Math.min(1, (e.clientX - r.left - EDGE) / (r.width - 2 * EDGE))))); };
   el.onpointerdown = (e) => {

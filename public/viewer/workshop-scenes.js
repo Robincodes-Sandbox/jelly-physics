@@ -15,7 +15,7 @@ export const scenes = [
   },
   {
     id: '@rotors', name: 'Water wheels', requires: ['machinery'], sky: 'cavern', material: 'water',
-    description: 'Pour between the paddles.',
+    description: 'Pour on a paddle to tip it.',
     build({w,h,box,rotor}) {
       const r = Math.floor(Math.min(46,w*.19,h*.23));
       const y = Math.round(h*.39);
@@ -49,7 +49,7 @@ export const scenes = [
   },
   {
     id: '@chamber', name: 'Lava cube', requires: ['gelatin'], sky: 'city', material: 'water',
-    description: 'Push the cube with water.',
+    description: 'Bury the cube in gravel.',
     build({w,h,box,cube}) {
       box('water',0,0,w,h*.17);
       const size=Math.min(w,h)>=185?2:0;
@@ -59,7 +59,7 @@ export const scenes = [
   },
   {
     id: '@spillway', name: 'Twin falls', sky: 'forest', material: 'water',
-    description: 'Wash sand off the ledge.',
+    description: 'Fill the pool to the brim.',
     build({w,h,box}) {
       for(const left of [0,.76]){
         box('rock',w*left,0,w*(left+.24),h*.54);

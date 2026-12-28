@@ -42,6 +42,8 @@ let mouse = null, fingers = new Map(), pinch = null, pressed = null, shown = 0, 
 let tail = null, noted = 0;
 
 export const size = () => sized.get();
+// The sky of the scene the page opens on, so no other is seen while it loads.
+export const firstSky = (scenes) => (scenes.find((s) => s.id === asked.get('setup')) ?? scenes.find((s) => s.id === FIRST_SCENE))?.sky;
 export const touched = () => tried;
 // The toy scrolled out of view: hold it, nobody is watching.
 export const away = () => far;

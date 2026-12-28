@@ -36,7 +36,8 @@ body.front #front [hidden]{display:none!important}
 #front-top{position:absolute;right:calc(12px + var(--sar));top:calc(12px + var(--sat));display:flex;gap:var(--gap)}
 #front #front-top button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;background:#0d0f14e0;font-size:15px}
 #front #front-pause{min-width:98px}
-#settle{position:absolute;left:calc(12px + var(--sal));bottom:calc(var(--bar-h) + var(--sab) + 12px);display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
+/* At the top: what is poured lands at the bottom. */
+#settle{position:absolute;left:calc(16px + var(--sal));top:calc(94px + var(--sat));display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
 #settle:not(.solid){pointer-events:none}
 #front #settle:not(.solid) button,#settle-note:empty{display:none}
 #settle-note{padding:11px 14px 11px 0;font-size:15px;line-height:22px;color:var(--ink)}
@@ -100,6 +101,7 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
   #front h1{font-size:17px;left:12px}
   #front h1 span{font-size:13px}
   #task{left:12px;top:calc(60px + var(--sat));font-size:15px}
+  #settle{left:12px;top:calc(88px + var(--sat))}
   #front #front-top button{padding:0 11px;font-size:14px}
   #front #front-pause{min-width:88px}
   #front #acts button{font-size:12px;min-width:0}
@@ -126,6 +128,6 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
   #front #shelf-less{display:none}
   #front #shelf-more-of{display:block;position:absolute;left:0;bottom:0;width:var(--left);height:40px;min-height:0;pointer-events:none;background:linear-gradient(#0d0f1400,#0d0f14 80%)}
   #shelf-more-of svg{display:none}
-  #settle{left:calc(var(--left) + 12px);bottom:8px}
+  #settle{left:calc(var(--left) + 12px);top:78px}
 }
 @media (max-width:1000px) and (min-width:701px){#more ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
