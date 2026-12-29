@@ -27,7 +27,7 @@ const read = (ptr, n) => new TextDecoder().decode(new Uint8Array(jp.memory.buffe
 // `fn` over `text` in the inbox: { text } from the outbox, or { error }.
 function call(fn, text, ...args) {
   const b = enc.encode(text);
-  new Uint8Array(jp.memory.buffer, jp.jp_inbox(b.length), b.length).set(b);
+  { const to = jp.jp_inbox(b.length); new Uint8Array(jp.memory.buffer, to, b.length).set(b); }
   // A u32 comes back from the wasm as an i32.
   const n = jp[fn](...args) >>> 0;
   if (n === FAIL) return { error: read(jp.jp_error(), jp.jp_error_len()).replace(/^materials: /, '') };

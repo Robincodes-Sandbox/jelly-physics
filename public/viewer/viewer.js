@@ -547,7 +547,7 @@ async function start(bytes, playground) {
   jp.jp_reset();
   let h;
   if (bytes instanceof ArrayBuffer) {
-    new Uint8Array(jp.memory.buffer, jp.jp_inbox(bytes.byteLength), bytes.byteLength).set(new Uint8Array(bytes));
+    { const to = jp.jp_inbox(bytes.byteLength); new Uint8Array(jp.memory.buffer, to, bytes.byteLength).set(new Uint8Array(bytes)); }
     h = jp.jp_load();
     if (h === 0xffffffff) {
       const msg = new TextDecoder().decode(new Uint8Array(jp.memory.buffer, jp.jp_error(), jp.jp_error_len()).slice());
@@ -575,8 +575,9 @@ async function start(bytes, playground) {
     room[1] = height - strips.offsetHeight;
     strips.remove();
   }
+  // Half the box without WebGPU: there the time follows its size (docs/design/light-version.md).
   const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
-    ? simple.sandboxSize(...room, phone.on ? 48000 : 400 * 220)
+    ? simple.sandboxSize(...room, (phone.on ? 48000 : 400 * 220) / (front.ON && path === 'cpu' ? 2 : 1))
     : null;
   const makeSim = () => (sandboxBox
     ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
@@ -802,7 +803,7 @@ async function start(bytes, playground) {
           const tc = tempKept ?? NaN;
           if (view) view.shape(material, m.x0, m.y0, m.w, m.h, m.mask, 0, 0, tc, tc, false);
           else {
-            new Uint8Array(jp.memory.buffer, jp.jp_inbox(m.mask.length), m.mask.length).set(m.mask);
+            { const to = jp.jp_inbox(m.mask.length); new Uint8Array(jp.memory.buffer, to, m.mask.length).set(m.mask); }
             jp.jp_shape(h, material, m.x0, m.y0, m.w, m.h, 0, 0, tc, tc, 0);
           }
         }
@@ -1812,6 +1813,7 @@ front.setup({
   },
   names: () => Object.fromEntries(JSON.parse(pane.view.materials()).map(({ id, name }) => [id, name])),
   // The CPU engine as Undo and Clear know the GPU's (front/undo.js): its whole state is copied at once.
+  // Room is asked for before the memory is looked at: asking can move it.
   cpu: () => pane && !pane.view && {
     ticks: () => jp.jp_tick(pane.h),
     hold_setup: () => {
@@ -1819,7 +1821,7 @@ front.setup({
       return { take: () => bytes, failed: () => false, free: () => {} };
     },
     load_setup_snapshot: (bytes) => {
-      new Uint8Array(jp.memory.buffer, jp.jp_inbox(bytes.length), bytes.length).set(bytes);
+      { const to = jp.jp_inbox(bytes.length); new Uint8Array(jp.memory.buffer, to, bytes.length).set(bytes); }
       if (jp.jp_restore(pane.h)) draw(); else start();
     },
     return_held_blobs: () => {},

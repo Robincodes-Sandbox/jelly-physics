@@ -360,7 +360,7 @@ function commit(s) {
   let r;
   if (pane.view) r = JSON.parse(pane.view.shape(material, m.x0, m.y0, m.w, m.h, m.mask, pack.c, pe, tc, te, hang));
   else {
-    new Uint8Array(jp.memory.buffer, jp.jp_inbox(m.mask.length), m.mask.length).set(m.mask);
+    { const to = jp.jp_inbox(m.mask.length); new Uint8Array(jp.memory.buffer, to, m.mask.length).set(m.mask); }
     jp.jp_shape(pane.h, material, m.x0, m.y0, m.w, m.h, pack.c, pe, tc, te, hang ? 1 : 0);
     r = { made: 'queued', pixels: m.mask.reduce((a, b) => a + b, 0) };
   }
