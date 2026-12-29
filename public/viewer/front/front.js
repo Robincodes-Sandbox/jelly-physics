@@ -78,7 +78,7 @@ function unlit() {
     if (Math.hypot(dx, dy) > r) continue;
     const id = v.material_at(Math.round(x + dx), Math.round(y + dy)), name = id && names[id];
     if (BURNS.includes(name)) return null;
-    if (name) met.set(name, (met.get(name) ?? 0) + 1);
+    if (name && name !== 'sandbox boundary') met.set(name, (met.get(name) ?? 0) + 1);
   }
   return [...met].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
@@ -282,10 +282,10 @@ function ghost(p, r, z) {
 }
 function grip(e, p) {
   p.at(e);
-  const hold = overHose(e, p), { cx, cy } = api.pointer;
-  if (!hold) jet.put(cx, cy, { aim: inward(cx, p.w), px: nozzle(), material: hand });
+  const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
+  if (!overHose(e, p)) jet.put(x, y, { aim: inward(x, p.w), px: nozzle(), material: hand });
   mouse = { ...spot(e), dx: 1, dy: 0 };
-  const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, at = jet.get();
+  const at = jet.get();
   pressed = { id: e.pointerId, kind: 'hose', at: performance.now(), touch: e.pointerType === 'touch', x: r.left + at.x * z, y: r.top + at.y * z };
   sync();
 }
@@ -392,7 +392,7 @@ export function setup(a) {
   if (!ON) return;
   api = a;
   look = brush($('panes'));
-  jet = hoses($('panes'), () => api.pane()?.view, () => api.metre());
+  jet = hoses($('panes'), () => api.pane()?.view, () => api.metre(), () => api.pane().canvas.width / api.pane().w);
   bar = shelf($('shelf'), pick);
   steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
     if (back) { jet.back(back.hose); scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
@@ -428,7 +428,7 @@ export function setup(a) {
   const want = asked.get('setup');
   if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
-    state: () => ({ action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
+    state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load,
   };
 }

@@ -14,14 +14,14 @@ export const BARS = 5;
 
 const turned = (s) => [Math.sin(s.aim), Math.cos(s.aim)];
 
-// view() the running engine or null, metre() a world pixel's metres.
-export function hose(host, view, metre) {
+// view() the running engine or null, metre() a world pixel's metres, fine() the canvas's pixels to one of the world's.
+export function hose(host, view, metre, fine) {
   const c = document.createElement('canvas');
   c.id = 'hose-mark';
   c.setAttribute('aria-hidden', 'true');
   host.append(c);
   const g = c.getContext('2d');
-  // { x, y in canvas px, aim from straight down, positive to the right, level 0 to 1, px wide, material, on }
+  // { x, y in world px from the top left, aim from straight down, positive to the right, level 0 to 1, px wide, material, on }
   let it = null, was = '';
   const pressure = (s) => {
     const [lo] = view().hose_range(s.px);
@@ -30,7 +30,7 @@ export function hose(host, view, metre) {
   const send = () => {
     const v = view();
     if (!v) return;
-    if (it?.on) v.set_hose(it.x, it.y, it.px, it.material.id, it.aim, pressure(it)); else v.stop_hose();
+    if (it?.on) v.set_hose(it.x * fine(), it.y * fine(), it.px, it.material.id, it.aim, pressure(it)); else v.stop_hose();
   };
   const bars = (level) => 1 + Math.min(BARS - 1, Math.floor(level * BARS));
 
