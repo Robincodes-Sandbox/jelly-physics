@@ -30,6 +30,9 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | The engine file, 960 KB as served with gzip | 646 KB with Brotli | file sizes |
 | No WebGPU, processor slowed 6 times, at rest | middle 41.8 ms a frame, worst 5% 50.1 ms, about 24 a second | the same audit; memory level 2, so rough |
 | The same while pouring | middle 49.7 ms, worst 5% 50.9 ms, about 20 a second; slowest answer to a touch 248 ms | the same audit; targets are 30 a second and 100 ms |
+| **After step 4's first part**, slowed 6 times, phone, at rest / pouring | 60 pictures a second in both (was 25 and 21), middle gap 8 and 9 ms, touch to picture 31 to 47 ms (was 135 to 193) | `tools/front/slow-frames.mjs`, 17:52, memory level 2, load 4 to 5. Its helper threads are not slowed, so the next line is the fairer one |
+| The same with one thread, at rest / pouring | 40 and 39 pictures a second (was 14 and 13), touch to picture 70 to 99 ms (was 182 to 249) | the same. Pouring runs at 0.66 of real speed, the opening at 0.53: slow motion, smoothly |
+| The same with one thread, 1440 by 900 | 42 and 39 pictures a second, touch 56 to 95 ms | the same, 17:55 |
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
 | The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
 | WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
@@ -37,7 +40,7 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Any real phone | *not measured* | |
 
 The 3 second target for a first picture is missed on both, so the first picture can't wait for an engine.
-Without WebGPU, making the picture takes about twice as long as the physics when things are at rest. That is the first thing to make cheaper.
+Without WebGPU, making the picture used to take five times as long as the physics at rest on a slowed phone (31 ms against 6). It now takes about 5 to 8 ms.
 
 ### Box size and steps, from the `steady` lead
 
@@ -136,7 +139,11 @@ A simple CPU hose, if Robin wants it:
    (`early()` in `gpu.js`): *not run yet*. A new script goes on the list in `index.html`; `tools/front/early.mjs` remakes the shelf's pictures.
    Left: "about 3 MB" is wrong without WebGPU, where it is 1.3; the wording is Robin's.
 3. The four scenes and Undo without WebGPU, and the lava note.
-4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Then a box with sides under 120. Time each part.
+4. The frame rate without WebGPU. **First part built 29 December.** The renderer looked up to 7 pixels in all four directions from every
+   pixel; it stops at the first way that settles it (`contiguous.rs`, same picture, 12 million random pixels compared). No picture is
+   made without a new tick, and one copy of the pixels is gone. That passes 30 a second and 100 ms with the processor slowed 6 times, so flat
+   colours are not needed for now. Left: the physics on one thread is too slow for real time while pouring; a box with sides
+   under 120 is the next thing to try, if a real phone shows it.
 5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.

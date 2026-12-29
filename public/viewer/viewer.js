@@ -1303,8 +1303,10 @@ function tool(h) {
 function draw() {
   const p = pane;
   const ptr = jp.jp_render(p.h);
-  const px = new Uint8ClampedArray(jp.memory.buffer, ptr, p.w * p.ht * 4);
-  p.ctx.putImageData(new ImageData(new Uint8ClampedArray(px), p.w, p.ht), 0, 0);
+  // One picture kept and written over; the engine's own memory can't be handed over directly, as it may be shared.
+  if (p.picture?.width !== p.w || p.picture?.height !== p.ht) p.picture = new ImageData(p.w, p.ht);
+  p.picture.data.set(new Uint8Array(jp.memory.buffer, ptr, p.w * p.ht * 4));
+  p.ctx.putImageData(p.picture, 0, 0);
   if (pointer.rect) {
     const [x0, y0, x1, y1] = box();
     p.ctx.strokeStyle = '#e6e7ea';
@@ -1362,7 +1364,8 @@ function frame(now) {
     const why = gpuWhy ? `  (not webgpu: ${gpuWhy})` : '';
     $('status').textContent = `physics v${jp.jp_physics_version()}  cpu wasm${why}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
     const d = performance.now();
-    draw();
+    // No tick, no new picture: a 120 Hz screen asks twice for each one.
+    if (stepped || pointer.rect) draw();
     session.after(null, fps);
     if (METRICS) plot();
     drawMs = 0.9 * drawMs + 0.1 * (performance.now() - d);

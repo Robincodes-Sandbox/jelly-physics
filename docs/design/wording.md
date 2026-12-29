@@ -39,3 +39,5 @@ The eight scene tasks were played and timed on 29 December. A page opened straig
 | The engine doesn't load, a line above the button *new* | Jelly Physics couldn't load. |
 | The graphics chip stopped part way *new* | The game had to restart in a simpler version. What you made is gone. |
 | Lava, without WebGPU *new* | thick, glowing, heaps slowly |
+
+**For Robin: the loading line.** "Loading, about 3 MB" is right with WebGPU only. Without it the page is 1.3 MB. Plain "Loading" would be true for both.
