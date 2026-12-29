@@ -257,7 +257,8 @@ impl Bodies {
                 .sleeping(p.sleeping)
                 .additional_mass_properties(props)
         };
-        let handle = self.world.insert_body(rb);
+        // Contacts are looked for once a tick, a fraction of a pixel ahead; a body at 6 m/s moves 7 px in one.
+        let handle = self.world.insert_body(rb.soft_ccd_prediction(settings.bodies.contact_ahead_px * s));
         if (p.cos, p.sin) != (1.0, 0.0)
             && let Some(rb) = self.world.bodies.get_mut(handle)
         {
