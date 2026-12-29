@@ -33,8 +33,8 @@ Rock that sets from lava piles up in a box that never had sand (a bug fix).
 
 Nothing was lost. The case's total added up particles only, and water that soaks into the island's soil stops being
 particles: it is held in the grains' pores. The water series counted the pores and stayed exact; the total did not,
-and read 454 to 504 px low as the soil drank. The total has missed it since 9929ccb1 (5 November 2026), which taught
-only the water count about pores. No bisect was needed: with the case split by material, water with its pores
+and read 454 to 504 px low as the soil drank. The case last passed before soil on these flats held water; 9929ccb1 (5 November 2026) taught
+only the water count about pores, not the total. No bisect was needed: with the case split by material, water with its pores
 (1.010e5), soil (98,952), honey (9,600) and lava (9,600) are each constant. The count now takes the pores in, with a
 test, and the case passes with a span of 0. No simulation code changed.
 

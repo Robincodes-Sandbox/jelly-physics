@@ -6,7 +6,8 @@
 //! `jp bench materials spent`: the passes before and after a material is erased from water, and after lava placed cold
 //! sets (ADR 0171); non-zero if a pass outlives its matter or misses it.
 //! `jp bench materials ticks [name,...]`: wall ms a tick, recording and the wait for the GPU included, median and 95th
-//! percentile over four seconds after one of settling in: water; water whose sand was erased; water, sand and honey.
+//! percentile over four seconds after one of settling in: water; water whose sand was erased; water with
+//! a twentieth of sand; water, sand and honey.
 
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
@@ -144,8 +145,14 @@ fn spent() -> Result<ExitCode, String> {
     Ok(if good { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
+/// One band of sand in twenty: a pinch of grains in a sandbox of water.
+const FEW: &[&str] = &[
+    "water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "sand", "water", "water", "water", "water", "water",
+    "water", "water", "water", "water",
+];
+
 fn ticks(only: Option<&str>) -> Result<ExitCode, String> {
-    for (name, set, erase) in [("water", &["water"][..], None), ("sand gone", &["water", "sand"][..], Some("sand")), ("all three", &["water", "sand", "honey"][..], None)] {
+    for (name, set, erase) in [("water", &["water"][..], None), ("sand gone", &["water", "sand"][..], Some("sand")), ("few grains", FEW, None), ("all three", &["water", "sand", "honey"][..], None)] {
         if only.is_some_and(|o| !o.split(',').any(|x| x == name)) {
             continue;
         }
