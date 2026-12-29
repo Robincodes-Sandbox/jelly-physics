@@ -128,9 +128,22 @@ impl GpuView {
 
     pub(crate) fn cut_mounts(&mut self, r: PixelRect, keep: &mut Vec<u32>) {
         let s = self.sim.settings.pixel_size_m;
-        let ids: Vec<_> = self.sim.bodies.pins().map(|(id, _)| id).collect();
+        let mut ids: Vec<_> = self.sim.bodies.pins().map(|(id, _)| id).collect();
+        if self.cuts_loose {
+            let b = &self.sim.bodies;
+            let loose: Vec<_> = b.iter().map(|(b, _)| b.id).filter(|id| !ids.contains(id) && !keep.contains(id) && !b.is_puppet(*id)).collect();
+            ids.extend(loose);
+        }
         for id in ids {
             let Some((body, p)) = self.sim.bodies.get(id) else { continue };
+            // The turned mask's bounds: a body the eraser is nowhere near isn't walked cell by cell.
+            let (w, h) = (body.mask.w as f32, body.mask.h as f32);
+            let (x, y) = (p.x_m / s + (w * p.cos).min(0.) + (-h * p.sin).min(0.), p.y_m / s + (w * p.sin).min(0.) + (h * p.cos).min(0.));
+            let (wide, high) = (w * p.cos.abs() + h * p.sin.abs(), w * p.sin.abs() + h * p.cos.abs());
+            if x > r.x1 as f32 || y > r.y1 as f32 || x + wide < r.x0 as f32 || y + high < r.y0 as f32 {
+                keep.push(id);
+                continue;
+            }
             let mut cells = vec![];
             for (k, m) in body.mask.material.iter().enumerate() {
                 if *m == 0 {
@@ -146,8 +159,12 @@ impl GpuView {
             }
             if cells.is_empty() {
                 keep.push(id);
-            } else if let Ok(done) = self.sim.bodies.edit(&self.sim.table, &self.sim.settings, id, &cells) {
-                keep.extend(done.pieces.iter().map(|p| p.0));
+            } else {
+                match self.sim.bodies.edit(&self.sim.table, &self.sim.settings, id, &cells) {
+                    Ok(done) => keep.extend(done.pieces.iter().map(|p| p.0)),
+                    // No room for its pieces: it stays whole.
+                    Err(_) => keep.push(id),
+                }
             }
         }
     }
@@ -255,6 +272,12 @@ impl GpuView {
         self.refresh_stamps();
         self.live.displace_stamp(id);
         Some(id)
+    }
+
+    /// With `on`, the eraser cuts what it crosses out of a loose body, as it does a pinned one, and its pieces fall on
+    /// their own. Without, a loose body goes whole when its centre is erased and is untouched otherwise.
+    pub fn eraser_cuts_bodies(&mut self, on: bool) {
+        self.cuts_loose = on;
     }
 
     /// Loose bodies stay in front of the liquid beside them instead of taking its tint.
