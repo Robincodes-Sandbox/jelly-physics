@@ -366,7 +366,7 @@ export function frame(now) {
   if (!p) { look.show(null); jet.show(null); return; }
   const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, host = $('panes').getBoundingClientRect();
   const hosing = action === 'hose';
-  if (jet.get()?.on && !paused && p.view.fullness() > FULL) { jet.run(false); tell('The hose stopped, the box is full. Clear it or erase some.'); }
+  if (jet.get()?.on && !paused && p.view.fullness() > FULL) { jet.run(false); tell('The hose stopped because the box is nearly full. Clear it or erase some.'); }
   const canvas = { x: r.left - host.left, y: r.top - host.top, z, w: r.width, h: r.height };
   const free = hosing && !pressed && mouse && mouse.pointerType !== 'touch' && !overHose(mouse, p);
   jet.show(canvas, hosing, free ? ghost(p, r, z) : null);
