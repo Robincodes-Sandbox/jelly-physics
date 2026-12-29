@@ -14,6 +14,7 @@ Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and side
 - **Scene tasks**: all eight played and left alone on a phone, three on desktop (`task-done.mjs`). Twin falls starts fuller (pool settles at .45 to .47 alone, brim .54, a pour gets there in 14 s phone, 28 s desktop). Wheels, mill, sorter and lagoon move by themselves, so their tasks now say "more" or name what the person adds.
 - **Slow computer**: two frames over half a second still stop the game, but the public page carries on by itself twice and then asks (`pause.js` `plain`, `tools/front/stall.mjs`).
 - Known and left: slow honey lands about 8 cells short of its dots.
+- **Written, not run or on the page:** local branch `front-opening` (one commit on this one): the opening scene holds still until the first touch, water in hand, one line; honey and lava dots stop where they sag. Merge it here once Ines has done Hose and Draw, then try it on the GPU before the phone newcomer.
 - Still to do: newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
 
 - **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.
