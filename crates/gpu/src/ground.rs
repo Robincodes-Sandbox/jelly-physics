@@ -44,10 +44,20 @@ impl Ground {
         }
         let k = [2 * j * self.w + 2 * i, 2 * j * self.w + 2 * i + 1, (2 * j + 1) * self.w + 2 * i, (2 * j + 1) * self.w + 2 * i + 1];
         let b = k.map(|k| self.body[k]);
+        if b == [0; 4] {
+            return 0;
+        }
         if b.contains(&1) && k.into_iter().filter(|&i| self.at(i) == 1).count() >= 2 {
             return 1;
         }
         if b.iter().filter(|v| **v != 0).count() >= 2 { b.into_iter().max().unwrap_or(0) } else { 0 }
+    }
+
+    /// Whether any of cell (i, j)'s four pixels holds `word`: `cell_at` can only give a body's word where one does.
+    pub(crate) fn touches(&self, i: usize, j: usize, word: u32) -> bool {
+        let k = 2 * j * self.w + 2 * i;
+        let (lo, hi) = (&self.body[k..k + 2], &self.body[k + self.w..k + self.w + 2]);
+        lo[0] == word || lo[1] == word || hi[0] == word || hi[1] == word
     }
 
     /// The mass of the body pixels in cell (i, j), kg: all of them, so that a body's whole mass reaches the columns

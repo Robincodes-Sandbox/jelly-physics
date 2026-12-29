@@ -121,6 +121,17 @@ Three more layouts, 20, 60 and 120 shapes, ten throws of 12 seconds each, on the
   shapes left the box, presumably over the open top; that was not traced shape by shape. Its energy gain figure means
   nothing, since the throw itself arrives in the first step.
 
+## Shapes afloat cost the processor less (fix 6)
+
+A shape in water never sleeps, so every tick each one is drawn into the solver's grid again and the faces that push it
+are found again. That was most of the processor's share of a tick with many shapes afloat. The same work is now done
+with less searching: a row of a turned shape visits only the pixels that can lie in it, a cell with none of the shape's
+pixels is passed over at once, and the faces are gathered in a list instead of a tree and a hash table.
+
+The results are the same to the bit: old and new ran side by side for 360 ticks each of six layouts in water (200 drawn
+shapes, 120 sticks, 120 thin, 60 slabs, 120 tiny, a pile of 60), comparing every entry and every span and checking that
+no pixel of a shape is skipped. Timings before and after wait for memory pressure 1.
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.

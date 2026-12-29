@@ -6,7 +6,6 @@ use super::Live;
 use super::look::{body_word, terrain_at, terrain_word};
 use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
 use jp_materials::BodyDepth;
-use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -92,6 +91,9 @@ pub(super) struct Stamps {
     /// Each slot's entries in the pressure solve (couple.wgsl), first and count, and the entries in all.
     spans: Vec<(u32, u32)>,
     entries: u32,
+    /// `find_entries`' working room, kept from tick to tick.
+    taken: Vec<(u32, usize)>,
+    faces: Vec<(u32, [f32; 2], [f32; 2])>,
     /// The ids by slot, the latest tick whose push `body_forces` has handed over, and the last tick before the slots
     /// last changed: the GPU's own record of pushes the CPU has not yet applied counts only after both.
     ids: Vec<u32>,
@@ -101,7 +103,7 @@ pub(super) struct Stamps {
 
 impl Stamps {
     pub(super) fn new() -> Stamps {
-        Stamps { slots: Vec::new(), locator: None, front: false, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
+        Stamps { slots: Vec::new(), locator: None, front: false, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, taken: Vec::new(), faces: Vec::new(), ids: Vec::new(), applied: 0, floor: 0 }
     }
 
     pub(super) fn ground_changed(&mut self, [x0, y0, x1, y1]: [i32; 4]) {
@@ -312,8 +314,9 @@ impl Live {
             slot.filled = b.w.min(b.h) >= 4 && pixels == b.w * b.h && depth == BodyDepth::Full;
             let per_px = if pixels > 0 && b.mass_kg.is_finite() { b.mass_kg / pixels as f32 } else { 0.0 };
             for y in rect[1]..rect[3] {
-                for x in rect[0]..rect[2] {
-                    let (dx, dy) = ((x as f32 + 0.5) * s_m - b.origin_m[0], (y as f32 + 0.5) * s_m - b.origin_m[1]);
+                let dy = (y as f32 + 0.5) * s_m - b.origin_m[1];
+                for x in row_span(b, s_m, dy, rect[0], rect[2]) {
+                    let dx = (x as f32 + 0.5) * s_m - b.origin_m[0];
                     let (u, v) = ((dx * b.cos + dy * b.sin) / s_m, (-dx * b.sin + dy * b.cos) / s_m);
                     if u < 0.0 || v < 0.0 || u >= b.w as f32 || v >= b.h as f32 {
                         continue;
@@ -386,8 +389,12 @@ impl Live {
         let (nx, ny) = (nx as usize, ny as usize);
         let centre = |i: usize, j: usize| [m.p.ox + (i as f32 + 0.5) * h, m.p.oy + (j as f32 + 0.5) * h];
         let mut entries: Vec<Entry> = Vec::new();
-        let mut taken: HashMap<u32, (u32, usize)> = HashMap::new();
         let st = &mut self.stamps;
+        // Per cell, how many bodies have it so far and the entry of the second; and one body's faces as found.
+        let mut taken = std::mem::take(&mut st.taken);
+        taken.clear();
+        taken.resize(nx * ny, (0, 0));
+        let mut faces = std::mem::take(&mut st.faces);
         st.spans.clear();
         for (k, (b, slot)) in bodies.iter().zip(&st.slots).enumerate() {
             let word = k as u32 + 2;
@@ -399,8 +406,8 @@ impl Live {
             let xs = (x0 - ox).max(0) as usize / 2..((x1 - ox).max(0) as usize).div_ceil(2).min(nx);
             let ys = (y0 - oy).max(0) as usize / 2..((y1 - oy).max(0) as usize).div_ceil(2).min(ny);
             let cells = xs.flat_map(|i| ys.clone().map(move |j| (i, j)));
-            let mut open: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
-            for (i, j) in cells.filter(|&(i, j)| g.cell_at(i, j) == word) {
+            faces.clear();
+            for (i, j) in cells.filter(|&(i, j)| g.touches(i, j, word) && g.cell_at(i, j) == word) {
                 for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
                     let (oi, oj) = (i as i32 + dx, j as i32 + dy);
                     if oi < 0 || oj < 0 || oi as usize >= nx || oj as usize >= ny || g.cell_at(oi as usize, oj as usize) != 0 {
@@ -409,16 +416,19 @@ impl Live {
                     // n from the open cell into the body; r from the active axis to the face between.
                     let (n, c) = ([-dx as f32, -dy as f32], centre(i, j));
                     let r = [c[0] + 0.5 * h * dx as f32 - axis[0], c[1] + 0.5 * h * dy as f32 - axis[1]];
-                    let e = open.entry(oj as u32 * nx as u32 + oi as u32).or_default();
-                    (e[0], e[1], e[2]) = (e[0] + n[0], e[1] + n[1], e[2] + r[0] * n[1] - r[1] * n[0]);
+                    faces.push((oj as u32 * nx as u32 + oi as u32, n, r));
                 }
             }
+            // By cell; a stable sort keeps the order a cell's faces were found in, and so their sum to the last bit.
+            faces.sort_by_key(|f| f.0);
             let first = entries.len();
-            for (cell, j) in open.into_iter().take(BODY_ENTRIES) {
+            for same in faces.chunk_by(|a, b| a.0 == b.0).take(BODY_ENTRIES) {
+                let cell = same[0].0;
+                let j = same.iter().fold([0.0f32; 3], |e, (_, n, r)| [e[0] + n[0], e[1] + n[1], e[2] + r[0] * n[1] - r[1] * n[0]]);
                 if entries.len() >= MAX_ENTRIES {
                     break;
                 }
-                let (turn, shared) = taken.entry(cell).or_default();
+                let (turn, shared) = &mut taken[cell as usize];
                 match *turn {
                     1 => *shared = entries.len(),
                     2 | 3 => entries[*shared].extra[*turn as usize - 2] = entries.len() as u32,
@@ -429,6 +439,7 @@ impl Live {
             }
             st.spans.push((first as u32, (entries.len() - first) as u32));
         }
+        (st.taken, st.faces) = (taken, faces);
         st.entries = entries.len() as u32;
         m.shared_cells = entries.iter().any(|e| e.turn == 1);
         let q = &m.gpu.queue;
@@ -531,6 +542,23 @@ fn bounds(b: &BodyStamp, s: f32) -> [i32; 4] {
         (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
     }
     [(x0 / s).floor() as i32, (y0 / s).floor() as i32, (x1 / s).ceil() as i32 + 1, (y1 / s).ceil() as i32 + 1]
+}
+
+/// The pixels x of the row `dy` above the body's origin that can lie in its frame, within `x0..x1`, with a pixel to
+/// spare either end: a turned body fills little of the box around it. The caller still tests each pixel.
+fn row_span(b: &BodyStamp, s: f32, dy: f32, x0: i32, x1: i32) -> std::ops::Range<i32> {
+    let (mut lo, mut hi) = (f32::NEG_INFINITY, f32::INFINITY);
+    // 0 <= dx * a + c <= size on each axis of the frame.
+    for (a, c, size) in [(b.cos, dy * b.sin, b.w as f32 * s), (-b.sin, dy * b.cos, b.h as f32 * s)] {
+        if a.abs() > 1e-3 {
+            let (p, q) = (-c / a, (size - c) / a);
+            (lo, hi) = (lo.max(p.min(q)), hi.min(p.max(q)));
+        }
+    }
+    let at = |dx: f32| (b.origin_m[0] + dx) / s;
+    let (from, to) = (at(lo).floor() - 2.0, at(hi).ceil() + 2.0);
+    // A cast from f32 saturates, and one that is not a number gives the whole row.
+    if from.is_nan() || to.is_nan() { x0..x1 } else { x0.max(from as i32)..x1.min(to as i32) }
 }
 
 fn look_index(lk: &super::Look, x: i32, y: i32) -> Option<usize> {
