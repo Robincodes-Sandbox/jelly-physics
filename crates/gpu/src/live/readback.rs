@@ -340,16 +340,24 @@ impl Live {
         Ok(self.read_particles_of()?.into_iter().map(|(q, _)| q).collect())
     }
 
+    /// All the matter's mass in pixels of the reference liquid, the water in grains' pores counted (the sum of 1 + d).
+    pub fn read_mass_px(&self) -> Result<f64, String> {
+        Ok(self.read_live()?.iter().map(|p| 1.0 + f64::from(p.d)).sum())
+    }
+
     /// As `read_particles`, with each particle's material id.
     pub fn read_particles_of(&self) -> Result<Vec<([f32; 4], u16)>, String> {
+        Ok(self.read_live()?.iter().map(|p| ([p.x[0], p.x[1], p.v[0], p.v[1]], (p.m & 0xffff) as u16)).collect())
+    }
+
+    fn read_live(&self) -> Result<Vec<Part>, String> {
         let g = &self.matter.gpu;
         let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
         let n = np.first().copied().unwrap_or(0);
         if n == 0 {
             return Ok(vec![]);
         }
-        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
-        Ok(parts.iter().map(|p| ([p.x[0], p.x[1], p.v[0], p.v[1]], (p.m & 0xffff) as u16)).collect())
+        Ok(bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?))
     }
 
     /// Per particle in `read_particles_of`'s order, its heat state (ADR 0043): enthalpy J/kg from 20 C and the mass

@@ -144,6 +144,19 @@ hard splash. Test: `undo_into_fast_matter_steps_finely_from_the_first_tick` in `
 On the engine (`crates/harness/tests/gpu_edges.rs`): a full particle store takes no more and keeps what it has, and
 Clear in mid flight leaves nothing.
 
+Where splashed water goes, 6,000 particles thrown at the floor and followed to rest, every loss put to a cause:
+
+| thrown at | left | off a side, over the wall | off the bottom, outside the wall | in the box | bad numbers | store full | spread out of the plane |
+|---|---|---|---|---|---|---|---|
+| 4 m/s | 5,978 | 14 | 8 | 0 | 0 | 0 | 0 |
+| 30 m/s | 5,045 | 953 | 2 | 0 | 0 | 0 | 0 |
+
+So water leaves only by flying over the 224 pixel walls. None vanishes inside, and the speed limit and the merge of
+particles take none. The box has no lid, so this is as built.
+
+Left alone for 106 seconds, water, sand and the two side by side keep their mass to a hundredth of a pixel in 21,840 and
+come to rest. Beside sand the count of water particles drops (16,747 to 16,253) while the mass doesn't: the sand drinks it.
+
 In the browser (`tools/edge-trial.mjs`, on the page itself, water alone and sand alone): four window sizes in a row
 while matter flies, a hidden tab for 3 s, the processor slowed 6 times, four pours each undone at once, Clear and its
 Undo, 5 s alone. Time ran at full rate after each one (1.00 to 1.02 s a second), no errors, and settled matter kept its
@@ -162,6 +175,13 @@ and out of the walls, and it settled at the same speeds.
 starting offsets. None of 336 got its centre into a wall, the floor or a corner, and none of 84 passed a one pixel line at
 rest. Head on, 16 of 84 passed through each other (57 before fix 1): the look-ahead covered 14 m/s, not the limit. At 21 px
 none do (fix 8, ADR 0170), and the pile bench is otherwise unchanged.
+
+## No more bodies than can be drawn (fix 9, #519)
+
+The graphics side takes 256 bodies. Placing and drawing stop there, but a body splitting and ground cut loose did not
+ask, so the pieces past 256 moved unseen and matter went through them. Both now ask first. A body whose pieces have no
+room stays whole, wear that leaves one piece still works, and ground with no room stays up until a later cut beside it.
+Tests in `crates/bodies/src/edit_tests.rs` and `crates/sim/tests/hold.rs`. Seen only in a box with 256 shapes in it.
 
 ## Fewer friction sweeps, tried for the phone figures
 
@@ -182,3 +202,11 @@ One run each says nothing about spread, and these scenes are small. Taller heaps
 - Case suite before and after both fixes: no expectation newly fails except `flats/block-in-air-look`'s, which pass
   and fail from run to run on the same build (#517).
 - `flats/mixed-pours` was a wrong count, see above (#516).
+
+## A drawing case that passes and fails at random (#517)
+
+`flats/block-in-air-look` counts lines hanging from a block in the picture. On one build it reads 1 to 9 of 60 columns from
+run to run. The matter is the same, so the fault is in the picture and not in the physics. A late readback is ruled out.
+The likely cause, not proven: which grain gives a pixel its tag is decided by its place in the store, and the sort on the
+graphics chip doesn't promise the same order twice. It needs several flats, which the page never uses, so it stays open and
+unfixed. Read that case's failure as this one before suspecting a change.
