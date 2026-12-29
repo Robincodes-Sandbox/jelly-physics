@@ -58,7 +58,7 @@ try {
   });
   const record = async (ms, every = 100) => { const s = [], end = Date.now() + ms; while (Date.now() < end) { s.push(await page.evaluate(() => trialRead())); await wait(every); } return s; };
   const brief = (h) => h && { aim: Math.round(h.aim * 180 / Math.PI), level: +h.level.toFixed(2), bars: h.bars, on: h.on, px: h.px, of: h.material };
-  const full = kind === 'side' ? 110 : 170;
+  const full = 170;
   const LEVELS = { low: 30, middle: 0.55 * full, high: full + 20 };
 
   for (const part of parts.split(',')) {
