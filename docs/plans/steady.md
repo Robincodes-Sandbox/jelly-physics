@@ -43,6 +43,35 @@ keeps one grain's pore water instead of the four's together. `flats/cross-sink-m
 Only `?flats=3` has a crossing, so the default sandbox can't meet it. `flats/cross-hose-wall` loses spray over the box's
 top, as its own notes say.
 
+## Contacts through a body's internal faces: tried and dropped (fix 3)
+
+A body's contact shape is rectangles cut along its pixel rows. Once two bodies overlap by more than half a pixel, the
+shortest way out of a one pixel slab is into the next slab of the same body, so the solver can hold an overlap instead
+of undoing it. Dropping those contacts was tried with three ways of cutting the shape, 8 throws each, dry:
+
+| 120 shapes | pixels inside another body, sum | at rest |
+|---|---|---|
+| sticks, now | 522 | 7/8 by 6.9 s |
+| sticks, thick overlapping pieces, one owner a spot | 206 | 2/8 |
+| sticks, thick overlapping pieces, no owner | 197 | 6/8 by 10.1 s |
+| sticks, today's rectangles, internal contacts dropped | 353 | 7/8 by 7.5 s |
+| drawn shapes, now | 138 | 8/8 by 4.0 s |
+| drawn shapes, today's rectangles, internal contacts dropped | 20 | 8/8 by 6.5 s |
+| notched boxes, now | 592 | 8/8 by 2.8 s |
+| notched boxes, today's rectangles, internal contacts dropped | 493 | 3/8 |
+
+The thick pieces are most of what kept sticks awake: with the contacts left alone they still rest in only 4 of 8.
+Today's rectangles with the contacts dropped are the best form, but notched boxes then stop coming to rest. It also
+costs 5 % more instructions for sticks, 31 % for drawn shapes and 56 % for square boxes (pile). Not kept: a body that
+never settles is worse than a small overlap.
+
+## Bodies lost from big piles: they go over the wall
+
+The rigid bench stacks its rows far above the box: at 240 shapes the highest starts at 692 to 1,266 px, over a box
+224 px tall. Traced over 8 throws, 16 sticks and 1 drawn shape left the box above the wall's top and 16 and 1 were
+lost; of the mixed boxes 11 went over and 10 were lost. None left through a wall. Losing them is right: what leaves
+the box falls out of the world.
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
