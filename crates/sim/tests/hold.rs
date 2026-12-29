@@ -223,3 +223,22 @@ fn a_search_past_its_limit_leaves_the_ground_where_it_is() {
     assert_eq!(d.pixels, 0);
     assert!(d.undecided > 0);
 }
+
+/// With as many bodies as the world holds, a piece cut off stays as ground, none of it lost, and falls at a later cut.
+#[test]
+fn a_piece_cut_off_with_no_room_for_a_body_stays() {
+    let mut sim = sim();
+    cantilever(&mut sim);
+    let steel = sim.table.id("steel").unwrap().0;
+    let plate = jp_bodies::Mask { w: 2, h: 2, material: vec![steel; 4], seed: vec![0; 4], units: None };
+    for k in 0..jp_bodies::BODIES_MAX {
+        sim.bodies.add(&sim.table, &sim.settings, plate.clone(), 2.0 + k as f32, 1.0, jp_bodies::Launch::default()).unwrap();
+    }
+    let before = ground(&sim).values().sum::<u32>();
+    let d = cut(&mut sim, r(30, 24, 31, 30));
+    assert_eq!((d.pixels, d.bodies.len(), d.rects.len()), (0, 0, 0));
+    assert_eq!(ground(&sim).values().sum::<u32>(), before - 6);
+    let first = sim.bodies.iter().next().unwrap().0.id;
+    sim.bodies.remove(first);
+    assert_eq!(cut(&mut sim, r(31, 24, 32, 30)).bodies.len(), 1);
+}

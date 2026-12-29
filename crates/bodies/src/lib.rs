@@ -34,7 +34,7 @@ mod vehicle;
 
 pub use damage::Damage;
 pub use drawn::{largest_piece, mask_centre};
-pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use edit::{BODIES_MAX, BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use gauge::Contacts;
 pub use hit::Hit;
 pub use loose::LAYER_PX;

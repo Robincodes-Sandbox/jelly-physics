@@ -173,3 +173,23 @@ fn malformed_mask_layout_is_rejected_before_an_edit_can_index_it() {
     m.w = 3;
     assert!(m.edited(&[]).is_err());
 }
+
+/// A split past the most a world holds is refused whole: past it a body has no picture and matter goes through it.
+#[test]
+fn a_split_with_no_room_leaves_the_body_whole() {
+    let (t, s) = (Table::builtin().unwrap(), Settings::builtin().unwrap());
+    let mut bodies = Bodies::default();
+    for k in 0..crate::BODIES_MAX {
+        bodies.add(&t, &s, mask(7, 3), k as f32, 1.0, crate::Launch::default()).unwrap();
+    }
+    let id = bodies.iter().next().unwrap().0.id;
+    let whole = bodies.get(id).unwrap().0.mask.clone();
+    assert!(bodies.edit(&t, &s, id, &[3, 10, 17]).is_err());
+    assert_eq!((bodies.len(), &bodies.get(id).unwrap().0.mask), (crate::BODIES_MAX, &whole));
+    // Worn at an edge it is still one piece, so there is room.
+    assert_eq!(bodies.edit(&t, &s, id, &[0]).unwrap().pieces.len(), 1);
+    let other = bodies.iter().map(|(b, _)| b.id).find(|b| *b != id).unwrap();
+    bodies.take(other).unwrap();
+    assert_eq!(bodies.edit(&t, &s, id, &[3, 10, 17]).unwrap().pieces.len(), 2);
+    assert_eq!(bodies.len(), crate::BODIES_MAX);
+}

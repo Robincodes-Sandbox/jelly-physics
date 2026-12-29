@@ -39,6 +39,8 @@ mod tank;
 mod vessels;
 mod workshop;
 
+const _: () = assert!(jp_bodies::BODIES_MAX == jp_gpu::MAX_BODIES);
+
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = console, js_name = error)]

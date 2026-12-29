@@ -146,8 +146,12 @@ impl GpuView {
             }
             if cells.is_empty() {
                 keep.push(id);
-            } else if let Ok(done) = self.sim.bodies.edit(&self.sim.table, &self.sim.settings, id, &cells) {
-                keep.extend(done.pieces.iter().map(|p| p.0));
+            } else {
+                match self.sim.bodies.edit(&self.sim.table, &self.sim.settings, id, &cells) {
+                    Ok(done) => keep.extend(done.pieces.iter().map(|p| p.0)),
+                    // No room for its pieces: it stays whole.
+                    Err(_) => keep.push(id),
+                }
             }
         }
     }

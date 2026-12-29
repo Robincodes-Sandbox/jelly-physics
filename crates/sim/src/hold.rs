@@ -216,6 +216,7 @@ impl Sim {
             g.seen[k] = 0;
         }
         let mut pieces = 0u32;
+        let mut stays: Vec<usize> = Vec::new();
         let mut loose_px: Vec<(i32, i32, Pixel)> = Vec::new();
         for &start in falling {
             if g.seen[start] != 0 {
@@ -245,15 +246,23 @@ impl Sim {
             }
             let px: Vec<(i32, i32, Pixel)> = piece.iter().map(|&k| g.xy(k)).map(|(x, y)| (x, y, self.world.pixel(x, y))).collect();
             let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+            let mut ground_kg = 0.0;
             for &(x, y, p) in &px {
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
                 let row_kg = self.table.get(p.material).map_or(0.0, |m| f64::from(m.density_kg_m3) * s3);
-                out.ground_kg += self.hung.get(x, y).map_or(row_kg, |h| f64::from(h.n) * row_kg);
+                ground_kg += self.hung.get(x, y).map_or(row_kg, |h| f64::from(h.n) * row_kg);
             }
+            let has_debris = |sim: &Sim, p: &Pixel| sim.table.get(p.material).and_then(|m| m.debris.as_deref()).and_then(|d| sim.table.id(d)).is_some();
+            let crumbles = loosens || (px.len() < body_min && px.iter().all(|(_, _, p)| has_debris(self, p)));
+            if !crumbles && self.bodies.len() >= jp_bodies::BODIES_MAX {
+                // No room for another body: the piece stays ground, whole, until a later cut beside it.
+                stays.extend(piece);
+                continue;
+            }
+            out.ground_kg += ground_kg;
             out.pixels += px.len() as u32;
             out.rects.push(PixelRect { x0, y0, x1, y1 });
-            let has_debris = |sim: &Sim, p: &Pixel| sim.table.get(p.material).and_then(|m| m.debris.as_deref()).and_then(|d| sim.table.id(d)).is_some();
-            if loosens || (px.len() < body_min && px.iter().all(|(_, _, p)| has_debris(self, p))) {
+            if crumbles {
                 loose_px.extend(px);
                 continue;
             }
@@ -289,7 +298,8 @@ impl Sim {
             let Some(debris) = self.table.get(p.material).and_then(|m| m.debris.as_deref()).and_then(|d| self.table.id(d)) else { continue };
             out.loose.push(Loose { x_m: (x as f32 + 0.5) * s, y_m: (y as f32 + 0.5) * s, material: debris, from: p.material, dilation: 0.0, temp_c: None });
         }
-        for &k in falling {
+        stays.sort_unstable();
+        for &k in falling.iter().filter(|k| stays.binary_search(k).is_err()) {
             let (x, y) = g.xy(k);
             self.world.set_pixel(x, y, Pixel::default());
         }
