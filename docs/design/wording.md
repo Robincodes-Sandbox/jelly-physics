@@ -7,6 +7,7 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Heading | Jelly Physics, Falling sand game |
 | Loading | Loading, about 3 MB |
 | Top right | Scenes, Pause |
+| The opening scene, until something is put in it *new* | Press and hold to pour water over the paddles. |
 | Actions | Pour *new*, Hose *new*, Draw *new*, Erase, Push, Spark, Undo, Clear |
 | Slider | Size |
 | Hose in hand, before it is placed *new* | Water hose: press and drag to aim, drag further to spray harder |
@@ -15,6 +16,7 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Draw in hand *new* | Falls, Stays put |
 | Drawn where there is no space *new* | No room there. Draw it in the open. |
 | Spark chosen | lights oil, gunpowder and C4 |
+| Spark on gunpowder standing in water *new* | Wet gunpowder won't light. Pour some in a dry spot. |
 | Spark on something that can't burn *new* | Wood doesn't burn here. Try oil, gunpowder or C4. |
 | The computer is too busy for a moment *new* | Paused. Catching up *(carries on by itself)* |
 | It happens three times in a row *new* | This keeps stopping here. Start again? *(cancel, Start again)*, and behind it: This is running slowly here. Press Play to carry on, or Clear to start again. |
@@ -27,4 +29,12 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Page title | Jelly Physics: a pixel physics sandbox in your browser |
 | Search description | A 2D pixel physics sandbox. Liquids, grains, rock, fire and jelly each move by their own physics. Written in Rust, it runs in your browser. |
 
-Scene tasks may change once all eight have been played and timed.
+The eight scene tasks were played and timed on 29 December. A page opened straight on another scene starts its line the same way, for example "Press and hold to drop gravel on the beams."
+
+## Proposed for the light version, not on the page yet
+
+| Where | Text |
+|---|---|
+| No engine will load *new* | Jelly Physics couldn't load. *(button: Try again)* |
+| The graphics chip stopped part way *new* | The game had to restart in a simpler version. What you made is gone. |
+| Lava, without WebGPU *new* | thick, glowing, heaps slowly |

@@ -9,6 +9,12 @@ Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/stea
 
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
+**Engine edits on this branch, for the `steady` lead.** `steady` (engine speed and stability, its own lead and worktree) was cut from fe0d55af, so it already holds all three. This branch now leaves `crates/` and shaders alone unless the page can't do without a change; any new one gets its own commit and a line here. Slowdowns or instability that newcomers meet become tickets, not fixes.
+- 6d7d08b7: undo snapshots that keep bodies, smoke cleared with Clear, readbacks (`crates/webgpu` snapshot, entities, strike; `crates/gpu` air, live, readback). Page changes are in the same commit.
+- b6dae618: `set_hose`, `stop_hose`, `fullness`, `drawn_body`, `body_pose` (`crates/bodies` drawn.rs, `crates/gpu` pour, edit, tick, `crates/webgpu` lib, workshop). Page changes are in the same commit.
+- d257600c: terrain tag 252 for loose bodies in front of liquid (`crates/gpu` live/bodies.rs, immersion.wgsl, view.wgsl).
+- Since then: none.
+
 Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and sideways (`tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <parts>`). Ticket #513 has the numbers.
 
 - **Bands on a drawn shape in water (#514)** were in the picture only: 0 of 12,624 particles inside, readings matched by tick. `bodies_in_front` (page only, not `?full`) tags loose bodies 252 and `immersion.wgsl` leaves them alone.
@@ -17,6 +23,8 @@ Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and side
 - **Scene tasks**: all eight played and left alone on a phone, three on desktop (`task-done.mjs`). Twin falls starts fuller (pool settles at .45 to .47 alone, brim .54, a pour gets there in 14 s phone, 28 s desktop). Wheels, mill, sorter and lagoon move by themselves, so their tasks now say "more" or name what the person adds.
 - **Slow computer**: two frames over half a second still stop the game, but the public page carries on by itself twice and then asks (`pause.js` `plain`, `tools/front/stall.mjs`).
 - Known and left: slow honey lands about 8 cells short of its dots.
+- **On the page, not yet run on the GPU:** the opening scene runs calm (`calm` in `workshop-scenes.js`: no falling slab, water a little uneven), its motors off by `set_drive` until the first press (`open()` and `begin()` in `front.js`), water in hand, one line; honey and lava dots stop where they sag; wet gunpowder says it won't light. First GPU run: `check.mjs --only=landscape,desktop`, then Ines plays Hose and Draw.
+- **Light version for phones and slow devices**: planned, not built, in `docs/design/light-version.md`. Starts after gate 2.
 - Still to do: newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
 
 - **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.

@@ -9,12 +9,12 @@ export const PLAYGROUNDS = [
   { id: '@landscape', name: 'Landscape', sky: 'coast', material: 'water', description: 'Fill the pond from the hill.' },
 ].filter(p => enabled('presets') && (p.requires || []).every(enabled));
 
-export function layPlayground(id, view, worldW, worldH, wall) {
+export function layPlayground(id, view, worldW, worldH, wall, calm = false) {
   const innerW = worldW - 2 * wall;
   const innerH = worldH - wall;
   const ids = Object.fromEntries(JSON.parse(view.materials()).map(({ id, name }) => [name, id]));
   const scene = scenes.find(p => p.id === id);
-  if (scene) return buildScene(scene, view, ids, innerW, innerH, wall);
+  if (scene) return buildScene(scene, view, ids, innerW, innerH, wall, calm);
   const X = (x) => wall + Math.round(x * innerW);
   const Y = (y) => wall + Math.round(y * innerH);
   const rect = (material, x, y, right, top) => {

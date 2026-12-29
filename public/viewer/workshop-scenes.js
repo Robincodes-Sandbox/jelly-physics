@@ -1,4 +1,5 @@
-// Layouts in play pixels. Put the activity near the middle, clear of the tool palettes.
+// Layouts in play pixels. Put the activity near the middle, clear of the tool palettes. `calm` is the scene a page
+// opens on: nothing hangs in the air, and the water starts a little uneven so it goes on moving.
 export const scenes = [
   {
     id: '@mill', name: 'Sand mill', requires: ['machinery'], sky: 'dunes', material: 'sand',
@@ -16,12 +17,13 @@ export const scenes = [
   {
     id: '@rotors', name: 'Water wheels', requires: ['machinery'], sky: 'cavern', material: 'water',
     description: 'Pour water over the paddles.',
-    build({w,h,box,rotor}) {
+    build({w,h,box,rotor,calm}) {
       const r = Math.floor(Math.min(46,w*.19,h*.23));
       const y = Math.round(h*.39);
       for (const side of [-1,1]) rotor(w/2+side*(r+5),y,r,side*.85);
       box('water',0,0,w,y-r+8);
-      box('water',w*.36,h*.69,w*.64,h*.84);
+      if(calm)box('water',0,y-r+8,w*.4,y-r+15);
+      else box('water',w*.36,h*.69,w*.64,h*.84);
     },
   },
   {
@@ -71,13 +73,13 @@ export const scenes = [
   },
 ];
 
-export function buildScene(scene, view, ids, width, height, wall) {
+export function buildScene(scene, view, ids, width, height, wall, calm = false) {
   const d=wall/4, w=width/d, h=height/d;
   const px=value=>wall+Math.round(value)*d;
   const box=(m,l,b,r,t)=>view.paint(ids[m],px(l),px(b),px(r),px(t));
   const place=id=>{if(id==null)throw Error('No space in '+scene.name);};
   scene.build({
-    w,h,box,
+    w,h,box,calm,
     disc(m,x,y,r){
       for(let j=-r;j<=r;j++){
         const a=Math.floor(Math.sqrt(r*r-j*j));
