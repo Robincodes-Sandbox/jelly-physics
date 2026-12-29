@@ -1,5 +1,11 @@
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
+**Engine edits on this branch, for the `steady` lead.** `steady` (engine speed and stability, its own lead and worktree) was cut from fe0d55af, so it already holds all three. This branch now leaves `crates/` and shaders alone unless the page can't do without a change; any new one gets its own commit and a line here. Slowdowns or instability that newcomers meet become tickets, not fixes.
+- 6d7d08b7: undo snapshots that keep bodies, smoke cleared with Clear, readbacks (`crates/webgpu` snapshot, entities, strike; `crates/gpu` air, live, readback). Page changes are in the same commit.
+- b6dae618: `set_hose`, `stop_hose`, `fullness`, `drawn_body`, `body_pose` (`crates/bodies` drawn.rs, `crates/gpu` pour, edit, tick, `crates/webgpu` lib, workshop). Page changes are in the same commit.
+- d257600c: terrain tag 252 for loose bodies in front of liquid (`crates/gpu` live/bodies.rs, immersion.wgsl, view.wgsl).
+- Since then: none.
+
 Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and sideways (`tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <parts>`). Ticket #513 has the numbers.
 
 - **Bands on a drawn shape in water (#514)** were in the picture only: 0 of 12,624 particles inside, readings matched by tick. `bodies_in_front` (page only, not `?full`) tags loose bodies 252 and `immersion.wgsl` leaves them alone.
