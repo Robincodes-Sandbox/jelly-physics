@@ -38,7 +38,8 @@ function shine(g, w, much) {
 export const called = (name) => say(NAMES[name] ?? name);
 // What a spark can set going, and the answer when it lands on something else.
 export const BURNS = ['oil', 'crude', 'tar', 'gunpowder', 'c4', 'nitroglycerin', 'thermite'];
-export const wontBurn = (name) => `${called(name)} ${name.endsWith('beans') ? 'don\'t' : 'doesn\'t'} burn here. Try oil, gunpowder or C4.`;
+export const WET = 'wet gunpowder';
+export const wontBurn = (name) => name === WET ? 'Wet gunpowder won\'t light. Pour some in a dry spot.' : `${called(name)} ${name.endsWith('beans') ? 'don\'t' : 'doesn\'t'} burn here. Try oil, gunpowder or C4.`;
 
 // A mouse press that moves this far drags the row.
 const DRAG_PX = 6;
@@ -61,17 +62,16 @@ export function shelf(el, pick) {
     cells.set(key, b);
     return b;
   };
-  // A faded edge while there is more past it.
+  // The arrows, while there is more past them.
   const edge = () => {
     const last = el.scrollLeft + el.clientWidth > el.scrollWidth - 8 && el.scrollTop + el.clientHeight > el.scrollHeight - 8;
-    el.classList.toggle('last', last);
     more.hidden = last;
     less.hidden = el.scrollLeft < 8;
   };
   el.addEventListener('scroll', edge, { passive: true });
   const [less, more] = ['less', 'more-of'].map((id) => document.getElementById(`shelf-${id}`));
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const along = (way) => el.scrollBy({ left: way * (el.clientWidth - 90), behavior: calm.matches ? 'auto' : 'smooth' });
+  const along = (way) => el.scrollBy({ [wide() ? 'left' : 'top']: way * ((wide() ? el.clientWidth : el.clientHeight) - 90), behavior: calm.matches ? 'auto' : 'smooth' });
   less.onclick = () => along(-1);
   more.onclick = () => along(1);
   // A mouse has no swipe: the wheel and a drag move the row too. A finger, and a trackpad's sideways swipe, do already.
@@ -123,11 +123,12 @@ export function shelf(el, pick) {
     names: () => [...cells.keys()],
   };
 }
-// Only the shelf moves; scrollIntoView would move the page as well.
+// Only the shelf moves; scrollIntoView would move the page as well. ARROW is what the arrow at the end covers.
+const ARROW = 44;
 function reveal(el, b) {
   const a = el.getBoundingClientRect(), r = b.getBoundingClientRect();
   if (r.left < a.left) el.scrollLeft += r.left - a.left - 24;
-  else if (r.right > a.right) el.scrollLeft += r.right - a.right + 24;
+  else if (r.right > a.right - ARROW) el.scrollLeft += r.right - a.right + ARROW + 24;
   if (r.top < a.top) el.scrollTop += r.top - a.top - 24;
-  else if (r.bottom > a.bottom) el.scrollTop += r.bottom - a.bottom + 24;
+  else if (r.bottom > a.bottom - ARROW && el.scrollHeight > el.clientHeight + 1) el.scrollTop += r.bottom - a.bottom + ARROW + 24;
 }

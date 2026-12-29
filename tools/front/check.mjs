@@ -35,9 +35,12 @@ try {
     await shot('arrive');
     if (!cpu) {
       await page.waitForFunction(() => jpFront.state().shown, null, { timeout: 8000 });
-      const t = () => page.evaluate(() => jpDebug.view().ticks()), d = await t(); await wait(1500);
-      const z = await st(), e = await t(), line = await page.locator('#task').textContent();
-      ok('the opening scene holds still until it is touched', z.waits && e === d && !z.tried && z.undo.steps === 0, [d, e]);
+      // Ticks, the wheels' motors, and how fast its water goes, cells a second (gravity is 262 a second each second): the 95th in 100 and the mean.
+      const look = () => page.evaluate(async () => { const v = jpDebug.view(), m = v.mounts(), s = []; v.sense(); await new Promise((r) => setTimeout(r, 120)); v.sense(); const c = v.copy(); for (let i = 0; i < c.length; i += 5) s.push(Math.hypot(c[i + 2], c[i + 3])); s.sort((a, b) => a - b); return { t: v.ticks(), motors: [...m].filter((_, i) => i % 14 === 6), p95: +s[Math.floor(s.length * 0.95)]?.toFixed(3), mean: +(s.reduce((a, b) => a + b, 0) / s.length).toFixed(3) }; });
+      const d = await look(); await wait(3000);
+      const z = await st(), e = await look(), line = await page.locator('#task').textContent(); await shot('waiting');
+      ok('the opening scene runs, its wheels loose, until it is touched', z.waits && e.t > d.t && e.motors.length === 2 && e.motors.every((q) => q === 0) && !z.tried && z.undo.steps === 0, [d, e]);
+      ok('its water is calm and still moving', e.p95 < 25 && e.mean > 0.1, [d, e]);
       ok('one line says what to do', line === 'Press and hold to pour water over the paddles.', line);
     }
     const view = await page.evaluate(() => { const r = document.querySelector('.pane canvas').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
@@ -50,7 +53,8 @@ try {
     const first = cpu ? null : await page.evaluate(async (n) => { const t = performance.now(); while (jpDebug.view().particles() <= n && performance.now() - t < 2000) await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); }, a.n);
     await wait(700); await shot('pour'); await lift(); await wait(300);
     let b = await st();
-    if (!cpu) ok('the first press pours water and starts the scene', b.n > a.n && b.material === 'water' && !b.waits, [a.n, b.n, `${first} ms`]);
+    const motors = cpu ? [] : await page.evaluate(() => [...jpDebug.view().mounts()].filter((_, i) => i % 14 === 6));
+    if (!cpu) ok('the first press pours water and starts the wheels', b.n > a.n && b.material === 'water' && !b.waits && motors.length === 2 && motors.every((q) => q !== 0), [a.n, b.n, `${first} ms`, motors]);
     // Undo, then clear, then undo.
     if (!cpu) {
       ok('the press left a step to undo', b.undo.steps === 1, b.undo);
@@ -140,6 +144,8 @@ try {
     ok('no label clipped or under 12 px, no sideways page', !seen.clipped.length && !seen.tiny.length && !seen.wide, [seen.clipped, seen.tiny]);
     ok('no gameplay words in sight', !seen.gameplay.length, seen.gameplay);
     await tap('#front-scenes'); await wait(1200); await shot('scenes');
+    const row = await page.evaluate(() => { const li = [...document.querySelectorAll('#more li')], y = li[0].getBoundingClientRect().top; return li.filter((e) => Math.abs(e.getBoundingClientRect().top - y) < 2).map((e) => [e.querySelector('strong').textContent, Math.round(innerHeight - e.querySelector('span').getBoundingClientRect().bottom)]); });
+    ok('the first row of scenes shows its names and lines', row.every((r) => r[1] >= 0), row);
     const off = await st(); await wait(400); const off2 = await st();
     if (!cpu) {
       ok('out of view, the toy is held', off.away && off2.t === off.t, [off.away, off.t, off2.t]);

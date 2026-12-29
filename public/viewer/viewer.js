@@ -1795,7 +1795,7 @@ front.setup({
   blob: (n) => { entityKind.value = 'blob'; blobSize.value = String(n); },
   sky: () => backdrop.current(),
   backdrop: (sky) => pickBackdrop(sky),
-  lay: (id) => { layPlayground(id, pane.view, pane.w, pane.ht, 4 * DENSITY); pane.presentNow(); },
+  lay: (id, calm) => { layPlayground(id, pane.view, pane.w, pane.ht, 4 * DENSITY, calm); pane.presentNow(); },
   materials: () => {
     const h = pane.h;
     const shown = places().filter(Boolean).map(([name]) => ({ name, id: materialId(h, name) })).filter((m) => m.id && offered(h, m.id, !!pane.view));

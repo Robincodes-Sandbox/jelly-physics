@@ -8,10 +8,13 @@ Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
   neither Hose nor Draw.
 - Phone newcomer (Priya) failed. The page faults behind it are fixed -> phone loop *open*, for a new person.
-- Sideways newcomer (Ines) has looked and not yet played -> sideways loop *open*.
+- Sideways newcomer (Ines) made a sand mound with lava on it, undid the lava and cleared it without help, on the page
+  before the opening changed -> making, undoing and clearing met sideways; Hose and Draw *open*.
+- Ines found gunpowder in water did nothing and nothing said why; the page now says it is wet. The tool's note stayed
+  after Clear; it goes now. The Sand mill never says it is done, because it has no end -> first *open* until run.
 - Ines could not tell the opening from a demo, and Tom saw it change by itself. The sand that poured by itself is to go.
-  The scene is to hold still until the first touch, water in hand, under one line: "Press and hold to pour water over the
-  paddles." -> written, *open* until it has run and the next newcomer has judged it.
+  The scene is to run, calm, its wheels loose, until the first press, water in hand, under one line: "Press and hold to
+  pour water over the paddles." -> written, *open* until it has run and the next newcomer has judged it.
 - Hose: reach on a desktop .18, .34 and .98 of the box at low, middle and high; it moves a blob at up to 2.4, 4.7 and
   7.9 m/s; angles come out as aimed; keeps spraying after the finger lifts -> met on desktop, phone and sideways.
 - Draw: a line, an open box, a crossing and a scribble all become bodies that fall, are pushed and float; a speck is
@@ -27,8 +30,8 @@ Evidence
 
 Gate 1's list
 1. A real phone, upright and on its side: *open*. Every phone run so far is a phone-sized browser on the Mac.
-2. The toy's share sideways: now 80 percent, which meets the contract. It is 78 on a phone upright and 72 on the
-   smallest, where Hose and Draw took a row -> under the 80 percent line. Change the contract or the layout.
+2. The toy's share: 80 percent sideways, 78 on a phone upright, 72 on the smallest -> met. The contract's line for an
+   upright phone is 70 percent since 29 December, for Hose and Draw.
 3. #510, old smoke over a new scene: Clear and new scenes now take the smoke. Verify with spark on wood, then Clear: *open*.
 
 Required before PASS
