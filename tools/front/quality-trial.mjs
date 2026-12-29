@@ -1,6 +1,6 @@
 // Full and Light on the public page (front/quality.js): what each kind of visit opens with, that Light still pours and
 // hoses, and that a device too slow for Full gets Light before the opening is shown, then remembers it.
-// node tools/front/quality-trial.mjs <folder> [url]   Uses the graphics chip; stops itself at 110 s.
+// node tools/front/quality-trial.mjs <folder> [url] [slow]   Uses the graphics chip; stops itself at 110 s.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
@@ -29,8 +29,11 @@ async function visit([width, height, touch], query, name, { slow = 0, ctx = null
   await p.close(); if (!ctx && !slow) await c.close();
   return { s, n, errors, c };
 }
+const only = process.argv[4];
 try {
-  let v = await visit(PHONE, '', 'phone-first', { use: true });
+  let v;
+  if (only !== 'slow') {
+  v = await visit(PHONE, '', 'phone-first', { use: true });
   ok('a phone starts Light and pours', v.s.level === 'light' && v.s.gpu && v.n[1] > v.n[0] && !v.errors.length, [v.s, v.n, v.errors]);
   const small = v.s.world[0] * v.s.world[1];
   v = await visit(PHONE, '?quality=full', 'phone-full', { use: true });
@@ -39,6 +42,7 @@ try {
   ok('this desktop stays Full', v.s.level === 'full' && !v.errors.length, [v.s, v.errors]);
   v = await visit(DESK, '?quality=light', 'desktop-light', { use: true });
   ok('?quality=light on a desktop', v.s.level === 'light' && v.n[1] > v.n[0] && !v.s.kept, [v.s, v.n, v.errors]);
+  }
   v = await visit(DESK, '', 'desktop-slow', { slow: 100 });
   ok('a slow desktop opens Light', v.s.level === 'light' && v.s.why.startsWith('opening'), [v.s, v.errors]);
   const w = await visit(DESK, '', 'desktop-again', { ctx: v.c });

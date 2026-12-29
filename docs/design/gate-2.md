@@ -3,8 +3,8 @@
 Draft, 29 December 2026. Lines marked *open* wait for a GPU run.
 
 Decision: HOLD. On the GPU since `steady` was merged, in parts of two minutes at memory pressure 2: pour, hose, block crossing, drawn
-shapes, dots, notes and Size sideways, the early download and the opening stills have passed. Left: `check.mjs` at every size on the last
-edit, smoke after Clear (#510), Full and Light, a new phone newcomer. Speed is not measured since the merge. Not tried: a real phone.
+shapes, dots, notes and Size sideways, the early download and the opening stills have passed. So have `check.mjs` at
+all five sizes (210 of 210), smoke after Clear (#510), and Full and Light. Left: a new phone newcomer. Speed is not measured since the merge. Not tried: a real phone.
 
 Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
@@ -32,13 +32,13 @@ Evidence
 - All eight scene tasks played and left alone on a phone, three on a desktop. Four moved by themselves and were
   reworded -> met on a phone.
 - Two long stalls no longer stop the page for good; the third asks -> met in a forced trial.
-- `check.mjs` without the GPU passes at all five sizes, 84 of 84, last on 18c57cfd's page scripts and engine. With the GPU: *open*, after the last edit.
+- `check.mjs` without the GPU passes at all five sizes, 84 of 84, last on 18c57cfd's page scripts and engine. With the GPU on ed78aef9: 210 of 210, five sizes -> met.
 
 Gate 1's list
 1. A real phone, upright and on its side: *open*. Every phone run so far is a phone-sized browser on the Mac.
 2. The toy's share: 80 percent sideways, 78 on a phone upright, 72 on the smallest -> met. The contract's line for an
    upright phone is 70 percent since 29 December, for Hose and Draw.
-3. #510, old smoke over a new scene: Clear and new scenes now take the smoke. Verify with spark on wood, then Clear: *open*.
+3. #510, old smoke over a new scene: Clear and new scenes now take the smoke. Burning oil's smoke was gone half a second after Clear and after a new scene -> met. (Wood doesn't light, #511.)
 
 Required before PASS
 1. Ines plays; a new phone person plays, and sprays a drawn shape across the screen unaided.

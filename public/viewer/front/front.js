@@ -529,7 +529,7 @@ export function setup(a) {
   if (want && has(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
     path: () => jet.path(),
-    state: () => ({ quality: quality.state(), world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
+    state: () => ({ quality: quality.state(), world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !document.body.classList.contains('settling') && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load, materials: () => items,
   };
 }
