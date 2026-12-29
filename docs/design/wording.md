@@ -6,6 +6,7 @@ Nothing here is published. New since the last list is marked *new*. Material not
 |---|---|
 | Heading | Jelly Physics, Falling sand game |
 | Loading | Loading, about 3 MB |
+| The engine doesn't load *new* | Start again *(button only, over a picture)* |
 | Top right | Scenes, Pause |
 | The opening scene, until something is put in it *new* | Press and hold to pour water over the paddles. |
 | Actions | Pour *new*, Hose *new*, Draw *new*, Erase, Push, Spark, Undo, Clear |
@@ -35,6 +36,6 @@ The eight scene tasks were played and timed on 29 December. A page opened straig
 
 | Where | Text |
 |---|---|
-| No engine will load *new* | Jelly Physics couldn't load. *(button: Try again)* |
+| The engine doesn't load, a line above the button *new* | Jelly Physics couldn't load. |
 | The graphics chip stopped part way *new* | The game had to restart in a simpler version. What you made is gone. |
 | Lava, without WebGPU *new* | thick, glowing, heaps slowly |
