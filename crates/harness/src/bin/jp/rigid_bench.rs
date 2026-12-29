@@ -5,7 +5,8 @@
 //! first second in the solver's view and as pixel centres inside another body at the end, the top speed, when all
 //! slept, and bodies lost or not finite. Dry runs are the rigid solver alone; `--in` drops them into the matter on the
 //! GPU, coupled as the viewer couples them, with substeps and dispatches a tick. `--series` prints each quarter
-//! second. Counts rise and stop when a tick takes `STOP_MS`.
+//! second. `--seeds n` runs n different throws and prints their mean (the worst for ms, overlap depth and speed, the sum for lost,
+//! and how many came to rest): a big pile is chaotic, and one throw says little. Counts rise and stop when a tick takes `STOP_MS`.
 
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::{SANDBOX_W, SceneId, WALL};
@@ -15,7 +16,8 @@ use std::time::Instant;
 
 const S: f32 = 0.015;
 const COUNTS: [i32; 7] = [5, 10, 20, 40, 80, 160, 250];
-const LAYOUTS: [&str; 6] = ["stack", "pile", "mixed", "ratio", "drawn", "sticks"];
+/// `notched` is `pile` with every other row a pixel short: the same boxes to the eye, cut into slabs a pixel thick.
+const LAYOUTS: [&str; 7] = ["stack", "pile", "notched", "mixed", "ratio", "drawn", "sticks"];
 const STOP_MS: f64 = 60.0;
 
 /// A small fixed generator: the same bodies every run.
@@ -80,13 +82,18 @@ fn stick(d: &mut Dice) -> Shape {
     Shape { material: "wood", w: n, h, on }
 }
 
-fn shapes(layout: &str, n: i32) -> Result<Vec<Shape>, String> {
-    let mut d = Dice(515);
+fn shapes(layout: &str, n: i32, seed: u64) -> Result<Vec<Shape>, String> {
+    let mut d = Dice(515 + seed * 7919);
     (0..n)
         .map(|i| {
             Ok(match layout {
                 "stack" => block("rock", 8, 8),
                 "pile" => block("wood", 12, 12),
+                "notched" => {
+                    let mut s = block("wood", 12, 12);
+                    (1..12).step_by(2).for_each(|y| s.on[y * 12 + 11] = false);
+                    s
+                }
                 "mixed" => {
                     let k = 3.0 * (d.unit() * 2.5).exp();
                     block("wood", k as i32, (k * d.between(0.5, 1.5)).max(3.0) as i32)
@@ -102,8 +109,8 @@ fn shapes(layout: &str, n: i32) -> Result<Vec<Shape>, String> {
 }
 
 /// Places the shapes: stacks of ten touching, anything else in rows over the middle of the sandbox, left to fall.
-fn place(sim: &mut Sim, layout: &str, shapes: &[Shape], floor: i32) -> Result<(), String> {
-    let mut d = Dice(99);
+fn place(sim: &mut Sim, layout: &str, shapes: &[Shape], floor: i32, seed: u64) -> Result<(), String> {
+    let mut d = Dice(99 + seed * 7919);
     let (mut x, mut y, mut row) = (WALL + 100, floor + 10, 0);
     for (i, s) in shapes.iter().enumerate() {
         let m = sim.table.id(s.material).ok_or(format!("no {}", s.material))?;
@@ -197,9 +204,23 @@ struct Options<'a> {
     seconds: u32,
     fill: Option<&'a str>,
     series: bool,
+    seeds: u64,
 }
 
-fn measure(layout: &str, n: i32, o: &Options) -> Result<f64, String> {
+/// What one run measured, for the mean over seeds.
+struct Row {
+    p95: f64,
+    worst: f64,
+    gain: f64,
+    body_px: f32,
+    inside: usize,
+    top: f32,
+    rested: Option<f32>,
+    lost: i32,
+    fine: bool,
+}
+
+fn measure(layout: &str, n: i32, o: &Options, seed: u64) -> Result<Row, String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, S)?;
     let mut c = commands_at(&sc, 0);
     let depth = if o.fill == Some("sand") { 50 } else { 90 };
@@ -209,8 +230,8 @@ fn measure(layout: &str, n: i32, o: &Options) -> Result<f64, String> {
     }
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let mut m = if o.fill.is_some() { matter(&sim, sc.view)? } else { None };
-    let list = shapes(layout, n)?;
-    place(&mut sim, layout, &list, WALL + if o.fill.is_some() { depth } else { 0 })?;
+    let list = shapes(layout, n, seed)?;
+    place(&mut sim, layout, &list, WALL + if o.fill.is_some() { depth } else { 0 }, seed)?;
     let rects: usize = sim.bodies.iter().map(|(b, _)| sim.bodies.rects_of(b.id)).sum();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
@@ -245,36 +266,63 @@ fn measure(layout: &str, n: i32, o: &Options) -> Result<f64, String> {
     let ticks = ms.len() as f64;
     ms.sort_by(f64::total_cmp);
     let at = |q: f64| ms[((ms.len() - 1) as f64 * q) as usize];
+    let (inside, lost, share) = (overlap_px(&sim), n - sim.bodies.len() as i32, 100.0 * gain / (e0 - low).max(1e-9));
+    if o.seeds == 1 {
+        println!(
+            "{layout:<7}{n:>4}{rects:>6}{manifolds:>7}{:>8.3}{:>8.3}{:>8.2}{:>9.2}{:>8.2}{:>8.2}{:>7}{:>7.2}{:>8}{:>6}{:>5}{:>6.1}{:>7.0}",
+            at(0.5),
+            at(0.95),
+            at(1.0),
+            share,
+            deep_body / S,
+            deep_ground / S,
+            inside,
+            top,
+            rest.map_or("never".into(), |t| format!("{:.1}", t as f32 * dt)),
+            lost,
+            if ok { "yes" } else { "NO" },
+            f64::from(subs) / ticks,
+            disp / ticks,
+        );
+    }
+    Ok(Row { p95: at(0.95), worst: at(1.0), gain: share, body_px: deep_body / S, inside, top, rested: rest.map(|t| t as f32 * dt), lost, fine: ok })
+}
+
+fn mean(layout: &str, n: i32, rows: &[Row]) {
+    let k = rows.len() as f64;
+    let sum = |f: &dyn Fn(&Row) -> f64| rows.iter().map(f).sum::<f64>();
+    let max = |f: &dyn Fn(&Row) -> f64| rows.iter().map(f).fold(0.0, f64::max);
+    let rested: Vec<f32> = rows.iter().filter_map(|r| r.rested).collect();
     println!(
-        "{layout:<7}{n:>4}{rects:>6}{manifolds:>7}{:>8.3}{:>8.3}{:>8.2}{:>9.2}{:>8.2}{:>8.2}{:>7}{:>7.2}{:>8}{:>6}{:>5}{:>6.1}{:>7.0}",
-        at(0.5),
-        at(0.95),
-        at(1.0),
-        100.0 * gain / (e0 - low).max(1e-9),
-        deep_body / S,
-        deep_ground / S,
-        overlap_px(&sim),
-        top,
-        rest.map_or("never".into(), |t| format!("{:.1}", t as f32 * dt)),
-        n - sim.bodies.len() as i32,
-        if ok { "yes" } else { "NO" },
-        f64::from(subs) / ticks,
-        disp / ticks,
+        "{layout:<8}{n:>4}  p95 {:>6.2} ms  worst {:>6.2}  gain {:>5.2} (most {:>5.2}) %  overlap {:>5.2} px  px in {:>5.0}  top {:>5.1} m/s  at rest {}/{} by {:.1} s  lost {}  {}",
+        sum(&|r| r.p95) / k,
+        max(&|r| r.worst),
+        sum(&|r| r.gain) / k,
+        max(&|r| r.gain),
+        max(&|r| f64::from(r.body_px)),
+        sum(&|r| r.inside as f64) / k,
+        max(&|r| f64::from(r.top)),
+        rested.len(),
+        rows.len(),
+        rested.iter().copied().fold(0.0, f32::max),
+        rows.iter().map(|r| r.lost).sum::<i32>(),
+        if rows.iter().all(|r| r.fine) { "finite" } else { "NOT FINITE" },
     );
-    Ok(at(0.95))
 }
 
 pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
     let at = a.iter().position(|x| x == "--in");
     let fill = at.and_then(|i| a.get(i + 1)).map(String::as_str);
-    let plain: Vec<&String> = a.iter().enumerate().filter(|(i, x)| !x.starts_with("--") && Some(*i) != at.map(|k| k + 1)).map(|(_, x)| x).collect();
+    let many = a.iter().position(|x| x == "--seeds");
+    let seeds = many.and_then(|i| a.get(i + 1)).map_or(Ok(1), |x| x.parse()).map_err(|e| format!("{e}"))?;
+    let plain: Vec<&String> = a.iter().enumerate().filter(|(i, x)| !x.starts_with("--") && Some(*i) != at.map(|k| k + 1) && Some(*i) != many.map(|k| k + 1)).map(|(_, x)| x).collect();
     let layouts: Vec<&str> = plain.first().map_or(LAYOUTS.to_vec(), |l| l.split(',').collect());
     let counts: Vec<i32> = match plain.get(1) {
         Some(c) => c.split(',').map(|x| x.parse().map_err(|e| format!("{e}"))).collect::<Result<_, String>>()?,
         None => COUNTS.to_vec(),
     };
     let seconds = plain.get(2).map_or(Ok(12), |x| x.parse()).map_err(|e| format!("{e}"))?;
-    let o = Options { seconds, fill, series: a.iter().any(|x| x == "--series") };
+    let o = Options { seconds, fill, series: a.iter().any(|x| x == "--series"), seeds };
     println!("in {} for {seconds} s", fill.unwrap_or("air"));
     println!(
         "{:<7}{:>4}{:>6}{:>7}{:>8}{:>8}{:>8}{:>9}{:>8}{:>8}{:>7}{:>7}{:>8}{:>6}{:>5}{:>6}{:>7}",
@@ -282,7 +330,11 @@ pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
     );
     for l in layouts {
         for &n in &counts {
-            if measure(l, n, &o)? > STOP_MS {
+            let rows = (0..o.seeds).map(|k| measure(l, n, &o, k)).collect::<Result<Vec<_>, _>>()?;
+            if o.seeds > 1 {
+                mean(l, n, &rows);
+            }
+            if rows.iter().any(|r| r.p95 > STOP_MS) {
                 println!("{l}: stopped after {n}, a tick over {STOP_MS} ms");
                 break;
             }
