@@ -25,6 +25,8 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Files, no WebGPU | about 1.1 MB, if the single-threaded engine is the one loaded | file sizes |
 | Time to fetch on 1.6 megabits a second | about 15 s and 5 s | worked out from the sizes, not timed |
 | No WebGPU, slow 4G, until a first useful picture | 12.6 s; 1.3 MB and 129 requests; the engine is 940 KB and is only asked for at 6.4 s, after 91 small files | timed in the audit, 29 December, on 7f8a0b1b |
+| The same on the merged build (0cf8d1f8), until the box answers | 13.0 s in each of 3 loads; asked for at 6.4 s after 77 scripts (293 KB), arrives at 12.3 s | `tools/front/load.mjs`, memory level 2 |
+| The engine file, 960 KB as served with gzip | 646 KB with Brotli | file sizes |
 | No WebGPU, processor slowed 6 times, at rest | middle 41.8 ms a frame, worst 5% 50.1 ms, about 24 a second | the same audit; memory level 2, so rough |
 | The same while pouring | middle 49.7 ms, worst 5% 50.9 ms, about 20 a second; slowest answer to a touch 248 ms | the same audit; targets are 30 a second and 100 ms |
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
