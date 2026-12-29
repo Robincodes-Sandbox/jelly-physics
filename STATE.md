@@ -12,6 +12,8 @@ Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/stea
 
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
+**Now, 17:50.** `steady` 23d6fdb9 is merged in (0cf8d1f8). The faster start is built (`docs/design/light-version.md`, step 2): 84 of 84 checks without WebGPU, box answers at 9.1 s on slow 4G, was 12.5. **Nothing since the merge has run on the GPU**: `check.mjs` at all sizes, the jets, the solver's early download, a drawn shape hosed right across. `docs/design/gate-2.md` is on HOLD for those. Next: the frame rate without WebGPU (step 4).
+
 **Engine edits on this branch, for the `steady` lead.** `steady` (engine speed and stability, its own lead and worktree) was cut from fe0d55af, so it already holds all three. This branch now leaves `crates/` and shaders alone unless the page can't do without a change; any new one gets its own commit and a line here. Slowdowns or instability that newcomers meet become tickets, not fixes.
 - 6d7d08b7: undo snapshots that keep bodies, smoke cleared with Clear, readbacks (`crates/webgpu` snapshot, entities, strike; `crates/gpu` air, live, readback). Page changes are in the same commit.
 - b6dae618: `set_hose`, `stop_hose`, `fullness`, `drawn_body`, `body_pose` (`crates/bodies` drawn.rs, `crates/gpu` pour, edit, tick, `crates/webgpu` lib, workshop). Page changes are in the same commit.

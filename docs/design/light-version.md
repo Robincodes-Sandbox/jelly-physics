@@ -1,6 +1,6 @@
 # Light version for phones and slow devices
 
-Plan, 29 December 2026. Step 1 of the order of work is built (d4a5c875), the rest is not. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
+Plan, 29 December 2026. Steps 1 and 2 of the order of work are built, the rest is not. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
 Read from the code on `1437ff86`. Three things were also tried in a headless browser with WebGPU removed, 390 by 844, marked *tried*.
 
 ## What a phone without WebGPU gets today
@@ -25,7 +25,8 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Files, no WebGPU | about 1.1 MB, if the single-threaded engine is the one loaded | file sizes |
 | Time to fetch on 1.6 megabits a second | about 15 s and 5 s | worked out from the sizes, not timed |
 | No WebGPU, slow 4G, until a first useful picture | 12.6 s; 1.3 MB and 129 requests; the engine is 940 KB and is only asked for at 6.4 s, after 91 small files | timed in the audit, 29 December, on 7f8a0b1b |
-| The same on the merged build (0cf8d1f8), until the box answers | 13.0 s in each of 3 loads; asked for at 6.4 s after 77 scripts (293 KB), arrives at 12.3 s | `tools/front/load.mjs`, memory level 2 |
+| The same on the merged build (0cf8d1f8), until the box answers | 12.5 s in both of 2 loads; asked for at 6.4 s after 77 scripts (293 KB), arrives at 12.3 s | `tools/front/load.mjs`, memory level 2 |
+| After step 2, the same page and speed | page drawn 1.4 s (was 1.25), materials, tools and size can be picked at 4.0 to 4.4 s, the box answers at 8.9 to 9.3 s (3 loads, 1,257 KB) | the same |
 | The engine file, 960 KB as served with gzip | 646 KB with Brotli | file sizes |
 | No WebGPU, processor slowed 6 times, at rest | middle 41.8 ms a frame, worst 5% 50.1 ms, about 24 a second | the same audit; memory level 2, so rough |
 | The same while pouring | middle 49.7 ms, worst 5% 50.9 ms, about 20 a second; slowest answer to a touch 248 ms | the same audit; targets are 30 a second and 100 ms |
@@ -127,9 +128,13 @@ A simple CPU hose, if Robin wants it:
 ## Order of work
 
 1. Done in d4a5c875: without WebGPU the scene pictures are hidden, and a failed load offers Start again over a picture.
-2. The wait. Target: something to see and a working control within about 4 s on slow 4G. First time it again as the audit did, on
-   the build with `steady` merged. Then the still in the page, the engine asked for in the page's head, and fewer small files before
-   the first picture. Then the picture only version.
+2. The wait. **Built 29 December, tried without WebGPU only.** Target: something to see and a working control within about 4 s on slow 4G.
+   A picture of the box shows from the first paint, the engine is asked for in the page's head (`jpEarly` in `index.html`), all scripts are
+   asked for at once instead of in seven waves, and the bar works before the engine is in; what is picked is in hand when the box
+   arrives. Pause and Clear wait for the box. The box itself can't answer in 4 s: the engine alone is 5.3 s at this speed, or
+   about 3.6 s if the live server used Brotli (worked out, not timed). With WebGPU the solver is now asked for beside the first engine
+   (`early()` in `gpu.js`): *not run yet*. A new script goes on the list in `index.html`; `tools/front/early.mjs` remakes the shelf's pictures.
+   Left: "about 3 MB" is wrong without WebGPU, where it is 1.3; the wording is Robin's.
 3. The four scenes and Undo without WebGPU, and the lava note.
 4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Then a box with sides under 120. Time each part.
 5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.

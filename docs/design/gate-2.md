@@ -7,7 +7,8 @@ Decision: HOLD, until the open lines are filled in
 Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
   neither Hose nor Draw.
-- Phone newcomer (Priya) failed. The page faults behind it are fixed -> phone loop *open*, for a new person.
+- Phone newcomer (Priya) failed. The page faults behind it are fixed. A new one (Dev, build before the `steady` merge): "a toy where you pour sand, water, lava and so on into a tank on your phone and watch it move about". Drew a wooden block to push with the hose, undid it, drew it again, cleared it, all without help -> phone loop met, narrowly: the planned build in the third visit was never reached.
+- Spraying a drawn shape across the screen unaided: Dev's block went a bit over a third of the way and stopped -> *not met*, *open* on the merged build.
 - Sideways newcomer (Ines), two visits: "you pour, spray or draw stuff with your finger and watch what it does." They made a
   sand mound with lava on it, then a cup, kept the hose running and re-aimed it by dragging, undid and cleared, all
   without help -> loop met sideways, Hose and Draw too.

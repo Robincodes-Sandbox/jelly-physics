@@ -416,8 +416,35 @@ body.play-controls.phone #hp-track{width:50px}
 }
 .workshop{width:100%;height:100%;image-rendering:pixelated}
 </style>
+<script>
+// The engine is most of the wait, so it is asked for here, beside the scripts. cpu.js and gpu.js take these.
+globalThis.jpEarly = (() => {
+  const q = new URLSearchParams(location.search), get = (f) => fetch('viewer/' + f, { cache: 'no-cache' }), gpu = 'gpu' in navigator && q.get('gpu') !== '0';
+  const early = { gpu: null };
+  // A phone with WebGPU takes the single-threaded build (viewer.js, cpu.js).
+  const small = gpu && matchMedia('(pointer: coarse), (max-width: 700px), (max-height: 500px)').matches;
+  const file = self.crossOriginIsolated && !small && !q.has('threads') ? 'mt/jp_web_bg.wasm' : 'jp.wasm';
+  early.cpu = { file, got: get(file) };
+  early.cpu.got.catch(() => {});
+  return early;
+})();
+</script>
 <link rel="stylesheet" href="viewer/front/front.css">
+<script>
+// Every script the first picture needs, asked for at once instead of in seven waves. This runs once the stylesheet
+// above is in, so the page is drawn first.
+for (const f of `viewer workshop flags gpu cpu tools radial radial-layers gamepad wheel menu phone starts control match machines characters figure2 session record prefs hose cursor frames backdrop margin materials screen twinpeaks namecard icons tiles slider dropdown guns laser shapes settle simple modal pause mobile crash setups playgrounds front/front workshop-scenes mount tour intro play-contact play-camera play-feedback play-tuning carried backdrops/kit backdrops/hall backdrops/mountain backdrops/forest backdrops/lodge backdrops/lodgeiso backdrops/purplesea backdrops/landscapes sprayer front/brush front/size front/hose front/outline front/shelf front/undo front/early objects debris sparks motion backdrops/weather backdrops/leaves`.split(' ')) {
+  const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = `viewer/${f}.js`; document.head.append(l);
+}
+</script>
 <div id="app">
+<script>
+// The public layout from the first paint: without this the workbench's panels show until the scripts run (front.js).
+{
+  const q = new URLSearchParams(location.search);
+  if (!['full', 'classic', 'replay', 'twinpeaks'].some((k) => q.has(k))) document.body.classList.add('front', 'settling', ...('gpu' in navigator && q.get('gpu') !== '0' ? [] : ['no-gpu']));
+}
+</script>
 <header>
   <button id="restart" class="ico" data-icon="restart" data-key="R" title="restart (R)" aria-label="restart"></button>
   <button id="pause" class="ico" data-icon="pause" data-key="K" title="pause (K)" aria-label="pause" aria-pressed="false"></button>

@@ -4,13 +4,15 @@
 // code and out of sight here.
 
 import * as twin from '../twinpeaks.js';
-import { icon } from '../icons.js';
+import { icon, fill as icons } from '../icons.js';
 import { brush } from './brush.js';
 import * as sized from './size.js';
 import { hose as hoses } from './hose.js';
 import { outline } from './outline.js';
 import { shelf, NOTES, called, BURNS, WET, wontBurn } from './shelf.js';
 import { undo } from './undo.js';
+import { early as gpuEarly } from '../gpu.js';
+import { EARLY, sheet } from './early.js';
 
 const asked = new URLSearchParams(location.search);
 export const ON = !twin.ON && !['full', 'classic', 'replay'].some((k) => asked.has(k));
@@ -49,6 +51,7 @@ let api, look, bar, steps, redraw;
 // The tick the opening scene is shown at and the time by which it is whatever happens; its motors, held until a press,
 // as [id, drive, strength]; and whether anything has been put in it yet.
 let settled = 0, latest = 0, held = [], begun = false;
+let picked = false;         // something chosen by the visitor, which a start must not put back
 let action = null;          // null, or 'erase', 'push', 'spark', 'hose'
 let hand = null;            // the material item in hand, or 'blob'
 let falls = true;           // a solid drops when let go
@@ -67,7 +70,8 @@ function tell(text) { said = text; noted = performance.now() + NOTE_MS; sync(); 
 // The toy scrolled out of view: hold it, nobody is watching.
 export const away = () => far;
 
-const gpu = () => !!api?.pane()?.view;
+// While the engine loads nothing says yet whether WebGPU will open; the browser having it is the best guess.
+const gpu = () => api ? !!api.pane()?.view : !document.body.classList.contains('no-gpu');
 const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls && gpu() ? 'fall' : 'draw') : 'pour');
 const blobStep = () => { const s = size(); return s < 13 ? 0 : s < 19 ? 1 : 2; };
 
@@ -94,7 +98,7 @@ function unlit() {
 }
 
 function apply() {
-  if (!api?.pane()) return;
+  if (!api?.pane()) { if (bar) sync(); return; }
   finish();
   const k = kind();
   if (k === 'blob') { api.blob(blobStep()); api.setMode('blob'); }
@@ -104,7 +108,7 @@ function apply() {
   sync();
 }
 function sync() {
-  const hosing = action === 'hose', held = hosing && jet.get();
+  const hosing = action === 'hose', held = hosing && jet?.get();
   bar?.show(hand === 'blob' ? 'blob' : hand?.name, !!action && !hosing);
   for (const b of document.querySelectorAll('#front [data-act]')) {
     const a = b.dataset.act;
@@ -127,14 +131,15 @@ function sync() {
   $('size-wedge').classList.toggle('idle', action === 'push');
   $('size-wedge').setAttribute('aria-disabled', String(action === 'push'));
   redraw?.();
-  api.dirty();
+  api?.dirty();
 }
 function pick(item) {
+  picked = true;
   // A liquid or a grain goes through the hose while it is in hand; anything else is a tool of its own.
   if (action !== 'hose' || !item || item.solid) action = null;
   hand = item ?? 'blob';
   if (item?.solid) firm = item; else if (item) loose = item;
-  if (action === 'hose') jet.fill(item);
+  if (action === 'hose') jet?.fill(item);
   said = null;
   noted = performance.now() + NOTE_MS;
   apply();
@@ -149,7 +154,7 @@ function act(a) {
   if (a === 'hose' && (hand === 'blob' || hand?.solid)) hand = loose ?? named(FIRST_JET);
   action = action === a ? null : a;
   // The hose already out takes what is in hand only when that is changed.
-  if (action === 'hose' && jet.get()) hand = jet.get().material;
+  if (action === 'hose' && jet?.get()) hand = jet.get().material;
   dud = said = null;
   if (action === 'spark') noted = performance.now() + NOTE_MS;
   apply();
@@ -166,6 +171,7 @@ function bare() {
   return true;
 }
 function clear() {
+  if (!api) return;
   if (!gpu()) { tried = true; api.start(null); return; }
   tried = true;
   begin();
@@ -178,6 +184,7 @@ function clear() {
   sync();
 }
 function undoOne() {
+  if (!api) return;
   tail = null;
   api.pane()?.cancel();
   steps.back();
@@ -220,8 +227,12 @@ export function started() {
   bar.fill(items, api.blobs());
   // The scene's own material is in hand, so the first press does what the line over the toy says.
   const fits = (gpu() && api.scenes.find((s) => s.id === wantScene)?.material) || FIRST_MATERIAL;
-  if (!hand || (hand === 'blob' && !api.blobs())) hand = loose = items.find((i) => i.name === fits) ?? items[0];
+  if (!hand || !picked || (hand === 'blob' && !api.blobs())) hand = loose = items.find((i) => i.name === fits) ?? items[0];
   else if (hand !== 'blob') hand = items.find((i) => i.name === hand.name) ?? items[0];
+  // What was chosen before the engine came has a name and no id yet.
+  loose &&= items.find((i) => i.name === loose.name) ?? null;
+  firm &&= items.find((i) => i.name === firm.name) ?? null;
+  if (!gpu() && !['erase', null].includes(action)) action = null;
   document.body.classList.toggle('no-gpu', !gpu());
   if (!gpu()) { wantScene = null; api.heap(); }
   held = []; begun = false;
@@ -429,23 +440,48 @@ export function frame(now) {
   }, now);
 }
 
+// These act on the box, so they wait for it.
+const idle = () => [$('front-pause'), document.querySelector('#front [data-act=clear]')];
+// The bar before the engine: every material, tool and size can be chosen as soon as the scripts are in, and what is
+// chosen is in hand when the box arrives. early.js holds the shelf's pictures and names, made by tools/front/early.mjs.
+function wait() {
+  icons($('front'));
+  for (const b of idle()) b.disabled = true;
+  bar = shelf($('shelf'), pick);
+  redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
+  for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
+  for (const b of $('settle').querySelectorAll('[data-falls]')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
+  const picture = new Image();
+  picture.onload = () => {
+    if (api) return;
+    items = EARLY.map(([name, solid], i) => {
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = picture.height;
+      tile.getContext('2d').drawImage(picture, -i * picture.height, 0);
+      return { name, solid: !!solid, tile };
+    });
+    bar.fill(items, gpu());
+    hand ??= loose = items.find((i) => i.name === FIRST_MATERIAL);
+    sync();
+  };
+  picture.src = sheet;
+}
+if (ON) { wait(); if (gpu()) gpuEarly().catch(() => {}); }
+
 export function setup(a) {
   if (!ON) return;
   api = a;
+  for (const b of idle()) b.disabled = false;
   look = brush($('panes'));
   jet = hoses($('panes'), () => api.pane()?.view, () => api.metre(), () => api.pane().canvas.width / api.pane().w);
-  bar = shelf($('shelf'), pick);
   steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
     // The hose that comes back brings its own material with it.
     if (back) { jet.back(back.hose); if (action === 'hose' && back.hose) hand = loose = back.hose.material; scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
-  redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
   sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); if (action === 'hose') jet.width(nozzle()); api.dirty(); });
-  for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
   // Safari zooms the page on a pinch whatever touch-action says; the pinch is the size here.
   for (const type of ['gesturestart', 'gesturechange']) $('app').addEventListener(type, (e) => e.preventDefault(), { passive: false });
-  for (const b of $('settle').querySelectorAll('[data-falls]')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
   $('hose-run').onclick = () => { jet.run(!jet.get()?.on); sync(); };
   $('hose-off').onclick = () => { steps.mark(); jet.remove(); sync(); };
   $('front-pause').onclick = () => api.setPaused(!api.paused());
@@ -471,6 +507,6 @@ export function setup(a) {
   globalThis.jpFront = {
     path: () => jet.path(),
     state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
-    size: sized.set, load,
+    size: sized.set, load, materials: () => items,
   };
 }
