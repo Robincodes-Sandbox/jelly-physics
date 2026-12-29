@@ -641,6 +641,17 @@ body.play-controls.phone #hp-track{width:50px}
     </div>
   </div>
   <p id="app-loading">Loading, about 3 MB</p>
+  <script>
+  // The game never loaded: a file is missing, or the engine wouldn't start. ready() removes the line when it has.
+  addEventListener('error', () => {
+    const line = document.getElementById('app-loading');
+    if (!line || line.firstElementChild) return;
+    const again = document.createElement('button');
+    again.type = 'button'; again.textContent = 'Start again'; again.onclick = () => location.reload();
+    line.replaceChildren(again);
+    document.body.classList.add('no-engine');
+  }, true);
+  </script>
 </div>
 </div>
 <section id="more">
