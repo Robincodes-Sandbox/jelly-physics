@@ -1,11 +1,11 @@
-// node newcomer.mjs <desktop|phone|phone-side> <outfolder> '<json list of steps>'   every call opens the page afresh
+// node newcomer.mjs <desktop|phone|phone-side> <outfolder> '<json list of steps>' [url]   every call opens the page afresh
 // steps: ["look","name"] picture | ["wait",ms] | ["press",x,y,ms] hold | ["drag",x1,y1,x2,y2,ms] | ["tap",x,y] | ["tapword","Word"]
 //        ["trace",[[x,y],[x,y],...],ms] press, follow the points, let go
 //        ["spread",x,y,from,to] two fingers | ["scroll",px] | ["key","a"] | ["hover",x,y]     x,y in the picture's own pixels
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
-const [kind, out, json] = process.argv.slice(2), steps = JSON.parse(json);
+const [kind, out, json, url = 'https://pixel-game-4.projects.localhost/b/sandbox-front/'] = process.argv.slice(2), steps = JSON.parse(json);
 const [width, height, touch] = { desktop: [1440, 900, false], phone: [390, 844, true], 'phone-side': [844, 390, true] }[kind];
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--ignore-certificate-errors'] });
@@ -15,7 +15,7 @@ try {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const W = (ms) => page.waitForTimeout(ms);
-  await page.goto('https://pixel-game-4.projects.localhost/b/sandbox-front/', { waitUntil: 'load' });
+  await page.goto(url, { waitUntil: 'load' });
   for (const [what, a, b, c, d, e] of steps) try {
     if (what === 'look') await page.screenshot({ path: `${out}/${a}.png` });
     else if (what === 'wait') await W(a);
