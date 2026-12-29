@@ -1,6 +1,6 @@
 # Light version for phones and slow devices
 
-Plan, 29 December 2026. Nothing here is built. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
+Plan, 29 December 2026. Step 1 of the order of work is built (d4a5c875), the rest is not. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
 Read from the code on `1437ff86`. Three things were also tried in a headless browser with WebGPU removed, 390 by 844, marked *tried*.
 
 ## What a phone without WebGPU gets today
@@ -8,9 +8,9 @@ Read from the code on `1437ff86`. Three things were also tried in a headless bro
 - A sand heap and a pool of water on a plain dark box. It works: Pour, Draw, Erase, Clear and the size slider. *Tried.*
 - Hose, Push, Spark, Undo and Blob are hidden. Nothing says that they exist elsewhere.
 - **Every scene picture leads nowhere.** Tapping one reloads the page and shows the same two heaps, with no message. *Tried with
-  Particle sorter.*
+  Particle sorter.* Fixed in d4a5c875: the pictures are hidden without WebGPU.
 - Drawn solids stay in the air where they are drawn. Lava never cools, though its note says "crusts as it cools": this engine has no heat.
-- **If the engine file fails to load, "Loading, about 3 MB" stays for good.** *Tried.*
+- **If the engine file fails to load, "Loading, about 3 MB" stays for good.** *Tried.* Fixed in d4a5c875: a Start again button over a picture.
 - The same version is used when WebGPU is there but its limits are too low (`check()` in `gpu.js` asks for 10 storage buffers in
   a stage, where WebGPU promises 8), and when the graphics chip is lost part way. In the second case what the person made goes, without a word.
 
@@ -27,19 +27,40 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
 | The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
 | WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
-| WebGPU cost by box size | *to come from the `steady` lead*: 12, 24, 48 and 88 thousand play pixels, both engines, on an M5. Waiting for memory pressure 1 | |
+| Cost by box size and by fewer steps, both engines | measured on an M5, below | the `steady` lead, 29 December |
 | Any real phone | *not measured* | |
 
 The 3 second target for a first picture is missed on both, so the first picture can't wait for an engine.
 Without WebGPU, making the picture takes about twice as long as the physics when things are at rest. That is the first thing to make cheaper.
+
+### Box size and steps, from the `steady` lead
+
+M5, one round of three planned, so provisional. Middle time in ms for a whole tick. A 30 a second frame has 33 ms.
+
+| Box, play pixels | WebGPU: water, sand and honey, 30% full | CPU engine, one thread, water only, 30% full: step + picture |
+|---|---|---|
+| 88,000 | 8.6 | 9.0 + 13.8 |
+| 48,000 | 7.1 | 5.2 + 7.7 |
+| 24,000 | 6.8 | 2.4 + 3.9 |
+| 12,000 | 6.9 | 1.2 + 2.9 |
+
+- **WebGPU: fewer steps save more than a smaller box.** The cost is the number of passes, which hardly changes with size. At 48,000,
+  friction sweeps 28 instead of 55, pressure 5 instead of 8 and viscosity 8 instead of 16 take 6.8 to 4.7; at 24,000, 5.8 to 4.2.
+  In 16 checks one thing changed: a poured gravel slope stands 1.9 degrees flatter. The `steady` lead says the coordinator accepts
+  that for the light version only. A phone chip has fewer lanes, so size will matter more there; how much is unknown.
+- **CPU engine: size does matter, and for water the picture costs more than the step.** Slowed 6 times, 24,000 works out at about 38 ms a
+  tick, over the 33, and 12,000 at about 25. That is multiplication, not a measurement, and leaves out the browser's own work.
+  With three kinds of matter at 60% full, 24,000 costs 1.6 times as much as 12,000, 48,000 2.8 times and 88,000 4.8 times (taken at
+  memory pressure 2, so only the proportions are of use).
+- **The CPU box can't go that small today.** Each side is at least 120, so the smallest box of a phone's shape is 120 by 205, about 24,600.
 
 ## The versions
 
 | | Full | Light | Light, no WebGPU | Picture only |
 |---|---|---|---|---|
 | Used when | there is room to spare | first visit on a phone or an unknown device | WebGPU missing, refused or lost | no engine will load |
-| Engine | WebGPU | WebGPU | the CPU engine | none |
-| Box | 88,000 play pixels desktop, 48,000 phone | half the phone box, about 24,000: **a guess**, until the `steady` lead has figures | the same guess | |
+| Engine | WebGPU | WebGPU with fewer steps (28, 5 and 8, above) | the CPU engine | none |
+| Box | 88,000 play pixels desktop, 48,000 phone | about 24,000 to start with: **a guess** until a real phone is timed | about 12,000, once sides under 120 are allowed; until then 24,600 | |
 | Picture | as now | no edge smoothing, no HDR, a still backdrop | flat colours, still backdrop, 30 pictures a second, none when nothing moves | a still of the opening scene |
 
 **Kept in both light versions:** the same layout, the same buttons in the same places, every material that works there, the size slider,
@@ -50,7 +71,10 @@ Pour, Draw, Erase, Undo, Clear, Pause, the opening line and the scenes. A smalle
 **Dropped with no WebGPU:** Hose, Push, Spark and Blob, and heat, so lava is poured but doesn't cool and its note has to change.
 Four scenes stay, because they are only painted ground and loose material: Twin falls, Levels, Particle sorter and Platforms (its beams
 fixed). Water wheels, Sand mill, Blob lagoon and Lava cube need parts this engine lacks, so their pictures go from the list. The page
-opens on Twin falls instead of Water wheels. Undo comes back by keeping the engine's own save (`jp_save`, `jp_load`) from before each press.
+opens on Twin falls instead of Water wheels. Undo can come back from the engine's own
+save, about 1 MB and under 1 ms on the phone box (*tried*), but not through `jp_load`: that always rebuilds the default box, so a phone's
+save is refused. It needs one export, `jp_restore(h)`, calling `Sim::restore` on the world already there, and both CPU builds made again
+(#526). The page's half is written: `docs/design/patches/undo-without-webgpu.patch`, with `jp_forget` and `jp_load` to become `jp_restore`.
 
 **Picture only:** the opening scene as a still, one line saying what happened, a Try again button and the text below. No toolbar.
 
@@ -91,8 +115,8 @@ A simple CPU hose, if Robin wants it:
    edits, no engine. New words stay off the page until Robin has seen them, so these are fixed without any where they can be.
 2. The still first, and the picture only version.
 3. The four scenes and Undo without WebGPU, and the lava note.
-4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Time each part.
-5. `?quality`, then the Light WebGPU box and timing, once the box size figures are in.
+4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Then a box with sides under 120. Time each part.
+5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.
 

@@ -1,0 +1,88 @@
+diff --git a/public/viewer/front/front.js b/public/viewer/front/front.js
+index 3c276adf..7f4b06d4 100644
+--- a/public/viewer/front/front.js
++++ b/public/viewer/front/front.js
+@@ -110,7 +110,7 @@ function sync() {
+     const a = b.dataset.act;
+     if (a === 'undo') b.disabled = !steps?.count();
+     else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand !== 'blob' && hand?.solid ? 'draw' : 'pour'))));
+-    b.hidden = !gpu() && ['push', 'spark', 'undo', 'hose'].includes(a);
++    b.hidden = !gpu() && ['push', 'spark', 'hose'].includes(a);
+   }
+   const solid = !!hand?.solid && !action && gpu(), key = hand === 'blob' ? 'blob' : hand?.name;
+   const spark = action === 'spark';
+@@ -156,9 +156,10 @@ function act(a) {
+ }
+ 
+ // The world.
++// What Undo and Clear copy and put back: the GPU's engine, or the CPU's.
++const world = () => api.pane()?.view ?? api.saves();
+ function bare() {
+-  const v = api.pane()?.view;
+-  if (!v || !empty) return false;
++  if (!world() || !empty) return false;
+   tail = null;
+   api.pane().cancel();
+   jet.remove();
+@@ -166,7 +167,6 @@ function bare() {
+   return true;
+ }
+ function clear() {
+-  if (!gpu()) { tried = true; api.start(null); return; }
+   tried = true;
+   begin();
+   steps.mark();
+@@ -223,7 +223,7 @@ export function started() {
+   if (!hand || (hand === 'blob' && !api.blobs())) hand = loose = items.find((i) => i.name === fits) ?? items[0];
+   else if (hand !== 'blob') hand = items.find((i) => i.name === hand.name) ?? items[0];
+   document.body.classList.toggle('no-gpu', !gpu());
+-  if (!gpu()) { wantScene = null; api.heap(); }
++  if (!gpu()) { wantScene = null; steps.grab((bytes) => { empty = bytes; }); steps.poll(); api.heap(); }
+   held = []; begun = false;
+   if (!gpu()) ready();
+   apply();
+@@ -386,7 +386,7 @@ export function key(e) {
+   if (n >= 0) { const name = bar.names()[n]; if (name) pick(items.find((i) => i.name === name) ?? null); return true; }
+   if (k === '[' || k === ']') { if (action !== 'push') sized.set(size() * (k === ']' ? NOTCH : 1 / NOTCH)); return true; }
+   const a = { h: 'hose', d: 'draw', e: 'erase', p: 'push', s: 'spark', z: 'undo', delete: 'clear', backspace: 'clear' }[k];
+-  if (a) { if (gpu() || ['erase', 'clear', 'draw'].includes(a)) act(a); return true; }
++  if (a) { if (gpu() || ['erase', 'clear', 'draw', 'undo'].includes(a)) act(a); return true; }
+   if (k === ' ') { e.preventDefault(); api.setPaused(!api.paused()); return true; }
+   return false;
+ }
+@@ -435,7 +435,7 @@ export function setup(a) {
+   look = brush($('panes'));
+   jet = hoses($('panes'), () => api.pane()?.view, () => api.metre(), () => api.pane().canvas.width / api.pane().w);
+   bar = shelf($('shelf'), pick);
+-  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
++  steps = undo(world, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
+     // The hose that comes back brings its own material with it.
+     if (back) { jet.back(back.hose); if (action === 'hose' && back.hose) hand = loose = back.hose.material; scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
+     sync();
+diff --git a/public/viewer/viewer.js b/public/viewer/viewer.js
+index ca7020d0..ffc8fb6a 100644
+--- a/public/viewer/viewer.js
++++ b/public/viewer/viewer.js
+@@ -1803,6 +1803,22 @@ front.setup({
+     return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0, grain: jp.jp_material_family(h, m.id) === 2 }));
+   },
+   names: () => Object.fromEntries(JSON.parse(pane.view.materials()).map(({ id, name }) => [id, name])),
++  // The CPU engine as Undo and Clear know the GPU's (front/undo.js): its whole state is copied at once. A save is loaded
++  // into the place of the world it replaces, which is the newest and so the only one that can go: the handle stays.
++  saves: () => pane && !pane.view && {
++    hold_setup: () => {
++      const n = jp.jp_save(pane.h), bytes = new Uint8Array(jp.memory.buffer, jp.jp_saved(pane.h), n).slice();
++      return { take: () => bytes, failed: () => false, free: () => {} };
++    },
++    load_setup_snapshot: (bytes) => {
++      new Uint8Array(jp.memory.buffer, jp.jp_inbox(bytes.length), bytes.length).set(bytes);
++      jp.jp_forget(pane.h);
++      if (jp.jp_load() !== pane.h) start();
++      dirty = true;
++    },
++    return_held_blobs: () => {},
++    tick_held: () => {},
++  },
+   // Without WebGPU there are no scenes: a block of sand and one of water to start from.
+   heap: () => {
+     const { h, w, ht } = pane, x0 = jp.jp_view_x0(h), y0 = jp.jp_view_y0(h);

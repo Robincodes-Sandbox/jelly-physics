@@ -109,7 +109,7 @@ function sync() {
   for (const b of document.querySelectorAll('#front [data-act]')) {
     const a = b.dataset.act;
     if (a === 'undo') b.disabled = !steps?.count();
-    else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand === 'blob' ? 'blob' : hand?.solid ? 'draw' : 'pour'))));
+    else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand !== 'blob' && hand?.solid ? 'draw' : 'pour'))));
     b.hidden = !gpu() && ['push', 'spark', 'undo', 'hose'].includes(a);
   }
   const solid = !!hand?.solid && !action && gpu(), key = hand === 'blob' ? 'blob' : hand?.name;
@@ -143,7 +143,8 @@ function act(a) {
   if (a === 'undo') { undoOne(); return; }
   if (a === 'clear') { clear(); return; }
   const named = (n) => items.find((i) => i.name === n);
-  if (a === 'pour') { action = null; pick(loose ?? named(FIRST_MATERIAL)); return; }
+  // A blob is put in with Pour too, so Pour keeps it in hand.
+  if (a === 'pour') { action = null; pick(hand === 'blob' ? null : loose ?? named(FIRST_MATERIAL)); return; }
   if (a === 'draw') { pick(firm ?? named(FIRST_SOLID) ?? items.find((i) => i.solid)); return; }
   if (a === 'hose' && (hand === 'blob' || hand?.solid)) hand = loose ?? named(FIRST_JET);
   action = action === a ? null : a;
@@ -209,6 +210,7 @@ export function started() {
   if (!ON) return;
   steps.clear();
   api.pane()?.view?.bodies_in_front?.(true);
+  api.pane()?.view?.eraser_cuts_bodies?.(true);
   jet.back(null);
   tail = null;
   empty = null; asking = false; far = false;
@@ -434,7 +436,8 @@ export function setup(a) {
   jet = hoses($('panes'), () => api.pane()?.view, () => api.metre(), () => api.pane().canvas.width / api.pane().w);
   bar = shelf($('shelf'), pick);
   steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
-    if (back) { jet.back(back.hose); scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
+    // The hose that comes back brings its own material with it.
+    if (back) { jet.back(back.hose); if (action === 'hose' && back.hose) hand = loose = back.hose.material; scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
   redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });

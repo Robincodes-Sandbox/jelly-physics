@@ -47,6 +47,11 @@ body.front #front [hidden]{display:none!important}
 #settle-of{line-height:44px;padding:0 12px;white-space:nowrap;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
 body.settling :is(.pane canvas,#task){visibility:hidden}
 #app-loading{position:absolute;left:0;right:0;top:35%;margin:0;text-align:center;font-size:17px;color:#fff;pointer-events:none}
+/* It never loaded: a picture of the game, and a way to try once more. */
+.no-engine #app-loading{inset:0;display:grid;place-items:center;pointer-events:auto;background:#101830 url(../intro/rotors.webp) center/cover}
+#app-loading button{min-height:48px;padding:0 20px;border:0;background:#fff;color:#111;font:inherit;font-weight:700;cursor:pointer}
+/* The scenes need WebGPU; without it their pictures led back to the same heaps. */
+.no-gpu #front #front-top #front-scenes,.no-gpu #scenes,.no-gpu #scenes + ul{display:none}
 
 /* The bar: the shelf in two rows, then size over the actions. */
 #front-bar{

@@ -106,6 +106,7 @@ try {
       await tap('#shelf [data-pick=blob]'); const n0 = await page.evaluate(() => jpDebug.view().entities_active());
       await press(cx, cy - 20); await lift(); await wait(200);
       ok('a tap drops a blob', (await st()).kind === 'blob' && await page.evaluate(() => jpDebug.view().entities_active()), n0);
+      await tap('[data-act=erase]'); await tap('[data-act=pour]'); ok('Pour keeps the blob in hand', (await st()).hand === 'blob' && await page.locator('[data-act=pour]').getAttribute('aria-pressed') === 'true', (await st()).hand);
     }
     await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
     if (!cpu) {
@@ -144,11 +145,12 @@ try {
     ok('every target is 44 px or more', !seen.small.length, seen.small);
     ok('no label clipped or under 12 px, no sideways page', !seen.clipped.length && !seen.tiny.length && !seen.wide, [seen.clipped, seen.tiny]);
     ok('no gameplay words in sight', !seen.gameplay.length, seen.gameplay);
-    await tap('#front-scenes'); await wait(1200); await shot('scenes');
-    const row = await page.evaluate(() => { const li = [...document.querySelectorAll('#more li')], y = li[0].getBoundingClientRect().top; return li.filter((e) => Math.abs(e.getBoundingClientRect().top - y) < 2).map((e) => [e.querySelector('strong').textContent, Math.round(innerHeight - e.querySelector('span').getBoundingClientRect().bottom)]); });
-    ok('the first row of scenes shows its names and lines', row.every((r) => r[1] >= 0), row);
-    const off = await st(); await wait(400); const off2 = await st();
-    if (!cpu) {
+    if (cpu) ok('no scene pictures, which need the GPU', !await page.locator('#front-scenes').isVisible() && !await page.locator('a[data-scene="@pegs"]').isVisible());
+    else {
+      await tap('#front-scenes'); await wait(1200); await shot('scenes');
+      const row = await page.evaluate(() => { const li = [...document.querySelectorAll('#more li')], y = li[0].getBoundingClientRect().top; return li.filter((e) => Math.abs(e.getBoundingClientRect().top - y) < 2).map((e) => [e.querySelector('strong').textContent, Math.round(innerHeight - e.querySelector('span').getBoundingClientRect().bottom)]); });
+      ok('the first row of scenes shows its names and lines', row.every((r) => r[1] >= 0), row);
+      const off = await st(); await wait(400); const off2 = await st();
       ok('out of view, the toy is held', off.away && off2.t === off.t, [off.away, off.t, off2.t]);
       await tap('[data-scene="@spillway"]'); await wait(1500); const c = await st();
       ok('the scene brings its own backdrop', await page.evaluate(() => jpBackdrop.name === 'forest' || document.querySelector('#bkd .now')?.textContent.includes('forest')), null);

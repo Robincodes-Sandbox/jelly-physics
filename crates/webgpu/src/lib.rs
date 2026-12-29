@@ -94,6 +94,8 @@ pub struct GpuView {
     explosives: explosives::Explosives,
     /// Fixed-ground pressure vessels & hydraulic overpressure cracking.
     vessels: vessels::Vessels,
+    /// The eraser cuts loose bodies (workshop.rs).
+    cuts_loose: bool,
     growth: growth::Growth,
     /// True while waiting for a full GPU particle + state readback for `take_setup_snapshot`.
     snapshot_prefix: Option<Vec<u8>>,
@@ -455,6 +457,7 @@ impl GpuView {
             sprays: Default::default(),
             explosives,
             vessels,
+            cuts_loose: false,
             growth: Default::default(),
             snapshot_prefix: None,
             snapshot_extensions: Vec::new(),
