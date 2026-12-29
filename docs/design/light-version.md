@@ -1,16 +1,14 @@
 # Light version for phones and slow devices
 
-Plan, 29 December 2026. Steps 1 and 2 of the order of work are built, the rest is not. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
+Plan, 29 December 2026. Steps 1 to 4 of the order of work are built, 5 and 6 are not. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
 Read from the code on `1437ff86`. Three things were also tried in a headless browser with WebGPU removed, 390 by 844, marked *tried*.
 
 ## What a phone without WebGPU gets today
 
-- A sand heap and a pool of water on a plain dark box. It works: Pour, Draw, Erase, Clear and the size slider. *Tried.*
-- Hose, Push, Spark, Undo and Blob are hidden. Nothing says that they exist elsewhere.
-- **Every scene picture leads nowhere.** Tapping one reloads the page and shows the same two heaps, with no message. *Tried with
-  Particle sorter.* Fixed in d4a5c875: the pictures are hidden without WebGPU.
-- Drawn solids stay in the air where they are drawn. Lava never cools, though its note says "crusts as it cools": this engine has no heat.
-- **If the engine file fails to load, "Loading, about 3 MB" stays for good.** *Tried.* Fixed in d4a5c875: a Start again button over a picture.
+- It opens on Twin falls. Four scenes: Twin falls, Levels, Particle sorter, Platforms. A link to another scene opens Twin falls.
+- Pour, Draw, Erase, Undo, Clear, Pause and the size slider work. Hose, Push, Spark, Blob and the other scene cards are hidden.
+- Drawn solids stay in the air where they are drawn. Lava never cools, so its note, "crusts as it cools", is left out.
+- If no engine loads: a Start again button over a picture.
 - The same version is used when WebGPU is there but its limits are too low (`check()` in `gpu.js` asks for 10 storage buffers in
   a stage, where WebGPU promises 8), and when the graphics chip is lost part way. In the second case what the person made goes, without a word.
 
@@ -71,7 +69,7 @@ M5, memory pressure 1, whole tick in ms, middle / worst 5 percent. Final: `docs/
   tick, over the 33, and 12,000 at about 25. That is multiplication, not a measurement, and leaves out the browser's own work.
   With three kinds of matter at 60% full, 24,000 costs 1.6 times as much as 12,000, 48,000 2.8 times and 88,000 4.8 times (taken at
   memory pressure 2, so only the proportions are of use).
-- **The CPU box can't go that small today.** Each side is at least 120, so the smallest box of a phone's shape is 120 by 205, about 24,600.
+- The CPU box is half the WebGPU one since 29 December: about 24,600 on a phone, 44,000 on a desktop. Each side is at least 120, so a phone's can't go smaller today.
 
 ## The versions
 
@@ -90,10 +88,8 @@ Pour, Draw, Erase, Undo, Clear, Pause, the opening line and the scenes. A smalle
 **Dropped with no WebGPU:** Hose, Push, Spark and Blob, and heat, so lava is poured but doesn't cool and its note has to change.
 Four scenes stay, because they are only painted ground and loose material: Twin falls, Levels, Particle sorter and Platforms (its beams
 fixed). Water wheels, Sand mill, Blob lagoon and Lava cube need parts this engine lacks, so their pictures go from the list. The page
-opens on Twin falls instead of Water wheels. Undo can come back from the engine's own
-save, about 1 MB and under 1 ms on the phone box (*tried*), but not through `jp_load`: that always rebuilds the default box, so a phone's
-save is refused. It needs one export, `jp_restore(h)`, calling `Sim::restore` on the world already there, and both CPU builds made again
-(#526). The page's half is written: `docs/design/patches/undo-without-webgpu.patch`, with `jp_forget` and `jp_load` to become `jp_restore`.
+opens on Twin falls instead of Water wheels. Undo and Clear put
+back the engine's own save through one new export, `jp_restore(h)` (e95e8608, #526). Built 29 December.
 
 **Picture only:** the opening scene as a still, one line saying what happened, a Try again button and the text below. No toolbar.
 
@@ -138,12 +134,20 @@ A simple CPU hose, if Robin wants it:
    about 3.6 s if the live server used Brotli (worked out, not timed). With WebGPU the solver is now asked for beside the first engine
    (`early()` in `gpu.js`): *not run yet*. A new script goes on the list in `index.html`; `tools/front/early.mjs` remakes the shelf's pictures.
    Left: "about 3 MB" is wrong without WebGPU, where it is 1.3; the wording is Robin's.
-3. The four scenes and Undo without WebGPU, and the lava note.
-4. The frame rate without WebGPU. **First part built 29 December.** The renderer looked up to 7 pixels in all four directions from every
-   pixel; it stops at the first way that settles it (`contiguous.rs`, same picture, 12 million random pixels compared). No picture is
-   made without a new tick, and one copy of the pixels is gone. That passes 30 a second and 100 ms with the processor slowed 6 times, so flat
-   colours are not needed for now. Left: the physics on one thread is too slow for real time while pouring; a box with sides
-   under 120 is the next thing to try, if a real phone shows it.
+3. **Built 29 December** (e95e8608, e43370c5): the four scenes, Undo and Clear without WebGPU, lava's note left out. `tools/front/scenes-cpu.mjs`
+   passes at phone, desktop and sideways sizes.
+4. **Built 29 December.** The frame rate without WebGPU. The renderer stops looking at the first way that settles a pixel (`contiguous.rs`, same
+   picture), no picture is made without a new tick, and the box is half the size (4698ae3e). Processor slowed 6 times, memory
+   pressure 2, load 6 to 9, so rough. Pictures a second with the scene moving, at rest, and pouring:
+
+   | | Moving | Rest | Pouring | Touch to picture, ms | Speed against real time |
+   |---|---|---|---|---|---|
+   | Phone, one thread, full box | 24 | 28 | 24 | 119 to 156 | 0.40 to 0.46 |
+   | Phone, one thread, half box | 37 | 40 | 34 | 52 to 88 | 0.58 to 0.64 |
+   | Phone, threads, half box | 59 | 60 | 59 | 18 to 71 | 1.00 |
+   | Desktop, one thread, half box | 38 | 44 | 44 | 52 to 102 | 0.63 to 0.84 |
+
+   Left: on one thread it still runs slower than real time. A box with sides under 120 is the next thing to try, if a real phone shows it.
 5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.
