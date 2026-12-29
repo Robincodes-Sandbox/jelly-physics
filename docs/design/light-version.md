@@ -24,6 +24,9 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Files, compressed with gzip: WebGPU phone | about 3.0 MB (solver 1.95, second engine 0.87, scripts 0.20) | file sizes; the scripts figure counts every viewer script |
 | Files, no WebGPU | about 1.1 MB, if the single-threaded engine is the one loaded | file sizes |
 | Time to fetch on 1.6 megabits a second | about 15 s and 5 s | worked out from the sizes, not timed |
+| No WebGPU, slow 4G, until a first useful picture | 12.6 s; 1.3 MB and 129 requests; the engine is 940 KB and is only asked for at 6.4 s, after 91 small files | timed in the audit, 29 December, on 7f8a0b1b |
+| No WebGPU, processor slowed 6 times, at rest | middle 41.8 ms a frame, worst 5% 50.1 ms, about 24 a second | the same audit; memory level 2, so rough |
+| The same while pouring | middle 49.7 ms, worst 5% 50.9 ms, about 20 a second; slowest answer to a touch 248 ms | the same audit; targets are 30 a second and 100 ms |
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
 | The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
 | WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
@@ -111,14 +114,14 @@ A simple CPU hose, if Robin wants it:
 
 ## Order of work
 
-1. Before anything else here: scene pictures that reload to the same heaps with no message, and "Loading, about 3 MB" staying for good. Page
-   edits, no engine. New words stay off the page until Robin has seen them, so these are fixed without any where they can be.
-2. The still first, and the picture only version.
+1. Done in d4a5c875: without WebGPU the scene pictures are hidden, and a failed load offers Start again over a picture.
+2. The wait. Target: something to see and a working control within about 4 s on slow 4G. First time it again as the audit did, on
+   the build with `steady` merged. Then the still in the page, the engine asked for in the page's head, and fewer small files before
+   the first picture. Then the picture only version.
 3. The four scenes and Undo without WebGPU, and the lava note.
 4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Then a box with sides under 120. Time each part.
 5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.
 
-This starts after gate 2. If the GPU run can't start by 18:00 on 29 December, step 1 starts then, gate 2 stays on HOLD, and the final checks
-run once over everything.
+This starts after gate 2. The frame rate (step 4) comes after the wait (step 2).
