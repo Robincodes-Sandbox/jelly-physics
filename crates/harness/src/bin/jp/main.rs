@@ -20,6 +20,7 @@ mod live;
 mod materials_bench;
 mod rigid_bench;
 mod sandbox_bench;
+mod scale_bench;
 mod state;
 mod twin;
 use std::process::ExitCode;
@@ -45,6 +46,7 @@ fn main() -> ExitCode {
         Some("bench") if args.get(2).map(String::as_str) == Some("sandbox") => sandbox_bench::run(&args[3..]),
         Some("bench") if args.get(2).map(String::as_str) == Some("rigid") => rigid_bench::run(&args[3..]),
         Some("bench") if args.get(2).map(String::as_str) == Some("materials") => materials_bench::run(&args[3..]),
+        Some("bench") if args.get(2).map(String::as_str) == Some("scale") => scale_bench::run(&args[3..]),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),
