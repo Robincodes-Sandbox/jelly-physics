@@ -2,7 +2,7 @@
 export const scenes = [
   {
     id: '@mill', name: 'Sand mill', requires: ['machinery'], sky: 'dunes', material: 'sand',
-    description: 'Feed sand into the mill.',
+    description: 'Feed more sand into the mill.',
     build({w,h,box,disc,hammer}) {
       const pair = w >= 245;
       const y = Math.max(59, Math.round(h*.38));
@@ -15,7 +15,7 @@ export const scenes = [
   },
   {
     id: '@rotors', name: 'Water wheels', requires: ['machinery'], sky: 'cavern', material: 'water',
-    description: 'Pour on a paddle to tip it.',
+    description: 'Pour water over the paddles.',
     build({w,h,box,rotor}) {
       const r = Math.floor(Math.min(46,w*.19,h*.23));
       const y = Math.round(h*.39);
@@ -26,7 +26,7 @@ export const scenes = [
   },
   {
     id: '@pegs', name: 'Particle sorter', sky: 'observatory', material: 'sand',
-    description: 'Pour sand over the pegs.',
+    description: 'Pour more sand over the pegs.',
     build({w,h,disc}) {
       const n=w<210?3:5, pitch=w/n;
       const radius=Math.floor(Math.min(pitch*.36,h*.11));
@@ -39,7 +39,7 @@ export const scenes = [
   },
   {
     id: '@lagoon', name: 'Blob lagoon', sky: 'aurora', material: 'water',
-    description: 'Lift the blobs with a wave.',
+    description: 'Raise the blobs with more water.',
     build({w,h,box,blob}) {
       box('water',0,0,w,h*.26);
       for(const x of [0,.82])box('water',x*w,h*.26,(x+.18)*w,h*.58);
@@ -63,7 +63,7 @@ export const scenes = [
     build({w,h,box}) {
       for(const left of [0,.76]){
         box('rock',w*left,0,w*(left+.24),h*.54);
-        box('water',w*left,h*.54,w*(left+.24),h*.77);
+        box('water',w*left,h*.54,w*(left+.24),h*.9);
       }
       box('rock',w*.39,0,w*.61,h*.26);
       box('sand',w*.39,h*.26,w*.61,h*.4);
