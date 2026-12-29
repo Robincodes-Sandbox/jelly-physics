@@ -5,7 +5,7 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Where | Text |
 |---|---|
 | Heading | Jelly Physics, Falling sand game |
-| Loading | Loading, about 3 MB |
+| Loading *new* | Loading *(was "Loading, about 3 MB", right only with WebGPU)* |
 | The engine doesn't load *new* | Start again *(button only, over a picture)* |
 | Top right | Scenes, Pause |
 | The opening scene, until something is put in it *new* | Press and hold to pour water over the paddles. |
@@ -39,5 +39,3 @@ The eight scene tasks were played and timed on 29 December. A page opened straig
 | The engine doesn't load, a line above the button *new* | Jelly Physics couldn't load. |
 | The graphics chip stopped part way *new* | The game had to restart in a simpler version. What you made is gone. |
 | Lava, without WebGPU *new* | thick, glowing, heaps slowly |
-
-**For Robin: the loading line.** "Loading, about 3 MB" is right with WebGPU only. Without it the page is 1.3 MB. Plain "Loading" would be true for both.

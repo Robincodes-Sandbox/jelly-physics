@@ -1,5 +1,5 @@
 // The hose and drawn bodies on the real controls, from recorded state (pixel-game-4#513).
-// node tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <stills,spark,hose,push,angles,draw,undo> [url]
+// node tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <pour,stills,spark,hose,push,cross-still,cross-follow,angles,draw,undo,jets> [url]
 // stills: the hose at two angles and two pressures, then a drawn body falling, hit and floating, each with its series.
 // spark: what the page says for each material. hose: reach at three drags. push: a blob in the jet at three drags.
 // draw: a sketched body's place and angle as it falls, takes the hose, and has water put under it. undo: both undone,
@@ -89,6 +89,34 @@ try {
         all[level] = { hose: h, s };
         const x0 = s[0].blobs[0]?.[0];
         console.log(part, level, JSON.stringify(h), part === 'hose' ? `reach ${Math.max(...s.map((r) => r.far))} of the width` : `blob from ${x0} furthest ${Math.max(...s.map((r) => r.blobs[0]?.[0] ?? 0))} fastest ${Math.max(...s.map((r) => r.blobs[0]?.[2] ?? 0))} m/s`, 'particles', s.at(-1).n, 'full', s.at(-1).full);
+      }
+      save(part, all);
+    }
+    if (part === 'pour') {
+      for (const [m, x] of [['sand', 0.3], ['water', 0.7]]) { await pick(m); await act('pour'); const n = (await page.evaluate(() => trialRead())).n; await press([x, 0.4], 1500); await wait(900); console.log('pour', m, 'particles', n, 'to', (await page.evaluate(() => trialRead())).n); }
+      await shot('pour'); console.log('build', await page.evaluate(() => document.getElementById('status').textContent));
+    }
+    if (part === 'cross-still' || part === 'cross-follow') {
+      // A wooden block on the floor and the hose level with its middle: how far it goes in 5 s at three strengths, the
+      // hose left where it is, or put down again close behind the block every 0.4 s.
+      const all = {}, follow = part === 'cross-follow';
+      for (const [size, w] of [['small', 0.1], ['large', 0.24]]) for (const [level, drag] of Object.entries(LEVELS)) {
+        await act('clear'); await wait(300); await pick('wood'); await act('draw'); await page.evaluate(() => jpFront.size(6));
+        const h = w * box[2] / box[3], x = 0.24 + w / 2, y = 0.9 - h / 2, k = 0.42;
+        await stroke([[x - k * w, y - k * h], [x + k * w, y - k * h], [x + k * w, y + k * h], [x - k * w, y + k * h], [x - k * w, y - k * h + 0.004]], 10); await wait(1200);
+        const drew = (await state()).drew, rest = await page.evaluate(() => trialRead());
+        if (!rest.body) { console.log(part, size, level, 'no block'); continue; }
+        await pick('water'); await act('hose'); await page.evaluate(() => jpFront.size(14));
+        const lie = 1 - rest.body[1], half = drew.w / 2 / (await state()).world[0], put = (bx, by) => stroke([[Math.max(0.05, bx - half - 0.1), by], { dx: drag, dy: 0 }], 4);
+        await put(rest.body[0], lie); const hose = brief((await state()).hose), s = [], end = Date.now() + 5000; let next = Date.now() + 400;
+        while (Date.now() < end) {
+          const r = await page.evaluate(() => trialRead()); s.push(r);
+          if (follow && r.body && Date.now() > next && r.body[0] < 0.8) { await put(r.body[0], Math.min(0.97, 1 - r.body[1])); next = Date.now() + 400; }
+          await wait(60);
+        }
+        await shot(`${part}-${size}-${level}`); all[`${size} ${level}`] = { hose, drew, rest, s };
+        const b = s.filter((r) => r.body), x0 = rest.body[0], far = Math.max(...b.map((r) => r.body[0])), hit = b.find((r) => r.body[0] + half > 0.94);
+        console.log(part, size, `${drew.w}x${drew.h}`, level, JSON.stringify(hose), `from ${x0} furthest ${far} end ${b.at(-1).body[0]}`, hit ? `at the far wall after ${hit.t - s[0].t} ms` : 'not across', 'every second', [0, 1, 2, 3, 4].map((t) => b.find((r) => r.t - s[0].t >= t * 1000)?.body.slice(0, 2).join('/')).join(' '), 'full', s.at(-1).full);
       }
       save(part, all);
     }
