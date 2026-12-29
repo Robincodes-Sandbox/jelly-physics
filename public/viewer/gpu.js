@@ -4,6 +4,7 @@
 
 import { version } from './cpu.js';
 import { setDepth } from './cursor.js';
+import * as quality from './front/quality.js';
 
 // Room for poured particles beyond the scene's own, PARTICLE_BYTES each on the GPU, in one storage binding: at density
 // d the binding is EXTRA x d^2 x 40 bytes, 20 MiB low, 80 MiB high, 180 MiB ultra. WebGPU guarantees 128 MiB, so
@@ -72,6 +73,7 @@ export async function open(canvas, scene, size, density = 1, box = null) {
   const need = EXTRA * density * density * PARTICLE_BYTES, most = limits.maxStorageBufferBindingSize;
   if (need > most) throw new Error(`the GPU binds ${Math.floor(most / 2 ** 20)} MiB at most, ${density === 3 ? 'ultra' : 'this quality'} needs ${Math.ceil(need / 2 ** 20)} MiB`);
   const m = await glue();
+  m.use_light_steps?.(quality.light());
   let view;
   try {
     // The sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat, V the look. One

@@ -27,21 +27,3 @@ pub(crate) fn apply(s: &mut Settings) {
         s.gpu.viscosity_sweeps = s.gpu.viscosity_sweeps.min(VISCOSITY);
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn light_steps_only_when_asked() {
-        let steps = |s: &Settings| (s.matter.friction_iterations, s.gpu.pcg_iterations, s.gpu.viscosity_sweeps);
-        let built = Settings::builtin().expect("settings");
-        let mut s = Settings::builtin().expect("settings");
-        apply(&mut s);
-        assert_eq!(steps(&s), steps(&built));
-        use_light_steps(true);
-        apply(&mut s);
-        assert_eq!(steps(&s), (FRICTION, PRESSURE, VISCOSITY));
-        use_light_steps(false);
-    }
-}

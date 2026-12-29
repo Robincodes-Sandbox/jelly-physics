@@ -13,6 +13,7 @@ import { shelf, NOTES, called, BURNS, WET, wontBurn } from './shelf.js';
 import { undo } from './undo.js';
 import { early as gpuEarly } from '../gpu.js';
 import { EARLY, sheet } from './early.js';
+import * as quality from './quality.js';
 
 const asked = new URLSearchParams(location.search);
 export const ON = !twin.ON && !['full', 'classic', 'replay'].some((k) => asked.has(k));
@@ -28,7 +29,7 @@ const PLAIN = ['@spillway', '@levels', '@pegs', '@platforms'];
 const BUILT = 2;
 // The opening scene runs unseen for this long, so what was laid has landed. It is shown running, its wheels hanging
 // loose, and their motors start at the first press in it.
-const SETTLE = 60, SETTLE_MS = 2500;
+const SETTLE = 60, SETTLE_MS = 2500, TICK_MS = 1000 / 60;
 // A blob's diameter in play pixels for the three sizes (data/entities.toml: 8 px radius x sizes).
 const BLOBS = [11, 16, 22];
 // A pinch counts once the fingers have moved this far apart or together; a hand resting on the edge is no finger.
@@ -52,7 +53,7 @@ const CHIP = 6;
 let api, look, bar, steps, redraw;
 // The tick the opening scene is shown at and the time by which it is whatever happens; its motors, held until a press,
 // as [id, drive, strength]; and whether anything has been put in it yet.
-let settled = 0, latest = 0, held = [], begun = false;
+let settled = 0, latest = 0, half = 0, held = [], begun = false;
 let picked = false;         // something chosen by the visitor, which a start must not put back
 let action = null;          // null, or 'erase', 'push', 'spark', 'hose'
 let hand = null;            // the material item in hand, or 'blob'
@@ -254,7 +255,7 @@ function open(id) {
   if (!v) { ready(); return; }
   const m = v.mounts();
   for (let i = 0; i < m.length; i += MOUNT) if (m[i + 6]) { held.push([m[i], m[i + 6], m[i + 7]]); v.set_drive(m[i], 0, m[i + 7], false); }
-  settled = v.ticks() + SETTLE;
+  settled = v.ticks() + SETTLE; half = 0;
   latest = performance.now() + SETTLE_MS;
 }
 // The first press in the world, or a scene picked: the motors start.
@@ -266,7 +267,17 @@ function begin() {
 }
 function arrive() {
   const v = world();
-  if (settled && (v?.ticks() >= settled || performance.now() > latest)) ready();
+  if (settled && v) {
+    const now = performance.now(), left = settled - v.ticks();
+    // The second half of the settling is timed: the first may still be building shaders.
+    if (!half && left <= SETTLE / 2) half = now;
+    if (document.hidden) half = NaN;
+    if (left <= 0 || now > latest) {
+      // Too slow for Full: made again as Light, still behind the loading picture.
+      if (gpu() && !tried && !Number.isNaN(half) && quality.opened(half ? (SETTLE / 2 - Math.max(0, left)) * TICK_MS / (now - half) : 0)) { settled = 0; api.start(); return; }
+      ready();
+    }
+  }
   if (!v || empty || asking || v.ticks() < BUILT) return;
   asking = true;
   // The scene waits for the copy of the empty world to land, a few frames.
@@ -513,7 +524,7 @@ export function setup(a) {
   if (want && has(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
     path: () => jet.path(),
-    state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
+    state: () => ({ quality: quality.state(), world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load, materials: () => items,
   };
 }

@@ -19,6 +19,7 @@ import * as lodge from './backdrops/lodge.js';
 import * as lodgeiso from './backdrops/lodgeiso.js';
 import * as purplesea from './backdrops/purplesea.js';
 import { LANDSCAPES } from './backdrops/landscapes.js';
+import * as quality from './front/quality.js';
 
 const KINDS = { hall, mountain, forest, lodge, lodgeiso, purplesea, ...LANDSCAPES };
 const labels = {
@@ -37,7 +38,7 @@ const SERIES = 1800;
 const q = new URLSearchParams(location.search);
 const WANTED = q.get('backdrop') !== '0' && (Number(q.get('flats')) || 1) <= 1;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)');
-const motion = () => !reduced.matches && (document.body.classList.contains('simple') || !coarse.matches);
+const motion = () => !reduced.matches && !quality.plain() && (document.body.classList.contains('simple') || !coarse.matches);
 let chosen = NAMES.includes(q.get('backdrop')) ? q.get('backdrop') : 'hall';
 const forced = NAMES.includes(q.get('backdrop'));
 let remembered = 'hall';
@@ -270,6 +271,9 @@ function drawLens(g, source, points) {
   g.drawImage(source, -cx, -cy);
   g.restore();
 }
+
+// Redrawn without motion once the page's picture has gone light (front/quality.js).
+export function still() { if (args && st?.live) attach(...args); }
 
 // Includes the current lens in stills, below the engine canvas, where it is composited on screen.
 export function under(g, w, h) {

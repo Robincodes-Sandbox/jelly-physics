@@ -48,6 +48,7 @@ import * as crash from './crash.js';
 import * as setups from './setups.js';
 import { layPlayground, PLAYGROUNDS } from './playgrounds.js';
 import * as front from './front/front.js';
+import * as grade from './front/quality.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -575,9 +576,9 @@ async function start(bytes, playground) {
     room[1] = height - strips.offsetHeight;
     strips.remove();
   }
-  // Half the box without WebGPU: there the time follows its size (docs/design/light-version.md).
+  // Half the box in the light version, and without WebGPU unless Full is asked for (docs/design/light-version.md).
   const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
-    ? simple.sandboxSize(...room, (phone.on ? 48000 : 400 * 220) / (front.ON && path === 'cpu' ? 2 : 1))
+    ? simple.sandboxSize(...room, (phone.on ? 48000 : 400 * 220) / (front.ON && (grade.light() || (path === 'cpu' && !grade.wantsFull)) ? 2 : 1))
     : null;
   const makeSim = () => (sandboxBox
     ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
@@ -630,6 +631,8 @@ async function start(bytes, playground) {
       crash.report('gpu_open_fail', { why: e.message, density: DENSITY });
       if (run === starting && DENSITY === 3) { ultraFailed(e.message.split('\n')[0]); start(); return; }
       if (run === starting) gpuWhy = e.message.split('\n')[0];
+      // The box was made for the graphics chip: without it the page takes a smaller one.
+      if (run === starting && front.ON) { path = 'cpu'; start(); return; }
       // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
       const fresh = document.createElement('canvas');
       fresh.width = w; fresh.height = ht;
@@ -819,8 +822,8 @@ async function start(bytes, playground) {
   canvas.onpointercancel = (e) => { if (front.ON) front.up(e, true); else cancel(); };
   // The sun (ADR 0076) unless ?light=0.
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
-  if (view) view.set_smoothing(smooth.on);
-  if (view && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
+  if (view) view.set_smoothing(smooth.on && !grade.plain());
+  if (view && smooth.on && !grade.plain() && AA >= 0) view.set_smoothing_rule(AA);
   smooth.disabled = !view;
   if (view) view.set_tonemap(hdr.on ? TONEMAP : 0);
   hdr.disabled = !view;
@@ -1499,6 +1502,7 @@ function gpuFrame(real, gap) {
   const rate = realSpent > 0 ? simSpent / realSpent : 1;
   if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   behindFor = paused || rate >= BEHIND_RATE ? 0 : behindFor + real;
+  if (front.ON && !paused && grade.played(real, rate, behindFor >= BEHIND_S, p.view.particles())) { p.view.set_smoothing(false); backdrop.still(); }
   const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
   p.t = p.view.seconds();
   const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
