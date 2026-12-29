@@ -16,6 +16,9 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Drawn where there is no space *new* | No room there. Draw it in the open. |
 | Spark chosen | lights oil, gunpowder and C4 |
 | Spark on something that can't burn *new* | Wood doesn't burn here. Try oil, gunpowder or C4. |
+| The computer is too busy for a moment *new* | Paused. Catching up *(carries on by itself)* |
+| It happens three times in a row *new* | This keeps stopping here. Start again? *(cancel, Start again)*, and behind it: This is running slowly here. Press Play to carry on, or Clear to start again. |
+| Something in the box went impossibly fast *new* | Something moved too fast. Press Play to carry on, or Clear to start again. |
 | Scenes | Water wheels: pour water over the paddles. Twin falls: fill the pool to the brim. Sand mill: feed more sand into the mill. Lava cube: bury the cube in gravel. Particle sorter: pour more sand over the pegs. Blob lagoon: raise the blobs with more water. Levels: flood the top left shelf. Platforms: drop gravel on the beams. |
 | Below the toy | Jelly Physics is a falling sand game where each material follows its own physics. Water finds its level, sand settles into heaps, oil floats, lava crusts as it cools and gunpowder burns along its length. |
 | Below the toy | It is free, there is nothing to install, and it works on a phone, a tablet or a computer. |

@@ -5,6 +5,7 @@ const HEALTHY_S = 5;
 
 let enabled = false;
 let phoneMode = false;
+let plain = false;
 let askFn = null;
 let restartFn = null;
 
@@ -15,11 +16,13 @@ let hintEl = null;
 
 let isPaused = false;
 let reason = '';
+let retrying = false;
 let streak = 0;
 let healthyS = 0;
 
-export function init({ simpleOn, phoneOn, ask, restart }) {
+export function init({ simpleOn, plainOn = false, phoneOn, ask, restart }) {
   enabled = simpleOn;
+  plain = plainOn;
   phoneMode = phoneOn;
   askFn = ask;
   restartFn = restart;
@@ -97,7 +100,7 @@ function render() {
   document.body.classList.toggle('guard-paused', isGuard);
   if (!isPaused) return;
   whyEl.textContent = reason;
-  hintEl.textContent = isGuard
+  hintEl.textContent = plain ? (retrying ? '' : isGuard ? 'Press Play to carry on, or Clear to start again.' : '') : isGuard
     ? (phoneMode ? 'tap play to try again, or restart' : 'press space to try again, or R to restart')
     : (phoneMode ? 'tap play to resume' : 'press space to resume');
 }
@@ -109,7 +112,8 @@ export function setPaused(on) {
 }
 
 export function onGuard({ kind, gapMs, vmax, blame = '' }) {
-  reason = kind === 'stalled'
+  retrying = plain && kind === 'stalled' && streak < 2;
+  reason = plain ? (retrying ? 'Catching up' : kind === 'stalled' ? 'This is running slowly here.' : 'Something moved too fast.') : kind === 'stalled'
     ? `simulation slowed down: frames took ${gapMs} ms${blame}`
     : `simulation hit an unstable speed (${vmax} m/s)${blame}`;
   streak += 1;
@@ -118,7 +122,7 @@ export function onGuard({ kind, gapMs, vmax, blame = '' }) {
   render();
   if (enabled && streak >= 3 && askFn && restartFn) {
     streak = 0;
-    askFn('It looks like the simulation is stuck. Do you want to restart?', 'restart', () => restartFn());
+    askFn(plain ? 'This keeps stopping here. Start again?' : 'It looks like the simulation is stuck. Do you want to restart?', plain ? 'Start again' : 'restart', () => restartFn());
   }
 }
 

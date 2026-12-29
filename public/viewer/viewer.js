@@ -1390,7 +1390,7 @@ let behindFor = 0;
 // squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
 // The speeds are cells a tick at heart (the substep cap is in cells): at a world scale (pixel-game-4#218) they are the
 // same cells a tick, so x1 is unchanged and x10 pauses at ten times the metres a second, as its ceiling is ten times.
-const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
+const RETRY_MS = 900, STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
 document.addEventListener('visibilitychange', () => { hidden = true; });
@@ -1483,6 +1483,8 @@ function gpuFrame(real, gap) {
     setPaused(true);
     pauseSign.onGuard({ kind: stalled ? 'stalled' : 'runaway', gapMs: (gap * 1000).toFixed(0), vmax: vmax.toFixed(0), blame });
     crash.report('guard', { kind: stalled ? 'stalled' : 'runaway', gapMs: Math.round(gap * 1000), vmax: +vmax.toFixed(1), streak: pauseSign.state().streak });
+    // A visitor's busy computer is not a broken game: carry on by itself, twice, then stay paused and ask.
+    if (front.ON && stalled && pauseSign.state().streak) { const p0 = pane; setTimeout(() => { if (guarded && paused && pane === p0) setPaused(false); }, RETRY_MS); }
   } else {
     pauseSign.tick(real, paused);
   }
@@ -1713,7 +1715,7 @@ prefs.init(() => pane && !replaying && {
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
-pauseSign.init({ simpleOn: simple.ON, phoneOn: phone.on, ask, restart: () => { setPaused(false); start(); } });
+pauseSign.init({ simpleOn: simple.ON, plainOn: front.ON, phoneOn: phone.on, ask, restart: () => { setPaused(false); start(); } });
 mobile.setup({
   simpleOn: simple.ON && !front.ON,
   phoneOn: phone.on,
