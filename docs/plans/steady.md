@@ -22,13 +22,17 @@ also kept running after the sand had gone.
 4. Friction only where there are grains.
 5. Edge cases, a ticket each.
 
-**Not measured.** Any time in milliseconds. Memory pressure has been 2 all day and the GPU busy, so everything above is
-counts, instructions and positions. Timing needs a quiet spell.
+**Timed since** (`docs/measurements/2026-12-29-steady.md`): water whose sand has gone 5.1 to 4.2 ms a tick; 120 drawn
+shapes 0.34 to 0.14 ms dry and 1.5 to 1.2 ms in water at the middle tick. Water, sand and honey together 7.3 ms
+against 3.3 for water alone.
+
+**What a visitor sees differently.** Drawn and broken shapes pile on each other instead of sinking into each other.
+Rock that sets from lava piles up in a box that never had sand (a bug fix).
 
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
-- Case suite before and after fix 1: 47 WRONG before, 45 after. The ones that changed are timing bands and
-  `flats/block-in-air-look`, which passes and fails from run to run on the same build, with and without the fix.
+- Case suite before and after both fixes: no expectation newly fails except `flats/block-in-air-look`'s, which pass
+  and fail from run to run on the same build (#517).
 - `flats/mixed-pours` loses about 500 px of matter over two seconds on the build I started from. Three flats, water,
-  honey and lava each exact, so it is one of the island's own materials. It last passed at 6204fe75.
+  honey and lava each exact, so it is one of the island's own materials. It last passed at 6204fe7 (with uncommitted changes).

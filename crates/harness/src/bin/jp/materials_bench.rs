@@ -5,6 +5,8 @@
 //! ms a tick phase by phase. The counts hold on a busy machine; the ms do not.
 //! `jp bench materials spent`: the passes before and after a material is erased from water, and after lava placed cold
 //! sets (ADR 0171); non-zero if a pass outlives its matter or misses it.
+//! `jp bench materials ticks [name,...]`: wall ms a tick, recording and the wait for the GPU included, median and 95th
+//! percentile over four seconds after one of settling in: water; water whose sand was erased; water, sand and honey.
 
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
@@ -36,6 +38,9 @@ pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
     let seconds: u32 = plain.get(1).map_or(Ok(4), |x| x.parse()).map_err(|e| format!("{e}"))?;
     if plain.first().is_some_and(|p| *p == "spent") {
         return spent();
+    }
+    if plain.first().is_some_and(|p| *p == "ticks") {
+        return ticks(plain.get(1).map(|p| p.as_str()));
     }
     let wide = a.iter().any(|x| x == "--wide");
     for (name, set) in SETS {
@@ -137,4 +142,48 @@ fn spent() -> Result<ExitCode, String> {
         println!("{id:<6} (grains, viscous) {before:?} {at} disp/sub, a second later {after:?} {then}  {} parts  {}", live.particles(), if ok { "ok" } else { "WRONG" });
     }
     Ok(if good { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+fn ticks(only: Option<&str>) -> Result<ExitCode, String> {
+    for (name, set, erase) in [("water", &["water"][..], None), ("sand gone", &["water", "sand"][..], Some("sand")), ("all three", &["water", "sand", "honey"][..], None)] {
+        if only.is_some_and(|o| !o.split(',').any(|x| x == name)) {
+            continue;
+        }
+        let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
+        let mut c = commands_at(&sc, 0);
+        for k in 0..SANDBOX_W / FINE_PX {
+            let id = set[k as usize % set.len()];
+            let material = sim.table.id(id).ok_or(format!("no {id}"))?;
+            c.push(Command::Fill { material, rect: PixelRect { x0: WALL + k * FINE_PX, y0: WALL, x1: WALL + (k + 1) * FINE_PX, y1: WALL + FILL_PX } });
+        }
+        sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
+        let mut live = Live::headless(1225, 672, &sim.world, &sim.table, &sim.settings, 100_000)?;
+        live.show(&jp_harness::look::gpu_look(&sim, sc.view));
+        let hz = sim.settings.tick_hz;
+        let (mut ms, mut subs) = (Vec::new(), 0);
+        for t in 0..5 * hz {
+            if t == 10
+                && let Some(id) = erase.and_then(|e| sim.table.id(e))
+            {
+                live.erase_material(0, 0, SANDBOX_W + 2 * WALL, 400, id.0);
+            }
+            let from = std::time::Instant::now();
+            live.tick(1.0 / hz as f32, Input::default())?;
+            live.wait()?;
+            if live.substeps > 40 {
+                return Err(format!("{name}: stopped at tick {t}, {} substeps", live.substeps));
+            }
+            if t >= hz {
+                ms.push(from.elapsed().as_secs_f64() * 1e3);
+                subs += live.substeps;
+            }
+        }
+        ms.sort_by(f64::total_cmp);
+        let at = |q: f64| ms.get(((ms.len() - 1) as f64 * q) as usize).copied().unwrap_or(f64::NAN);
+        println!(
+            "{name:<10} {:>6} parts  {:>5.2} sub  {:>4} disp/sub  ms a tick: middle {:.2}  p95 {:.2}  worst {:.2}",
+            live.particles(), f64::from(subs) / ms.len() as f64, live.matter.dispatches_per_substep(), at(0.5), at(0.95), at(1.0)
+        );
+    }
+    Ok(ExitCode::SUCCESS)
 }
