@@ -71,7 +71,10 @@ Pour, Draw, Erase, Undo, Clear, Pause, the opening line and the scenes. A smalle
 **Dropped with no WebGPU:** Hose, Push, Spark and Blob, and heat, so lava is poured but doesn't cool and its note has to change.
 Four scenes stay, because they are only painted ground and loose material: Twin falls, Levels, Particle sorter and Platforms (its beams
 fixed). Water wheels, Sand mill, Blob lagoon and Lava cube need parts this engine lacks, so their pictures go from the list. The page
-opens on Twin falls instead of Water wheels. Undo comes back by keeping the engine's own save (`jp_save`, `jp_load`) from before each press.
+opens on Twin falls instead of Water wheels. Undo can come back from the engine's own
+save, about 1 MB and under 1 ms on the phone box (*tried*), but not through `jp_load`: that always rebuilds the default box, so a phone's
+save is refused. It needs one export, `jp_restore(h)`, calling `Sim::restore` on the world already there, and both CPU builds made again
+(#526). The page's half is written: `docs/design/patches/undo-without-webgpu.patch`, with `jp_forget` and `jp_load` to become `jp_restore`.
 
 **Picture only:** the opening scene as a still, one line saying what happened, a Try again button and the text below. No toolbar.
 
