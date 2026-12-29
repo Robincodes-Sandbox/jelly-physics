@@ -30,7 +30,7 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
 | The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
 | WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
-| Cost by box size and by fewer steps, both engines | measured on an M5, below | the `steady` lead, 29 December |
+| Cost by box size and by fewer steps, both engines | measured on an M5, below | the `steady` lead, final figures, 29 December |
 | Any real phone | *not measured* | |
 
 The 3 second target for a first picture is missed on both, so the first picture can't wait for an engine.
@@ -38,19 +38,29 @@ Without WebGPU, making the picture takes about twice as long as the physics when
 
 ### Box size and steps, from the `steady` lead
 
-M5, one round of three planned, so provisional. Middle time in ms for a whole tick. A 30 a second frame has 33 ms.
+M5, memory pressure 1, whole tick in ms, middle / worst 5 percent. Final: `docs/measurements/2026-12-29-steady.md` on `steady`
+(23d6fdb9). Nothing was timed on a phone. A 30 a second frame has 33 ms.
 
-| Box, play pixels | WebGPU: water, sand and honey, 30% full | CPU engine, one thread, water only, 30% full: step + picture |
+| Box, play pixels | WebGPU, 30% full (3 rounds) | WebGPU, 60% full (3 rounds) | CPU engine, one thread, water, 30% full, one round: step + picture |
+|---|---|---|---|
+| 88,000 | 7.9 / 9.3 | 9.1 / 10.0 | 9.0 + 13.8 |
+| 48,000 | 6.1 / 6.6 | 6.9 / 7.3 | 5.2 + 7.7 |
+| 24,000 | 5.7 / 6.0 | 6.0 / 6.5 | 2.4 + 3.9 |
+| 12,000 | 5.4 / 5.9 | 5.7 / 6.0 | 1.2 + 2.9 |
+
+| WebGPU with fewer steps, 30% full, 2 rounds, middle | 48,000 | 24,000 |
 |---|---|---|
-| 88,000 | 8.6 | 9.0 + 13.8 |
-| 48,000 | 7.1 | 5.2 + 7.7 |
-| 24,000 | 6.8 | 2.4 + 3.9 |
-| 12,000 | 6.9 | 1.2 + 2.9 |
+| As it is | 6.4 | 5.6 |
+| Friction sweeps 28 instead of 55 | 5.3 | 4.9 |
+| Pressure 5 instead of 8 | 5.5 | 5.1 |
+| Viscosity 8 instead of 16 (may be no real gain) | 6.0 | 5.5 |
+| All three | 4.5 | 4.1 |
 
-- **WebGPU: fewer steps save more than a smaller box.** The cost is the number of passes, which hardly changes with size. At 48,000,
-  friction sweeps 28 instead of 55, pressure 5 instead of 8 and viscosity 8 instead of 16 take 6.8 to 4.7; at 24,000, 5.8 to 4.2.
-  In 16 checks one thing changed: a poured gravel slope stands 1.9 degrees flatter. The `steady` lead says the coordinator accepts
-  that for the light version only. A phone chip has fewer lanes, so size will matter more there; how much is unknown.
+- **WebGPU: at 48,000, fewer steps save more than a smaller box.** All three take the time to 0.71 and 0.73; going from 48,000 to
+  12,000 takes it to 0.89. In 16 checks one thing changed: a poured gravel slope stands 1.9 degrees flatter. The `steady` lead says
+  the coordinator accepts that for the light version only. A phone chip has fewer lanes, so size will matter more there; how much is
+  unknown, and 24,000 stays a guess for where to start.
+- **Lava will be among the slow scenes on a phone.** A lava pour now costs what sand costs, because its rock has friction.
 - **CPU engine: size does matter, and for water the picture costs more than the step.** Slowed 6 times, 24,000 works out at about 38 ms a
   tick, over the 33, and 12,000 at about 25. That is multiplication, not a measurement, and leaves out the browser's own work.
   With three kinds of matter at 60% full, 24,000 costs 1.6 times as much as 12,000, 48,000 2.8 times and 88,000 4.8 times (taken at
