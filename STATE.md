@@ -1,3 +1,12 @@
+# Stability and speed, 29 December 2026 (#515, `steady`)
+
+Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/steady/. Findings: `docs/plans/steady.md`. Timings: `docs/measurements/2026-12-29-steady.md`.
+
+- **Now**: contact look-ahead, friction and viscosity off when their matter has gone, resting and floating shapes cheaper, Undo in mid flight. Tried and dropped: internal faces, softer contact spring.
+- **In flight**: GPU cases before and after (no difference in the first 40 of 145); timings, which need memory pressure 1: friction without grains (fix 4), floating shapes, cost against box size for the light version (#523).
+- **Next**: fix 4 or its dismissal, phone figures to the light version, #517, then the full tests and budget.
+- **Open tickets**: #517, #518, #519, #520, #522.
+
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
 Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and sideways (`tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <parts>`). Ticket #513 has the numbers.

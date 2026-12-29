@@ -132,6 +132,43 @@ The results are the same to the bit: old and new ran side by side for 360 ticks 
 shapes, 120 sticks, 120 thin, 60 slabs, 120 tiny, a pile of 60), comparing every entry and every span and checking that
 no pixel of a shape is skipped. Timings before and after wait for memory pressure 1.
 
+## Undo in mid flight ran too few steps (fix 7)
+
+Undo forgot how fast the world it brought back was moving. The next tick was then sized for matter at rest. Water at
+72 m/s ran 2 steps where it needed 10, for one tick, or for as long as the first reading took to come back. The speed
+now comes from the restored particles themselves, and that tick runs 10. Visible only when undoing into a blast or a
+hard splash. Test: `undo_into_fast_matter_steps_finely_from_the_first_tick` in `gpu_edges.rs`, which fails without it.
+
+## Edge cases in motion
+
+On the engine (`crates/harness/tests/gpu_edges.rs`): a full particle store takes no more and keeps what it has, and
+Clear in mid flight leaves nothing.
+
+In the browser (`tools/edge-trial.mjs`, on the page itself, water alone and sand alone): four window sizes in a row
+while matter flies, a hidden tab for 3 s, the processor slowed 6 times, four pours each undone at once, Clear and its
+Undo, 5 s alone. Time ran at full rate after each one (1.00 to 1.02 s a second), no errors, and settled matter kept its
+count. The slowed processor doesn't slow the graphics chip, so this isn't a slow phone.
+
+Two things that look like loss and aren't: a fresh pour spreads out of the plane for its first seconds (ADR 0140), and
+sand soaks water up (#516).
+
+Left as it is: the step count follows a reading of the fastest particle that arrives after the tick it describes. With
+no wait at all between ticks a hard splash (30 m/s) stayed at 2 steps where 10 were asked for. Everything stayed finite
+and out of the walls, and it settled at the same speeds.
+
+## Fewer friction sweeps, tried for the phone figures
+
+Not changed in the repository. Sixteen GPU cases, one run each, against the current 55 sweeps:
+
+| change | what differs |
+|---|---|
+| 28 sweeps | a poured gravel slope stands at 31.2 degrees, was 33.1 (the band starts at 33) |
+| 14 sweeps | the same (31.7), and a flour heap doesn't fall fully asleep |
+| pressure iterations 5, was 8 | nothing |
+| viscosity sweeps 8, was 16 (thick liquids and soil only) | nothing |
+
+One run each says nothing about spread, and these scenes are small. Taller heaps need more sweeps.
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
