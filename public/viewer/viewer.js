@@ -794,7 +794,9 @@ async function start(bytes, playground) {
     // A stroke in draw mode stays fixed in place; in fall mode it spawns as a falling body (solids) or loose particles.
     if (stroke.any) {
       needPresent = true;
-      if (mode === 'fall') {
+      if (front.ON && view) {
+        front.drawn(stroke.take(), material, mode === 'fall', (x0, y0, x1, y1) => view.paint(material, x0, y0, x1, y1));
+      } else if (mode === 'fall') {
         const m = stroke.take();
         if (m) {
           const tc = tempKept ?? NaN;
@@ -1779,6 +1781,7 @@ front.setup({
   scenes: PLAYGROUNDS,
   brushPx,
   playWidth: () => pane.w / DENSITY,
+  metre: () => PLAY_M * SCALE / DENSITY,
   paused: () => paused,
   setPaused,
   dirty: () => { dirty = true; },

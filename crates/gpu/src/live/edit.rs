@@ -342,6 +342,11 @@ impl Live {
         self.placed = placed;
     }
 
+    /// The share of the particle store taken if every particle in flight survives.
+    pub fn fullness(&self) -> f32 {
+        self.rb.bound as f32 / self.matter.capacity.max(1) as f32
+    }
+
     /// Whether there is room even if every particle in flight and queued for placement survives.
     pub fn can_place_particles(&self, extra: usize) -> bool {
         (self.rb.bound as usize).saturating_add(self.placed.len()).saturating_add(extra) <= self.matter.capacity as usize

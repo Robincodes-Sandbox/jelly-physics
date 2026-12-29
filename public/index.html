@@ -623,13 +623,16 @@ body.play-controls.phone #hp-track{width:50px}
     <button type="button" id="front-scenes">Scenes</button>
     <button type="button" id="front-pause">Pause</button>
   </div>
-  <div id="settle" role="group" aria-label="Material" hidden><span id="settle-of"></span><span id="settle-note"></span><button type="button" data-falls="0" aria-pressed="true">Stays put</button><button type="button" data-falls="1" aria-pressed="false">Falls</button></div>
+  <div id="settle" role="group" aria-label="Material" hidden><span id="settle-of"></span><span id="settle-note"></span><button type="button" data-falls="1" aria-pressed="true">Falls</button><button type="button" data-falls="0" aria-pressed="false">Stays put</button><button type="button" id="hose-run">Stop</button><button type="button" id="hose-off">Remove</button></div>
   <div id="front-bar">
     <div id="shelf" role="group" aria-label="Materials"></div>
     <button type="button" id="shelf-less" aria-label="Previous materials" hidden><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
     <button type="button" id="shelf-more-of" aria-label="More materials" hidden><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
     <div id="size-wedge" role="slider" tabindex="0" aria-label="Size"></div>
     <div id="acts" role="group" aria-label="Action">
+      <button type="button" data-act="pour" data-icon="pour" data-px="18" aria-pressed="true"><span>Pour</span></button>
+      <button type="button" data-act="hose" data-icon="hose" data-px="18" aria-pressed="false"><span>Hose</span></button>
+      <button type="button" data-act="draw" data-icon="pencil" data-px="18" aria-pressed="false"><span>Draw</span></button>
       <button type="button" data-act="erase" data-icon="eraser" data-px="18" aria-pressed="false"><span>Erase</span></button>
       <button type="button" data-act="push" data-icon="push" data-px="18" aria-pressed="false"><span>Push</span></button>
       <button type="button" data-act="spark" data-icon="spark" data-px="18" aria-pressed="false"><span>Spark</span></button>

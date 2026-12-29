@@ -1,0 +1,134 @@
+// The hose and drawn bodies on the real controls, from recorded state (pixel-game-4#513).
+// node tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <spark,hose,push,angles,draw,undo> [url]
+// spark: what the page says for each material. hose: reach at three drags. push: a blob in the jet at three drags.
+// draw: a sketched body's place and angle as it falls, takes the hose, and has water put under it. undo: both undone,
+// cleared and brought back. Series go to <folder>/<kind>-<part>.json, a picture for each. GPU, stops itself at 115 s.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire('/Users/robin/Projects/node_modules/')('playwright');
+const [out, kind, parts, url = 'https://pixel-game-4.projects.localhost/b/sandbox-front/'] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const [width, height, touch] = { desktop: [1440, 900, false], phone: [390, 844, true], side: [844, 390, true] }[kind];
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--ignore-certificate-errors'] });
+const stop = setTimeout(() => { console.log('115 s, stopping'); browser.close(); }, 115000);
+try {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
+  const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), wait = (ms) => page.waitForTimeout(ms);
+  page.on('pageerror', (e) => console.log('ERROR', e.message));
+  page.on('console', (m) => { if (m.type() === 'error') console.log('console', m.text().slice(0, 300)); });
+  await page.goto(url);
+  await page.waitForFunction(() => globalThis.jpFront?.state().empty > 0, null, { timeout: 30000 });
+  await wait(700);
+  const tap = async (sel) => { const l = page.locator(sel).first(); if (touch) await l.tap({ timeout: 3000 }); else await l.click({ timeout: 3000 }); await wait(60); };
+  const pick = (m) => tap(`#shelf [data-pick="${m}"]`), act = (a) => tap(`#front [data-act="${a}"]`);
+  const state = () => page.evaluate(() => jpFront.state());
+  const says = () => page.evaluate(() => { const s = document.getElementById('settle'); return s.hidden ? null : [...s.children].filter((e) => e.offsetWidth).map((e) => e.textContent).join(' | '); });
+  const shot = (n) => page.screenshot({ path: `${out}/${kind}-${n}.png` });
+  const box = await page.evaluate(() => { const b = document.querySelector('.pane canvas').getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; });
+  const at = ([x, y]) => ({ x: box[0] + box[2] * x, y: box[1] + box[3] * y });
+  // points: fractions of the toy, or {dx, dy} css px from the first.
+  const stroke = async (points, ms = 16, hold = 0) => {
+    const from = at(points[0]), to = points.map((p) => (Array.isArray(p) ? at(p) : { x: from.x + p.dx, y: from.y + p.dy }));
+    if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [to[0]] }); else { await page.mouse.move(to[0].x, to[0].y); await page.mouse.down(); }
+    for (let i = 1; i < to.length; i++) for (let k = 1; k <= 4; k++) {
+      const p = { x: to[i - 1].x + (to[i].x - to[i - 1].x) * k / 4, y: to[i - 1].y + (to[i].y - to[i - 1].y) * k / 4 };
+      if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] }); else await page.mouse.move(p.x, p.y);
+      await wait(ms);
+    }
+    if (hold) await wait(hold);
+    if (touch) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.mouse.up();
+  };
+  const press = (p, ms = 60) => stroke([p], 0, ms);
+  const ring = (cx, cy, r, n = 14, end = 0.93) => Array.from({ length: n }, (_, i) => { const a = i / (n - 1) * end * 2 * Math.PI; return [cx + r * Math.cos(a), cy + r * Math.sin(a) * box[2] / box[3]]; });
+  const save = (n, v) => writeFileSync(`${out}/${kind}-${n}.json`, JSON.stringify(v));
+  await page.evaluate(() => {
+    const c = document.querySelector('.pane canvas');
+    globalThis.trialRead = () => {
+      const v = jpDebug.view(), W = c.width, H = c.height; v.sense();
+      const liquid = [], names = globalThis.trialNames ??= Object.fromEntries(JSON.parse(v.materials()).map((m) => [m.name, m.id]));
+      // The furthest water in the air: two cells of it together, above the lowest fifth.
+      let far = 0, low = 0;
+      for (let y = Math.round(H * 0.2); y < H; y += 3) for (let x = W - 4; x > far; x -= 3) if (v.material_at(x, y) === names.water && v.material_at(x - 2, y) === names.water) { far = x; break; }
+      for (let y = 2; y < H * 0.2; y += 3) for (let x = 2; x < W; x += 3) if (v.material_at(x, y) === names.water) low++;
+      const blobs = [];
+      for (let id = 0, left = v.entity_count(); left && id < 5000; id++) { const e = v.entity_pose_v1(id); if (e.length) { left--; blobs.push([+(e[0] / W).toFixed(4), +(e[1] / H).toFixed(4), +e[2].toFixed(2), +e[3].toFixed(2)]); } }
+      const d = jpFront.state().drew, b = d?.id != null ? [...v.body_pose(d.id)] : null;
+      return { t: Math.round(performance.now()), far: +(far / W).toFixed(3), low, n: v.particles(), full: +v.fullness().toFixed(3), blobs, body: b && [+(b[0] / W).toFixed(4), +(b[1] / H).toFixed(4), +(b[2] * 180 / Math.PI).toFixed(1)] };
+    };
+  });
+  const record = async (ms, every = 100) => { const s = [], end = Date.now() + ms; while (Date.now() < end) { s.push(await page.evaluate(() => trialRead())); await wait(every); } return s; };
+  const brief = (h) => h && { aim: Math.round(h.aim * 180 / Math.PI), level: +h.level.toFixed(2), bars: h.bars, on: h.on, px: h.px, of: h.material };
+  const full = kind === 'side' ? 110 : 170;
+  const LEVELS = { low: 30, middle: 0.55 * full, high: full + 20 };
+
+  for (const part of parts.split(',')) {
+    await act('clear'); await wait(400);
+    if (part === 'spark') {
+      for (const m of ['wood', 'sand', 'water', 'ice', 'oil', 'gunpowder', 'air']) {
+        await act('clear'); await wait(250);
+        if (m !== 'air') { await pick(m); if (m === 'wood') await tap('[data-falls="0"]'); await stroke([[0.35, 0.8], [0.65, 0.8]], 60, 500); await wait(900); }
+        await act('spark'); const first = await says();
+        await press([0.5, m === 'water' || m === 'oil' ? 0.985 : m === 'wood' ? 0.8 : 0.975], 120); await wait(120);
+        console.log('spark on', m, '| chosen:', first, '| after:', await says());
+        if (m === 'wood') { await shot('spark-wood'); await tap('[data-falls="1"]').catch(() => {}); }
+        if (m === 'gunpowder') await shot('spark-gunpowder');
+      }
+    }
+    if (part === 'hose' || part === 'push') {
+      const all = {};
+      for (const [level, drag] of Object.entries(LEVELS)) {
+        await act('clear'); await wait(400);
+        if (part === 'push') { await pick('blob'); await press([0.42, 0.9]); await wait(1200); }
+        await pick('water');
+        await act('hose');
+        const from = part === 'push' ? [0.12, 0.86] : [0.08, 0.35];
+        await stroke([from, { dx: drag, dy: 0 }], 12);
+        const h = brief((await state()).hose), s = await record(part === 'push' ? 2600 : 1500, 60);
+        await shot(`${part}-${level}`);
+        all[level] = { hose: h, s };
+        const x0 = s[0].blobs[0]?.[0];
+        console.log(part, level, JSON.stringify(h), part === 'hose' ? `reach ${Math.max(...s.map((r) => r.far))} of the width` : `blob from ${x0} furthest ${Math.max(...s.map((r) => r.blobs[0]?.[0] ?? 0))} fastest ${Math.max(...s.map((r) => r.blobs[0]?.[2] ?? 0))} m/s`, 'particles', s.at(-1).n, 'full', s.at(-1).full);
+        await act('hose').catch(() => {});
+      }
+      save(part, all);
+    }
+    if (part === 'angles') {
+      await pick('water'); await act('hose');
+      for (const [n, dx, dy] of [['down', 0, 100], ['right', 100, 0], ['up right', 75, -75], ['up', 0, -100], ['left', -100, 0]]) {
+        await stroke([[0.5, 0.5], { dx, dy }], 12); await wait(350); console.log('aim', n, JSON.stringify(brief((await state()).hose))); await shot(`aim-${n.replace(' ', '-')}`);
+      }
+    }
+    if (part === 'draw') {
+      const all = {}, tell = (n, s) => { all[n] = s; const b = s.map((r) => r.body).filter(Boolean); console.log('draw', n, b.length ? `x ${b[0][0]} to ${b.at(-1)[0]}, height ${b[0][1]} to ${b.at(-1)[1]}, angle ${b[0][2]} to ${b.at(-1)[2]}, most ${Math.max(...b.map((q) => Math.abs(q[2])))}` : 'no body'); };
+      await act('draw'); console.log('says', await says());
+      await page.evaluate(() => jpFront.size(8));
+      await stroke(ring(0.5, 0.35, 0.09), 16); console.log('drew', JSON.stringify((await state()).drew), await says());
+      tell('falls', await record(1500)); await shot('draw-fell');
+      await pick('water'); await act('hose'); await stroke([[0.2, 0.86], { dx: full, dy: 0 }], 12);
+      tell('hit by the hose', await record(2200)); await shot('draw-hit');
+      await stroke([[0.2, 0.4], { dx: full, dy: -20 }], 12); tell('water rising', await record(9000, 300)); await shot('draw-floats');
+      save('draw', all);
+      await act('clear'); await act('draw');
+      for (const [n, pts] of [['line', [[0.3, 0.3], [0.45, 0.32], [0.6, 0.3]]], ['open box', [[0.3, 0.3], [0.3, 0.5], [0.5, 0.5], [0.5, 0.3], [0.32, 0.29]]], ['crossing', [[0.3, 0.3], [0.5, 0.55], [0.5, 0.3], [0.3, 0.55]]], ['speck', [[0.7, 0.4]]], ['scribble', [[0.6, 0.3], [0.62, 0.31], [0.6, 0.32], [0.63, 0.3], [0.61, 0.33]]]]) {
+        await stroke(pts, 12, 40); const d = (await state()).drew; await wait(80); await shot(`shape-${n.replace(' ', '-')}`); await wait(1200); const r = await page.evaluate(() => trialRead());
+        console.log('shape', n, JSON.stringify(d), 'rests', JSON.stringify(r.body));
+      }
+      await shot('shapes-rest');
+    }
+    if (part === 'undo') {
+      const say = async (n) => { const s = await state(), r = await page.evaluate(() => trialRead()); console.log('undo:', n, '| steps', s.undo.steps, '| hose', JSON.stringify(brief(s.hose)), '| water', r.n, '| body', JSON.stringify(r.body), '|', await says()); };
+      await act('draw'); await stroke(ring(0.7, 0.3, 0.07), 14); await wait(900); await say('drawn');
+      await pick('water'); await act('hose'); await stroke([[0.15, 0.4], { dx: 80, dy: 0 }], 12); await wait(500); await say('hose out');
+      await stroke([[0.15, 0.4], { dx: 0, dy: -80 }], 12); await wait(400); await say('aimed up');
+      await act('pour'); await wait(300); await say('Pour in hand'); await act('hose');
+      await act('undo'); await wait(500); await say('undo, first aim back');
+      await act('undo'); await wait(500); await say('undo, no hose');
+      await act('undo'); await wait(500); await say('undo, no body');
+      await act('draw'); await stroke(ring(0.7, 0.3, 0.07), 14); await wait(400);
+      await act('hose'); await stroke([[0.15, 0.4], { dx: 80, dy: 0 }], 12); await wait(500); await say('both again');
+      await act('clear'); await wait(400); await say('cleared'); await shot('undo-cleared');
+      await act('undo'); await wait(500); await say('clear undone');
+      await tap('#hose-run'); await wait(200); await say('stopped'); await tap('#hose-off'); await wait(200); await say('removed'); await act('undo'); await wait(300); await say('remove undone');
+    }
+  }
+} finally { clearTimeout(stop); await browser.close().catch(() => {}); }

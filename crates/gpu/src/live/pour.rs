@@ -22,6 +22,8 @@ const HOSE_SUBSTEPS: f32 = 4.0;
 /// Particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600; a drawn shape (ADR 0106)
 /// goes in one tick up to this, a packed circle 70 px across, so it does not fall apart while the rest waits.
 pub(super) const POUR_MAX: u32 = 65536;
+/// The widest hose left running, pixels: past this it fills the box in seconds.
+const HOSE_MAX_PX: i32 = 64;
 /// Half pixels the hose's walk back from the nozzle takes at most: a tick of travel at its ceiling is 64 at 1.5 cm.
 const MAX_BACK_STEPS: f32 = 1024.0;
 
@@ -67,8 +69,31 @@ impl Live {
         let world = self.world_at(at.1);
         let width = ((width as f32 / world).round() as i32).max(1);
         let speed = self.hose_speed(input.pressure_pa, input.material, dt_s, width as u32) / world;
-        self.jet_speed = speed;
-        self.jet(((x as f32 + 0.5) * s, (y as f32 + 0.5) * s), width, speed, input.aim_rad, dt_s, input.material)
+        self.jet_speed = self.jet_speed.max(speed);
+        let mut owed = self.jet_owed;
+        let n = self.jet(((x as f32 + 0.5) * s, (y as f32 + 0.5) * s), width, speed, input.aim_rad, dt_s, input.material, &mut owed);
+        self.jet_owed = owed;
+        let new = std::mem::take(&mut self.placed);
+        debug_assert!(n <= new.len());
+        self.offer(new)
+    }
+
+    /// The hose left running: its rows join what this tick offers, whatever the pointer pours. A world near its
+    /// capacity takes no more, so it cannot run past what the GPU holds.
+    pub(super) fn hose_rows(&mut self, dt_s: f32) {
+        let Some(mut h) = self.hose else { return };
+        let s = self.matter.p.s;
+        let at = self.to_world(h.x, h.y);
+        let world = self.world_at(at.1);
+        let width = ((h.width_px as f32 / world).round() as i32).clamp(1, HOSE_MAX_PX);
+        let speed = self.hose_speed(h.pressure_pa, h.material, dt_s, width as u32) / world;
+        let c = ((jp_base::dmath::floor_i32(at.0 / s) as f32 + 0.5) * s, (jp_base::dmath::floor_i32(at.1 / s) as f32 + 0.5) * s);
+        let rows = (speed / s * dt_s).ceil() as usize + 1;
+        if self.can_place_particles(rows * width as usize) {
+            self.jet_speed = self.jet_speed.max(speed);
+            self.jet(c, width, speed, h.aim_rad, dt_s, h.material, &mut h.owed);
+        }
+        self.hose = Some(h);
     }
 
     /// The world scale of the flat holding height `y`, metres in the grid: 1 in front, one over gravity's factor from
@@ -105,24 +130,27 @@ impl Live {
 
     /// The hose for one tick: the rows owed at `speed`, the part of a row left over carried to the next tick, each
     /// `width` particles across the aim centred on `c`, the earliest row furthest along it, all moving along the aim,
-    /// placed so that after this tick's substeps they run from the nozzle out.
-    fn jet(&mut self, c: (f32, f32), width: i32, speed: f32, aim: f32, dt_s: f32, material: u16) -> u32 {
+    /// placed so that after this tick's substeps they run from the nozzle out. They join `placed`; returns how many.
+    #[allow(clippy::too_many_arguments)]
+    fn jet(&mut self, c: (f32, f32), width: i32, speed: f32, aim: f32, dt_s: f32, material: u16, owed: &mut f32) -> usize {
         let s = self.matter.p.s;
         let mut new = std::mem::take(&mut self.placed);
         let Some((m, d)) = self.matter.taken.of(material) else {
-            self.jet_owed = 0.0;
-            return self.offer(new);
+            *owed = 0.0;
+            self.placed = new;
+            return 0;
         };
+        let before = new.len();
         let (sin, cos) = jp_base::dmath::sin_cos(aim);
         let (along, across) = ((sin, -cos), (cos, sin));
         let rows_max = (POUR_MAX as i32 / width.max(1)).max(1) as f32;
-        self.jet_owed = (self.jet_owed + speed / s * dt_s).min(rows_max);
+        *owed = (*owed + speed / s * dt_s).min(rows_max);
         let shift = self.jet_shift(c, width, along, across, speed * dt_s);
-        while self.jet_owed >= 1.0 {
-            self.jet_owed -= 1.0;
+        while *owed >= 1.0 {
+            *owed -= 1.0;
             let start = new.len();
             // A tick of travel back: the substeps carry the rows that far, so the stream starts at the nozzle.
-            let ahead = self.jet_owed * s - speed * dt_s + shift;
+            let ahead = *owed * s - speed * dt_s + shift;
             for i in 0..width {
                 let (side, front) = rim(width, i, s);
                 let x = [c.0 + side * across.0 + (front + ahead) * along.0, c.1 + side * across.1 + (front + ahead) * along.1];
@@ -137,7 +165,9 @@ impl Live {
             self.beans_in(&mut new[start..], material);
             self.route_depth(&mut new[start..]);
         }
-        self.offer(new)
+        let made = new.len() - before;
+        self.placed = new;
+        made
     }
 
     /// How far along the aim the hose's rows must start so that the tick of travel back `back` behind the nozzle is

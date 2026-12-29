@@ -40,6 +40,9 @@ impl Live {
         c.br = brush_radius;
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
         self.jet_speed = 0.0;
+        if !self.paused && !self.hold_matter {
+            self.hose_rows(dt_s);
+        }
         let displace = self.prepare_displacement();
         let offered = match input.rows {
             _ if self.paused => 0,

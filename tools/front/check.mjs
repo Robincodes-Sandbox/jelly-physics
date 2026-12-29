@@ -82,11 +82,11 @@ try {
     // Materials and actions.
     await page.evaluate(() => jpFront.size(12));
     await tap('#shelf [data-pick=wood]'); let m = await st();
-    ok('wood is drawn', m.kind === 'draw' && m.hand === 'wood', m.kind);
+    ok('wood is drawn, to fall', m.kind === 'fall' && m.hand === 'wood', m.kind);
     if (!touch) { await page.mouse.move(cx, cy); await wait(80); await shot('hover-wood'); }
     await press(cx - 40, cy); await wait(80); await drag(cx + 40, cy + 10); await wait(150); await shot('draw'); await lift();
-    await tap('#settle [data-falls="1"]'); ok('and can be let fall', (await st()).kind === 'fall');
-    await tap('#settle [data-falls="0"]');
+    if (!cpu) { const d = (await st()).drew; ok('letting go makes one body of it', d?.id != null, d); }
+    await tap('#settle [data-falls="0"]'); ok('and can be told to stay put', (await st()).kind === 'draw');
     for (const k of cpu ? ['erase'] : ['erase', 'push', 'spark']) {
       await tap(`[data-act=${k}]`); const on = await st();
       await press(cx - 30, cy); await wait(100); const at = await st(); await drag(cx + 30, cy); await wait(250);
@@ -102,6 +102,14 @@ try {
       ok('a tap drops a blob', (await st()).kind === 'blob' && await page.evaluate(() => jpDebug.view().entities_active()), n0);
     }
     await tap('#shelf [data-pick=water]'); ok('water pours', (await st()).kind === 'pour');
+    if (!cpu) {
+      await tap('[data-act=hose]'); await press(cx, cy); await wait(60); await drag(cx + 50, cy); await wait(60); const low = (await st()).hose; await drag(cx + 120, cy); await wait(60); await lift(); await wait(100);
+      const h = (await st()).hose, n = (await st()).n; await wait(500);
+      ok('one drag sets the hose, longer is stronger', h && Math.abs(h.aim - Math.PI / 2) < 0.1 && h.level > low.level, [low?.level, h?.level, h?.aim]);
+      ok('and it sprays on after letting go', (await st()).n > n, n); await shot('hose');
+      await tap('#hose-run'); ok('it stops', !(await st()).hose.on); await tap('#hose-off'); ok('and goes away', !(await st()).hose);
+      await tap('[data-act=pour]'); ok('Pour takes the hand back', (await st()).kind === 'pour');
+    }
     await tap('#front-pause'); ok('pause holds', (await st()).paused);
     // Counted from the picture of the world: the particle counter is only read again on Play.
     const full = () => page.evaluate(() => jpDebug.view()?.occupancy().reduce((n, k) => n + (k > 1), 0) ?? null), top = view[1] + view[3] * 0.2;

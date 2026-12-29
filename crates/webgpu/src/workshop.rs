@@ -219,6 +219,54 @@ impl GpuView {
         self.live.displace_stamp(id);
         Some(id)
     }
+    /// A drawn shape as one falling body (pixel-game-4#513): the mask's rows from the bottom, corner at world pixel
+    /// (x0, y0). What ground or another body already holds is left out, and the largest piece remaining is the shape,
+    /// so nothing starts wedged and gets thrown. Loose matter under it is moved aside. None when no piece is left, or
+    /// there are as many bodies as the engine takes.
+    #[allow(clippy::too_many_arguments)]
+    pub fn drawn_body(&mut self, material: u16, x0: i32, y0: i32, w: i32, h: i32, mask: &[u8]) -> Option<u32> {
+        let mat = MaterialId(material);
+        if self.sim.table.family(mat) != Some(jp_materials::Family::Solid)
+            || !(1..=self.sensed.w).contains(&w)
+            || !(1..=self.sensed.h).contains(&h)
+            || mask.len() != (w * h) as usize
+            || self.sim.bodies.len() >= jp_gpu::MAX_BODIES
+        {
+            return None;
+        }
+        let s = self.sim.settings.pixel_size_m;
+        let (cx, cy, reach) = ((x0 as f32 + 0.5 * w as f32) * s, (y0 as f32 + 0.5 * h as f32) * s, (w as f32).hypot(h as f32) * s);
+        let near: Vec<_> =
+            self.sim.bodies.iter().filter(|(b, p)| (p.x_m - cx).hypot(p.y_m - cy) < reach + 1.5 * (b.mask.w as f32).hypot(b.mask.h as f32) * s).collect();
+        let free: Vec<bool> = mask
+            .iter()
+            .enumerate()
+            .map(|(i, &on)| {
+                let (u, v) = (x0 + i as i32 % w, y0 + i as i32 / w);
+                on != 0
+                    && (0..self.sensed.w).contains(&u)
+                    && (0..self.sensed.h).contains(&v)
+                    && self.sim.world.material_at(u, v).0 == 0
+                    && !near.iter().any(|(b, p)| covers(p, &b.mask, s, (u as f32 + 0.5) * s, (v as f32 + 0.5) * s))
+            })
+            .collect();
+        let (l, b, pw, ph, piece) = jp_bodies::largest_piece(&free, w, h)?;
+        let id = self.sim.add_shape(mat, x0 + l, y0 + b, pw, ph, &piece)?;
+        self.refresh_stamps();
+        self.live.displace_stamp(id);
+        Some(id)
+    }
+
+    /// A body's place for a record: its centre of mass in world pixels, and its angle in radians.
+    pub fn body_pose(&self, id: u32) -> Vec<f32> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.iter().find(|(b, _)| b.id == id).map_or_else(Vec::new, |(b, p)| {
+            let (u, v) = jp_bodies::mask_centre(&b.mask);
+            let (u, v) = (u * s, v * s);
+            vec![(p.x_m + u * p.cos - v * p.sin) / s, (p.y_m + u * p.sin + v * p.cos) / s, p.sin.atan2(p.cos)]
+        })
+    }
+
     pub fn workshop_place(&mut self, kind: u8, x: f32, y: f32, drive: f32, strength: f32) -> Option<u32> {
         if kind > 5
             || ![x, y, drive, strength].iter().all(|v| v.is_finite())

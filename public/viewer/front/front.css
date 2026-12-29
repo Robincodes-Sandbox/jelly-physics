@@ -7,7 +7,7 @@ body.front{
   height:auto;overflow:visible;font:15px/1.5 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;
 }
 body.front>:not(#app,#more,#ask,#pause-sign.guard){display:none!important}
-body.front #app>:not(#stage,#front),body.front #stage>:not(#panes),body.front #panes>:not(.pane,#brush-cursor,#notice){display:none!important}
+body.front #app>:not(#stage,#front),body.front #stage>:not(#panes),body.front #panes>:not(.pane,#brush-cursor,#hose-mark,#notice){display:none!important}
 body.front #app{position:relative;display:block;height:100vh;height:100svh;max-width:none;padding:0;margin:0;overflow:hidden}
 body.front #stage{position:static;display:block}
 body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front.simple.phone.framed:not(.play-controls) #panes{
@@ -15,6 +15,7 @@ body.front #panes,body.front.simple.framed:not(.play-controls) #panes,body.front
   display:flex;align-items:center;justify-content:center;overflow:hidden;background:#141518;
 }
 body.front .pane canvas{touch-action:none;cursor:none;outline:0}
+body.front #hose-mark{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:2}
 body.front #brush-cursor{position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:3;will-change:transform}
 body.front #front{display:block}
 body.front #front [hidden]{display:none!important}
@@ -38,8 +39,9 @@ body.front #front [hidden]{display:none!important}
 #front #front-pause{min-width:98px}
 /* At the top: what is poured lands at the bottom. */
 #settle{position:absolute;left:calc(16px + var(--sal));top:calc(94px + var(--sat));display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
-#settle:not(.solid){pointer-events:none}
-#front #settle:not(.solid) button,#settle-note:empty{display:none}
+#settle:not(.solid,.hosing){pointer-events:none}
+#front #settle:not(.solid) [data-falls],#front #settle:not(.hosing) :is(#hose-run,#hose-off),#settle-note:empty{display:none}
+#settle-of[hidden]+#settle-note{padding-left:12px}
 #settle-note{padding:11px 14px 11px 0;font-size:15px;line-height:22px;color:var(--ink)}
 #front #settle button{padding:0 14px;font-size:15px}
 #settle-of{line-height:44px;padding:0 12px;white-space:nowrap;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
@@ -49,7 +51,7 @@ body.front #front [hidden]{display:none!important}
 #front-bar{
   position:absolute;left:0;right:0;bottom:0;height:calc(var(--bar-h) + var(--sab));box-sizing:border-box;
   padding:6px calc(6px + var(--sar)) calc(6px + var(--sab)) calc(6px + var(--sal));background:#0d0f14;
-  display:grid;grid-template:"shelf size" 1fr "shelf acts" 1fr / minmax(0,1fr) 344px;gap:4px 10px;
+  display:grid;grid-template:"shelf size" 1fr "shelf acts" 1fr / minmax(0,1fr) 480px;gap:4px 10px;
 }
 #shelf{grid-area:shelf;display:grid;grid-auto-flow:column;grid-template-rows:1fr 1fr;grid-auto-columns:max-content;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
 #shelf::-webkit-scrollbar{display:none}
@@ -95,9 +97,10 @@ body.front #more{display:block;box-sizing:border-box;max-width:1120px;margin:0 a
 
 /* A phone upright: one row of materials, then the actions with the size under the right thumb. */
 @media (max-width:700px) and (orientation:portrait){
-  body.front{--bar-h:134px;--cell:66px}
+  body.front{--bar-h:172px;--cell:66px}
   #front-bar{grid-template:"shelf shelf" 64px "acts size" 1fr / minmax(0,1fr) 126px;gap:4px;padding-left:4px;padding-right:4px}
   #shelf{grid-template-rows:1fr}
+  #acts{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr}
   #front h1{font-size:17px;left:12px}
   #front h1 span{font-size:13px}
   #task{left:12px;top:calc(60px + var(--sat));font-size:15px}

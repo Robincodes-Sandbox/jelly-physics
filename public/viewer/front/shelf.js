@@ -16,7 +16,7 @@ const NAMES = {
 // What each does, in a few words, shown when it is picked.
 export const NOTES = {
   sand: 'pours and heaps', water: 'runs and finds its level', blob: 'soft and bouncy, one a tap', lava: '1150 °C, crusts as it cools',
-  wood: 'solid, floats', spark: 'lights oil, gunpowder and C4', gunpowder: 'burns along its length, light it with Spark', ice: 'melts into water', oil: 'floats on water, burns',
+  wood: 'solid, floats', spark: 'lights oil, gunpowder and C4', hose: 'press and drag to aim, drag further to spray harder', gunpowder: 'burns along its length, light it with Spark', ice: 'melts into water', oil: 'floats on water, burns',
   snow: 'light, melts when warm', honey: 'thick and slow', salt: 'dissolves in water', soil: 'loose earth', gravel: 'coarse, heaps steeply',
   steel: 'solid, thermite melts it', concrete: 'solid', glass: 'grains, melt when very hot', jelly: 'thick, loosens when stirred',
   'orange juice': 'runs like water, leaves a stain', 'baked beans': 'beans in tomato sauce', foam: 'very light, piles up', flour: 'fine powder that clumps',

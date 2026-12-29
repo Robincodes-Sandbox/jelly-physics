@@ -8,6 +8,8 @@ import { icon } from '../icons.js';
 import { brush } from './brush.js';
 import { demo } from './demo.js';
 import * as sized from './size.js';
+import { hose as hoses } from './hose.js';
+import { outline } from './outline.js';
 import { shelf, NOTES, called, BURNS, wontBurn } from './shelf.js';
 import { undo } from './undo.js';
 
@@ -16,7 +18,7 @@ export const ON = !twin.ON && !['full', 'classic', 'replay'].some((k) => asked.h
 if (ON) document.body.classList.add('front');
 
 const $ = (id) => document.getElementById(id);
-const FIRST_SCENE = '@rotors', FIRST_MATERIAL = 'sand';
+const FIRST_SCENE = '@rotors', FIRST_MATERIAL = 'sand', FIRST_SOLID = 'wood', FIRST_JET = 'water';
 // Scenes with a player in them.
 const HIDDEN = ['@workshop'];
 // Ticks before the empty world has its walls and floor, which are the engine's first commands.
@@ -32,19 +34,29 @@ const NOTCH = 1.15, NOTCH_PX = 60;
 const TAP_MS = { pour: 350 }, LEAST_MS = 50;
 // What the material in hand does, shown this long after it is picked.
 const NOTE_MS = 5000;
+// The hose's nozzle beside the size of the stream the same setting pours: half as wide, it runs all the time.
+const NOZZLE = 0.5, NOZZLE_PX = [3, 24];
+// It stops by itself once the box holds this share of what the engine can.
+const FULL = 0.8;
+// The smallest thing Draw makes, play px.
+const CHIP = 6;
 
 let api, look, bar, steps, redraw, show;
-let action = null;          // null, or 'erase', 'push', 'spark'
+let action = null;          // null, or 'erase', 'push', 'spark', 'hose'
 let hand = null;            // the material item in hand, or 'blob'
-let falls = false;          // a solid drops when let go
+let falls = true;           // a solid drops when let go
 let items = [], tried = false, empty = null, scene = null, wantScene = null, asking = false;
 let mouse = null, fingers = new Map(), pinch = null, pressed = null, shown = 0, sizing = false, far = false;
-let tail = null, noted = 0, dud = null;
+let tail = null, noted = 0, dud = null, said = null;
+let jet, loose = null, firm = null, trace = null, last = null;
 
 export const size = () => sized.get();
 // The sky of the scene the page opens on, so no other is seen while it loads.
 export const firstSky = (scenes) => (scenes.find((s) => s.id === asked.get('setup')) ?? scenes.find((s) => s.id === FIRST_SCENE))?.sky;
 export const touched = () => tried;
+const nozzle = () => Math.round(Math.max(NOZZLE_PX[0], Math.min(NOZZLE_PX[1], size() * NOZZLE)) * api.pane().w / api.playWidth());
+// A line over the toy for a few seconds, in place of what the tool does.
+function tell(text) { said = text; noted = performance.now() + NOTE_MS; sync(); }
 // The toy scrolled out of view: hold it, nobody is watching.
 export const away = () => far;
 
@@ -77,35 +89,57 @@ function apply() {
   const k = kind();
   if (k === 'blob') { api.blob(blobStep()); api.setMode('blob'); }
   else if (k === 'spark') api.setMode('spark');
+  else if (k === 'hose') api.choose('drop', hand.id);
   else if (hand && hand !== 'blob') api.choose(hand.solid ? (falls ? 'fall' : 'draw') : 'drop', hand.id);
   sync();
 }
 function sync() {
-  bar?.show(hand === 'blob' ? 'blob' : hand?.name, !!action);
+  const hosing = action === 'hose', held = hosing && jet.get();
+  bar?.show(hand === 'blob' ? 'blob' : hand?.name, !!action && !hosing);
   for (const b of document.querySelectorAll('#front [data-act]')) {
     const a = b.dataset.act;
     if (a === 'undo') b.disabled = !steps?.count();
-    else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === action));
-    b.hidden = !gpu() && ['push', 'spark', 'undo'].includes(a);
+    else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand === 'blob' ? 'blob' : hand?.solid ? 'draw' : 'pour'))));
+    b.hidden = !gpu() && ['push', 'spark', 'undo', 'hose'].includes(a);
   }
   const solid = !!hand?.solid && !action, key = hand === 'blob' ? 'blob' : hand?.name;
   const spark = action === 'spark';
-  $('settle').hidden = !solid && ((!!action && !spark) || performance.now() > noted);
-  $('settle').classList.toggle('solid', solid);
-  $('settle-of').textContent = spark ? (dud ? '' : 'Spark') : key ? called(key) : '';
-  $('settle-note').textContent = spark ? (dud ? wontBurn(dud) : NOTES.spark) : solid ? '' : NOTES[key] ?? '';
-  for (const b of $('settle').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
+  $('settle').hidden = !said && !solid && !hosing && ((!!action && !spark) || performance.now() > noted);
+  $('settle').classList.toggle('solid', solid && !said);
+  $('settle').classList.toggle('hosing', !!held && !said);
+  const word = spark ? 'Spark' : hosing ? `${called(key)} hose` : key ? called(key) : '';
+  const note = spark ? (dud ? wontBurn(dud) : NOTES.spark) : hosing ? (held ? '' : NOTES.hose) : solid ? '' : NOTES[key] ?? '';
+  $('settle-of').textContent = said || (spark && dud) ? '' : word;
+  $('settle-of').hidden = !$('settle-of').textContent;
+  $('settle-note').textContent = said ?? note;
+  $('hose-run').textContent = held && !held.on ? 'Start' : 'Stop';
+  for (const b of $('settle').querySelectorAll('[data-falls]')) b.setAttribute('aria-pressed', String((b.dataset.falls === '1') === falls));
   $('size-wedge').classList.toggle('idle', action === 'push');
   $('size-wedge').setAttribute('aria-disabled', String(action === 'push'));
   redraw?.();
   api.dirty();
 }
-function pick(item) { action = null; hand = item ?? 'blob'; noted = performance.now() + NOTE_MS; apply(); }
+function pick(item) {
+  // A liquid or a grain goes through the hose while it is in hand; anything else is a tool of its own.
+  if (action !== 'hose' || !item || item.solid) action = null;
+  hand = item ?? 'blob';
+  if (item?.solid) firm = item; else if (item) loose = item;
+  if (action === 'hose') jet.fill(item);
+  said = null;
+  noted = performance.now() + NOTE_MS;
+  apply();
+}
 function act(a) {
   if (a === 'undo') { undoOne(); return; }
   if (a === 'clear') { clear(); return; }
+  const named = (n) => items.find((i) => i.name === n);
+  if (a === 'pour') { action = null; pick(loose ?? named(FIRST_MATERIAL)); return; }
+  if (a === 'draw') { pick(firm ?? named(FIRST_SOLID) ?? items.find((i) => i.solid)); return; }
+  if (a === 'hose' && (hand === 'blob' || hand?.solid)) hand = loose ?? named(FIRST_JET);
   action = action === a ? null : a;
-  dud = null;
+  // The hose already out takes what is in hand only when that is changed.
+  if (action === 'hose' && jet.get()) hand = jet.get().material;
+  dud = said = null;
   if (action === 'spark') noted = performance.now() + NOTE_MS;
   apply();
 }
@@ -116,6 +150,7 @@ function bare() {
   if (!v || !empty) return false;
   tail = null;
   api.pane().cancel();
+  jet.remove();
   steps.load(empty);
   return true;
 }
@@ -126,6 +161,7 @@ function clear() {
   bare();
   scene = null;
   task();
+  sync();
 }
 function undoOne() {
   tail = null;
@@ -158,6 +194,7 @@ export function load(id) {
 export function started() {
   if (!ON) return;
   steps.clear();
+  jet.back(null);
   tail = null;
   empty = null; asking = false; far = false;
   wantScene ??= scene ?? FIRST_SCENE;
@@ -196,9 +233,13 @@ export function down(e) {
   // Pushing and lighting only mean something in a world that moves; the rest is laid while it is paused.
   if (api.paused() && (k === 'push' || k === 'spark' || !gpu())) api.setPaused(false);
   steps.mark();
+  dud = said = null;
+  if (k === 'hose') { grip(e, p); return; }
+  if (k === 'erase' && overHose(e, p)) { jet.remove(); sync(); }
   pressed = { id: e.pointerId, kind: k, at: performance.now(), touch: e.pointerType === 'touch' };
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
   if (p.press(e, erase, push) === false) steps.forget();
+  trace = k === 'draw' || k === 'fall' ? [[api.pointer.x, api.pointer.y]] : null;
   if (k === 'spark') { p.sparkPress = [api.pointer.cx, api.pointer.cy]; dud = unlit(); noted = performance.now() + NOTE_MS; sync(); }
 }
 export function move(e) {
@@ -212,7 +253,9 @@ export function move(e) {
   mouse = { ...spot(e), dx: mouse?.dx ?? 1, dy: mouse?.dy ?? 0 };
   // The push's heading, smoothed over the last few moves.
   if (far2 > 0.5) { mouse.dx = 0.7 * mouse.dx + 0.3 * dx / far2; mouse.dy = 0.7 * mouse.dy + 0.3 * dy / far2; }
+  if (pressed?.kind === 'hose') { jet.drag(e.clientX - pressed.x, e.clientY - pressed.y); return; }
   if (!tail) p.at(e);
+  if (trace && pressed) trace.push([api.pointer.x, api.pointer.y]);
   api.dirty();
 }
 export function leave() { if (ON && !pressed) mouse = null; }
@@ -220,10 +263,52 @@ export function up(e, cancelled) {
   fingers.delete(e.pointerId);
   if (pinch) { if (!fingers.size) { pinch = null; shown = performance.now(); } return; }
   if (pressed?.id !== e.pointerId) return;
+  if (pressed.kind === 'hose') { if (pressed.touch) mouse = null; pressed = null; sync(); return; }
   const least = pressed.at + (TAP_MS[pressed.kind] ?? LEAST_MS);
   if (cancelled) api.pane()?.cancel(); else if (performance.now() < least) tail = least; else api.pane()?.release();
   if (pressed.touch) mouse = null;
   pressed = null;
+}
+// The hose: a press on it takes hold of it, a press anywhere else sets it there, and the drag aims it.
+function overHose(e, p) {
+  const r = p.canvas.getBoundingClientRect(), z = r.width / p.w;
+  return jet.near((e.clientX - r.left) / z, (e.clientY - r.top) / z, z);
+}
+// Into the wider side of the box, a little up.
+const inward = (x, w) => (x < w / 2 ? 1 : -1) * 2;
+function ghost(p, r, z) {
+  const x = (mouse.clientX - r.left) / z, y = (mouse.clientY - r.top) / z, was = jet.get();
+  return { x, y, aim: was?.aim ?? inward(x, p.w), level: was?.level ?? 0.5, px: nozzle(), material: hand, on: true };
+}
+function grip(e, p) {
+  p.at(e);
+  const hold = overHose(e, p), { cx, cy } = api.pointer;
+  if (!hold) jet.put(cx, cy, { aim: inward(cx, p.w), px: nozzle(), material: hand });
+  mouse = { ...spot(e), dx: 1, dy: 0 };
+  const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, at = jet.get();
+  pressed = { id: e.pointerId, kind: 'hose', at: performance.now(), touch: e.pointerType === 'touch', x: r.left + at.x * z, y: r.top + at.y * z };
+  sync();
+}
+// viewer.js, when a drawn solid is let go: the outline closed and filled, then dropped or fixed where it is.
+export function drawn(stroke, material, fall, paint) {
+  const v = api.pane().view, path = trace ?? [], unit = api.pane().w / api.playWidth();
+  trace = null;
+  const m = outline({ ...stroke, path }, { brush: api.brushPx(), least: Math.round(CHIP * unit) });
+  last = m && { kind: m.kind, w: m.w, h: m.h, x0: m.x0, y0: m.y0, id: null };
+  if (!m) return;
+  if (!fall) {
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      if (!m.mask[y * m.w + x]) continue;
+      const a = x;
+      while (x < m.w && m.mask[y * m.w + x]) x++;
+      paint(m.x0 + a, m.y0 + y, m.x0 + x, m.y0 + y + 1);
+    }
+    return;
+  }
+  const id = v.drawn_body(material, m.x0, m.y0, m.w, m.h, m.mask);
+  if (id == null) { steps.forget(); tell('No room there. Draw it in the open.'); return; }
+  last.id = id;
+  if (api.paused()) v.tick_held();
 }
 // Ends a tap that is still pouring.
 function finish() { if (tail) { tail = null; api.pane()?.release(); } }
@@ -259,8 +344,8 @@ export function key(e) {
   const n = '1234567890'.indexOf(k);
   if (n >= 0) { const name = bar.names()[n]; if (name) pick(items.find((i) => i.name === name) ?? null); return true; }
   if (k === '[' || k === ']') { if (action !== 'push') sized.set(size() * (k === ']' ? NOTCH : 1 / NOTCH)); return true; }
-  const a = { e: 'erase', p: 'push', s: 'spark', z: 'undo', delete: 'clear', backspace: 'clear' }[k];
-  if (a) { if (gpu() || a === 'erase' || a === 'clear') act(a); return true; }
+  const a = { h: 'hose', d: 'draw', e: 'erase', p: 'push', s: 'spark', z: 'undo', delete: 'clear', backspace: 'clear' }[k];
+  if (a) { if (gpu() || ['erase', 'clear', 'draw'].includes(a)) act(a); return true; }
   if (k === ' ') { e.preventDefault(); api.setPaused(!api.paused()); return true; }
   return false;
 }
@@ -271,20 +356,27 @@ export function frame(now) {
   if (tail && now > tail) finish();
   steps.poll();
   arrive();
-  if (noted && now > noted) { noted = 0; sync(); }
+  if (noted && now > noted) { noted = 0; said = null; sync(); }
   const p = api.pane();
   const paused = api.paused(), shows = paused ? null : show.frame(now);
   if ($('front-pause').getAttribute('aria-pressed') !== String(paused)) {
     $('front-pause').setAttribute('aria-pressed', String(paused));
     $('front-pause').replaceChildren(icon(paused ? 'play' : 'pause', 18), paused ? 'Play' : 'Pause');
   }
-  if (!p) { look.show(null); return; }
+  if (!p) { look.show(null); jet.show(null); return; }
   const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, host = $('panes').getBoundingClientRect();
+  const hosing = action === 'hose';
+  if (jet.get()?.on && !paused && p.view.fullness() > FULL) { jet.run(false); tell('The hose stopped, the box is full. Clear it or erase some.'); }
+  const canvas = { x: r.left - host.left, y: r.top - host.top, z, w: r.width, h: r.height };
+  const free = hosing && !pressed && mouse && mouse.pointerType !== 'touch' && !overHose(mouse, p);
+  jet.show(canvas, hosing, free ? ghost(p, r, z) : null);
   const recent = sizing || pinch?.live || now - shown < LINGER_MS;
   const touch = !!pressed?.touch;
   if (!mouse && !recent && !shows) { look.show(null); return; }
   const at = shows ?? mouse ?? { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, dx: 1, dy: 0 };
-  const k = pressed?.kind ?? kind(), play = p.w / api.playWidth();
+  const k = pressed?.kind ?? kind();
+  if (k === 'hose') { look.show(null); return; }
+  const play = p.w / api.playWidth();
   let px = api.brushPx();
   if (k === 'blob') px = BLOBS[blobStep()] * play;
   // The push's reach is the engine's own (crates/gpu live.rs push_radius_m), whatever the size.
@@ -300,18 +392,21 @@ export function setup(a) {
   if (!ON) return;
   api = a;
   look = brush($('panes'));
+  jet = hoses($('panes'), () => api.pane()?.view, () => api.metre());
   bar = shelf($('shelf'), pick);
-  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky() }), () => api.paused(), (back) => {
-    if (back) { scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
+  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
+    if (back) { jet.back(back.hose); scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
   show = demo(() => api.pane(), sized);
   redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
-  sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); api.dirty(); });
+  sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); if (action === 'hose') jet.width(nozzle()); api.dirty(); });
   for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
   // Safari zooms the page on a pinch whatever touch-action says; the pinch is the size here.
   for (const type of ['gesturestart', 'gesturechange']) $('app').addEventListener(type, (e) => e.preventDefault(), { passive: false });
-  for (const b of $('settle').querySelectorAll('button')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
+  for (const b of $('settle').querySelectorAll('[data-falls]')) b.onclick = () => { falls = b.dataset.falls === '1'; apply(); };
+  $('hose-run').onclick = () => { jet.run(!jet.get()?.on); sync(); };
+  $('hose-off').onclick = () => { steps.mark(); jet.remove(); sync(); };
   $('front-pause').onclick = () => api.setPaused(!api.paused());
   const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   $('front-scenes').onclick = () => $('more').scrollIntoView({ behavior: smooth });
@@ -333,7 +428,7 @@ export function setup(a) {
   const want = asked.get('setup');
   if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
-    state: () => ({ action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state() }),
+    state: () => ({ action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load,
   };
 }

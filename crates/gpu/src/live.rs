@@ -142,6 +142,19 @@ pub struct Input {
     pub pressure_pa: f32,
 }
 
+/// A hose that sprays by itself: its nozzle in surface pixels from the top left, its aim and pressure as `Input`'s, and
+/// its own part of a row owed.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hose {
+    pub x: f32,
+    pub y: f32,
+    pub width_px: u32,
+    pub material: u16,
+    pub aim_rad: f32,
+    pub pressure_pa: f32,
+    pub owed: f32,
+}
+
 /// One tick of the CPU's pour (`Command::Pour`): `width` world pixels from `x`, the top row at `y` (y up), at
 /// `rows_per_s`, spawned as `run_pours` spawns them, in every cell it reaches.
 #[derive(Clone, Copy, Debug, Default)]
@@ -231,6 +244,8 @@ pub struct Live {
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
+    /// A hose left running where it was set (pixel-game-4#513), beside the pointer's own pour.
+    pub hose: Option<Hose>,
     /// The id of the `steam` row, zero without one: poured, it is a source into the air, not particles (#252).
     steam_id: u16,
     /// The tap's part of a row carried into the next tick, when it runs under a row a tick (a coarse pixel).
@@ -422,6 +437,7 @@ impl Live {
             spawned: 0,
             jet_owed: 0.0,
             jet_speed: 0.0,
+            hose: None,
             steam_id: table.id("steam").map_or(0, |m| m.0),
             tap_owed: 0.0,
             emit: emit::Emitter::default(),
@@ -471,6 +487,7 @@ impl Live {
         self.matter.p.np = self.initial_np;
         self.np = self.initial_np;
         self.reset_count_readbacks(self.initial_np);
+        self.hose = None;
         self.placed.clear();
         self.covered.clear();
         self.erase.clear();

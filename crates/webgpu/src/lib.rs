@@ -384,6 +384,28 @@ impl GpuView {
         self.live.hose_range(self.tick_s, width_px).to_vec()
     }
 
+    /// Leaves a hose running at canvas (x, y), `width_px` world pixels wide, beside whatever the pointer does
+    /// (pixel-game-4#513), or moves and re-aims the one there. False for a material it cannot spray.
+    pub fn set_hose(&mut self, x: f32, y: f32, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> bool {
+        let loose = self.sim.table.family(MaterialId(material)).is_some_and(|f| f != jp_materials::Family::Solid);
+        if !loose || width_px == 0 || ![x, y, aim_rad, pressure_pa].iter().all(|v| v.is_finite()) {
+            return false;
+        }
+        let owed = self.live.hose.map_or(0.0, |h| h.owed);
+        self.explosives.arm_if_energetic(material);
+        self.live.hose = Some(jp_gpu::Hose { x, y, width_px, material, aim_rad, pressure_pa, owed });
+        true
+    }
+
+    /// How full the particle store is, 0 to 1, counted a few frames behind and never under.
+    pub fn fullness(&self) -> f32 {
+        self.live.fullness()
+    }
+
+    pub fn stop_hose(&mut self) {
+        self.live.hose = None;
+    }
+
     /// The exit speed, m/s, of `material` from the hose at `pressure_pa` through a nozzle `width_px` wide.
     pub fn hose_speed(&self, pressure_pa: f32, material: u16, width_px: u32) -> f32 {
         self.live.hose_speed(pressure_pa, material, self.tick_s, width_px)
