@@ -107,7 +107,7 @@ try {
       s = s.concat(await record(1200)); all.falls = s; console.log('landed', last(s));
       await pick('water'); await act('hose'); await stroke([[0.2, 0.86], { dx: full, dy: 0 }], 12);
       s = await record(600, 50); await shot('still-shape-hit'); s = s.concat(await record(1200)); all.hit = s; console.log('still hit', JSON.stringify(s[0].body), 'to', last(s));
-      await stroke([[0.2, 0.4], { dx: full, dy: -20 }], 12); s = await record(12000, 300); await tap('#hose-run'); await wait(1500);
+      await stroke([[0.2, 0.4], { dx: full, dy: -20 }], 12); s = await record(12000, 300); await tap('#hose-run'); await wait(8000);
       s.push(await page.evaluate(() => trialRead())); await shot('still-shape-floating'); all.floats = s; console.log('still floating', JSON.stringify(s[0].body), 'to', last(s), 'full', s.at(-1).full);
       save('stills', all);
     }
@@ -133,6 +133,49 @@ try {
         console.log('shape', n, JSON.stringify(d), 'rests', JSON.stringify(r.body));
       }
       await shot('shapes-rest');
+    }
+    if (part === 'jets') {
+      // Every particle of the running jet, and the numbers the dots are worked out from, at five strengths and two aims.
+      const all = [], runs = [];
+      for (const k of [0.1, 0.22, 0.4, 0.7, 1]) for (const deg of [0, 25, 50, 72]) runs.push(['water', 14, k, deg]);
+      for (const size of [6, 24]) for (const k of [0.15, 0.4]) runs.push(['water', size, k, 50]);
+      for (const m of ['sand', 'lava', 'oil', 'honey']) for (const k of [0.15, 0.5]) runs.push([m, 14, k, 50]);
+      for (const [m, size, k, deg] of runs) {
+        await act('clear'); await wait(200); await pick(m); await page.evaluate((n) => jpFront.size(n), size); await act('hose');
+        const a = deg * Math.PI / 180, d = 14 + k * (full - 14);
+        await stroke([[0.12, 0.6], { dx: d * Math.cos(a), dy: -d * Math.sin(a) }], 8); await wait(1200);
+        const r = await page.evaluate(async () => { const v = jpDebug.view(), out = []; for (let i = 0; i < 4; i++) { v.sense(); await new Promise((r) => setTimeout(r, 80)); v.sense(); out.push([...v.copy()]); } return { hose: jpFront.state().hose, world: jpFront.state().world, path: jpFront.path(), out }; });
+        all.push({ deg, ...r });
+        if (k < 0.3) await shot(`jet-${m}-${size}-${k}-${deg}`);
+      }
+      save('jets', all); console.log('jets', all.length, 'particles', all.map((r) => r.out[0].length / 5).join(' '));
+    }
+    if (part === 'wet') {
+      // Water in a drawn shape: particles whose centre lies inside it, more than two pixels from its edge, as it is
+      // hosed, floats and settles. Then the water's height across the box after the hose stops.
+      const look = () => page.evaluate(() => { const v = jpDebug.view(); v.sense(); const d = jpFront.state().drew, c = v.copy(), b = wetLog.get(v.copy_tick()) ?? [NaN, NaN, NaN], [W, H] = jpFront.state().world, R = Math.min(d.w, d.h) / 2 - 2, top = Array(12).fill(0); let within = 0, deep = 0;
+        for (let i = 0; i < c.length; i += 5) { const r = Math.hypot(c[i] - b[0], c[i + 1] - b[1]); if (r < R) within++; if (r < R - 6) deep++; }
+        const o = v.occupancy(); for (let k = 0; k < 12; k++) { const x = Math.round((k + 0.5) / 12 * W); let n = 0; for (let y = 0; y < H; y++) if (o[y * W + x] === 3) n++; top[k] = n; }
+        return { t: Math.round(performance.now()), within, deep, n: c.length / 5, body: b.map((q) => +q.toFixed(2)), top }; });
+      await pick('wood'); await act('draw'); await stroke(ring(0.5, 0.25, 0.08), 12); await wait(1300);
+      // The shape's place at every tick: a particle copy is some ticks old when it lands, and is held against its own.
+      await page.evaluate(() => { globalThis.wetLog = new Map(); const log = () => { const v = jpDebug.view(), d = jpFront.state().drew; if (d?.id != null) wetLog.set(v.ticks(), [...v.body_pose(d.id)]); requestAnimationFrame(log); }; log(); });
+      await pick('water'); await act('hose'); await stroke([[0.2, 0.86], { dx: full, dy: 0 }], 12);
+      const s = []; for (let i = 0; i < 6; i++) { await wait(300); s.push(await look()); } await shot('wet-hit');
+      await stroke([[0.2, 0.4], { dx: full, dy: -20 }], 12); for (let i = 0; i < 24; i++) { await wait(400); s.push(await look()); }
+      await tap('#hose-run'); const stopped = s.length; for (let i = 0; i < 20; i++) { await wait(500); s.push(await look()); if (i === 3 || i === 9) await shot(`wet-${(i + 1) / 2}s`); }
+      await shot('wet-10s'); save('wet', { stopped, s });
+      console.log('wet: most inside', Math.max(...s.map((r) => r.within)), 'deep', Math.max(...s.map((r) => r.deep)), 'of', s.at(-1).n);
+      for (const i of [stopped - 1, stopped + 1, stopped + 3, stopped + 5, stopped + 9, stopped + 13, stopped + 19]) console.log('after', ((s[i].t - s[stopped - 1].t) / 1000).toFixed(1), 's heights', s[i].top.join(' '), 'inside', s[i].within);
+    }
+    if (part === 'pin') {
+      // A shape that stays put, hosed for two seconds: how much of it is still where it was drawn.
+      const held = () => page.evaluate(() => { const v = jpDebug.view(), [W, H] = jpFront.state().world, wood = trialNames.wood; v.sense(); let n = 0; for (let y = Math.round(H * 0.4); y < H * 0.9; y++) for (let x = Math.round(W * 0.3); x < W * 0.7; x++) if (v.material_at(x, y) === wood) n++; return n; });
+      await pick('wood'); await act('draw'); await tap('[data-falls="0"]'); await stroke(ring(0.5, 0.35, 0.08), 12); await wait(200);
+      const r = await page.evaluate(() => trialRead()), first = await held();
+      await pick('water'); await act('hose'); await stroke([[0.12, 0.35], { dx: full, dy: 0 }], 12); await wait(2000);
+      console.log('pin: wood cells', first, 'after two seconds of the hose', await held(), 'bodies', r.bodies); await shot('pin');
+      await act('undo'); await wait(300); await act('undo'); await wait(300); console.log('pin: undone, wood cells', await held());
     }
     if (part === 'undo') {
       const say = async (n) => { const s = await state(), r = await page.evaluate(() => trialRead()); console.log('undo:', n, '| steps', s.undo.steps, '| hose', JSON.stringify(brief(s.hose)), '| water', r.n, '| bodies', r.bodies, JSON.stringify(r.body), '|', await says()); };

@@ -194,6 +194,7 @@ export function load(id) {
 export function started() {
   if (!ON) return;
   steps.clear();
+  api.pane()?.view?.bodies_in_front?.(true);
   jet.back(null);
   tail = null;
   empty = null; asking = false; far = false;
@@ -428,6 +429,7 @@ export function setup(a) {
   const want = asked.get('setup');
   if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
+    path: () => jet.path(),
     state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load,
   };

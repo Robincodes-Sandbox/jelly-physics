@@ -1798,7 +1798,7 @@ front.setup({
     const h = pane.h;
     const shown = places().filter(Boolean).map(([name]) => ({ name, id: materialId(h, name) })).filter((m) => m.id && offered(h, m.id, !!pane.view));
     const all = tiles(jp, shown.map((m) => m.id));
-    return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0 }));
+    return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0, grain: jp.jp_material_family(h, m.id) === 2 }));
   },
   names: () => Object.fromEntries(JSON.parse(pane.view.materials()).map(({ id, name }) => [id, name])),
   // Without WebGPU there are no scenes: a block of sand and one of water to start from.

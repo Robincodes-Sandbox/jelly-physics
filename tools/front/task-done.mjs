@@ -29,9 +29,10 @@ try {
       for (let y = 1; y < H; y += S) { let row = ''; for (let x = 1; x < W; x += S) row += String.fromCharCode(48 + v.material_at(x, y)); cells.push(row); }
       const blobs = [];
       for (let id = 0, left = v.entity_count(); left && id < 5000; id++) { const e = v.entity_pose_v1(id); if (e.length) { left--; blobs.push([+e[0].toFixed(1), +e[1].toFixed(1), +e[4].toFixed(1)]); } }
-      return { t: Math.round(performance.now()), W, H, cells, blobs, cubes: [...v.gelatin_state()].map((n) => +n.toFixed(1)) };
+      return { t: Math.round(performance.now()), W, H, cells, blobs, cubes: [...v.gelatin_state()].map((n) => +n.toFixed(1)),
+        bodies: v.body_trace().split('\n').filter((l) => l.startsWith('body ')).map((l) => { const id = +l.split(' ')[1]; return [id, ...[...v.body_pose(id)].map((n) => +n.toFixed(2))]; }) };
     };
-    const c = document.querySelector('.pane canvas'); globalThis.jpDone = { w: c.width, h: c.height };
+    const [w, h] = jpFront.state().world; globalThis.jpDone = { w, h };
   });
   console.log('canvas', JSON.stringify(await page.evaluate(() => ({ ...jpDone, occ: jpDebug.view().occupancy().length }))));
   for (const scene of list.split(',')) {
@@ -57,7 +58,7 @@ try {
       if (how === 'done') await page.mouse.up();
       await page.waitForTimeout(400); await page.screenshot({ path: `${name}-2.png` });
       series.push(await page.evaluate(() => readWorld()));
-      writeFileSync(`${name}.json`, JSON.stringify(series));
+      writeFileSync(`${name}.json`, JSON.stringify({ names: await page.evaluate(() => Object.fromEntries(JSON.parse(jpDebug.view().materials()).map((m) => [m.id, m.name]))), series }));
       console.log(scene, how, series.length, 'reads', await page.evaluate(() => JSON.stringify({ task: document.querySelector('#task').textContent, hand: document.querySelector('#front [data-pick][aria-pressed=true]')?.dataset.pick })));
     } catch (e) { console.log(scene, 'slip', e.message.split('\n')[0]); }
   }

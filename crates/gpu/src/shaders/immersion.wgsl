@@ -67,6 +67,8 @@ fn locator(c: u32) -> bool {
 
 fn front_layer(c: u32, source: u32, tint: vec3<f32>, alpha: f32) {
     let body = terrain(c) >> 24u;
+    // A loose body kept in front of the liquid (`bodies_in_front`).
+    if (body == 252u) { return; }
     if (body >= 96u && body < 224u) {
         // Gelatin is composited later in draw.wgsl. The glow pass has finished with this scratch word.
         atomicStore(&dens[c], pack4x8unorm(vec4<f32>(tint, alpha)));

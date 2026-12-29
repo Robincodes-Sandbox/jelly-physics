@@ -38,7 +38,7 @@ body.front #front [hidden]{display:none!important}
 #front #front-top button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;background:#0d0f14e0;font-size:15px}
 #front #front-pause{min-width:98px}
 /* At the top: what is poured lands at the bottom. */
-#settle{position:absolute;left:calc(16px + var(--sal));top:calc(94px + var(--sat));display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
+#settle{position:absolute;z-index:3;left:calc(16px + var(--sal));top:calc(94px + var(--sat));display:flex;max-width:calc(100% - 24px);background:#0d0f14;outline:2px solid #0d0f14}
 #settle:not(.solid,.hosing){pointer-events:none}
 #front #settle:not(.solid) [data-falls],#front #settle:not(.hosing) :is(#hose-run,#hose-off),#settle-note:empty{display:none}
 #settle-of[hidden]+#settle-note{padding-left:12px}

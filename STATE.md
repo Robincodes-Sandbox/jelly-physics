@@ -1,6 +1,11 @@
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
-Resumed 29 December. Nothing merged or live. Hose and Draw are written, built and unit tested; the GPU trial (`tools/front/hose-draw-trial.mjs`) waits for memory pressure 1, which WebGPU runs still need. It has read 2 at every look since 08:19 on 29 December, so nothing has run on the GPU, the Spark answer included. The no-GPU `check.mjs --cpu` passes at all sizes. Run in this order: `node tools/front/hose-draw-trial.mjs <folder> desktop stills`, then `spark`, then `undo`, then `hose,push`, then the same on phone and side. Newcomer script `tools/front/newcomer.mjs`, brief `docs/design/newcomer-brief.md`, wording `docs/design/wording.md`.
+Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and sideways (`tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <parts>`). Ticket #513 has the numbers.
+
+- **Bands on a drawn shape in water (#514)** were in the picture only: 0 of 12,624 particles inside, readings matched by tick. `bodies_in_front` (page only, not `?full`) tags loose bodies 252 and `immersion.wgsl` leaves them alone.
+- **The dots** come from `flight()` in `hose.js`: a thrown stone plus a lift for upward streams, fitted to 32 recorded jets (part `jets`).
+- **Water levels** about 5 s after the hose stops.
+- Still to do: the eight scene tasks (`task-done.mjs`), newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
 
 - **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.
 - **Draw**: a solid falls by default. `front/outline.js` closes and fills the stroke (tests: `node --test tools/front/outline.test.mjs`), `drawn_body` trims what is already taken so nothing starts wedged, `body_pose` gives place and angle. "Stays put" paints ground.

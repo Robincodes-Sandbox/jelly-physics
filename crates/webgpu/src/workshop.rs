@@ -257,6 +257,11 @@ impl GpuView {
         Some(id)
     }
 
+    /// Loose bodies stay in front of the liquid beside them instead of taking its tint.
+    pub fn bodies_in_front(&mut self, on: bool) {
+        self.live.bodies_in_front(on);
+    }
+
     /// A body's place for a record: its centre of mass in world pixels, and its angle in radians.
     pub fn body_pose(&self, id: u32) -> Vec<f32> {
         let s = self.sim.settings.pixel_size_m;

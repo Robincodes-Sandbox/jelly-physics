@@ -8,6 +8,8 @@ const SLOW = 1.6, FAST = 13;
 const DEAD = 14, FULL = 170, SHARE = 0.4;
 // A press this near the hose takes hold of it, css px.
 const GRAB = 30;
+// Too thick to be pushed along by what follows.
+const THICK = new Set(['lava', 'honey', 'tar', 'crude', 'molten glass', 'baked beans', 'creamed corn']);
 // Gravity, and the engine's own slowest jet, which its pressure range starts at (crates/gpu live/pour.rs).
 const G = 9.81, LEAST_M_S = 0.3;
 export const BARS = 5;
@@ -65,11 +67,19 @@ export function hose(host, view, metre, fine) {
     }
     g.restore();
   };
-  // Where the jet goes with nothing in its way.
+  // Where the jet goes with nothing in its way: world px from the hose, y down, a point every 35 ms. A stream aimed
+  // upward is carried higher than a thrown stone would be: what follows pushes what is ahead, and it widens as it
+  // slows. `lift` is that extra height in nozzle widths, fitted to 32 recorded jets of water, oil, sand, lava and honey.
+  // More for grains, none for what is too thick to be pushed along.
+  const flight = (s) => {
+    const m = metre(), v0 = view().hose_speed(pressure(s), s.material.id, s.px) / m, fall = G / m, [ax, ay] = turned(s);
+    const up = Math.max(0, -ay), lift = (THICK.has(s.material.name) ? 0 : s.material.grain ? 1.5 : 1) * (0.16 + 0.3 * up + 3 * up ** 8);
+    const v = Math.sqrt(v0 * v0 + fall * s.px * lift) * (1 - 0.02 * Math.min(1, (v0 * m) / FAST));
+    return Array.from({ length: 60 }, (_, n) => { const t = 0.02 + n * 0.035; return [ax * v * t, ay * v * t + 0.5 * fall * t * t]; });
+  };
   const arc = (s, z, box) => {
-    const m = metre(), v = view().hose_speed(pressure(s), s.material.id, s.px) / m * z, fall = G / m * z, [ax, ay] = turned(s);
-    for (let t = 0.02, n = 0; n < 60; t += 0.035, n++) {
-      const x = ax * v * t, y = ay * v * t + 0.5 * fall * t * t;
+    for (const [px, py] of flight(s)) {
+      const x = px * z, y = py * z;
       if (Math.hypot(x, y) < 92) continue;
       if (s.x * z + x < 0 || s.x * z + x > box.w || s.y * z + y > box.h) break;
       g.fillStyle = '#000'; g.fillRect(x - 3, y - 3, 6, 6);
@@ -80,6 +90,7 @@ export function hose(host, view, metre, fine) {
   return {
     get: () => it,
     bars: () => (it ? bars(it.level) : 0),
+    path: () => (it ? flight(it) : []),
     near: (x, y, z) => !!it && Math.hypot(x - it.x, y - it.y) * z < GRAB,
     // A new spot keeps the last aim and strength; the first one of all points into the box.
     put(x, y, s) { it = { aim: s.aim, level: 0.5, ...it, x, y, px: s.px, material: s.material, on: true }; send(); },

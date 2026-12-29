@@ -252,6 +252,9 @@ fn seam(d: u32, u: u32) -> bool {
     return (d & 0xffu) != 0u && (u & 0xffu) != 0u && (d >> 8u) + (u >> 8u) <= SEAM + 1u;
 }
 
+// A rigid body, kept in front of the liquid (252) or not (254).
+fn loose(c: u32) -> bool { let t = terrain(c) >> 24u; return t == 254u || t == 252u; }
+
 // The liquid's body: every DENSE pixel, and one enclosed with the liquid among what it meets, so a pinhole in a sheet,
 // a tear across a falling stream or the pixel between a pool and the sand under it is liquid, not background. It reads
 // only boxsum's bits, the grains' tags and the terrain, so the order the pixels run in does not matter.
@@ -277,12 +280,12 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if (cfg.c != 0u && (u & WALL) != 0u && (d & WET) != 0u && body_at(c + (u >> 8u) * ctl.vw)) {
         // Only close the single pressure-cell margin under an immersed
         // deck. Its upper face must meet the pool or a fixed ceiling.
-        if ((u >> 8u) != 1u || (d >> 8u) != 1u || (terrain(c+ctl.vw) >> 24u) != 254u) { return; }
+        if ((u >> 8u) != 1u || (d >> 8u) != 1u || !loose(c+ctl.vw)) { return; }
         let limit = min(32u * cfg.b, ctl.vh - 1u - u32(y));
         for (var n = 2u; n <= 96u; n++) {
             if (n + 2u > limit) { break; }
             let q = c + n * ctl.vw;
-            if ((terrain(q) >> 24u) == 254u) { continue; }
+            if (loose(q)) { continue; }
             if ((terrain(q) >> 24u) == 255u || (terrain(q) == 0u && terrain(q+ctl.vw) == 0u && terrain(q+2u*ctl.vw) == 0u &&
                 (atomicLoad(&flags[q+ctl.vw]) & atomicLoad(&flags[q+2u*ctl.vw]) & DENSE) != 0u)) {
                 atomicOr(&flags[c], LIQUID);

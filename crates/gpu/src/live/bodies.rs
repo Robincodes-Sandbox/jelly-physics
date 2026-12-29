@@ -84,6 +84,8 @@ pub type BodyForces = (u64, Vec<(u32, [f32; 4])>);
 pub(super) struct Stamps {
     slots: Vec<Stamped>,
     locator: Option<u32>,
+    /// Loose bodies stay in front of the liquid beside them (terrain tag 252).
+    front: bool,
     /// Over the look, rows from the bottom: a body's colour where one stands.
     colours: Vec<u32>,
     ring: Vec<Copy>,
@@ -99,7 +101,7 @@ pub(super) struct Stamps {
 
 impl Stamps {
     pub(super) fn new() -> Stamps {
-        Stamps { slots: Vec::new(), locator: None, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
+        Stamps { slots: Vec::new(), locator: None, front: false, colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
     }
 
     pub(super) fn ground_changed(&mut self, [x0, y0, x1, y1]: [i32; 4]) {
@@ -129,6 +131,15 @@ impl Live {
     pub fn locate_under_liquid(&mut self, id: Option<u32>) {
         if self.stamps.locator != id {
             self.stamps.locator = id;
+            self.stamps.forget();
+        }
+    }
+
+    /// Keep the picture's liquid off loose bodies. The cover of ADR 0138 works a row at a time and was made for
+    /// slim figures: over a wide drawn shape its rows disagree and leave bands (pixel-game-4#514).
+    pub fn bodies_in_front(&mut self, on: bool) {
+        if self.stamps.front != on {
+            self.stamps.front = on;
             self.stamps.forget();
         }
     }
@@ -324,7 +335,13 @@ impl Live {
                     }
                     if let Some(c) = look_index(lk, x, y) {
                         let pixel = body_word(colour, b.gelatin_slot);
-                        st.colours[c] = if st.locator == Some(b.id) { (pixel & 0xffffff) | 0xfd00_0000 } else { pixel };
+                        st.colours[c] = if st.locator == Some(b.id) {
+                            (pixel & 0xffffff) | 0xfd00_0000
+                        } else if st.front && b.gelatin_slot.is_none() && b.pivot_m.is_none() && !b.fixed {
+                            (pixel & 0xffffff) | 0xfc00_0000
+                        } else {
+                            pixel
+                        };
                         slot.looked.push(c);
                     }
                 }
