@@ -4,7 +4,7 @@
 - 6d7d08b7: undo snapshots that keep bodies, smoke cleared with Clear, readbacks (`crates/webgpu` snapshot, entities, strike; `crates/gpu` air, live, readback). Page changes are in the same commit.
 - b6dae618: `set_hose`, `stop_hose`, `fullness`, `drawn_body`, `body_pose` (`crates/bodies` drawn.rs, `crates/gpu` pour, edit, tick, `crates/webgpu` lib, workshop). Page changes are in the same commit.
 - d257600c: terrain tag 252 for loose bodies in front of liquid (`crates/gpu` live/bodies.rs, immersion.wgsl, view.wgsl).
-- Since then: none.
+- 29 December, 15:30: `eraser_cuts_bodies` (`crates/webgpu` lib.rs, workshop.rs `cut_mounts`). The eraser now cuts a loose drawn shape as it does a pinned wheel; it used to pass over it unless it crossed the centre. Switched on by the public page only, so vehicles in `?full` are as they were. Same lines as steady's 9f258e34 (#519), written the same way: a refused cut leaves the body whole.
 
 Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and sideways (`tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <parts>`). Ticket #513 has the numbers.
 
