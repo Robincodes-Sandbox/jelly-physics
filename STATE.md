@@ -3,7 +3,7 @@
 Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/steady/. Findings: `docs/plans/steady.md`. Timings: `docs/measurements/2026-12-29-steady.md`.
 
 - **Now**: contact look-ahead, friction and viscosity off when their matter has gone, resting and floating shapes cheaper, Undo in mid flight, fast impacts (fix 8), no more than 256 shapes (fix 9). Tried and dropped: internal faces, softer contact spring.
-- **In flight**: GPU cases before and after (no difference in the 73 compared so far of 145); timings as before and after ratios at memory pressure 2, never as frame times: friction without grains (fix 4), floating shapes, cost against box size for the light version (#523).
+- **In flight**: GPU cases before and after (145 compared, nothing newly fails); timings as before and after ratios at memory pressure 2, never as frame times: friction without grains (fix 4), floating shapes, cost against box size for the light version (#523).
 - **Next**: fix 4 or its dismissal, phone figures to the light version, #517, then the full tests and budget.
 - **Open tickets**: #517, #518, #520, #522.
 

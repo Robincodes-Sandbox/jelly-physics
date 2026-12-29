@@ -209,6 +209,10 @@ One run each says nothing about spread, and these scenes are small. Taller heaps
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
 - Case suite before and after both fixes: no expectation newly fails except `flats/block-in-air-look`'s, which pass
   and fail from run to run on the same build (#517).
+- GPU cases, one run each of old and new: 141 of 145 compared, 73 with fixes 1 and 2 and 68 with every fix in. No
+  expectation newly fails; one that failed passes (`phase/sand-melts-to-glass`, 0.253 kg of glass, now 0.270, band 0.26 to
+  0.29; one run each, so it may be chance). Four take longer than the time limit; over their first 40 s
+  the same expectations fail in old and new.
 - `flats/mixed-pours` was a wrong count, see above (#516).
 
 ## A drawing case that passes and fails at random (#517)
