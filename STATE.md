@@ -5,7 +5,10 @@ Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and side
 - **Bands on a drawn shape in water (#514)** were in the picture only: 0 of 12,624 particles inside, readings matched by tick. `bodies_in_front` (page only, not `?full`) tags loose bodies 252 and `immersion.wgsl` leaves them alone.
 - **The dots** come from `flight()` in `hose.js`: a thrown stone plus a lift for upward streams, fitted to 32 recorded jets (part `jets`).
 - **Water levels** about 5 s after the hose stops.
-- Still to do: the eight scene tasks (`task-done.mjs`), newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
+- **Scene tasks**: all eight played and left alone on a phone, three on desktop (`task-done.mjs`). Twin falls starts fuller (pool settles at .45 to .47 alone, brim .54, a pour gets there in 14 s phone, 28 s desktop). Wheels, mill, sorter and lagoon move by themselves, so their tasks now say "more" or name what the person adds.
+- **Slow computer**: two frames over half a second still stop the game, but the public page carries on by itself twice and then asks (`pause.js` `plain`, `tools/front/stall.mjs`).
+- Known and left: slow honey lands about 8 cells short of its dots.
+- Still to do: newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
 
 - **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.
 - **Draw**: a solid falls by default. `front/outline.js` closes and fills the stroke (tests: `node --test tools/front/outline.test.mjs`), `drawn_body` trims what is already taken so nothing starts wedged, `body_pose` gives place and angle. "Stays put" paints ground.
@@ -21,13 +24,7 @@ Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and side
 
 **Done.** Round two up to the last full commit: Undo, taps, swipes, smoke, paused placing, notes. The desktop newcomer (Tom) passed without help. The phone newcomer (Priya) failed; what was wrong on the page is fixed since, wood is #511 (waits for Robin) and the faint blob in water #512 (engine).
 
-**Half done, in the WIP commit, never opened in a browser (syntax checked only).**
-- Spark answers when it lands on something it can't light: "Wood doesn't burn here. Try oil, gunpowder or C4." `unlit()` in `front.js` reads `view.material_at` under the brush; `BURNS` and `wontBurn` in `shelf.js`; `names` and the sensing condition in `viewer.js`. Try it on wood, sand, water, oil, gunpowder, a blob, empty air, and straight after choosing Spark. `BURNS` leaves out plants, which the engine can also light.
-- `tools/front/task-done.mjs` records each scene left alone and played on the real controls. Never run. Decide "done" from its series.
-
 **Tom's findings, not acted on.** Gunpowder is almost gone 0.3 s after Spark and hardly reads as burning. In Lava cube a 4 s pour only capped the cube and nothing showed progress. The opening scene moves by itself, so it wasn't clear what the visitor had done. Wood hangs in mid-air. Undo puts landed sand back in mid-fall (minor). Tom didn't try Erase or Push.
-
-**Suspected from reading the scene code, not measured.** These may finish by themselves: Water wheels (paddles are motor driven), Sand mill (a sand disc starts above it), Particle sorter (sand starts above the pegs), Blob lagoon (water columns fall at the start).
 
 **Next, in order (the coordinator's list).**
 1. Try the Spark answer above. Engine left alone for wood.
