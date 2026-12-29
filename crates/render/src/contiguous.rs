@@ -32,7 +32,7 @@ pub const FALL_M_S: f32 = 0.5;
 
 /// What the way (dx, dy) from pixel i meets first, and how far. `wet` is the liquid as this pass reads it; with
 /// `still_only` a grain in flight closes nothing (`seal`: a stream poured through spray would fill with liquid).
-fn meets(f: &Field, i: usize, (dx, dy): (i64, i64), wet: &dyn Fn(usize) -> bool, still_only: bool, reach: usize) -> (Met, usize) {
+fn meets(f: &Field, i: usize, (dx, dy): (i64, i64), wet: &impl Fn(usize) -> bool, still_only: bool, reach: usize) -> (Met, usize) {
     let (w, h, wall, grain) = (f.w, f.h, f.wall, f.grain);
     let (x, y) = (i % w, i / w);
     for k in 1..=reach as i64 {
@@ -76,8 +76,17 @@ pub fn seal(f: &Field, dense: &[bool]) -> Vec<bool> {
             if dense[i] || wall[i] || grain[i] != 0 {
                 continue;
             }
-            let [l, r, d, u] = [(-1, 0), (1, 0), (0, -1), (0, 1)].map(|way| meets(f, i, way, &wet, true, REACH));
-            let all = [l, r, d, u].iter().all(|m| m.0 != Met::Nothing);
+            // Both answers need matter below and above, so open air stops at the first way that meets nothing.
+            let d = meets(f, i, (0, -1), &wet, true, REACH);
+            if d.0 == Met::Nothing {
+                continue;
+            }
+            let u = meets(f, i, (0, 1), &wet, true, REACH);
+            if u.0 == Met::Nothing {
+                continue;
+            }
+            let [l, r] = [(-1, 0), (1, 0)].map(|way| meets(f, i, way, &wet, true, REACH));
+            let all = [l, r].iter().all(|m| m.0 != Met::Nothing);
             let wet_all = [l, r, d, u].iter().any(|m| m.0 == Met::Wet);
             let wet_du = d.0 == Met::Wet || u.0 == Met::Wet;
             out[i] = (all && wet_all) || (seam(d, u) && wet_du);
@@ -115,11 +124,16 @@ pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
         };
     }
     let wet = |d: usize| liquid[d] && grain[d] == 0;
-    let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &wet, false, REACH_GRAIN));
-    let (dn, up) = (hits[0], hits[3]);
-    if dn.0 == Met::Nothing || up.0 == Met::Nothing {
+    let look = |way| meets(f, i, way, &wet, false, REACH_GRAIN);
+    let dn = look((0, -1));
+    if dn.0 == Met::Nothing {
         return Fill::None;
     }
+    let up = look((0, 1));
+    if up.0 == Met::Nothing {
+        return Fill::None;
+    }
+    let hits = [dn, look((-1, 0)), look((1, 0)), up];
     let all = hits.iter().all(|m| m.0 != Met::Nothing);
     if !all && !seam(dn, up) {
         return Fill::None;
@@ -169,12 +183,12 @@ pub fn pore(f: &Field, i: usize, liquid: &[bool]) -> usize {
     if !liquid[i] || f.wall[i] || f.grain[i] != 0 {
         return 0;
     }
-    let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &|_| false, true, REACH_GRAIN));
-    if hits.iter().any(|m| m.0 == Met::Nothing) {
-        return 0;
-    }
     let mut best = (0, usize::MAX);
-    for &(m, k) in &hits {
+    for way in [(0, -1), (-1, 0), (1, 0), (0, 1)] {
+        let (m, k) = meets(f, i, way, &|_| false, true, REACH_GRAIN);
+        if m == Met::Nothing {
+            return 0;
+        }
         if let Met::Grain(g) = m
             && k < best.1
         {
