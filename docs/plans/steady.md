@@ -72,6 +72,21 @@ The rigid bench stacks its rows far above the box: at 240 shapes the highest sta
 lost; of the mixed boxes 11 went over and 10 were lost. None left through a wall. Losing them is right: what leaves
 the box falls out of the world.
 
+## Resting bodies cost less (fix 5)
+
+The speed limit after each rigid step took every body mutably, sleepers included, and rapier works through every body
+taken that way again in its next step. It now reads first and takes a body only when it is over the limit. Looking a
+body up by id no longer reads every other body's state on the way. Motion is identical, digit for digit, in the
+recorded series of 240 drawn shapes (30 s) and 120 sticks (12 s). Instructions for the whole run:
+
+| dry run | before | speed limit fixed |
+|---|---|---|
+| 40 drawn shapes, 30 s | 0.434 G | 0.390 G |
+| 240 drawn shapes, 30 s | 3.347 G | 3.079 G |
+| 240 boxes, 30 s | 1.311 G | 1.082 G |
+
+The lookup's own gain is on the coupled path (several lookups a body each tick) and is not in these numbers.
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.

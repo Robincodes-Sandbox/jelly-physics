@@ -74,13 +74,16 @@ impl crate::Bodies {
             if b.driven() {
                 continue;
             }
-            let Some(rb) = self.world.bodies.get_mut(b.handle) else { continue };
+            // Read first: `get_mut` alone marks a body changed, and rapier then works through it again next step.
+            let Some(rb) = self.world.bodies.get(b.handle) else { continue };
             if rb.is_sleeping() {
                 continue;
             }
             let (v, spin) = (rb.linvel(), rb.angvel());
             let speed = v.length() + spin.abs() * b.mask.w.max(b.mask.h) as f32 * pixel_m;
-            if speed > limit_m_s {
+            if speed > limit_m_s
+                && let Some(rb) = self.world.bodies.get_mut(b.handle)
+            {
                 let scale = limit_m_s / speed;
                 rb.set_linvel(v * scale, false);
                 rb.set_angvel(spin * scale, false);

@@ -297,7 +297,8 @@ impl Bodies {
     }
 
     pub fn get(&self, id: u32) -> Option<(&Body, Pose)> {
-        self.iter().find(|(b, _)| b.id == id)
+        let b = self.bodies.iter().find(|b| b.id == id)?;
+        self.world.bodies.get(b.handle).map(|rb| (b, pose(rb)))
     }
 
     /// The largest contact impulse summed over a single collider pair, N s, after the rigid step.
