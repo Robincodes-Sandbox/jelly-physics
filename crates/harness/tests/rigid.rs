@@ -282,3 +282,45 @@ fn a_late_push_into_the_ground_stops_at_the_ground() {
         assert!(c[1].0 > left, "tick {t}: the wall box is at {} px, the wall's face {WALL}", c[1].0);
     }
 }
+
+/// Pixel centres of one body inside another, over all pairs.
+fn shared_px(sim: &Sim) -> usize {
+    let all: Vec<_> = sim.bodies.iter().collect();
+    let mut n = 0;
+    for (i, (a, p)) in all.iter().enumerate() {
+        for (_, (b, q)) in all.iter().enumerate().filter(|(j, _)| *j != i) {
+            for (u, v) in (0..a.mask.h).flat_map(|v| (0..a.mask.w).map(move |u| (u, v))).filter(|&(u, v)| a.mask.at(u, v) != 0) {
+                let (lx, ly) = ((u as f32 + 0.5) * S, (v as f32 + 0.5) * S);
+                let (dx, dy) = (p.x_m + lx * p.cos - ly * p.sin - q.x_m, p.y_m + lx * p.sin + ly * p.cos - q.y_m);
+                let (x, y) = ((dx * q.cos + dy * q.sin) / S, (-dx * q.sin + dy * q.cos) / S);
+                n += usize::from(b.mask.at(x.floor() as i32, y.floor() as i32) != 0);
+            }
+        }
+    }
+    n
+}
+
+/// ADR 0170: boxes with a ragged side fall 2 m on each other and come to rest beside each other, not inside. Their
+/// contact shape is slabs a pixel thick, so a box that is a pixel deep before its contact is found is held there.
+#[test]
+fn ragged_boxes_that_fall_together_do_not_end_inside_each_other() {
+    let (w, h) = (12, 12);
+    let on: Vec<bool> = (0..w * h).map(|i| i % w != w - 1 || (i / w) % 2 == 0).collect();
+    let shared = |ahead: Option<f32>| {
+        let mut sim = sandbox();
+        if let Some(px) = ahead {
+            sim.settings.bodies.contact_ahead_px = px;
+        }
+        let wood = sim.table.id("wood").unwrap();
+        for i in 0..5 {
+            sim.add_shape(wood, 300, WALL + 4 + i * 45, w, h, &on).unwrap();
+        }
+        run(&mut sim, 5 * 60);
+        assert_eq!(sim.bodies.len(), 5);
+        shared_px(&sim)
+    };
+    let (without, with) = (shared(Some(0.0)), shared(None));
+    println!("pixels shared: {without} without looking ahead, {with} with");
+    assert!(without > 0, "the drop no longer shows the fault");
+    assert_eq!(with, 0);
+}

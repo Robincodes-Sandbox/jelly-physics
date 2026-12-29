@@ -6,6 +6,7 @@
 mod beans;
 mod bodies;
 pub use bodies::MAX_FACE_SPEED_M_S;
+mod census;
 mod cross;
 mod displace;
 mod edit;
@@ -208,6 +209,8 @@ pub struct Live {
     staging: wgpu::Buffer,
     ready: readback::MapCompletion,
     offered_at_stats: u64,
+    /// Readings in a row without grains or viscous liquids (census.rs).
+    present: census::Census,
     in_flight: bool,
     pointer: Option<(f32, f32)>,
     pointer_v: (f32, f32),
@@ -413,6 +416,7 @@ impl Live {
             staging,
             ready: readback::MapCompletion::default(),
             offered_at_stats: 0,
+            present: census::Census::default(),
             in_flight: false,
             pointer: None,
             pointer_v: (0.0, 0.0),
@@ -528,6 +532,7 @@ impl Live {
         let mut freezable = false;
         let mut viscous = false;
         let mut heat_on = false;
+        let (mut top, mut top_grain) = (0.0f32, 0.0f32);
 
         for (mut p, st) in raw_parts.into_iter().zip(raw_states) {
             if parts.len() >= cap {
@@ -559,7 +564,12 @@ impl Live {
             if !p.cv[0].is_finite() || !p.cv[1].is_finite() {
                 p.cv = [0.0; 2];
             }
-            grains |= self.matter.taken.is_grain(p.m);
+            let speed = p.v[0].hypot(p.v[1]);
+            top = top.max(speed);
+            if self.matter.taken.is_grain(p.m) {
+                grains = true;
+                top_grain = top_grain.max(speed);
+            }
             freezable |= self.matter.taken.freezes(p.m);
             viscous |= self.matter.taken.is_viscous(p.m);
             heat_on |= self.matter.heat.spawns_hot(p.m) || st.w != 0;
@@ -587,8 +597,8 @@ impl Live {
         self.placed.clear();
         self.covered.clear();
         self.erase.clear();
-        self.matter.vmax = 0.0;
-        self.grain_peak = 0.0;
+        // The next tick is sized for this matter's speed: a world set aside in mid flight carries on as it was.
+        (self.matter.vmax, self.grain_peak) = (top, top_grain);
         self.locate_under_liquid(None);
         self.matter.flat.reset();
         self.cross.reset(&self.matter.gpu);

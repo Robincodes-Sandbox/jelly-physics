@@ -174,10 +174,11 @@ fn chosen_at<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (usize, 
     })
 }
 
-/// The filter's particles; for water, with the pore water its grains hold, so a sea soaking in is not lost.
+/// The filter's particles; for water and for all matter, with the pore water the grains hold, so a sea soaking in is
+/// not lost.
 fn matter(s: &Sample, fl: &Filter) -> f64 {
     let held = |k: usize| s.held.get(k).filter(|w| *w >> 24 == 1).map_or(0.0, |w| f64::from(w & 0x00ff_ffff) / f64::from(1u32 << 23));
-    let pores = if fl.material == Some(s.water) { chosen_at(s, &Filter { material: None, ..*fl }).map(|(k, c)| held(k) * weight(c.0)).sum() } else { 0.0 };
+    let pores = if fl.material.is_none_or(|m| m == s.water) { chosen_at(s, &Filter { material: None, ..*fl }).map(|(k, c)| held(k) * weight(c.0)).sum() } else { 0.0 };
     chosen(s, fl).map(|c| weight(c.0)).sum::<f64>() + pores
 }
 

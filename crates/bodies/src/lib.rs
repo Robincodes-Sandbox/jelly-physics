@@ -8,6 +8,7 @@ mod driven_tests;
 mod drawn;
 mod edit;
 mod footprint;
+mod gauge;
 mod hit;
 mod late;
 mod loose;
@@ -33,7 +34,8 @@ mod vehicle;
 
 pub use damage::Damage;
 pub use drawn::{largest_piece, mask_centre};
-pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use edit::{BODIES_MAX, BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use gauge::Contacts;
 pub use hit::Hit;
 pub use loose::LAYER_PX;
 pub use machine::{ArmSpec, DriveSpec, Form, JointKind, JointSpec, MachineSpec, PartSpec, Servo, Shape};
@@ -255,7 +257,8 @@ impl Bodies {
                 .sleeping(p.sleeping)
                 .additional_mass_properties(props)
         };
-        let handle = self.world.insert_body(rb);
+        // Contacts are looked for once a tick, a fraction of a pixel ahead; a body at 6 m/s moves 7 px in one.
+        let handle = self.world.insert_body(rb.soft_ccd_prediction(settings.bodies.contact_ahead_px * s));
         if (p.cos, p.sin) != (1.0, 0.0)
             && let Some(rb) = self.world.bodies.get_mut(handle)
         {
@@ -294,7 +297,8 @@ impl Bodies {
     }
 
     pub fn get(&self, id: u32) -> Option<(&Body, Pose)> {
-        self.iter().find(|(b, _)| b.id == id)
+        let b = self.bodies.iter().find(|b| b.id == id)?;
+        self.world.bodies.get(b.handle).map(|rb| (b, pose(rb)))
     }
 
     /// The largest contact impulse summed over a single collider pair, N s, after the rigid step.

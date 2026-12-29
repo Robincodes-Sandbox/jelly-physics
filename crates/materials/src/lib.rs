@@ -479,6 +479,7 @@ pub struct SettleSettings {
 #[serde(deny_unknown_fields)]
 pub struct BodySettings {
     pub contact_slop_px: f32,
+    pub contact_ahead_px: f32,
     pub max_speed_m_s: f32,
     pub solver_iterations: u32,
     pub contact_hz: f32,

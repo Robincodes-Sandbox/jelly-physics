@@ -10,6 +10,8 @@ mod tests;
 pub const KG_PER_UNIT: f64 = 1.0e-9;
 /// New edit API bounds, not a change to the rigid or matter solver's guards.
 pub const EDIT_CELLS_MAX: usize = 65_536;
+/// Bodies a world holds at once. The GPU path draws and couples no more than this (`jp_gpu::MAX_BODIES`).
+pub const BODIES_MAX: usize = 256;
 pub const SPLIT_PIECES_MAX: usize = 128;
 
 #[derive(Clone, Debug)]
@@ -222,10 +224,13 @@ impl Bodies {
         Some((body.mask, p))
     }
 
-    /// Replace one mask atomically, with every piece inheriting its rigid point velocity and angular velocity.
+    /// Replace one mask atomically, or refuse it whole when its pieces would pass `BODIES_MAX`, with every piece inheriting its rigid point velocity and angular velocity.
     pub fn edit(&mut self, table: &Table, settings: &Settings, id: u32, remove: &[u32]) -> Result<BodyEdit, String> {
         let (b, p) = self.get(id).ok_or("body edit handle missing")?;
         let edit = b.mask.edited(remove)?;
+        if edit.pieces.len() > 1 && self.len() - 1 + edit.pieces.len() > BODIES_MAX {
+            return Err("no room for the pieces".into());
+        }
         let (old, edits) = (b.mass, b.edits + 1);
         let s = settings.pixel_size_m;
         let mut poses = Vec::new();

@@ -42,6 +42,22 @@ fn matter_counts_back_particles_as_front_ones() {
     assert!((share - 4.0 / 9.0).abs() < 1e-9);
 }
 
+/// Water that soaks into a grain is in the grain's pores: the water's amount and the whole's stay, the grain's own is
+/// its particles alone (pixel-game-4#516).
+#[test]
+fn matter_soaked_into_a_grain_is_still_counted() {
+    let half = (1 << 24) | (1 << 22);
+    let (free, soaked) = ([part(1, 3.5, 0.5, 2), part(1, 4.5, 0.5, 2), part(1, 3.5, 1.5, 1)], [part(1, 3.5, 0.5, 2), part(1, 4.5, 0.5, 2)]);
+    let count = |parts: &[([f32; 4], u16)], held: &[u32], material| {
+        let s = Sample { held, ..sample(parts, &[], &[]) };
+        take("matter", &s, &Filter { material, ..Filter::default() }).unwrap()
+    };
+    for (material, amount) in [(None, 12.0), (Some(1), 4.0), (Some(2), 8.0)] {
+        assert_eq!(count(&free, &[], material), amount);
+        assert_eq!(count(&soaked, &[half, half], material), amount);
+    }
+}
+
 #[test]
 fn level_ignores_a_drop_over_the_sea() {
     let mut parts = Vec::new();

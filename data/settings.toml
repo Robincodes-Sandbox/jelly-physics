@@ -44,6 +44,7 @@ band_screens = 20.0           # matter thrown above the grid's top flies on and 
 
 [bodies]
 contact_slop_px = 0.02        # overlap a contact may keep at rest; the speculative margin is 4 and contact reuse 10 times it (ADR 0017)
+contact_ahead_px = 21.0        # how far along its motion a body looks for a contact, so a fast one is stopped at the other's face and not inside it (#515); 21 is a tick at 18 m/s, the fastest a body's rim may go in the sandbox, so two that meet head on stop at each other
 max_speed_m_s = 400.0         # a guard on the rigid solver, above any thrown or fired body
 solver_iterations = 8         # the rigid solver's substeps a tick: 480 Hz
 contact_hz = 120.0            # contact spring; a quarter of the substep rate is the stiffest that holds a 20-stack (240 at 480 Hz topples it); 20 rock boxes compress 0.57 px in all

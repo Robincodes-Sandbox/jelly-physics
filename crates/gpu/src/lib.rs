@@ -675,6 +675,15 @@ impl GpuMatter {
         self.gpu.encode(pass, &self.substep_ops[first..range.end]);
     }
 
+    /// Clears what the friction leaves for its own next substep and for the slip (`g2p.wgsl`): its impulses, and the
+    /// grains' sums, which name the pore cells.
+    pub(crate) fn forget_friction(&self) {
+        let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("friction off") });
+        enc.clear_buffer(&self.friction_kept.gsum, 0, None);
+        enc.clear_buffer(&self.friction_kept.acc, 0, None);
+        self.gpu.queue.submit([enc.finish()]);
+    }
+
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
     pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
         let n = self.size_substeps(dt_s, self.vmax);
