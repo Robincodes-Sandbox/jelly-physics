@@ -133,7 +133,7 @@ A simple CPU hose, if Robin wants it:
    asked for at once instead of in seven waves, and the bar works before the engine is in; what is picked is in hand when the box
    arrives. Pause and Clear wait for the box. The box itself can't answer in 4 s: the engine alone is 5.3 s at this speed, or
    about 3.6 s if the live server used Brotli (worked out, not timed). With WebGPU the solver is now asked for beside the first engine
-   (`early()` in `gpu.js`): *not run yet*. A new script goes on the list in `index.html`; `tools/front/early.mjs` remakes the shelf's pictures.
+   (`early()` in `gpu.js`): run at 18:34, each file fetched once, the solver asked for before the first engine is in. A new script goes on the list in `index.html`; `tools/front/early.mjs` remakes the shelf's pictures.
    Left: "about 3 MB" is wrong without WebGPU, where it is 1.3; the wording is Robin's.
 3. **Built 29 December** (e95e8608, e43370c5): the four scenes, Undo and Clear without WebGPU, lava's note left out. `tools/front/scenes-cpu.mjs`
    passes at phone, desktop and sideways sizes.

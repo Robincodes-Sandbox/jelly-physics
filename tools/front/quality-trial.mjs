@@ -13,11 +13,12 @@ const DESK = [1440, 900, false], PHONE = [390, 844, true];
 async function visit([width, height, touch], query, name, { slow = 0, ctx = null, use = false } = {}) {
   const c = ctx ?? await b.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, ignoreHTTPSErrors: true });
   const p = await c.newPage(), errors = []; p.on('pageerror', (e) => errors.push(e.message));
-  if (slow) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
+  // A slow machine: `slow` ms more for every frame. Slowing the processor alone left the solver at full speed.
+  if (slow) await p.addInitScript((ms) => { const raf = requestAnimationFrame; let last = 0; globalThis.requestAnimationFrame = (f) => raf((t) => { if (t !== last) { last = t; const end = performance.now() + ms; while (performance.now() < end); } f(t); }); }, slow);
   await p.goto(U + query);
   // Every level seen from the first frame to the reveal, and whether the box changed after it was shown.
   await p.waitForFunction(() => globalThis.jpFront?.state().shown, null, { timeout: 40000 });
-  const s = await p.evaluate(() => { const s = jpFront.state(); return { ...s.quality, world: s.world, path: jpFront.path(), kept: localStorage.getItem('jp-quality') }; });
+  const s = await p.evaluate(() => { const s = jpFront.state(); return { ...s.quality, world: s.world, gpu: !!jpDebug.view().set_hose, kept: localStorage.getItem('jp-quality') }; });
   await p.waitForTimeout(600); await p.screenshot({ path: `${O}/${name}.png` });
   let n = null;
   if (use) {
@@ -30,7 +31,7 @@ async function visit([width, height, touch], query, name, { slow = 0, ctx = null
 }
 try {
   let v = await visit(PHONE, '', 'phone-first', { use: true });
-  ok('a phone starts Light and pours', v.s.level === 'light' && v.s.path === 'webgpu' && v.n[1] > v.n[0] && !v.errors.length, [v.s, v.n, v.errors]);
+  ok('a phone starts Light and pours', v.s.level === 'light' && v.s.gpu && v.n[1] > v.n[0] && !v.errors.length, [v.s, v.n, v.errors]);
   const small = v.s.world[0] * v.s.world[1];
   v = await visit(PHONE, '?quality=full', 'phone-full', { use: true });
   ok('?quality=full on a phone', v.s.level === 'full' && v.s.world[0] * v.s.world[1] > small * 1.6 && !v.s.kept, [v.s, v.n, v.errors]);
@@ -38,7 +39,7 @@ try {
   ok('this desktop stays Full', v.s.level === 'full' && !v.errors.length, [v.s, v.errors]);
   v = await visit(DESK, '?quality=light', 'desktop-light', { use: true });
   ok('?quality=light on a desktop', v.s.level === 'light' && v.n[1] > v.n[0] && !v.s.kept, [v.s, v.n, v.errors]);
-  v = await visit(DESK, '', 'desktop-slow', { slow: 20 });
+  v = await visit(DESK, '', 'desktop-slow', { slow: 100 });
   ok('a slow desktop opens Light', v.s.level === 'light' && v.s.why.startsWith('opening'), [v.s, v.errors]);
   const w = await visit(DESK, '', 'desktop-again', { ctx: v.c });
   ok('and is Light the next time', w.s.level === 'light' && w.s.why === 'remembered', [w.s, w.errors]);

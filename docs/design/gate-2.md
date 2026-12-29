@@ -2,17 +2,15 @@
 
 Draft, 29 December 2026. Lines marked *open* wait for a GPU run.
 
-Decision: HOLD at 18:00 on 29 December. The queued GPU run never started: memory was short nearly all the time, and it lost
-the lock twice when it wasn't. Not run on the GPU since `steady` was merged: `check.mjs` at every size, the steep jet, the honey and lava
-dots, spark on wood then Clear (#510), the solver's early download, how the hose and drawn shapes feel beside the earlier
-figures, the opening stills. Not met: a newcomer spraying a drawn shape right across, unaided, on the merged build. Not
-tried: a real phone. Ready to run: `check.mjs [url] [folder] --all`, `hose-draw-trial.mjs <folder> <size> jets`, then a new newcomer.
+Decision: HOLD. On the GPU since `steady` was merged, in parts of two minutes at memory pressure 2: pour, hose, block crossing, drawn
+shapes, dots, notes and Size sideways, the early download and the opening stills have passed. Left: `check.mjs` at every size on the last
+edit, smoke after Clear (#510), Full and Light, a new phone newcomer. Speed is not measured since the merge. Not tried: a real phone.
 
 Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
   neither Hose nor Draw.
 - Phone newcomer (Priya) failed. The page faults behind it are fixed. A new one (Dev, build before the `steady` merge): "a toy where you pour sand, water, lava and so on into a tank on your phone and watch it move about". Drew a wooden block to push with the hose, undid it, drew it again, cleared it, all without help -> phone loop met, narrowly: the planned build in the third visit was never reached.
-- Spraying a drawn shape across the screen unaided: Dev's block went a bit over a third of the way and stopped -> *not met*, *open* on the merged build.
+- Spraying a drawn shape across the screen unaided: Dev's block went a bit over a third of the way and stopped -> *not met* then. Merged build, recorded by script on a phone: at middle and full pressure a block 21 or 41 pixels wide reaches the far wall in 0.7 to 2.3 s, hose still or followed along; at low pressure the small one creeps halfway in 5 s and the large one stays. A newcomer doing it unaided: *open*.
 - Sideways newcomer (Ines), two visits: "you pour, spray or draw stuff with your finger and watch what it does." They made a
   sand mound with lava on it, then a cup, kept the hose running and re-aimed it by dragging, undid and cleared, all
   without help -> loop met sideways, Hose and Draw too.
@@ -24,13 +22,12 @@ Evidence
   Undo brings the cup back whole (run at 16:31 on ae491d05) -> met. Pour now keeps the Blob in hand, and the hose's label
   matches what it sprays after Undo -> met.
 - The Sand mill never says it is done, because it has no end. Left as it is, #524.
-- Hose: reach on a desktop .18, .34 and .98 of the box at low, middle and high; it moves a blob at up to 2.4, 4.7 and
-  7.9 m/s; angles come out as aimed; keeps spraying after the finger lifts -> met on desktop, phone and sideways.
+- Hose, merged build: reach .29, .34 and .98 of the box at low, middle and high on a desktop, .75, .87 and .96 on a phone; it moves a
+  blob at up to 7.7 m/s; angles come out as aimed; keeps spraying after the finger lifts -> met on desktop, phone and sideways.
 - Draw: a line, an open box, a crossing and a scribble all become bodies that fall, are pushed and float; a speck is
   ignored -> met at the same three sizes. No water inside a floating shape (0 of 12,624 particles).
-- The hose's dots are within 4 cells of weak and middle jets of water above the floor. Honey and lava sag, so their dots
-  stop where the fall begins (written, not yet run). The steep jet at 70 percent was 10 to 16 cells out and has been
-  refitted -> *open*.
+- The hose's dots, merged build, 32 jets on a phone: within 2.2 cells of a particle above the floor, except the steep jet at 70
+  percent, 1.4 on average and 6.3 at worst (it was 10 to 16). Lava shows none and honey at most three, as they sag -> met.
 - Undo and Clear cover both, at the three sizes -> met.
 - All eight scene tasks played and left alone on a phone, three on a desktop. Four moved by themselves and were
   reworded -> met on a phone.
@@ -45,7 +42,7 @@ Gate 1's list
 
 Required before PASS
 1. Ines plays; a new phone person plays, and sprays a drawn shape across the screen unaided.
-2. The steep jet again, the GPU check at every size, the moved note and the Size handle on a sideways phone.
+2. The steep jet again, the GPU check at every size, the moved note and the Size handle on a sideways phone. (All but the GPU check done.)
 3. A real phone, which needs Robin's hand.
 
 Keep
