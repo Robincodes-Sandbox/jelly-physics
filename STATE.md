@@ -15,6 +15,7 @@ Nothing merged or live. Hose and Draw work on the GPU at desktop, phone and side
 - **Slow computer**: two frames over half a second still stop the game, but the public page carries on by itself twice and then asks (`pause.js` `plain`, `tools/front/stall.mjs`).
 - Known and left: slow honey lands about 8 cells short of its dots.
 - **On the page, not yet run on the GPU:** the opening scene runs calm (`calm` in `workshop-scenes.js`: no falling slab, water a little uneven), its motors off by `set_drive` until the first press (`open()` and `begin()` in `front.js`), water in hand, one line; honey and lava dots stop where they sag; wet gunpowder says it won't light. First GPU run: `check.mjs --only=landscape,desktop`, then Ines plays Hose and Draw.
+- **Light version for phones and slow devices**: planned, not built, in `docs/design/light-version.md`. Starts after gate 2.
 - Still to do: newcomers sideways and phone (`docs/design/newcomer-brief.md`), last `check.mjs`, `docs/design/gate-2.md`, deck link.
 
 - **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.

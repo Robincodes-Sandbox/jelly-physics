@@ -30,3 +30,11 @@ Nothing here is published. New since the last list is marked *new*. Material not
 | Search description | A 2D pixel physics sandbox. Liquids, grains, rock, fire and jelly each move by their own physics. Written in Rust, it runs in your browser. |
 
 The eight scene tasks were played and timed on 29 December. A page opened straight on another scene starts its line the same way, for example "Press and hold to drop gravel on the beams."
+
+## Proposed for the light version, not on the page yet
+
+| Where | Text |
+|---|---|
+| No engine will load *new* | Jelly Physics couldn't load. *(button: Try again)* |
+| The graphics chip stopped part way *new* | The game had to restart in a simpler version. What you made is gone. |
+| Lava, without WebGPU *new* | thick, glowing, heaps slowly |

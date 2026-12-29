@@ -1,0 +1,84 @@
+# Light version for phones and slow devices
+
+Plan, 29 December 2026. Nothing here is built. Rule: "High vis tools" in `~/Projects/.worktrees/LEADS.md`.
+Read from the code on `1437ff86`. Three things were also tried in a headless browser with WebGPU removed, 390 by 844, marked *tried*.
+
+## What a phone without WebGPU gets today
+
+- A sand heap and a pool of water on a plain dark box. It works: Pour, Draw, Erase, Clear and the size slider. *Tried.*
+- Hose, Push, Spark, Undo and Blob are hidden. Nothing says that they exist elsewhere.
+- **Every scene picture leads nowhere.** Tapping one reloads the page and shows the same two heaps, with no message. *Tried with
+  Particle sorter.*
+- Drawn solids stay in the air where they are drawn. Lava never cools, though its note says "crusts as it cools": this engine has no heat.
+- **If the engine file fails to load, "Loading, about 3 MB" stays for good.** *Tried.*
+- The same version is used when WebGPU is there but its limits are too low (`check()` in `gpu.js` asks for 10 storage buffers in
+  a stage, where WebGPU promises 8), and when the graphics chip is lost part way. In the second case what the person made goes, without a word.
+
+A phone with WebGPU gets a box of about 48,000 cells against the desktop's 88,000, one canvas pixel per screen point, and one step a
+frame. Nothing times it and steps down. When it can't keep up, the game runs in slow motion.
+
+## Figures
+
+| What | Figure | From |
+|---|---|---|
+| Files, compressed with gzip: WebGPU phone | about 3.0 MB (solver 1.95, second engine 0.87, scripts 0.20) | file sizes; the scripts figure counts every viewer script |
+| Files, no WebGPU | about 1.1 MB, if the single-threaded engine is the one loaded | file sizes |
+| Time to fetch on 1.6 megabits a second | about 15 s and 5 s | worked out from the sizes, not timed |
+| Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
+| The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
+| WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
+| WebGPU cost by box size | *to come from the `steady` lead* | |
+| Any real phone | *not measured* | |
+
+The 3 second target for a first picture is missed on both, so the first picture can't wait for an engine.
+Without WebGPU, making the picture takes about twice as long as the physics when things are at rest. That is the first thing to make cheaper.
+
+## The versions
+
+| | Full | Light | Light, no WebGPU | Picture only |
+|---|---|---|---|---|
+| Used when | there is room to spare | first visit on a phone or an unknown device | WebGPU missing, refused or lost | no engine will load |
+| Engine | WebGPU | WebGPU | the CPU engine | none |
+| Box | 88,000 cells desktop, 48,000 phone | half the phone box, about 24,000, until the box size figures say otherwise | the same 24,000 | |
+| Picture | as now | no edge smoothing, no HDR, a still backdrop | flat colours, still backdrop, 30 pictures a second, none when nothing moves | a still of the opening scene |
+
+**Kept in both light versions:** the same layout, the same buttons in the same places, every material that works there, the size slider,
+Pour, Draw, Erase, Undo, Clear, Pause, the opening line and the scenes. A smaller box has larger pixels, which suits the look.
+
+**Dropped in Light:** smoothing, HDR, moving backdrops and high particle counts. Hose, Push, Spark, Blob and all eight scenes stay.
+
+**Dropped with no WebGPU:** Hose, Push, Spark and Blob, and heat, so lava is poured but doesn't cool and its note has to change.
+Four scenes stay, because they are only painted ground and loose material: Twin falls, Levels, Particle sorter and Platforms (its beams
+fixed). Water wheels, Sand mill, Blob lagoon and Lava cube need parts this engine lacks, so their pictures go from the list. The page
+opens on Twin falls instead of Water wheels. Undo comes back by keeping the engine's own save (`jp_save`, `jp_load`) from before each press.
+
+**Picture only:** the opening scene as a still, one line saying what happened, a Try again button and the text below. No toolbar.
+
+**WebGL.** The rule says WebGL when WebGPU is missing. Here the physics is the heavy part to replace, and a second solver in WebGL would be a
+new engine. The CPU engine with a plain canvas does that job. Drawing with WebGL is worth trying only if flat colours don't bring
+the picture's cost down enough. *For the coordinator to agree.*
+
+## Choosing
+
+1. A still of the opening scene is in the page itself, about 20 KB, and shows before any script. The engine takes over from it.
+2. A phone or an unknown device starts Light. The last result is remembered on the device, so a second visit starts right.
+3. Real frames are timed while the opening runs and during the first pour.
+4. Stepping up needs a new box, so it happens only at the next Clear or scene, never while something is being made. The opening
+   scene never swaps by itself.
+5. Stepping down is quick: the picture first, at once; the box at the next Clear or scene. After one step down it doesn't go up again on
+   that visit.
+6. WebGPU lost part way: the no WebGPU version opens and one line says the drawing was lost.
+7. `?quality=light` and `?quality=full` force each; `?gpu=0` stays for the version without WebGPU.
+8. A phone without WebGPU never fetches the 1.95 MB solver (true today). With WebGPU, try fetching the two engines at once instead of in turn.
+
+## Order of work
+
+1. Scenes that lead nowhere, the endless loading line, the lava note. Small page edits, no engine.
+2. The still first, and the picture only version.
+3. The four scenes and Undo without WebGPU.
+4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Time each part.
+5. `?quality`, then the Light WebGPU box and timing, once the box size figures are in.
+6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
+   software drawing. None of these is a real old phone. That needs one in Robin's hand.
+
+This starts after gate 2, since any page edit means running the final checks again.
