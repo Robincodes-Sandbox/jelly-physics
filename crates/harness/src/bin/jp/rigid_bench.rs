@@ -18,7 +18,9 @@ const S: f32 = 0.015;
 const COUNTS: [i32; 7] = [5, 10, 20, 40, 80, 160, 250];
 /// `notched` is `pile` with every other row a pixel short: the same boxes to the eye, cut into slabs a pixel thick.
 /// `tiny` is one to three pixels across, `thin` a line one pixel thick, `slab` a steel block on every two wood lines.
-const LAYOUTS: [&str; 10] = ["stack", "pile", "notched", "mixed", "ratio", "drawn", "sticks", "tiny", "thin", "slab"];
+/// The last three are `drawn` shapes: `nested` drawn over one another, `embedded` drawn half inside the side walls and
+/// the floor, `thrown` started at the speed limit in every direction.
+const LAYOUTS: [&str; 13] = ["stack", "pile", "notched", "mixed", "ratio", "drawn", "sticks", "tiny", "thin", "slab", "nested", "embedded", "thrown"];
 const STOP_MS: f64 = 60.0;
 
 /// A small fixed generator: the same bodies every run.
@@ -101,7 +103,7 @@ fn shapes(layout: &str, n: i32, seed: u64) -> Result<Vec<Shape>, String> {
                 }
                 "ratio" if i % 2 == 0 => block("wood", 8, 8),
                 "ratio" => block("steel", 20, 14),
-                "drawn" => drawn(&mut d),
+                "drawn" | "nested" | "embedded" | "thrown" => drawn(&mut d),
                 "tiny" => block("wood", d.between(1.0, 4.0) as i32, d.between(1.0, 4.0) as i32),
                 "slab" if i % 3 == 0 => block("steel", 30, 20),
                 "thin" | "slab" => block("wood", d.between(10.0, 60.0) as i32, 1),
@@ -120,6 +122,11 @@ fn place(sim: &mut Sim, layout: &str, shapes: &[Shape], floor: i32, seed: u64) -
         let m = sim.table.id(s.material).ok_or(format!("no {}", s.material))?;
         let (px, py) = if layout == "stack" {
             (WALL + 20 + (i as i32 / 10) * 14, WALL + (i as i32 % 10) * 8)
+        } else if layout == "nested" {
+            (WALL + 60 + (i as i32 % 20) * 14, floor + 10 + (i as i32 / 20) * 14)
+        } else if layout == "embedded" {
+            let along = i as i32 / 3 * 14;
+            [(WALL - s.w / 2, floor + 20 + along % 180), (WALL + SANDBOX_W - s.w / 2, floor + 20 + along % 180), (WALL + 40 + along % 320, floor - s.h / 2)][i % 3]
         } else {
             if x + s.w > WALL + SANDBOX_W - 100 {
                 (x, y, row) = (WALL + 100 + d.between(0.0, 8.0) as i32, y + row + 2, 0);
@@ -129,7 +136,11 @@ fn place(sim: &mut Sim, layout: &str, shapes: &[Shape], floor: i32, seed: u64) -
             row = row.max(s.h);
             at
         };
-        sim.add_shape(m, px, py, s.w, s.h, &s.on).ok_or("a body would not place")?;
+        let id = sim.add_shape(m, px, py, s.w, s.h, &s.on).ok_or("a body would not place")?;
+        if layout == "thrown" {
+            let a = d.between(0.0, std::f32::consts::TAU);
+            sim.bodies.kick(id, [18.0 * a.cos(), 18.0 * a.sin()], 0.0, 0.0, 1.0 / sim.settings.tick_hz as f32);
+        }
     }
     Ok(())
 }

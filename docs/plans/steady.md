@@ -110,6 +110,17 @@ New layouts for `jp bench rigid`: `tiny` (1 to 3 px), `thin` (1 px lines), `slab
 lines). Tiny and thin shapes all come to rest at 20 to 240 shapes with none lost. Slabs do not do so well: lines end up
 inside the steel and stay there, up to 18 px deep (#520).
 
+Three more layouts, 20, 60 and 120 shapes, ten throws of 12 seconds each, on the CPU:
+
+- `nested` (shapes drawn over one another): all at rest within 5.4 s, none lost, top speed 7.9 m/s.
+- `embedded` (drawn half inside the walls and floor): finite throughout, top speed 16.9 m/s, but only 9, 2 and 4 throws
+  in ten at rest after 12 s, and 13 shapes lost at 120. With 60 shapes, 6 in ten rest by 40 s: one shape creeps at under
+  0.02 m/s (#522). The page cuts a drawn shape out of what is already there, so a visitor gets this only by painting
+  fixed ground over a loose shape.
+- `thrown` (every shape started at 18 m/s in its own direction): all at rest within 6.1 s and finite. 29, 83 and 278
+  shapes left the box, presumably over the open top; that was not traced shape by shape. Its energy gain figure means
+  nothing, since the throw itself arrives in the first step.
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
