@@ -45,6 +45,7 @@ body.front #front [hidden]{display:none!important}
 #settle-note{padding:11px 14px 11px 0;font-size:15px;line-height:22px;color:var(--ink)}
 #front #settle button{padding:0 14px;font-size:15px}
 #settle-of{line-height:44px;padding:0 12px;white-space:nowrap;background:#0d0f14;color:#fff;font-size:15px;font-weight:600}
+body.settling :is(.pane canvas,#task){visibility:hidden}
 #app-loading{position:absolute;left:0;right:0;top:35%;margin:0;text-align:center;font-size:17px;color:#fff;pointer-events:none}
 
 /* The bar: the shelf in two rows, then size over the actions. */

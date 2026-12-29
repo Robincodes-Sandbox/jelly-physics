@@ -6,7 +6,6 @@
 import * as twin from '../twinpeaks.js';
 import { icon } from '../icons.js';
 import { brush } from './brush.js';
-import { demo } from './demo.js';
 import * as sized from './size.js';
 import { hose as hoses } from './hose.js';
 import { outline } from './outline.js';
@@ -15,14 +14,16 @@ import { undo } from './undo.js';
 
 const asked = new URLSearchParams(location.search);
 export const ON = !twin.ON && !['full', 'classic', 'replay'].some((k) => asked.has(k));
-if (ON) document.body.classList.add('front');
+if (ON) document.body.classList.add('front', 'settling');
 
 const $ = (id) => document.getElementById(id);
-const FIRST_SCENE = '@rotors', FIRST_MATERIAL = 'sand', FIRST_SOLID = 'wood', FIRST_JET = 'water';
+const FIRST_SCENE = '@rotors', FIRST_MATERIAL = 'water', FIRST_SOLID = 'wood', FIRST_JET = 'water';
 // Scenes with a player in them.
 const HIDDEN = ['@workshop'];
 // Ticks before the empty world has its walls and floor, which are the engine's first commands.
 const BUILT = 2;
+// The opening scene runs unseen for this long, so its water lies level, then waits for the first touch.
+const SETTLE = 60, SETTLE_MS = 2500;
 // A blob's diameter in play pixels for the three sizes (data/entities.toml: 8 px radius x sizes).
 const BLOBS = [11, 16, 22];
 // A pinch counts once the fingers have moved this far apart or together; a hand resting on the edge is no finger.
@@ -41,7 +42,10 @@ const FULL = 0.8;
 // The smallest thing Draw makes, play px.
 const CHIP = 6;
 
-let api, look, bar, steps, redraw, show;
+let api, look, bar, steps, redraw;
+// The tick the opening scene is shown at and the time by which it is whatever happens; shown and holding still until a
+// touch; and whether anything has been put in it yet.
+let settled = 0, latest = 0, waits = false, begun = false;
 let action = null;          // null, or 'erase', 'push', 'spark', 'hose'
 let hand = null;            // the material item in hand, or 'blob'
 let falls = true;           // a solid drops when let go
@@ -58,7 +62,7 @@ const nozzle = () => Math.round(Math.max(NOZZLE_PX[0], Math.min(NOZZLE_PX[1], si
 // A line over the toy for a few seconds, in place of what the tool does.
 function tell(text) { said = text; noted = performance.now() + NOTE_MS; sync(); }
 // The toy scrolled out of view: hold it, nobody is watching.
-export const away = () => far;
+export const away = () => far || waits;
 
 const gpu = () => !!api?.pane()?.view;
 const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls && gpu() ? 'fall' : 'draw') : 'pour');
@@ -170,8 +174,8 @@ function undoOne() {
 }
 // The scene and the thing to try in it, over the toy until the world is cleared.
 function task() {
-  const s = gpu() && api.scenes.find((p) => p.id === scene);
-  $('task').textContent = s ? `${s.name}: ${s.description[0].toLowerCase()}${s.description.slice(1)}` : '';
+  const s = gpu() && api.scenes.find((p) => p.id === scene), what = s && s.description[0].toLowerCase() + s.description.slice(1);
+  $('task').textContent = !s ? '' : begun ? `${s.name}: ${what}` : `Press and hold to ${what}`;
 }
 function lay(id) {
   scene = id;
@@ -184,6 +188,8 @@ function lay(id) {
 export function load(id) {
   if (HIDDEN.includes(id) || !api.scenes.some((s) => s.id === id)) return;
   if (!gpu() || !empty) { wantScene = id; return; }
+  wake();
+  begun = true;
   api.setPaused(false);
   steps.mark();
   bare();
@@ -202,19 +208,27 @@ export function started() {
   tried = false;
   items = api.materials();
   bar.fill(items, api.blobs());
-  if (!hand || (hand === 'blob' && !api.blobs())) hand = items.find((i) => i.name === FIRST_MATERIAL) ?? items[0];
+  // The scene's own material is in hand, so the first press does what the line over the toy says.
+  const fits = (gpu() && api.scenes.find((s) => s.id === wantScene)?.material) || FIRST_MATERIAL;
+  if (!hand || (hand === 'blob' && !api.blobs())) hand = loose = items.find((i) => i.name === fits) ?? items[0];
   else if (hand !== 'blob') hand = items.find((i) => i.name === hand.name) ?? items[0];
   document.body.classList.toggle('no-gpu', !gpu());
   if (!gpu()) { wantScene = null; api.heap(); }
-  $('app-loading')?.remove();
+  waits = begun = false;
+  if (!gpu()) ready();
   apply();
 }
+// The world is on show: the loading line goes.
+function ready() { settled = 0; document.body.classList.remove('settling'); $('app-loading')?.remove(); }
+// The first touch, or a scene picked: the opening scene moves.
+function wake() { if (settled) ready(); waits = false; }
 function arrive() {
   const v = api.pane()?.view;
+  if (settled && (v?.ticks() >= settled || performance.now() > latest)) { ready(); waits = !tried; }
   if (!v || empty || asking || v.ticks() < BUILT) return;
   asking = true;
   // The scene waits for the copy of the empty world to land, a few frames.
-  steps.grab((bytes) => { asking = false; empty = bytes; const id = wantScene; wantScene = null; if (id) lay(id); if (id === FIRST_SCENE) show.start(); });
+  steps.grab((bytes) => { asking = false; empty = bytes; const id = wantScene; wantScene = null; if (id) { lay(id); settled = v.ticks() + SETTLE; latest = performance.now() + SETTLE_MS; } else ready(); });
 }
 
 // The pointer over the world.
@@ -229,7 +243,9 @@ export function down(e) {
     fingers.set(e.pointerId, spot(e));
     if (fingers.size > 1) { squeeze(); return; }
   } else if (e.button === 1 || pressed) return;
-  tried = true;
+  tried = begun = true;
+  wake();
+  task();
   const erase = erasing(e), push = !erase && (action === 'push' || e.altKey) && gpu(), k = erase ? 'erase' : push ? 'push' : kind();
   // Pushing and lighting only mean something in a world that moves; the rest is laid while it is paused.
   if (api.paused() && (k === 'push' || k === 'spark' || !gpu())) api.setPaused(false);
@@ -246,7 +262,6 @@ export function down(e) {
 export function move(e) {
   const p = api.pane();
   if (!p) return;
-  show.end();
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, spot(e));
   if (pinch) { spread(); return; }
   if (pressed && pressed.id !== e.pointerId) return;
@@ -359,7 +374,7 @@ export function frame(now) {
   arrive();
   if (noted && now > noted) { noted = 0; said = null; sync(); }
   const p = api.pane();
-  const paused = api.paused(), shows = paused ? null : show.frame(now);
+  const paused = api.paused();
   if ($('front-pause').getAttribute('aria-pressed') !== String(paused)) {
     $('front-pause').setAttribute('aria-pressed', String(paused));
     $('front-pause').replaceChildren(icon(paused ? 'play' : 'pause', 18), paused ? 'Play' : 'Pause');
@@ -373,8 +388,8 @@ export function frame(now) {
   jet.show(canvas, hosing, free ? ghost(p, r, z) : null);
   const recent = sizing || pinch?.live || now - shown < LINGER_MS;
   const touch = !!pressed?.touch;
-  if (!mouse && !recent && !shows) { look.show(null); return; }
-  const at = shows ?? mouse ?? { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, dx: 1, dy: 0 };
+  if (!mouse && !recent) { look.show(null); return; }
+  const at = mouse ?? { clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.4, dx: 1, dy: 0 };
   const k = pressed?.kind ?? kind();
   if (k === 'hose') { look.show(null); return; }
   const play = p.w / api.playWidth();
@@ -399,7 +414,8 @@ export function setup(a) {
     if (back) { jet.back(back.hose); scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
   });
-  show = demo(() => api.pane(), sized);
+  // A tool, a key or the size counts as a touch too: whatever is done, the world is moving when it lands.
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true, passive: true });
   redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
   sized.onChange(() => { shown = performance.now(); if (hand === 'blob' && !action) api.blob(blobStep()); if (action === 'hose') jet.width(nozzle()); api.dirty(); });
   for (const b of document.querySelectorAll('#front [data-act]')) b.onclick = () => act(b.dataset.act);
@@ -430,7 +446,7 @@ export function setup(a) {
   if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
     path: () => jet.path(),
-    state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, demo: show.running(), shown: show.done(), undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
+    state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
     size: sized.set, load,
   };
 }
