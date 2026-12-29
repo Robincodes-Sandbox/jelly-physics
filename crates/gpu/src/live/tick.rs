@@ -184,6 +184,7 @@ impl Live {
         if !ready {
             return;
         }
+        let mut present = None;
         if let Ok(range) = self.staging.slice(..).get_mapped_range() {
             let v2 = f32::from_bits(u32::from_le_bytes([range[0], range[1], range[2], range[3]]));
             self.matter.vmax = v2.max(0.0).sqrt();
@@ -194,8 +195,13 @@ impl Live {
             self.depth_outflow.copy_from_slice(bytemuck::cast_slice(&range[k + 32..at]));
             self.matter.sleep.last = crate::sleep::SettleReading::from_bytes(&range[at..at + crate::sleep::SUMMARY_BYTES as usize]);
             self.rb.observe(self.np, self.offered_at_stats);
+            let word = |i: usize| u32::from_le_bytes([range[i], range[i + 1], range[i + 2], range[i + 3]]);
+            present = Some([word(8), word(12)]);
         }
         self.staging.unmap();
+        if let Some(ids) = present {
+            self.census(ids);
+        }
     }
 }
 

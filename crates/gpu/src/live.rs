@@ -6,6 +6,7 @@
 mod beans;
 mod bodies;
 pub use bodies::MAX_FACE_SPEED_M_S;
+mod census;
 mod cross;
 mod displace;
 mod edit;
@@ -208,6 +209,8 @@ pub struct Live {
     staging: wgpu::Buffer,
     ready: readback::MapCompletion,
     offered_at_stats: u64,
+    /// Readings in a row without grains or viscous liquids (census.rs).
+    present: census::Census,
     in_flight: bool,
     pointer: Option<(f32, f32)>,
     pointer_v: (f32, f32),
@@ -413,6 +416,7 @@ impl Live {
             staging,
             ready: readback::MapCompletion::default(),
             offered_at_stats: 0,
+            present: census::Census::default(),
             in_flight: false,
             pointer: None,
             pointer_v: (0.0, 0.0),

@@ -155,6 +155,8 @@ fn fly(k: u32, q: Part) {
 
 var<workgroup> peak: atomic<u32>;
 var<workgroup> grain_peak: atomic<u32>;
+// The material ids present, 0 to 31 in the first word and 32 to 63 in the second (live/census.rs), sleepers too.
+var<workgroup> here: array<atomic<u32>, 2>;
 
 fn advance(k: u32) {
     if (k >= P.np) { return; }
@@ -229,13 +231,20 @@ fn advance(k: u32) {
     if (grain) { atomicMax(&grain_peak, speed); }
 }
 
-// One pair of device atomics per workgroup. The two independent maxima include every substep.
+// Two pairs of device atomics per workgroup: the maxima and the materials present, over every substep.
 @compute @workgroup_size(256)
 fn g2p(@builtin(global_invocation_id) id: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
-    advance(idx(id));
+    let k = idx(id);
+    advance(k);
+    if (k < P.np) {
+        let m = parts[k].m & 63u;
+        atomicOr(&here[m >> 5u], 1u << (m & 31u));
+    }
     workgroupBarrier();
     if (lane == 0u) {
         atomicMax(&stat[0], atomicLoad(&peak));
         atomicMax(&stat[1], atomicLoad(&grain_peak));
+        atomicOr(&stat[2], atomicLoad(&here[0]));
+        atomicOr(&stat[3], atomicLoad(&here[1]));
     }
 }
