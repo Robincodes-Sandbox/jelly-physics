@@ -10,7 +10,8 @@ try {
   for (const [name, width, height, touch] of [['phone', 390, 844, true], ['desktop', 1440, 900, false], ['side', 844, 390, true]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, ignoreHTTPSErrors: true }), page = await ctx.newPage();
     await page.goto(url);
-    await page.waitForFunction(() => globalThis.jpFront && !document.getElementById('app-loading'), null, { timeout: 30000 });
+    await page.waitForFunction(() => globalThis.jpFront?.state().scene && !document.getElementById('app-loading'), null, { timeout: 30000 });
+    await page.waitForTimeout(80);
     const [px, data] = await page.evaluate(() => { const c = document.querySelector('.pane canvas'); return [`${c.width} x ${c.height}`, c.toDataURL('image/webp', 0.8)]; });
     const file = Buffer.from(data.split(',')[1], 'base64');
     writeFileSync(`${out}/${name}.webp`, file); console.log(name, px, `${(file.length / 1024).toFixed(1)} KB`);

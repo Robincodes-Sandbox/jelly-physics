@@ -1780,6 +1780,11 @@ mobile.setup({
     return { mode, currentId: material, items };
   },
 });
+// The CPU engine as a scene's painter (playgrounds.js): ground and loose matter only.
+function painter(h) {
+  const x = jp.jp_view_x0(h), y = jp.jp_view_y0(h), all = Array.from({ length: jp.jp_material_count(h) }, (_, i) => ({ id: i + 1, name: materialName(h, i + 1) }));
+  return { materials: () => JSON.stringify(all), paint: (id, x0, y0, x1, y1) => jp.jp_fill(h, id, x + x0, y + y0, x + x1, y + y1) };
+}
 front.setup({
   pane: () => pane,
   pointer,
@@ -1798,7 +1803,7 @@ front.setup({
   blob: (n) => { entityKind.value = 'blob'; blobSize.value = String(n); },
   sky: () => backdrop.current(),
   backdrop: (sky) => pickBackdrop(sky),
-  lay: (id, calm) => { layPlayground(id, pane.view, pane.w, pane.ht, 4 * DENSITY, calm); pane.presentNow(); },
+  lay: (id, calm) => { layPlayground(id, pane.view ?? painter(pane.h), pane.w, pane.ht, 4 * DENSITY, calm); pane.presentNow?.(); dirty = true; },
   materials: () => {
     const h = pane.h;
     const shown = places().filter(Boolean).map(([name]) => ({ name, id: materialId(h, name) })).filter((m) => m.id && offered(h, m.id, !!pane.view));
@@ -1806,12 +1811,19 @@ front.setup({
     return shown.map((m) => ({ ...m, tile: all.get(m.id), solid: jp.jp_material_family(h, m.id) === 0, grain: jp.jp_material_family(h, m.id) === 2 }));
   },
   names: () => Object.fromEntries(JSON.parse(pane.view.materials()).map(({ id, name }) => [id, name])),
-  // Without WebGPU there are no scenes: a block of sand and one of water to start from.
-  heap: () => {
-    const { h, w, ht } = pane, x0 = jp.jp_view_x0(h), y0 = jp.jp_view_y0(h);
-    for (const [name, a, b] of [['sand', 0.15, 0.35], ['water', 0.55, 0.85]]) {
-      jp.jp_fill(h, materialId(h, name), x0 + Math.round(a * w), y0 + Math.round(0.3 * ht), x0 + Math.round(b * w), y0 + Math.round(0.55 * ht));
-    }
+  // The CPU engine as Undo and Clear know the GPU's (front/undo.js): its whole state is copied at once.
+  cpu: () => pane && !pane.view && {
+    ticks: () => jp.jp_tick(pane.h),
+    hold_setup: () => {
+      const n = jp.jp_save(pane.h), bytes = new Uint8Array(jp.memory.buffer, jp.jp_saved(pane.h), n).slice();
+      return { take: () => bytes, failed: () => false, free: () => {} };
+    },
+    load_setup_snapshot: (bytes) => {
+      new Uint8Array(jp.memory.buffer, jp.jp_inbox(bytes.length), bytes.length).set(bytes);
+      if (jp.jp_restore(pane.h)) draw(); else start();
+    },
+    return_held_blobs: () => {},
+    tick_held: () => {},
   },
 });
 crash.init({

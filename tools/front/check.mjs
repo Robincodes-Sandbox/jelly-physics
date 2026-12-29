@@ -48,7 +48,7 @@ try {
     const cx = view[0] + view[2] * 0.5, cy = view[1] + view[3] * 0.35;
     log.toyShare = +(view[2] * view[3] / (width * height)).toFixed(2);
     let a = await st();
-    ok('a scene is laid and water is in hand', a.hand === 'water' && (cpu || (a.scene === '@rotors' && a.n > 0)), [a.scene, a.hand, a.n]);
+    ok('a scene is laid and water is in hand', a.hand === 'water' && (cpu ? a.scene === '@spillway' : a.scene === '@rotors' && a.n > 0), [a.scene, a.hand, a.n]);
     // First press pours, and how soon.
     await press(cx, cy);
     const first = cpu ? null : await page.evaluate(async (n) => { const t = performance.now(); while (jpDebug.view().particles() <= n && performance.now() - t < 2000) await new Promise(requestAnimationFrame); return Math.round(performance.now() - t); }, a.n);
@@ -127,7 +127,7 @@ try {
       await page.keyboard.press('e'); ok('E erases', (await st()).kind === 'erase'); await page.keyboard.press('e');
       await page.keyboard.press('1'); ok('1 is the first material', (await st()).hand === 'sand');
       await page.keyboard.press('Space'); ok('space pauses', (await st()).paused); await page.keyboard.press('Space');
-      if (!cpu) { const u = (await st()).undo.steps; await page.keyboard.press('Control+z'); await wait(300); ok('ctrl Z undoes', (await st()).undo.steps < u, u); }
+      { const u = (await st()).undo.steps; await page.keyboard.press('Control+z'); await wait(300); ok('ctrl Z undoes', (await st()).undo.steps < u, u); }
       await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); await wait(80); ok('the right button erases', (await st()).pressed === 'erase'); await page.mouse.up({ button: 'right' });
     }
     // Targets, labels, what is on top of what, and the page below.
@@ -145,7 +145,7 @@ try {
     ok('every target is 44 px or more', !seen.small.length, seen.small);
     ok('no label clipped or under 12 px, no sideways page', !seen.clipped.length && !seen.tiny.length && !seen.wide, [seen.clipped, seen.tiny]);
     ok('no gameplay words in sight', !seen.gameplay.length, seen.gameplay);
-    if (cpu) ok('no scene pictures, which need the GPU', !await page.locator('#front-scenes').isVisible() && !await page.locator('a[data-scene="@pegs"]').isVisible());
+    if (cpu) ok('only the scenes that run without the GPU', await page.locator('a[data-scene="@pegs"]').count() === 1 && !await page.locator('a[data-scene="@mill"]').isVisible() && await page.locator('a[data-scene="@levels"]').isVisible());
     else {
       await tap('#front-scenes'); await wait(1200); await shot('scenes');
       const row = await page.evaluate(() => { const li = [...document.querySelectorAll('#more li')], y = li[0].getBoundingClientRect().top; return li.filter((e) => Math.abs(e.getBoundingClientRect().top - y) < 2).map((e) => [e.querySelector('strong').textContent, Math.round(innerHeight - e.querySelector('span').getBoundingClientRect().bottom)]); });

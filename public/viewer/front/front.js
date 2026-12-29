@@ -22,6 +22,8 @@ const $ = (id) => document.getElementById(id);
 const FIRST_SCENE = '@rotors', FIRST_MATERIAL = 'water', FIRST_SOLID = 'wood', FIRST_JET = 'water';
 // Scenes with a player in them.
 const HIDDEN = ['@workshop'];
+// Without WebGPU: the scenes that are only ground and loose matter, the first of them the one it opens on.
+const PLAIN = ['@spillway', '@levels', '@pegs', '@platforms'];
 // Ticks before the empty world has its walls and floor, which are the engine's first commands.
 const BUILT = 2;
 // The opening scene runs unseen for this long, so what was laid has landed. It is shown running, its wheels hanging
@@ -62,7 +64,7 @@ let jet, loose = null, firm = null, trace = null, last = null;
 
 export const size = () => sized.get();
 // The sky of the scene the page opens on, so no other is seen while it loads.
-export const firstSky = (scenes) => (scenes.find((s) => s.id === asked.get('setup')) ?? scenes.find((s) => s.id === FIRST_SCENE))?.sky;
+export const firstSky = (scenes) => (scenes.find((s) => s.id === asked.get('setup')) ?? scenes.find((s) => s.id === first()))?.sky;
 export const touched = () => tried;
 const nozzle = () => Math.round(Math.max(NOZZLE_PX[0], Math.min(NOZZLE_PX[1], size() * NOZZLE)) * api.pane().w / api.playWidth());
 // A line over the toy for a few seconds, in place of what the tool does.
@@ -72,6 +74,11 @@ export const away = () => far;
 
 // While the engine loads nothing says yet whether WebGPU will open; the browser having it is the best guess.
 const gpu = () => api ? !!api.pane()?.view : !document.body.classList.contains('no-gpu');
+const first = () => gpu() ? FIRST_SCENE : PLAIN[0];
+const has = (id) => gpu() ? !HIDDEN.includes(id) : PLAIN.includes(id);
+const cards = () => { for (const a of document.querySelectorAll('#more [data-scene]')) a.parentElement.hidden = !has(a.dataset.scene); };
+// What Undo and Clear copy and put back: the GPU's engine, or the CPU's.
+const world = () => api.pane()?.view ?? api.cpu();
 const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls && gpu() ? 'fall' : 'draw') : 'pour');
 const blobStep = () => { const s = size(); return s < 13 ? 0 : s < 19 ? 1 : 2; };
 
@@ -114,7 +121,7 @@ function sync() {
     const a = b.dataset.act;
     if (a === 'undo') b.disabled = !steps?.count();
     else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand !== 'blob' && hand?.solid ? 'draw' : 'pour'))));
-    b.hidden = !gpu() && ['push', 'spark', 'undo', 'hose'].includes(a);
+    b.hidden = !gpu() && ['push', 'spark', 'hose'].includes(a);
   }
   const solid = !!hand?.solid && !action && gpu(), key = hand === 'blob' ? 'blob' : hand?.name;
   const spark = action === 'spark';
@@ -122,7 +129,7 @@ function sync() {
   $('settle').classList.toggle('solid', solid && !said);
   $('settle').classList.toggle('hosing', !!held && !said);
   const word = spark ? 'Spark' : hosing ? `${called(key)} hose` : key ? called(key) : '';
-  const note = spark ? (dud ? wontBurn(dud) : NOTES.spark) : hosing ? (held ? '' : NOTES.hose) : solid ? '' : NOTES[key] ?? '';
+  const note = spark ? (dud ? wontBurn(dud) : NOTES.spark) : hosing ? (held ? '' : NOTES.hose) : solid || (key === 'lava' && !gpu()) ? '' : NOTES[key] ?? '';
   $('settle-of').textContent = said || (spark && dud) ? '' : word;
   $('settle-of').hidden = !$('settle-of').textContent;
   $('settle-note').textContent = said ?? note;
@@ -162,8 +169,7 @@ function act(a) {
 
 // The world.
 function bare() {
-  const v = api.pane()?.view;
-  if (!v || !empty) return false;
+  if (!world() || !empty) return false;
   tail = null;
   api.pane().cancel();
   jet.remove();
@@ -172,7 +178,6 @@ function bare() {
 }
 function clear() {
   if (!api) return;
-  if (!gpu()) { tried = true; api.start(null); return; }
   tried = true;
   begin();
   steps.mark();
@@ -191,20 +196,20 @@ function undoOne() {
 }
 // The scene and the thing to try in it, over the toy until the world is cleared.
 function task() {
-  const s = gpu() && api.scenes.find((p) => p.id === scene), what = s && s.description[0].toLowerCase() + s.description.slice(1);
+  const s = api.scenes.find((p) => p.id === scene), what = s && s.description[0].toLowerCase() + s.description.slice(1);
   $('task').textContent = !s ? '' : begun ? `${s.name}: ${what}` : `Press and hold to ${what}`;
 }
 function lay(id, calm) {
   scene = id;
   task();
   const s = api.scenes.find((p) => p.id === id);
-  if (!s || !gpu()) return;
+  if (!s) return;
   api.backdrop(s.sky);
   api.lay(id, calm);
 }
 export function load(id) {
-  if (HIDDEN.includes(id) || !api.scenes.some((s) => s.id === id)) return;
-  if (!gpu() || !empty) { wantScene = id; return; }
+  if (!has(id) || !api.scenes.some((s) => s.id === id)) return;
+  if (!empty) { wantScene = id; return; }
   begin();
   api.setPaused(false);
   steps.mark();
@@ -221,12 +226,14 @@ export function started() {
   jet.back(null);
   tail = null;
   empty = null; asking = false; far = false;
-  wantScene ??= scene ?? FIRST_SCENE;
+  wantScene ??= scene ?? first();
+  if (!has(wantScene)) wantScene = first();
+  cards();
   tried = false;
   items = api.materials();
   bar.fill(items, api.blobs());
   // The scene's own material is in hand, so the first press does what the line over the toy says.
-  const fits = (gpu() && api.scenes.find((s) => s.id === wantScene)?.material) || FIRST_MATERIAL;
+  const fits = api.scenes.find((s) => s.id === wantScene)?.material || FIRST_MATERIAL;
   if (!hand || !picked || (hand === 'blob' && !api.blobs())) hand = loose = items.find((i) => i.name === fits) ?? items[0];
   else if (hand !== 'blob') hand = items.find((i) => i.name === hand.name) ?? items[0];
   // What was chosen before the engine came has a name and no id yet.
@@ -234,9 +241,7 @@ export function started() {
   firm &&= items.find((i) => i.name === firm.name) ?? null;
   if (!gpu() && !['erase', null].includes(action)) action = null;
   document.body.classList.toggle('no-gpu', !gpu());
-  if (!gpu()) { wantScene = null; api.heap(); }
   held = []; begun = false;
-  if (!gpu()) ready();
   apply();
 }
 // The world is on show: the loading line goes.
@@ -246,6 +251,7 @@ const MOUNT = 14;
 function open(id) {
   const v = api.pane().view;
   lay(id, true);
+  if (!v) { ready(); return; }
   const m = v.mounts();
   for (let i = 0; i < m.length; i += MOUNT) if (m[i + 6]) { held.push([m[i], m[i + 6], m[i + 7]]); v.set_drive(m[i], 0, m[i + 7], false); }
   settled = v.ticks() + SETTLE;
@@ -259,7 +265,7 @@ function begin() {
   begun = true;
 }
 function arrive() {
-  const v = api.pane()?.view;
+  const v = world();
   if (settled && (v?.ticks() >= settled || performance.now() > latest)) ready();
   if (!v || empty || asking || v.ticks() < BUILT) return;
   asking = true;
@@ -397,7 +403,7 @@ export function key(e) {
   if (n >= 0) { const name = bar.names()[n]; if (name) pick(items.find((i) => i.name === name) ?? null); return true; }
   if (k === '[' || k === ']') { if (action !== 'push') sized.set(size() * (k === ']' ? NOTCH : 1 / NOTCH)); return true; }
   const a = { h: 'hose', d: 'draw', e: 'erase', p: 'push', s: 'spark', z: 'undo', delete: 'clear', backspace: 'clear' }[k];
-  if (a) { if (gpu() || ['erase', 'clear', 'draw'].includes(a)) act(a); return true; }
+  if (a) { if (gpu() || ['erase', 'clear', 'draw', 'undo'].includes(a)) act(a); return true; }
   if (k === ' ') { e.preventDefault(); api.setPaused(!api.paused()); return true; }
   return false;
 }
@@ -446,6 +452,7 @@ const idle = () => [$('front-pause'), document.querySelector('#front [data-act=c
 // chosen is in hand when the box arrives. early.js holds the shelf's pictures and names, made by tools/front/early.mjs.
 function wait() {
   icons($('front'));
+  cards();
   for (const b of idle()) b.disabled = true;
   bar = shelf($('shelf'), pick);
   redraw = sized.wedge($('size-wedge'), (on) => { sizing = on; shown = performance.now(); });
@@ -474,7 +481,7 @@ export function setup(a) {
   for (const b of idle()) b.disabled = false;
   look = brush($('panes'));
   jet = hoses($('panes'), () => api.pane()?.view, () => api.metre(), () => api.pane().canvas.width / api.pane().w);
-  steps = undo(() => api.pane()?.view, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
+  steps = undo(world, () => ({ scene, sky: api.sky(), hose: jet.keep() }), () => api.paused(), (back) => {
     // The hose that comes back brings its own material with it.
     if (back) { jet.back(back.hose); if (action === 'hose' && back.hose) hand = loose = back.hose.material; scene = back.scene; task(); api.pane()?.presentNow(); if (back.sky !== api.sky()) api.backdrop(back.sky); }
     sync();
@@ -490,7 +497,7 @@ export function setup(a) {
   $('back').onclick = () => scrollTo({ top: 0, behavior: smooth });
   $('more').addEventListener('click', (e) => {
     const link = e.target.closest('a[data-scene]');
-    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || !gpu()) return;
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     load(link.dataset.scene);
     // The task's own material is put in hand, whatever was open before.
@@ -503,7 +510,7 @@ export function setup(a) {
   addEventListener('pointerup', () => setTimeout(() => { const f = document.activeElement; if (f?.closest?.('#front') && !f.matches(':focus-visible')) f.blur(); }));
   new IntersectionObserver(([e]) => { far = e.intersectionRatio < 0.1; }, { threshold: [0, 0.1, 0.2] }).observe($('panes'));
   const want = asked.get('setup');
-  if (want && !HIDDEN.includes(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
+  if (want && has(want) && api.scenes.some((s) => s.id === want)) wantScene = want;
   globalThis.jpFront = {
     path: () => jet.path(),
     state: () => ({ world: api.pane() && [api.pane().w, api.pane().ht], action, hand: hand === 'blob' ? 'blob' : hand?.name, falls, kind: kind(), size: size(), scene, empty: empty?.length ?? 0, tried, pinch: !!pinch, pressed: pressed?.kind ?? null, cursor: look.state(), away: far, waits: !begun, shown: !settled && !!empty, undo: steps.state(), hose: jet.get() && { ...jet.get(), material: jet.get().material.name, bars: jet.bars() }, drew: last, said }),
