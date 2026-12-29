@@ -115,11 +115,12 @@ A simple CPU hose, if Robin wants it:
 
 1. A still of the opening scene is in the page itself, about 20 KB, and shows before any script. The engine takes over from it.
 2. A phone or an unknown device starts Light. The last result is remembered on the device, so a second visit starts right.
-3. Real frames are timed while the opening runs and during the first pour.
-4. Stepping up needs a new box, so it happens only at the next Clear or scene, never while something is being made. The opening
-   scene never swaps by itself.
-5. Stepping down is quick: the picture first, at once; the box at the next Clear or scene. After one step down it doesn't go up again on
-   that visit.
+3. Real frames are timed while the opening settles and for as long as someone plays.
+4. Built as `front/quality.js`. The opening is timed while its loading picture still covers it. If Full runs under 0.6 of real time the box is
+   made again as Light behind that picture, and only then shown.
+5. During play only the picture steps down (edge smoothing, moving backdrop), at once. The box and the solver's steps change at the
+   next visit, not at Clear or a new scene as first planned: Undo can bring back what was cleared, and a save only fits the box it
+   came from. Twice too slow, and the device stays Light. 20 s of busy play at full speed in Light, and the next visit opens Full.
 6. WebGPU lost part way: the no WebGPU version opens and one line says the drawing was lost.
 7. `?quality=light` and `?quality=full` force each; `?gpu=0` stays for the version without WebGPU.
 8. A phone without WebGPU never fetches the 1.95 MB solver (true today). With WebGPU, try fetching the two engines at once instead of in turn.
@@ -148,8 +149,7 @@ A simple CPU hose, if Robin wants it:
    | Desktop, one thread, half box | 38 | 44 | 44 | 52 to 102 | 0.63 to 0.84 |
 
    Left: on one thread it still runs slower than real time. A box with sides under 120 is the next thing to try, if a real phone shows it.
-5. `?quality`, then Light on WebGPU: fewer steps first, the smaller box second, and the timing.
+5. **Built 29 December.** `?quality`, and Light with WebGPU: half the box, no edge smoothing, a still backdrop, and fewer solver steps
+   (`crates/webgpu/src/steps.rs`: friction 28 of 55, pressure 5 of 8, viscosity 8 of 16). `tools/front/quality-trial.mjs` checks each kind of visit.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.
-
-This starts after gate 2. The frame rate (step 4) comes after the wait (step 2).

@@ -345,17 +345,22 @@ function overHose(e, p) {
 }
 // Into the wider side of the box, a little up.
 const inward = (x, w) => (x < w / 2 ? 1 : -1) * 2;
+// All of the nozzle stays in the box, css px from its sides and top: at the very edge half of it was out of sight.
+const RIM = 30;
+const inside = (x, y, p, z) => [Math.min(p.w - RIM / z, Math.max(RIM / z, x)), Math.max(RIM / z, y)];
 function ghost(p, r, z) {
-  const x = (mouse.clientX - r.left) / z, y = (mouse.clientY - r.top) / z, was = jet.get();
+  const [x, y] = inside((mouse.clientX - r.left) / z, (mouse.clientY - r.top) / z, p, z), was = jet.get();
   return { x, y, aim: was?.aim ?? inward(x, p.w), level: was?.level ?? 0.5, px: nozzle(), material: hand, on: true };
 }
 function grip(e, p) {
   p.at(e);
   const r = p.canvas.getBoundingClientRect(), z = r.width / p.w, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z;
-  if (!overHose(e, p)) jet.put(x, y, { aim: inward(x, p.w), px: nozzle(), material: hand });
+  const held = overHose(e, p);
+  if (!held) jet.put(...inside(x, y, p, z), { aim: inward(x, p.w), px: nozzle(), material: hand });
   mouse = { ...spot(e), dx: 1, dy: 0 };
   const at = jet.get();
-  pressed = { id: e.pointerId, kind: 'hose', at: performance.now(), touch: e.pointerType === 'touch', x: r.left + at.x * z, y: r.top + at.y * z };
+  // The drag is measured from the hose, or from the press where that is what set it down.
+  pressed = { id: e.pointerId, kind: 'hose', at: performance.now(), touch: e.pointerType === 'touch', x: held ? r.left + at.x * z : e.clientX, y: held ? r.top + at.y * z : e.clientY };
   sync();
 }
 // viewer.js, when a drawn solid is let go: the outline closed and filled, then dropped or fixed where it is.

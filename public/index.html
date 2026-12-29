@@ -731,8 +731,8 @@ addEventListener('animationend', (e) => e.target.classList.remove('hit'));
 </script>
 <script>
 // Branch notes (tools/branch-viewers.sh) go in the info inset; where there are none the server answers with this
-// page, which is not a note.
-fetch('viewer/notes.html', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+// page, which is not a note. The public page has no inset.
+if (/[?&](full|classic)/.test(location.search)) fetch('viewer/notes.html', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
   if (t && !/<!doctype/i.test(t)) document.getElementById('branch-notes').innerHTML = t;
 }).catch(() => {});
 </script>
