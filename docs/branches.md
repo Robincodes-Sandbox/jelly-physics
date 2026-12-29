@@ -4,6 +4,15 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## steady
+
+Speed and stability of the physics (#515), from `sandbox-front`. No new features. https://pixel-game-4.projects.localhost/b/steady/
+
+What looks different: drawn shapes pile up where they sank into each other; small shapes flung at each other bounce;
+rock setting from poured lava piles up; Undo into a blast lands where the blast was; with 256 shapes in the box a shape
+that would break stays whole. What costs less: water once sand or honey has gone, and shapes at rest or afloat. Findings in
+`docs/plans/steady.md`.
+
 ## sandbox-front
 
 The page for visitors from search (#509). It opens on the running water wheels with sand in hand: press anywhere. Try the Size wedge, a pinch or the wheel, Erase and Push, then Clear and Undo, and scroll down for the scenes. Swipe the row of materials. Pour, drop a blob and spark some gunpowder quickly, then Undo each: one thing goes per press. Pause and place things, then Play. Characters, vehicles and the old tools are out of sight: `?full` has the workbench, `?classic` the previous simple page.

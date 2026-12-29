@@ -169,6 +169,14 @@ Left as it is: the step count follows a reading of the fastest particle that arr
 no wait at all between ticks a hard splash (30 m/s) stayed at 2 steps where 10 were asked for. Everything stayed finite
 and out of the walls, and it settled at the same speeds.
 
+### Left alone, and paused
+
+- Sand, water and both left for 106 s of play: mass exact (8,400, 13,440 and 21,840 px), and at rest. Beside sand the
+  water count falls as the sand drinks it; the mass doesn't.
+- Paused in mid pour for 4 s: time and count stand still, and play carries on from there. Left alone for 60 s in the
+  browser: nothing changes. One earlier run showed a fresh scene after the minute, because a new build landed during it
+  and the page reloads onto a new build by itself.
+
 ## Fast rigid impacts
 
 `crates/harness/tests/body_impacts.rs`: specks, one pixel lines, boxes up to 40 px, each at the 18 m/s limit from twelve
