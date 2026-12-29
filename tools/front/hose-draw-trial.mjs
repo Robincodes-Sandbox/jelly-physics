@@ -1,5 +1,6 @@
 // The hose and drawn bodies on the real controls, from recorded state (pixel-game-4#513).
-// node tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <spark,hose,push,angles,draw,undo> [url]
+// node tools/front/hose-draw-trial.mjs <folder> <desktop|phone|side> <stills,spark,hose,push,angles,draw,undo> [url]
+// stills: the hose at two angles and two pressures, then a drawn body falling, hit and floating, each with its series.
 // spark: what the page says for each material. hose: reach at three drags. push: a blob in the jet at three drags.
 // draw: a sketched body's place and angle as it falls, takes the hose, and has water put under it. undo: both undone,
 // cleared and brought back. Series go to <folder>/<kind>-<part>.json, a picture for each. GPU, stops itself at 115 s.
@@ -91,6 +92,25 @@ try {
         await act('hose').catch(() => {});
       }
       save(part, all);
+    }
+    if (part === 'stills') {
+      const all = {}, last = (s) => JSON.stringify(s.at(-1).body);
+      for (const [level, drag] of [['low', 45], ['high', full + 20]]) for (const [n, deg] of [['level', 0], ['up', 50]]) {
+        await act('clear'); await wait(300); await pick('water'); await act('hose');
+        const a = deg * Math.PI / 180;
+        await stroke([[0.12, 0.6], { dx: drag * Math.cos(a), dy: -drag * Math.sin(a) }], 12);
+        const h = brief((await state()).hose), s = await record(1500, 60); await shot(`still-hose-${n}-${level}`);
+        all[`hose ${n} ${level}`] = { hose: h, s }; console.log('still hose', n, level, JSON.stringify(h), 'reach', Math.max(...s.map((r) => r.far)));
+        await tap('#hose-off');
+      }
+      await act('clear'); await wait(300); await act('draw');
+      await stroke(ring(0.5, 0.25, 0.08), 12); let s = await record(120, 20); await shot('still-shape-falling'); console.log('still falling', JSON.stringify(s[0].body), 'to', last(s));
+      s = s.concat(await record(1200)); all.falls = s; console.log('landed', last(s));
+      await pick('water'); await act('hose'); await stroke([[0.2, 0.86], { dx: full, dy: 0 }], 12);
+      s = await record(600, 50); await shot('still-shape-hit'); s = s.concat(await record(1200)); all.hit = s; console.log('still hit', JSON.stringify(s[0].body), 'to', last(s));
+      await stroke([[0.2, 0.4], { dx: full, dy: -20 }], 12); s = await record(12000, 300); await tap('#hose-run'); await wait(1500);
+      s.push(await page.evaluate(() => trialRead())); await shot('still-shape-floating'); all.floats = s; console.log('still floating', JSON.stringify(s[0].body), 'to', last(s), 'full', s.at(-1).full);
+      save('stills', all);
     }
     if (part === 'angles') {
       await pick('water'); await act('hose');
