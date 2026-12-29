@@ -36,13 +36,13 @@ const SETS: &[(&str, &[&str])] = &[
 
 pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
     let plain: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
-    let seconds: u32 = plain.get(1).map_or(Ok(4), |x| x.parse()).map_err(|e| format!("{e}"))?;
     if plain.first().is_some_and(|p| *p == "spent") {
         return spent();
     }
     if plain.first().is_some_and(|p| *p == "ticks") {
         return ticks(plain.get(1).map(|p| p.as_str()));
     }
+    let seconds: u32 = plain.get(1).map_or(Ok(4), |x| x.parse()).map_err(|e| format!("{e}"))?;
     let wide = a.iter().any(|x| x == "--wide");
     for (name, set) in SETS {
         if plain.first().is_some_and(|p| *p != "all" && !p.split(',').any(|x| x == *name)) {
