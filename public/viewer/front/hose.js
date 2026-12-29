@@ -78,7 +78,9 @@ export function hose(host, view, metre, fine) {
     // Slow and steep, it piles up at the top and is shouldered aside by what follows; a fast one is not.
     const slow = Math.min(1, Math.max(0, (32 - (v0 * v0) / (fall * s.px)) / 26));
     const side = lift ? Math.sign(ax) * 0.5 * up ** 8 * slow * Math.sqrt(fall * s.px) : 0;
-    return Array.from({ length: 60 }, (_, n) => { const t = 0.02 + n * 0.035; return [(ax * v + side) * t, ay * v * t + 0.5 * fall * t * t]; });
+    const path = Array.from({ length: 60 }, (_, n) => { const t = 0.02 + n * 0.035; return [(ax * v + side) * t, ay * v * t + 0.5 * fall * t * t]; });
+    // Honey and lava sag and stretch once they fall, by more the slower they leave: their dots stop there.
+    return THICK.has(s.material.name) ? path.filter(([, y]) => y < 2 * s.px) : path;
   };
   const arc = (s, z, box) => {
     for (const [px, py] of flight(s)) {
