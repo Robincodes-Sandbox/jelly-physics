@@ -143,6 +143,26 @@ pub extern "C" fn jp_load() -> u32 {
     }
 }
 
+/// Puts the save in the inbox back into viewer `h`, whose box and materials must be the ones it was saved with, and
+/// drops what was queued; 1, or 0 with the reason in `jp_error`, after which the world is not to be run on. Unlike
+/// `jp_load`, which rebuilds a scene at its own size, this takes a sandbox of any size (pixel-game-4#526).
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_restore(h: u32) -> u32 {
+    let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
+    let put = |v: &mut Viewer| {
+        v.queued.clear();
+        v.sim.hung = Default::default();
+        v.sim.restore(&bytes).map(|_| ())
+    };
+    match with(h, put, Err("no such viewer".to_string())) {
+        Ok(()) => 1,
+        Err(e) => {
+            ERROR.with(|x| *x.borrow_mut() = e);
+            0
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_error() -> *const u8 {
     ERROR.with(|x| x.borrow().as_ptr())
@@ -482,4 +502,36 @@ pub extern "C" fn jp_hash_hi(h: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_physics_version() -> u32 {
     jp_sim::PHYSICS_VERSION
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A phone's box, not the scene's own size, goes back to what it was, and then runs on as it did.
+    #[test]
+    fn restore_puts_back_a_sandbox_of_its_own_size() {
+        let h = jp_create_sandbox(172, 294, 0.015, 0.015);
+        let run = |n: u32| {
+            (0..n).for_each(|_| {
+                jp_step(h);
+            })
+        };
+        jp_step(h);
+        jp_fill(h, 1, 40, 40, 80, 80);
+        run(5);
+        let bytes = with(h, |v| v.sim.save(v.scene_id.index(), v.scene_id.name()), Vec::new());
+        let at = with(h, |v| v.sim.hash(), 0);
+        run(20);
+        let on = with(h, |v| v.sim.hash(), 0);
+        assert_ne!(at, on);
+        jp_fill(h, 1, 100, 100, 120, 120);
+        INBOX.with(|b| *b.borrow_mut() = bytes);
+        assert_eq!(jp_restore(h), 1);
+        assert_eq!(with(h, |v| v.sim.hash(), 0), at);
+        run(20);
+        assert_eq!(with(h, |v| v.sim.hash(), 0), on);
+        INBOX.with(|b| *b.borrow_mut() = vec![0; 40]);
+        assert_eq!(jp_restore(h), 0);
+    }
 }
