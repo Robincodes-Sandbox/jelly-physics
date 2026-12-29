@@ -14,7 +14,7 @@ Read from the code on `1437ff86`. Three things were also tried in a headless bro
 - The same version is used when WebGPU is there but its limits are too low (`check()` in `gpu.js` asks for 10 storage buffers in
   a stage, where WebGPU promises 8), and when the graphics chip is lost part way. In the second case what the person made goes, without a word.
 
-A phone with WebGPU gets a box of about 48,000 cells against the desktop's 88,000, one canvas pixel per screen point, and one step a
+A phone with WebGPU gets a box of about 48,000 play pixels against the desktop's 88,000 (the solver's cells are 2 pixels a side, so about 12,000 and 22,000 cells), one canvas pixel per screen point, and one step a
 frame. Nothing times it and steps down. When it can't keep up, the game runs in slow motion.
 
 ## Figures
@@ -27,7 +27,7 @@ frame. Nothing times it and steps down. When it can't keep up, the game runs in 
 | Engine without WebGPU, desktop box, Apple M5 | 6.3 ms a step, 67 to 69 frames a second, 16,000 particles | `docs/learnings/speed.md`, 3 November |
 | The same on the phone box, at rest | step 2.7 ms, picture 5.6 to 6.0 ms | *tried*, computer busy (load 12), so only the proportion is of use |
 | WebGPU cost | follows the number of cells more than the number of particles | `docs/learnings/speed.md` |
-| WebGPU cost by box size | *to come from the `steady` lead* | |
+| WebGPU cost by box size | *to come from the `steady` lead*: 12, 24, 48 and 88 thousand play pixels, both engines, on an M5. Waiting for memory pressure 1 | |
 | Any real phone | *not measured* | |
 
 The 3 second target for a first picture is missed on both, so the first picture can't wait for an engine.
@@ -39,7 +39,7 @@ Without WebGPU, making the picture takes about twice as long as the physics when
 |---|---|---|---|---|
 | Used when | there is room to spare | first visit on a phone or an unknown device | WebGPU missing, refused or lost | no engine will load |
 | Engine | WebGPU | WebGPU | the CPU engine | none |
-| Box | 88,000 cells desktop, 48,000 phone | half the phone box, about 24,000, until the box size figures say otherwise | the same 24,000 | |
+| Box | 88,000 play pixels desktop, 48,000 phone | half the phone box, about 24,000: **a guess**, until the `steady` lead has figures | the same guess | |
 | Picture | as now | no edge smoothing, no HDR, a still backdrop | flat colours, still backdrop, 30 pictures a second, none when nothing moves | a still of the opening scene |
 
 **Kept in both light versions:** the same layout, the same buttons in the same places, every material that works there, the size slider,
@@ -54,9 +54,23 @@ opens on Twin falls instead of Water wheels. Undo comes back by keeping the engi
 
 **Picture only:** the opening scene as a still, one line saying what happened, a Try again button and the text below. No toolbar.
 
-**WebGL.** The rule says WebGL when WebGPU is missing. Here the physics is the heavy part to replace, and a second solver in WebGL would be a
-new engine. The CPU engine with a plain canvas does that job. Drawing with WebGL is worth trying only if flat colours don't bring
-the picture's cost down enough. *For the coordinator to agree.*
+**WebGL is skipped** (agreed with the coordinator, 29 December). The rule is that people always get something that works. The CPU engine on
+a plain canvas meets it: it already runs the sandbox with no graphics chip at all. The physics is the heavy part, and doing it in
+WebGL would mean writing a third engine.
+
+**The hose is lost without WebGPU.** Robin asked on 28 December to keep a hose that sprays at any angle with pressure that can be changed.
+WebGPU phones keep it in both Full and Light. The CPU version has only the straight-down pour, so Hose is hidden there, not greyed
+out, and so are Push, Spark and Blob (true today).
+
+A simple CPU hose, if Robin wants it:
+- Engine: a pour with an angle and a speed. New matter already leaves with a downward speed (`spawn()` in `crates/sim/src/command.rs`), so it
+  needs a sideways one too, rows laid across the aim, one new command and one export in `crates/web`. Both CPU builds are then
+  rebuilt (`jp.wasm` and `mt/`). That is a change to an engine that was frozen on purpose (ADR 0035), and the `steady` lead owns engines.
+- Page: `front/hose.js` sends its aim and pressure to that export. Aiming, dots, Stop and Remove are there already. The dots were fitted to
+  WebGPU jets and would need checking.
+- Running cost: not measured. A long spray fills the box, so it needs the same stop when nearly full, and a lower top pressure,
+  because fast matter may need more steps to stay stable.
+- Left out: jets that shove blobs or drawn shapes. This engine has no blobs, and drawn solids stay put.
 
 ## Choosing
 
@@ -73,12 +87,14 @@ the picture's cost down enough. *For the coordinator to agree.*
 
 ## Order of work
 
-1. Scenes that lead nowhere, the endless loading line, the lava note. Small page edits, no engine.
+1. Before anything else here: scene pictures that reload to the same heaps with no message, and "Loading, about 3 MB" staying for good. Page
+   edits, no engine. New words stay off the page until Robin has seen them, so these are fixed without any where they can be.
 2. The still first, and the picture only version.
-3. The four scenes and Undo without WebGPU.
+3. The four scenes and Undo without WebGPU, and the lava note.
 4. A cheaper picture without WebGPU: flat colours, 30 a second, none when still. Time each part.
 5. `?quality`, then the Light WebGPU box and timing, once the box size figures are in.
 6. Checks: `check.mjs` with WebGPU removed (today's `--cpu` run doesn't tap a scene), the processor slowed 6 times, one run with
    software drawing. None of these is a real old phone. That needs one in Robin's hand.
 
-This starts after gate 2, since any page edit means running the final checks again.
+This starts after gate 2. If the GPU run can't start by 18:00 on 29 December, step 1 starts then, gate 2 stays on HOLD, and the final checks
+run once over everything.
