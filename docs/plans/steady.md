@@ -87,10 +87,32 @@ recorded series of 240 drawn shapes (30 s) and 120 sticks (12 s). Instructions f
 
 The lookup's own gain is on the coupled path (several lookups a body each tick) and is not in these numbers.
 
+## A softer contact spring: tried and dropped
+
+`contact_hz` 90 in place of 120, 100 throws of 120 shapes each, 12 s:
+
+| layout | at rest, 120 Hz | at rest, 90 Hz | energy gained, 120 | 90 | pixels inside, 120 | 90 |
+|---|---|---|---|---|---|---|
+| sticks | 95 | 98 | 3.44 % | 2.47 % | 574 | 530 |
+| steel slabs on 1 px lines | 90 | 98 | 0.17 % | 0.09 % | 1,509 | 2,065 |
+| heavy on light | 100 | 100 | 0.31 % | 0.18 % | 9 | 51 |
+| drawn shapes | 99 | 100 | 0.04 % | 0.01 % | 136 | 128 |
+| notched boxes | 100 | 100 | 0.33 % | 0.18 % | 599 | 560 |
+
+Not kept. Piles settle a little more often, but a stack of twenty boxes sinks 0.54 px at box 7 and fails its test,
+the test of a late move along the floor fails, heavy blocks sink further into light ones, and the tank drives
+differently. Most throws that are awake at 12 s do settle: given 40 s, 49 of 50 (sticks) and 48 of 50 (slabs) rest
+at 120 Hz.
+
+## Edge cases: tiny, thin and heavy on thin
+
+New layouts for `jp bench rigid`: `tiny` (1 to 3 px), `thin` (1 px lines), `slab` (30 by 20 px steel on 1 px wood
+lines). Tiny and thin shapes all come to rest at 20 to 240 shapes with none lost. Slabs do not do so well: lines end up
+inside the steel and stay there, up to 18 px deep (#520).
+
 ## Working notes
 
 - The late push that moved a resting body into the floor (ADR 0042) is fixed; its test passes before and after.
 - Case suite before and after both fixes: no expectation newly fails except `flats/block-in-air-look`'s, which pass
   and fail from run to run on the same build (#517).
-- `flats/mixed-pours` loses about 500 px of matter over two seconds on the build I started from. Three flats, water,
-  honey and lava each exact, so it is one of the island's own materials. It last passed at 6204fe7 (with uncommitted changes).
+- `flats/mixed-pours` was a wrong count, see above (#516).

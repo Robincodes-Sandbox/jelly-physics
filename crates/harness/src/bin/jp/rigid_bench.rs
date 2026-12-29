@@ -17,7 +17,8 @@ use std::time::Instant;
 const S: f32 = 0.015;
 const COUNTS: [i32; 7] = [5, 10, 20, 40, 80, 160, 250];
 /// `notched` is `pile` with every other row a pixel short: the same boxes to the eye, cut into slabs a pixel thick.
-const LAYOUTS: [&str; 7] = ["stack", "pile", "notched", "mixed", "ratio", "drawn", "sticks"];
+/// `tiny` is one to three pixels across, `thin` a line one pixel thick, `slab` a steel block on every two wood lines.
+const LAYOUTS: [&str; 10] = ["stack", "pile", "notched", "mixed", "ratio", "drawn", "sticks", "tiny", "thin", "slab"];
 const STOP_MS: f64 = 60.0;
 
 /// A small fixed generator: the same bodies every run.
@@ -101,6 +102,9 @@ fn shapes(layout: &str, n: i32, seed: u64) -> Result<Vec<Shape>, String> {
                 "ratio" if i % 2 == 0 => block("wood", 8, 8),
                 "ratio" => block("steel", 20, 14),
                 "drawn" => drawn(&mut d),
+                "tiny" => block("wood", d.between(1.0, 4.0) as i32, d.between(1.0, 4.0) as i32),
+                "slab" if i % 3 == 0 => block("steel", 30, 20),
+                "thin" | "slab" => block("wood", d.between(10.0, 60.0) as i32, 1),
                 "sticks" => stick(&mut d),
                 _ => return Err(format!("no layout {layout}; they are {}", LAYOUTS.join(", "))),
             })
