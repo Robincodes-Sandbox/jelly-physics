@@ -156,6 +156,13 @@ Left as it is: the step count follows a reading of the fastest particle that arr
 no wait at all between ticks a hard splash (30 m/s) stayed at 2 steps where 10 were asked for. Everything stayed finite
 and out of the walls, and it settled at the same speeds.
 
+## Fast rigid impacts
+
+`crates/harness/tests/body_impacts.rs`: specks, one pixel lines, boxes up to 40 px, each at the 18 m/s limit from twelve
+starting offsets. None of 336 got its centre into a wall, the floor or a corner, and none of 84 passed a one pixel line at
+rest. Head on, 16 of 84 passed through each other (57 before fix 1): the look-ahead covered 14 m/s, not the limit. At 21 px
+none do (fix 8, ADR 0170), and the pile bench is otherwise unchanged.
+
 ## Fewer friction sweeps, tried for the phone figures
 
 Not changed in the repository. Sixteen GPU cases, one run each, against the current 55 sweeps:

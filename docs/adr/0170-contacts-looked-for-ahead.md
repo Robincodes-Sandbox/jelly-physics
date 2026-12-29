@@ -12,8 +12,13 @@ solver then holds the two bodies inside each other and they come to rest like th
 
 ## Decision
 
-Every body looks `contact_ahead_px` = 16 px along its own motion (rapier's `soft_ccd_prediction`). That is a tick at
-14 m/s. The contact is found while the faces are still apart and the body stops at the face.
+Every body looks `contact_ahead_px` = 21 px along its own motion (rapier's `soft_ccd_prediction`). That is a tick at
+18 m/s, the sandbox's limit on a body's rim speed (20 px), and a little for the fall within the tick. The contact
+is found while the faces are still apart and the body stops at the face.
+
+It was 16 px at first (a tick at 14 m/s). Rapier never sweeps one fast body against another, so two small ones
+meeting head on at the limit could step over each other: 57 of 84 throws with no look-ahead, 16 with 16 px, none with
+21. The pile figures below are the same at 16 and 21 but for one: 120 slabs, 1638 to 1668 px.
 
 ## Checks
 
@@ -30,7 +35,8 @@ Drawn shapes gained up to 0.67 percent energy before and none after. Everything 
 the whole bench 38.7 G before, 38.1 G after. The same runs in water: drawn 193 to 24 and 1312 to 95 px. In sand:
 96 to 6 and 1076 to 80 px.
 
-Test: `ragged_boxes_that_fall_together_do_not_end_inside_each_other`.
+Tests: `ragged_boxes_that_fall_together_do_not_end_inside_each_other`; `crates/harness/tests/body_impacts.rs`, seven
+sizes at 18 m/s into walls, floor, corner, a one pixel line at rest and each other.
 
 ## What is left
 
@@ -40,7 +46,8 @@ the internal faces dropped take it to near zero, but sticks then never come to r
 
 ## What a visitor sees
 
-Drawn and broken shapes pile on each other instead of sinking into each other.
+Drawn and broken shapes pile on each other instead of sinking into each other. Small pieces flung at each other bounce
+instead of passing through.
 
 ## CPU backport
 
