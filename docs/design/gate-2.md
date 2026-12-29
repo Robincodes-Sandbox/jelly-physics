@@ -2,7 +2,11 @@
 
 Draft, 29 December 2026. Lines marked *open* wait for a GPU run.
 
-Decision: HOLD, until the open lines are filled in
+Decision: HOLD at 18:00 on 29 December. The queued GPU run never started: memory was short nearly all the time, and it lost
+the lock twice when it wasn't. Not run on the GPU since `steady` was merged: `check.mjs` at every size, the steep jet, the honey and lava
+dots, spark on wood then Clear (#510), the solver's early download, how the hose and drawn shapes feel beside the earlier
+figures, the opening stills. Not met: a newcomer spraying a drawn shape right across, unaided, on the merged build. Not
+tried: a real phone. Ready to run: `check.mjs [url] [folder] --all`, `hose-draw-trial.mjs <folder> <size> jets`, then a new newcomer.
 
 Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
@@ -31,7 +35,7 @@ Evidence
 - All eight scene tasks played and left alone on a phone, three on a desktop. Four moved by themselves and were
   reworded -> met on a phone.
 - Two long stalls no longer stop the page for good; the third asks -> met in a forced trial.
-- `check.mjs` without the GPU passes at all five sizes on ae491d05, 84 of 84. With the GPU: *open*, after the last edit.
+- `check.mjs` without the GPU passes at all five sizes, 84 of 84, last on 18c57cfd's page scripts and engine. With the GPU: *open*, after the last edit.
 
 Gate 1's list
 1. A real phone, upright and on its side: *open*. Every phone run so far is a phone-sized browser on the Mac.
