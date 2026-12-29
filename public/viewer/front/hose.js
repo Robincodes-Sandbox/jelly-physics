@@ -4,8 +4,8 @@
 
 // The slowest and fastest jet of water, m/s: a trickle at the foot of the nozzle, and one that crosses the box.
 const SLOW = 1.6, FAST = 13;
-// The drag, css px, before it sets anything, and at full pressure.
-const DEAD = 14, FULL = 170;
+// The drag before it sets anything, and at full pressure: css px, or on a small screen that share of its short side.
+const DEAD = 14, FULL = 170, SHARE = 0.4;
 // A press this near the hose takes hold of it, css px.
 const GRAB = 30;
 // Gravity, and the engine's own slowest jet, which its pressure range starts at (crates/gpu live/pour.rs).
@@ -88,7 +88,7 @@ export function hose(host, view, metre) {
       const d = Math.hypot(dx, dy);
       if (!it || d < DEAD) return;
       it.aim = Math.atan2(dx, dy);
-      it.level = Math.min(1, (d - DEAD) / (FULL - DEAD));
+      it.level = Math.min(1, (d - DEAD) / (Math.min(FULL, SHARE * Math.min(host.clientWidth, host.clientHeight)) - DEAD));
       it.on = true;
       send();
     },

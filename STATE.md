@@ -1,6 +1,13 @@
-# Paused at Robin's request, 28 December 2026, late evening (#509, `sandbox-front`)
+# Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
-Don't resume until the coordinator says so. Nothing merged or live. No run or agent of this lead's is left going.
+Resumed 29 December. Nothing merged or live. Hose and Draw are written, built and unit tested; the GPU trial (`tools/front/hose-draw-trial.mjs`) waits for memory pressure 1, which WebGPU runs still need.
+
+- **Hose**: `public/viewer/front/hose.js` holds and draws it, `front.js` `grip()` takes the drag. The engine sprays by itself: `set_hose`, `stop_hose`, `fullness` (crates/webgpu lib.rs, `Live::hose_rows` in crates/gpu live/pour.rs), beside whatever the pointer pours. It stops with a message at 80% of the particle store.
+- **Draw**: a solid falls by default. `front/outline.js` closes and fills the stroke (tests: `node --test tools/front/outline.test.mjs`), `drawn_body` trims what is already taken so nothing starts wedged, `body_pose` gives place and angle. "Stays put" paints ground.
+- Undo's tag carries the hose, Clear and scenes remove it.
+- Then the list under "Next, in order" below, the newcomers trying Hose and Draw too.
+
+## Before the restart (28 December)
 
 **Robin, 28 December 2026, late, after looking at the page. Do these first:** *"jelly physics good but need to retain ability to have hose spraying at any angle and change pressure too. also ability to draw shapes that then physically react. That's for tomorrow though!"*
 - Hose: sprays at any angle, with pressure he can change. Start from the lava sprayer (#191) and the nozzle work (#179).
