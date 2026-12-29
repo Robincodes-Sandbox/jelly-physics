@@ -34,6 +34,7 @@ mod settle;
 mod shapes;
 mod snapshot;
 mod sprayer;
+mod steps;
 mod strike;
 mod tank;
 mod vessels;
@@ -140,6 +141,7 @@ impl GpuView {
     ) -> Result<GpuView, JsError> {
         panic_to_console();
         let (mut sim, sc) = materials::table().and_then(|t| new_sandbox_with(inner_w, inner_h, pixel_size_m, play_pixel_m, t)).map_err(|e| JsError::new(&e))?;
+        steps::apply(&mut sim.settings);
         let start = commands_at(&sc, 0);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         boundary::protect(&mut sim, sc.view.w as i32, sc.view.h as i32);
