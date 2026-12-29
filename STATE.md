@@ -2,10 +2,13 @@
 
 Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/steady/. Findings: `docs/plans/steady.md`. Timings: `docs/measurements/2026-12-29-steady.md`.
 
-- **Now**: contact look-ahead, friction and viscosity off when their matter has gone, resting and floating shapes cheaper, Undo in mid flight, fast impacts (fix 8), no more than 256 shapes (fix 9). Tried and dropped: internal faces, softer contact spring.
-- **In flight**: GPU cases before and after (145 compared, nothing newly fails); timings as before and after ratios at memory pressure 2, never as frame times: friction without grains (fix 4), floating shapes, cost against box size for the light version (#523).
-- **Next**: fix 4 or its dismissal, phone figures to the light version, #517, then the full tests and budget.
-- **Open tickets**: #517, #518, #520, #522.
+- **Now**: seven fixes in (numbered 1, 2 and 5 to 9), `sandbox-front` bb0bb77c merged (its `cut_mounts`), web files built from the merge. Contact look-ahead; friction and viscosity off when their matter has gone; resting and floating shapes cheaper; Undo in mid flight; fast impacts; no more than 256 shapes.
+- **Tried and dropped**: internal faces (fix 3), softer contact spring, friction by cells (fix 4: the cost is the number of passes).
+- **What a visitor would see**: drawn shapes pile instead of sinking into each other; small shapes flung together bounce; rock set from lava piles up; Undo into a blast puts things back where they were; in a box of 256 shapes nothing more breaks apart.
+- **Dearer on purpose**: a lava pour now pays for friction like sand (1,238 to 1,699 dispatches a frame).
+- **For the light version (#523)**: fewer steps save more than a smaller box with WebGPU; without it the box size is what counts. Tables in the measurements. Nothing has been timed on a phone.
+- **Next, untried**: running the friction sweeps in blocks inside workgroup memory (#99, ADR 0038), the one large saving left; more solver iterations for #520.
+- **Open tickets**: #517, #518, #520, #522. #526 (Undo without WebGPU) is a feature, left for the light version.
 
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 

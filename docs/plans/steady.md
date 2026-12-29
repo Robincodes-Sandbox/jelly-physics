@@ -136,7 +136,7 @@ pairs. In milliseconds nothing shows above the noise (see the measurements), so 
 ## Friction only where there are grains: tried and dropped (fix 4)
 
 A few grains buy the whole friction pass over the whole box, so the idea was to hand the graphics chip only the cells
-with grains in them. It gains nothing: cutting the pass to 256 threads changes a tick by 2 percent at most either way.
+with grains in them. It gains nothing: cutting the pass to 256 threads changes the middle tick by 2 percent at most (ratios 0.98 to 1.02).
 Leaving the sweeps out altogether takes about a quarter off a tick (1.7 to 2 ms). So the cost is the 440 separate passes
 a tick, one after another, and not how many cells each covers. Fewer sweeps would be faster but let slopes slump (see
 "Fewer friction sweeps"), so the full version keeps its 55. What did help is fix 2: no sweeps at all once the last grain
