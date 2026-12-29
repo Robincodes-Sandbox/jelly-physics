@@ -8,13 +8,17 @@ Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
   neither Hose nor Draw.
 - Phone newcomer (Priya) failed. The page faults behind it are fixed -> phone loop *open*, for a new person.
-- Sideways newcomer (Ines) made a sand mound with lava on it, undid the lava and cleared it without help, on the page
-  before the opening changed -> making, undoing and clearing met sideways; Hose and Draw *open*.
-- Ines found gunpowder in water did nothing and nothing said why; the page now says it is wet. The tool's note stayed
-  after Clear; it goes now. The Sand mill never says it is done, because it has no end -> first *open* until run.
-- Ines could not tell the opening from a demo, and Tom saw it change by itself. The sand that poured by itself is to go.
-  The scene is to run, calm, its wheels loose, until the first press, water in hand, under one line: "Press and hold to
-  pour water over the paddles." -> written, *open* until it has run and the next newcomer has judged it.
+- Sideways newcomer (Ines), two visits: "you pour, spray or draw stuff with your finger and watch what it does." They made a
+  sand mound with lava on it, then a cup, kept the hose running and re-aimed it by dragging, undid and cleared, all
+  without help -> loop met sideways, Hose and Draw too.
+- Ines called the opening "clearer now" on the second visit, pressed and held first, and it worked. It runs calm: the water
+  levels in about 3 s and lies still, and nothing swaps by itself -> met sideways and on a desktop.
+- Gunpowder in water did nothing and nothing said why. Run on the GPU: wet, the page says "Wet gunpowder won't light. Pour
+  some in a dry spot." and none burns; dry, 424 particles become 7 -> met.
+- Ines's cup showed that Erase passed over a falling drawn shape. It cuts one now: the wall comes off as its own piece, and
+  Undo brings the cup back whole (run at 16:31 on ae491d05) -> met. Pour now keeps the Blob in hand, and the hose's label
+  matches what it sprays after Undo -> met.
+- The Sand mill never says it is done, because it has no end. Left as it is, #524.
 - Hose: reach on a desktop .18, .34 and .98 of the box at low, middle and high; it moves a blob at up to 2.4, 4.7 and
   7.9 m/s; angles come out as aimed; keeps spraying after the finger lifts -> met on desktop, phone and sideways.
 - Draw: a line, an open box, a crossing and a scribble all become bodies that fall, are pushed and float; a speck is
@@ -26,7 +30,7 @@ Evidence
 - All eight scene tasks played and left alone on a phone, three on a desktop. Four moved by themselves and were
   reworded -> met on a phone.
 - Two long stalls no longer stop the page for good; the third asks -> met in a forced trial.
-- `check.mjs` without the GPU passes at all five sizes on 24856d7f. With the GPU: *open*, after the last edit.
+- `check.mjs` without the GPU passes at all five sizes on ae491d05, 84 of 84. With the GPU: *open*, after the last edit.
 
 Gate 1's list
 1. A real phone, upright and on its side: *open*. Every phone run so far is a phone-sized browser on the Mac.
