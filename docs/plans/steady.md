@@ -130,7 +130,17 @@ pixels is passed over at once, and the faces are gathered in a list instead of a
 
 The results are the same to the bit: old and new ran side by side for 360 ticks each of six layouts in water (200 drawn
 shapes, 120 sticks, 120 thin, 60 slabs, 120 tiny, a pile of 60), comparing every entry and every span and checking that
-no pixel of a shape is skipped. Timings before and after wait for memory pressure 1.
+no pixel of a shape is skipped. The processor carries out 4 to 5 percent fewer instructions over a whole run, in all four
+pairs. In milliseconds nothing shows above the noise (see the measurements), so claim no speed for it.
+
+## Friction only where there are grains: tried and dropped (fix 4)
+
+A few grains buy the whole friction pass over the whole box, so the idea was to hand the graphics chip only the cells
+with grains in them. It gains nothing: cutting the pass to 256 threads changes a tick by 2 percent at most either way.
+Leaving the sweeps out altogether takes about a quarter off a tick (1.7 to 2 ms). So the cost is the 440 separate passes
+a tick, one after another, and not how many cells each covers. Fewer sweeps would be faster but let slopes slump (see
+"Fewer friction sweeps"), so the full version keeps its 55. What did help is fix 2: no sweeps at all once the last grain
+has gone.
 
 ## Undo in mid flight ran too few steps (fix 7)
 
@@ -168,6 +178,19 @@ sand soaks water up (#516).
 Left as it is: the step count follows a reading of the fastest particle that arrives after the tick it describes. With
 no wait at all between ticks a hard splash (30 m/s) stayed at 2 steps where 10 were asked for. Everything stayed finite
 and out of the walls, and it settled at the same speeds.
+
+### Water poured into a drawn cup (#525)
+
+Counted every 0.1 s on the page, sideways phone size, water held for 2.5 s over a cup and left 6 s
+(`node tools/cup-trial.mjs`, behind the GPU lock):
+
+| cup | in the cup at rest | left by the open front and back (ADR 0140) | together, from the end of the pour to rest | bad numbers | over the walls |
+|---|---|---|---|---|---|
+| Falls | 391 | 389 | 780, never changing | 0 | 0 |
+| Stays put | 397 | 395 | 792, never changing | 0 | 0 |
+
+So nothing is lost: poured water spreads out of the plane by design, up to half of it, a moment after it settles. A visitor
+sees the level sink a little just after letting go. Whether a cup should keep all of it is a matter of taste, so it stays.
 
 ### Left alone, and paused
 
