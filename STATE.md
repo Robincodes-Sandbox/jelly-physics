@@ -12,7 +12,20 @@ Nothing merged or live. Served at https://pixel-game-4.projects.localhost/b/stea
 
 # Hose and drawn shapes, 29 December 2026 (#513, `sandbox-front`)
 
-**Now, 19:00.** `steady` 23d6fdb9 is merged in. Without WebGPU: opens on Twin falls, four scenes, Undo and Clear, half the box; 34 to 60 pictures a second on a phone slowed 6 times (`docs/design/light-version.md`, step 4). With WebGPU: Full and Light, chosen by timing the opening, `?quality=light|full` to force; a slow device opens Light and remembers it. Checked on the GPU since the merge: pour, hose, drawn shapes, smoke after Clear, the jets' dots, notes and Size sideways, `check.mjs` 210 of 210 on ed78aef9. One line of `front.js` changed after that (`state().shown`, read only by the checks), so `check.mjs` is due once more on the final build. `docs/design/gate-2.md` is on HOLD for that and for a new phone newcomer. Speed not measured since the merge.
+**Paused by Robin, 29 December, about 19:10. Start nothing until Robin says to resume.** Nothing merged, nothing live. Gate 2 (`docs/design/gate-2.md`) is on HOLD.
+
+What is true: `steady` 23d6fdb9 is merged in. Without WebGPU the page opens on Twin falls with four scenes, Undo and Clear, and half the box; 34 to 60 pictures a second on a phone slowed 6 times (`docs/design/light-version.md`, step 4). With WebGPU there is Full and Light, chosen by timing the opening, `?quality=light|full` to force; a simulated slow device opens Light and remembers it. They never swap at Clear or a new scene, because Undo has to work (agreed with the coordinator). Checked on the GPU since the merge: pour, hose, drawn shapes, smoke after Clear, the jets' dots, notes and Size sideways, opening stills, and `check.mjs` 210 of 210 on ed78aef9.
+
+Left for gate 2:
+1. A new phone newcomer (`docs/design/newcomer-brief.md`). Mo was stopped after the first look and one pour: no pass or fail. Before touching anything Mo said "this looks like a falling sand game with a water toy set up, and I'd press and hold above the paddles, as the yellow line says." Pictures: `docs/design/shots/2-gate/mo-unfinished-*.webp`. Start again with someone new. It includes hosing a drawn shape right across, unaided; the last phone newcomer (Dev, before the merge) didn't manage it. If this one can't either, the coordinator wants the cause fixed in the design, not with an instruction, then one more person on that task only.
+2. `check.mjs` at all five sizes on the final commit, one size a part. One line of `front.js` changed since the last run (`state().shown`, read only by the checks).
+3. Speed: not measured since the merge. Only counts at memory pressure 1. No real phone tried.
+
+Hose's starting pressure: a plain tap sets it to middle (0.5, `put` in `public/viewer/front/hose.js`) on every device, phones included, so it was left alone. A drag sets it by length, so a short drag gives a low one; at low pressure a small block creeps and a large one stays put.
+
+Waiting for Robin: wood burning (#511), a drawn cup leaking through its open front and back, and the wording list (`docs/design/wording.md`). Build none of these yet.
+
+To run on the GPU, from `tools/front`: `git -C ../.. archive HEAD public | tar -x -C <new folder>`, then `node serve.mjs <folder>/public` in the background (http://localhost:48917/), then each part as `./part.sh node check.mjs http://localhost:48917/ <out> --only=phone`. `part.sh` holds the limits: memory pressure 1 or 2, 35% free, 8 GB of disk, 120 seconds, the Chrome lock. `last.mjs` takes the opening stills, `smoke-trial.mjs` is #510, `quality-trial.mjs` is Full and Light.
 
 **Engine edits on this branch, for the `steady` lead.** `steady` (engine speed and stability, its own lead and worktree) was cut from fe0d55af, so it already holds all three. This branch now leaves `crates/` and shaders alone unless the page can't do without a change; any new one gets its own commit and a line here. Slowdowns or instability that newcomers meet become tickets, not fixes.
 - 6d7d08b7: undo snapshots that keep bodies, smoke cleared with Clear, readbacks (`crates/webgpu` snapshot, entities, strike; `crates/gpu` air, live, readback). Page changes are in the same commit.

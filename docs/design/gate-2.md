@@ -4,7 +4,7 @@ Draft, 29 December 2026. Lines marked *open* wait for a GPU run.
 
 Decision: HOLD. On the GPU since `steady` was merged, in parts of two minutes at memory pressure 2: pour, hose, block crossing, drawn
 shapes, dots, notes and Size sideways, the early download and the opening stills have passed. So have `check.mjs` at
-all five sizes (210 of 210), smoke after Clear (#510), and Full and Light. Left: a new phone newcomer. Speed is not measured since the merge. Not tried: a real phone.
+all five sizes (210 of 210), smoke after Clear (#510), and Full and Light. Left: `check.mjs` once more on the final commit, and a new phone newcomer (Mo was stopped after the first look, so gives no result). Paused by Robin, 29 December. Speed is not measured since the merge. Not tried: a real phone.
 
 Evidence
 - Desktop newcomer (Tom) poured, burned, undid and cleared without help -> first act and loop met on a desktop. Tom tried
