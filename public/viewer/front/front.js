@@ -61,7 +61,7 @@ function tell(text) { said = text; noted = performance.now() + NOTE_MS; sync(); 
 export const away = () => far;
 
 const gpu = () => !!api?.pane()?.view;
-const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls ? 'fall' : 'draw') : 'pour');
+const kind = () => action ?? (hand === 'blob' ? 'blob' : hand?.solid ? (falls && gpu() ? 'fall' : 'draw') : 'pour');
 const blobStep = () => { const s = size(); return s < 13 ? 0 : s < 19 ? 1 : 2; };
 
 // The name of what a spark at the pointer meets and cannot light, or null: nothing there, or something that burns.
@@ -90,7 +90,7 @@ function apply() {
   if (k === 'blob') { api.blob(blobStep()); api.setMode('blob'); }
   else if (k === 'spark') api.setMode('spark');
   else if (k === 'hose') api.choose('drop', hand.id);
-  else if (hand && hand !== 'blob') api.choose(hand.solid ? (falls ? 'fall' : 'draw') : 'drop', hand.id);
+  else if (hand && hand !== 'blob') api.choose(hand.solid ? k : 'drop', hand.id);
   sync();
 }
 function sync() {
@@ -102,7 +102,7 @@ function sync() {
     else if (a !== 'clear') b.setAttribute('aria-pressed', String(a === (action ?? (hand === 'blob' ? 'blob' : hand?.solid ? 'draw' : 'pour'))));
     b.hidden = !gpu() && ['push', 'spark', 'undo', 'hose'].includes(a);
   }
-  const solid = !!hand?.solid && !action, key = hand === 'blob' ? 'blob' : hand?.name;
+  const solid = !!hand?.solid && !action && gpu(), key = hand === 'blob' ? 'blob' : hand?.name;
   const spark = action === 'spark';
   $('settle').hidden = !said && !solid && !hosing && ((!!action && !spark) || performance.now() > noted);
   $('settle').classList.toggle('solid', solid && !said);

@@ -82,11 +82,11 @@ try {
     // Materials and actions.
     await page.evaluate(() => jpFront.size(12));
     await tap('#shelf [data-pick=wood]'); let m = await st();
-    ok('wood is drawn, to fall', m.kind === 'fall' && m.hand === 'wood', m.kind);
+    ok('wood is drawn, to fall', m.kind === (cpu ? 'draw' : 'fall') && m.hand === 'wood', m.kind);
     if (!touch) { await page.mouse.move(cx, cy); await wait(80); await shot('hover-wood'); }
     await press(cx - 40, cy); await wait(80); await drag(cx + 40, cy + 10); await wait(150); await shot('draw'); await lift();
     if (!cpu) { const d = (await st()).drew; ok('letting go makes one body of it', d?.id != null, d); }
-    await tap('#settle [data-falls="0"]'); ok('and can be told to stay put', (await st()).kind === 'draw');
+    if (!cpu) await tap('#settle [data-falls="0"]'); ok('and can be told to stay put', (await st()).kind === 'draw');
     for (const k of cpu ? ['erase'] : ['erase', 'push', 'spark']) {
       await tap(`[data-act=${k}]`); const on = await st();
       await press(cx - 30, cy); await wait(100); const at = await st(); await drag(cx + 30, cy); await wait(250);
